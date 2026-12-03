@@ -1,12 +1,14 @@
 package com.yarosz.chess
 
 import com.thelightphone.sdk.LightJobResult
+import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.yarosz.chess.correspondence.Correspondence
 import com.yarosz.chess.correspondence.CorrespondenceStore
 import com.yarosz.chess.correspondence.Delivery
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.LiveOwner
 import com.yarosz.chess.correspondence.Phone
+import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.relay.FakeRelay
 import com.yarosz.chess.relay.LiveConnector
@@ -317,6 +319,33 @@ class FriendOwnerTest {
         assertFalse(menu.confirm(FriendConfirm.RESIGN))
         menu.leaving()
         assertNull(menu.confirming, "Moves opening over the Menu drops \"Tap again to resign\"")
+    }
+
+    @Test
+    fun `Join game reopens its editor on a refusal with the code kept, and leaves on back or a joined Game (LD5)`() = runBlocking<Unit> {
+        val owner = owner()
+        val vm = FriendViewModel(owner, FriendPage.ENTER_CODE, null)
+        assertEquals(JoinStep.Editing(UiCopy.JOIN_GAME, ""), vm.join)
+        vm.editorOpened()
+        assertEquals(JoinStep.Open, vm.join)
+
+        vm.answered(LightTextEditResult.Submitted("zzz"))
+        assertEquals(JoinStep.Editing(UiCopy.refusal(Refusal.BAD_CODE), "zzz"), vm.join)
+
+        vm.editorOpened()
+        vm.answered(LightTextEditResult.Submitted("ABCD-EFGH"))
+        assertEquals(JoinStep.Editing(UiCopy.refusal(Refusal.INVITE_NOT_FOUND), "ABCD-EFGH"), vm.join)
+
+        val invite = assertNotNull((friend.c.createInvite(Side.BLACK) as Delivery.Done).game)
+        vm.editorOpened()
+        vm.answered(LightTextEditResult.Submitted(assertNotNull(invite.invite?.code)))
+        val joined = assertIs<JoinStep.Done>(vm.join)
+        assertNotNull(owner.state.value.game(assertNotNull(joined.exit?.open)))
+
+        val other = FriendViewModel(owner, FriendPage.ENTER_CODE, null)
+        other.editorOpened()
+        other.answered(LightTextEditResult.Cancelled)
+        assertEquals(JoinStep.Done(null), other.join)
     }
 
     @Test
