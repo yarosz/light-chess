@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,12 +21,11 @@ import androidx.compose.ui.unit.dp
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
-import com.thelightphone.sdk.rememberKeyboardOptions
+import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextInputEditor
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeController
@@ -62,7 +60,18 @@ enum class FriendPage(val title: String, val scrolls: Boolean) {
     ENTER_CODE(UiCopy.JOIN_GAME, false),
     MENU(UiCopy.MENU_TITLE, true),
     MOVES(UiCopy.MOVES, true),
-    RENAME(UiCopy.RENAME, false),
+}
+
+/**
+ * Join game (LD5). The page acts on the step from composition, never inside editText's callback: the
+ * SDK's fallback editor reports its result before it closes, so an editor opened from the callback
+ * would be closed with it.
+ */
+sealed interface JoinStep {
+    data class Editing(val title: String, val text: String) : JoinStep
+    data object Open : JoinStep
+    data object Sending : JoinStep
+    data class Done(val exit: FriendExit?) : JoinStep
 }
 
 /** A second tap a page waits for (G2, W6, B5): cancel the invite, forget the Game, resign. */
@@ -78,11 +87,11 @@ class FriendViewModel(private val friends: FriendOwner, startPage: FriendPage, s
     var side by mutableStateOf(SideChoice.WHITE)
     var days by mutableStateOf(Protocol.DEFAULT_DAYS_PER_MOVE)
 
-    /** A create or redeem in flight: the page waits for the Relay's answer. */
+    /** A create in flight: New game waits for the Relay's answer. */
     var busy by mutableStateOf(false)
         private set
 
-    /** What the last create or redeem came to, when it wasn't the Game: W6's error copy. */
+    /** What the last create came to, when it wasn't the Game: W6's error copy. */
     var error by mutableStateOf<String?>(null)
         private set
 
@@ -132,19 +141,31 @@ class FriendViewModel(private val friends: FriendOwner, startPage: FriendPage, s
         }
     }
 
-    /** Join: [done] gets the Game it opened; errors stay on the page (W6). */
-    fun redeem(typed: String, done: (String) -> Unit) {
-        if (busy) return
-        if (InviteCodes.normalize(typed) == null) {
-            error = UiCopy.refusal(Refusal.BAD_CODE)
+    var join by mutableStateOf<JoinStep>(JoinStep.Editing(UiCopy.JOIN_GAME, ""))
+        private set
+
+    fun editorOpened() {
+        join = JoinStep.Open
+    }
+
+    fun answered(result: LightTextEditResult) {
+        if (result !is LightTextEditResult.Submitted) {
+            join = JoinStep.Done(null)
             return
         }
-        busy = true
-        error = null
+        val typed = result.text
+        if (InviteCodes.normalize(typed) == null) {
+            join = JoinStep.Editing(UiCopy.refusal(Refusal.BAD_CODE), typed)
+            return
+        }
+        join = JoinStep.Sending
         friends.redeem(typed) { delivery ->
-            busy = false
             val game = (delivery as? Delivery.Done)?.game
-            if (game != null) done(game.gameId) else error = (delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason) }
+            join = if (game != null) {
+                JoinStep.Done(FriendExit(game.gameId))
+            } else {
+                JoinStep.Editing((delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason) } ?: UiCopy.refusal(Refusal.BAD_CODE), typed)
+            }
         }
     }
 
@@ -202,11 +223,10 @@ class FriendScreen(
         val game = vm.gameId?.let(state::game)
         LightTheme(colors = themeColors) {
             when (page) {
-                FriendPage.ENTER_CODE -> EnterCode()
-                FriendPage.RENAME -> if (game != null) Rename(game) else LaunchedEffect(Unit) { goBack() }
                 else -> Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
                     when (page) {
                         FriendPage.INVITE -> if (game != null) Invite(game, state) else LaunchedEffect(Unit) { goBack(FriendExit()) }
+                        FriendPage.ENTER_CODE -> EnterCode()
                         else -> {
                             PageTopBar(page)
                             val scrollState = rememberScrollState()
@@ -315,41 +335,39 @@ class FriendScreen(
         }
     }
 
-    /** Enter code (W6): one field on the LP3 keyboard, then JOIN in the SDK's bottom bar (LD3); the title carries the answer. */
+    /** Join game (W6, LD5): LightOS's keyboard through editText, JOIN in its bottom bar (LD3). */
     @Composable
     private fun EnterCode() {
         val vm = viewModel
-        val text = rememberTextFieldState()
-        LightTextInputEditor(
-            title = if (vm.busy) UiCopy.SENDING else vm.error ?: UiCopy.JOIN_GAME,
-            state = text,
-            onSubmit = { typed -> vm.redeem(typed.toString()) { id -> goBack(FriendExit(id)) } },
-            onBack = { goBack() },
-            keyboardOptionsFlow = rememberKeyboardOptions(),
-            modifier = Modifier.background(LightThemeTokens.colors.background),
-            submitLabel = ActionBarLayout.label(UiCopy.JOIN),
-            singleLine = true,
-            autoCapitalize = true,
-        )
+        val step = vm.join
+        LaunchedEffect(step) {
+            when (step) {
+                is JoinStep.Editing -> {
+                    vm.editorOpened()
+                    editText(title = step.title, text = step.text, singleLine = true, submitLabel = ActionBarLayout.label(UiCopy.JOIN), onResult = vm::answered)
+                }
+                is JoinStep.Done -> goBack(step.exit)
+                JoinStep.Open, JoinStep.Sending -> {}
+            }
+        }
+        PageTopBar(FriendPage.ENTER_CODE)
+        if (step == JoinStep.Sending) {
+            LightText(
+                text = UiCopy.SENDING,
+                variant = LightTextVariant.Copy,
+                lighten = true,
+                align = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 24.dp),
+            )
+        }
     }
 
-    /** Rename (W6, F11): the Opponent Label, on this phone only; its own screen over the Menu (N6). */
-    @Composable
-    private fun Rename(game: CorrespondenceGame) {
-        val text = rememberTextFieldState(game.label)
-        LightTextInputEditor(
-            title = UiCopy.RENAME,
-            state = text,
-            onSubmit = { typed ->
-                friends.rename(game.gameId, typed.toString())
-                goBack()
-            },
-            onBack = { goBack() },
-            keyboardOptionsFlow = rememberKeyboardOptions(),
-            modifier = Modifier.background(LightThemeTokens.colors.background),
-            submitLabel = ActionBarLayout.label(UiCopy.SAVE),
-            singleLine = true,
-        )
+    /** Rename (W6, F11, LD5): the Opponent Label, on this phone only, in LightOS's keyboard over the Menu. */
+    private fun rename(game: CorrespondenceGame) {
+        viewModel.leaving()
+        editText(title = UiCopy.RENAME, text = game.label, singleLine = true, submitLabel = ActionBarLayout.label(UiCopy.SAVE)) { result ->
+            if (result is LightTextEditResult.Submitted) friends.rename(game.gameId, result.text)
+        }
     }
 
     /**
@@ -375,7 +393,7 @@ class FriendScreen(
                     goBack()
                 }
                 FriendMenuEntry.MOVES -> open(FriendPage.MOVES)
-                FriendMenuEntry.RENAME -> open(FriendPage.RENAME)
+                FriendMenuEntry.RENAME -> rename(game)
                 FriendMenuEntry.FORGET -> if (vm.confirm(FriendConfirm.FORGET)) friends.forget(id) { goBack(FriendExit()) }
                 FriendMenuEntry.PIECES -> puzzles.nextPieceSet()
             }

@@ -2042,3 +2042,20 @@ Two Lichess parities for Puzzles, in 0.6.0. A3's scoring and the result copy are
   - Vibration on a wrong Move: no.
   - "Completed" in place of "Failed" (Lichess's wording after a fail): "Failed" stays (D1).
   - Backups (light-sdk docs/backups): deferred to the next milestone (LEDGER.md).
+
+## Light's system keyboard (Light, 2026-12-02; owner, 2026-12-02)
+Light asked every Tool to build on light-sdk v0.2.14 or newer before the Tool Library launches, and
+to move text entry to `editText` (lightphone discussion #335): LightOS will ship one system-wide
+keyboard app, and `editText` opens it when LightOS reports it, falling back to the embedded keyboard
+otherwise. `LightTextInputEditor` used directly never opens the keyboard app. In 0.6.1, on v0.2.15.
+- LD5 Join game and Rename through `editText`. AMENDS W6's "errors stay on the page" and LD3's JOIN
+  for Join game. RULING (owner, 2026-12-02):
+  - Join game opens the editor at once (title "Join game", JOIN). JOIN closes it; the Join game page
+    behind it reads "Sending" while the Relay answers. A refusal (or a code that isn't a code) opens
+    the editor again with W6's error copy as its title ("No such code", ...) and the typed code kept,
+    so the outcome matches 0.5.1's in-place title. Back from the editor leaves Join game, as before.
+  - Rename opens the editor straight from the Menu's Rename row (title "Rename", SAVE, the Opponent
+    Label filled in); SAVE stores it, back leaves it unchanged. `FriendPage.RENAME` is gone.
+  - Why: the email's "free upgrade" applies only to `editText`; the one-shot editor can't change its
+    own title while open, so the error moves to a reopened editor (the owner chose this over an error
+    line on the page with a retry, and over keeping the old editor).
