@@ -2059,3 +2059,9 @@ otherwise. `LightTextInputEditor` used directly never opens the keyboard app. In
   - Why: the email's "free upgrade" applies only to `editText`; the one-shot editor can't change its
     own title while open, so the error moves to a reopened editor (the owner chose this over an error
     line on the page with a retry, and over keeping the old editor).
+  - Implementation: `JoinStep` (Editing, Open, Sending, Done) on `FriendViewModel`; the page opens the
+    editor or leaves from composition. Found on the emulator: light-sdk v0.2.15's fallback editor
+    (`TextEditorScreen.finish`) completes the result before it pops itself, so an editor reopened
+    inside `onResult` was popped at once. Worth reporting to Light (the maintainer's to post).
+  - Tests: `FriendOwnerTest` (Join game's steps against the fake Relay: not a code, no such code, a
+    joined Game, back).
