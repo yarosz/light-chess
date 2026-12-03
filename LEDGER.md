@@ -1,6 +1,6 @@
 # Ledger
 
-STATUS: released v0.1.0 (Puzzles), v0.2.0 (the computer), v0.3.0 (Play a friend), v0.3.1 (the v3
+STATUS: released v0.6.1 (#44, Version 10 pending Light's approval) and before it v0.1.0 (Puzzles), v0.2.0 (the computer), v0.3.0 (Play a friend), v0.3.1 (the v3
 review follow-ups, L1-L5, W12/W13), v0.4.0 (#29: Navigation D and layout E, N1-N23 and E1-E15;
 the Puzzles page; Captured Pieces from each edge; no coordinate on a marked square, K1; the
 computer's Move slides in once), v0.4.1 (#32: ML Kit and its Google dependencies left out of the
@@ -33,11 +33,25 @@ rest), then slides home, as on Lichess; scoring unchanged (A3). Puzzle Difficult
 steps (Easiest −600 to Hardest +600, default Easier), offsets the Player Rating where the next
 Puzzle is chosen: "Difficulty · Easier" first on the Puzzle board's Menu, kept in `puzzles.json`
 with no schemaVersion bump. Left out: rating softening by theme, vibration, "Completed", backups.
+0.6.1 (versionCode 10, on light-sdk v0.2.15; #44, tag v0.6.1 on fc7a23c): decision log LD5. Light
+asked every Tool (email, 2026-12-02; lightphone discussion #335) to build on SDK v0.2.14 or newer
+and to move text entry to `editText`, which opens LightOS's coming system keyboard app and falls back
+to the embedded keyboard. Join game and Rename use it; Join game is a `JoinStep` machine whose error
+reopens the editor with the code kept. Found on the emulator: v0.2.15's fallback editor reports its
+result before it pops itself, so nothing may navigate inside `onResult` (worth telling Light; the
+maintainer's to post). Checked on two emulators over the deployed Relay: a code joined through the
+new editor, then 1. f3 e5 2. g4 Qh4#, every Move pushed live, both Results right.
+SUBMITTED: 0.6.1 went to Light's Tool Library on 2026-12-03: build db7d3d48 from fc7a23c (tag
+v0.6.1) succeeded in 6 min 34 s as Version 10 (SDK 0.2.15, pending Light's approval), changelog =
+docs/release-notes/0.6.1.md (210 characters). Light's signed APK matches our build entry for entry
+(705 shared files identical; the manifest differs only in our local build's emulator serverPackage);
+light-trust.json gitCommit fc7a23c, buildId db7d3d48, sdkGitRef caf6f41 (v0.2.15). By then Light had
+approved Chess: the Tool is "beta" and Version 9 (0.6.0) is in beta.
 SUBMITTED: 0.6.0 went to Light's Tool Library on 2026-11-22: build 453d2f62 from 5827770 (tag
 v0.6.0) succeeded in 5 min 44 s as Version 9 (SDK 0.2.10, pending Light's approval), changelog =
 docs/release-notes/0.6.0.md (240 characters). Light's signed APK matches our unsigned build entry for
 entry (706 shared files identical; light-trust.json gitCommit, buildId and sdkGitRef match). Listing
-images and description unchanged. Versions 7 and 8 are still unpublished, also pending.
+images and description unchanged. Versions 7 and 8 stayed unpublished; Version 9 went to beta.
 SUBMITTED: 0.5.1 went to Light's Tool Library on 2026-11-21: build ff88d0a7 from d49ad52 (tag
 v0.5.1) succeeded in 6 min 28 s as Version 8 (SDK 0.2.10, pending Light's approval). Light's signed
 APK matches our unsigned build entry for entry (706 shared files identical; Light drops the
@@ -62,6 +76,15 @@ Optional: Always Use HTTPS/HSTS on the Relay's zone (the Worker already refuses 
 NEXT MILESTONE (owner, 2026-11-21): notifications ("Your move" in a friend Game while Chess is
 closed: a periodic sync job or Relay push, `POST_NOTIFICATIONS`; light-sdk `notifications`, since v0.2.1)
 and backups (light-sdk docs/backups: Tool Manager `canBeBackedUp` for the save files).
+  Notifications design, owner rulings so far (2026-12-03): LightOS 600 supports SDK notifications, and
+  a Tool with an active one gets an asterisk in the toolbox. Use `notifications.post`/`cancel` (one
+  per Tool), not `schedule` alerts (they wake the screen); push is still undocumented. Copy: one Game
+  "Your move" / "<Opponent Label> played <SAN>", several "Your move" / "N games". Events: the user's
+  Move, a draw offer, a rematch offer, a code joined, and a Game the opponent ended (resigned or timed
+  out). Ask POST_NOTIFICATIONS the first time a friend Game is created or joined. Open: an adaptive
+  sync cadence (the owner asked whether it can follow the players' activity; `enqueuePeriodic`
+  replaces the schedule, so it can), and whether the events are configurable in Chess (LightOS has
+  no per-Tool notification settings).
 FOLLOW-UPS (low, from code review; none blocking):
 - LightOS's "Allowed Tools" setting has four values: Default Only, Community Tools (Light-approved),
   Built with SDK (Light-signed) and All Tools. The SDK v0.2.0 emulator's LightOS defaults to
@@ -106,7 +129,8 @@ parentheses, Home's row plain "Puzzles", About "Chess 0.5.0".
 DONE (details in the PRs and the decision log): the v1 stack and 0.1.0 (LP3-checked 2026-09-29),
 the v2 forward merge (M1-M7) and 0.2.0, the Relay deploy and v3 (#3, #10 P3) and 0.3.0, 0.3.1, then
 #16-#26 above.
-LAST SESSION: 2026-11-22 (0.6.0: the wrong Move shown then taken back, Puzzle Difficulty, PD1-PD3)
+LAST SESSION: 2026-12-03 (0.6.1: Light's system keyboard through editText, SDK v0.2.15, LD5; then the
+"Your move" notification design, in progress)
 
 ## HANDOFF (read first when resuming)
 - Every feature branch (the v1 stack, v2's engine, Levels, record, Book and game screen, v3's
