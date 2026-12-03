@@ -87,12 +87,10 @@ class FriendViewModel(private val friends: FriendOwner, startPage: FriendPage, s
     var side by mutableStateOf(SideChoice.WHITE)
     var days by mutableStateOf(Protocol.DEFAULT_DAYS_PER_MOVE)
 
-    /** A create in flight: New game waits for the Relay's answer. */
-    var busy by mutableStateOf(false)
+    var creating by mutableStateOf(false)
         private set
 
-    /** What the last create came to, when it wasn't the Game: W6's error copy. */
-    var error by mutableStateOf<String?>(null)
+    var createError by mutableStateOf<String?>(null)
         private set
 
     var confirming by mutableStateOf<FriendConfirm?>(null)
@@ -120,23 +118,23 @@ class FriendViewModel(private val friends: FriendOwner, startPage: FriendPage, s
     }
 
     fun create() {
-        if (busy) return
-        busy = true
-        error = null
+        if (creating) return
+        creating = true
+        createError = null
         val side = when (side) {
             SideChoice.WHITE -> Side.WHITE
             SideChoice.BLACK -> Side.BLACK
             SideChoice.RANDOM -> if (Random.nextBoolean()) Side.WHITE else Side.BLACK
         }
         friends.create(side, days) { delivery ->
-            busy = false
+            creating = false
             val game = (delivery as? Delivery.Done)?.game
             if (game != null) {
                 gameId = game.gameId
                 confirming = null
                 page = FriendPage.INVITE
             } else {
-                error = (delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason) }
+                createError = (delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason) }
             }
         }
     }
@@ -164,7 +162,7 @@ class FriendViewModel(private val friends: FriendOwner, startPage: FriendPage, s
             join = if (game != null) {
                 JoinStep.Done(FriendExit(game.gameId))
             } else {
-                JoinStep.Editing((delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason) } ?: UiCopy.refusal(Refusal.BAD_CODE), typed)
+                JoinStep.Editing((delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason) } ?: UiCopy.JOIN_GAME, typed)
             }
         }
     }
@@ -182,7 +180,7 @@ class FriendViewModel(private val friends: FriendOwner, startPage: FriendPage, s
     /** W7: Play a friend on screen syncs. */
     override fun onScreenShow(screen: SimpleLightScreen<FriendExit?>) = friends.sync()
 
-    /** Over a Game's board (its Menu, Moves, Rename), only this page hears the pause: the socket closes now (U1). */
+    /** Over a Game's board (its Menu, Moves), only this page hears the pause: the socket closes now (U1). */
     override fun onAppPause() = friends.pause()
 }
 
@@ -222,29 +220,27 @@ class FriendScreen(
         val page = vm.page
         val game = vm.gameId?.let(state::game)
         LightTheme(colors = themeColors) {
-            when (page) {
-                else -> Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
-                    when (page) {
-                        FriendPage.INVITE -> if (game != null) Invite(game, state) else LaunchedEffect(Unit) { goBack(FriendExit()) }
-                        FriendPage.ENTER_CODE -> EnterCode()
-                        else -> {
-                            PageTopBar(page)
-                            val scrollState = rememberScrollState()
-                            val rowPx = with(LocalDensity.current) { Rows.HEIGHT.toPx() }
-                            LaunchedEffect(page) {
-                                scrollState.scrollTo(0)
-                                vm.scroll.collect { scrollState.animateScrollBy(it * rowPx) }
-                            }
-                            LightScrollView(Modifier.weight(1f).fillMaxWidth(), scrollState = scrollState) {
-                                when (page) {
-                                    FriendPage.NEW -> NewGame(state)
-                                    FriendPage.MENU -> if (game != null) GameMenu(game, state, puzzles.pieceSet.collectAsState().value.takeIf { overBoard })
-                                    FriendPage.MOVES -> game?.log?.let { MoveList(it.game) }
-                                    else -> {}
-                                }
-                            }
-                            if (page == FriendPage.NEW) NewGameBar(state)
+            Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
+                when (page) {
+                    FriendPage.INVITE -> if (game != null) Invite(game, state) else LaunchedEffect(Unit) { goBack(FriendExit()) }
+                    FriendPage.ENTER_CODE -> EnterCode()
+                    else -> {
+                        PageTopBar(page)
+                        val scrollState = rememberScrollState()
+                        val rowPx = with(LocalDensity.current) { Rows.HEIGHT.toPx() }
+                        LaunchedEffect(page) {
+                            scrollState.scrollTo(0)
+                            vm.scroll.collect { scrollState.animateScrollBy(it * rowPx) }
                         }
+                        LightScrollView(Modifier.weight(1f).fillMaxWidth(), scrollState = scrollState) {
+                            when (page) {
+                                FriendPage.NEW -> NewGame(state)
+                                FriendPage.MENU -> if (game != null) GameMenu(game, state, puzzles.pieceSet.collectAsState().value.takeIf { overBoard })
+                                FriendPage.MOVES -> game?.log?.let { MoveList(it.game) }
+                                else -> {}
+                            }
+                        }
+                        if (page == FriendPage.NEW) NewGameBar(state)
                     }
                 }
             }
@@ -269,7 +265,7 @@ class FriendScreen(
         MenuChoices(listOf(UiCopy.WHITE, UiCopy.BLACK, UiCopy.RANDOM), vm.side.ordinal) { vm.side = SideChoice.entries[it] }
         MenuLine(UiCopy.DAYS_PER_MOVE)
         MenuChoices(Protocol.DAYS_PER_MOVE.map { "$it" }, Protocol.DAYS_PER_MOVE.indexOf(vm.days)) { vm.days = Protocol.DAYS_PER_MOVE[it] }
-        val error = vm.error ?: UiCopy.refusal(Refusal.CAP_REACHED).takeIf { state.full }
+        val error = vm.createError ?: UiCopy.refusal(Refusal.CAP_REACHED).takeIf { state.full }
         if (error != null) MenuLine(error, lighten = true)
     }
 
@@ -277,8 +273,8 @@ class FriendScreen(
     @Composable
     private fun NewGameBar(state: FriendState) {
         val vm = viewModel
-        val label = if (vm.busy) UiCopy.SENDING else UiCopy.CREATE_CODE
-        ActionBar(listOf(StripButton(label, label, enabled = !vm.busy && !state.full) { vm.create() }))
+        val label = if (vm.creating) UiCopy.SENDING else UiCopy.CREATE_CODE
+        ActionBar(listOf(StripButton(label, label, enabled = !vm.creating && !state.full) { vm.create() }))
     }
 
     /**
@@ -335,7 +331,6 @@ class FriendScreen(
         }
     }
 
-    /** Join game (W6, LD5): LightOS's keyboard through editText, JOIN in its bottom bar (LD3). */
     @Composable
     private fun EnterCode() {
         val vm = viewModel
@@ -362,7 +357,6 @@ class FriendScreen(
         }
     }
 
-    /** Rename (W6, F11, LD5): the Opponent Label, on this phone only, in LightOS's keyboard over the Menu. */
     private fun rename(game: CorrespondenceGame) {
         viewModel.leaving()
         editText(title = UiCopy.RENAME, text = game.label, singleLine = true, submitLabel = ActionBarLayout.label(UiCopy.SAVE)) { result ->
