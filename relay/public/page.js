@@ -3,7 +3,7 @@
 
 import { inCheck, kind, startPosition } from "./chess.js";
 import { boardSvg, PIECE_SET } from "./board.js";
-import { ZERO, verifyDay, readEntry, dayFigures } from "./log.js";
+import { ZERO, verifyDay, expectedDay, readEntry, dayFigures } from "./log.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const NAMES = { P: ["pawn", "pawns"], N: ["knight", "knights"], B: ["bishop", "bishops"], R: ["rook", "rooks"], Q: ["queen", "queens"] };
@@ -101,7 +101,7 @@ async function loadDay(day) {
   const listing = state.log.days;
   const i = listing.findIndex((d) => d.day === day);
   const record = await getJson(`/v2/log/${day}`);
-  const check = canVerify() ? await verifyDay(record, listing[i], i === 0 ? ZERO : listing[i - 1].fingerprint) : null;
+  const check = canVerify() ? await verifyDay(record, listing[i], i === 0 ? ZERO : listing[i - 1].fingerprint, expectedDay(state.log, i)) : null;
   const loaded = { record, check, entries: record.entries.map(readEntry) };
   state.days.set(day, loaded);
   return loaded;
@@ -225,6 +225,7 @@ function chainRows(record, check) {
     row("", verdict(check.fingerprint && check.listed, "verified in this browser", fingerprint)) +
     row("Day before", `<code>${esc(record.prev)}</code>`) +
     row("", verdict(check.prev, record.prev === ZERO ? "none: this is the first day of the log" : "matches the day before", "does not match the day before"));
+  if (!check.sequence) rows += row("Days", verdict(false, "", `a sealed day is missing: this should be ${esc(check.expected)}`));
   if (!check.order) rows += row("Entries", verdict(false, "", "not in strictly ascending order of hash"));
   if (!check.count) rows += row("Count", verdict(false, "", `the log lists ${state.log.days.find((d) => d.day === state.day).count}, the day holds ${record.entries.length}`));
   return rows;

@@ -46,12 +46,18 @@ async function entryMatches(e) {
 
 /**
  * Checks one served day as scripts/verify-log.mjs does. [listed] is the day's row in `/v2/log`
- * ({day, count, fingerprint}), [before] the Fingerprint of the day before (ZERO for the first day).
+ * ({day, count, fingerprint}), [before] the Fingerprint of the day before (ZERO for the first day),
+ * [expected] the date this day must have so that no sealed day is missing (expectedDay).
  * Each entry is "verified", "does not match" or "moves removed" (a Redaction keeps only the Entry
  * Hash, which the Fingerprint still covers). An entry whose hash is not above the one before it, a
  * repeat included, does not match.
  */
-export async function verifyDay(record, listed, before) {
+export const nextDay = (day) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/** The date the [i]th sealed day must have: the log's first day, then one day after the day before, none skipped. */
+export const expectedDay = (log, i) => (i === 0 ? log.first : nextDay(log.days[i - 1].day));
+
+export async function verifyDay(record, listed, before, expected = record.day) {
   const hashes = record.entries.map((e) => e.h);
   const inOrder = hashes.map((h, i) => i === 0 || h > hashes[i - 1]);
   const entries = await Promise.all(
@@ -68,8 +74,11 @@ export async function verifyDay(record, listed, before) {
     count: record.entries.length === listed.count,
     order: inOrder.every(Boolean),
     prev: record.prev === before,
+    sequence: record.day === expected,
+    expected,
   };
-  check.ok = check.fingerprint && check.listed && check.count && check.order && check.prev && !entries.includes("does not match");
+  check.ok =
+    check.fingerprint && check.listed && check.count && check.order && check.prev && check.sequence && !entries.includes("does not match");
   return check;
 }
 

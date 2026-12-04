@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "relay", "public");
 const { replay, startPosition, legalMoves, playMove } = await import(join(PUBLIC, "chess.js"));
-const { verifyDay, readEntry, dayFigures, ZERO, openingOf } = await import(join(PUBLIC, "log.js"));
+const { verifyDay, expectedDay, readEntry, dayFigures, ZERO, openingOf } = await import(join(PUBLIC, "log.js"));
 const { boardSvg } = await import(join(PUBLIC, "board.js"));
 const { latestHeading, figureList, readHash, logFailure } = await import(join(PUBLIC, "page.js"));
 
@@ -151,14 +151,25 @@ async function test() {
   await check("a log of three days verifies, the empty day included", async () => {
     const { log, records } = FIXTURES["three-days"]();
     let before = ZERO;
-    for (const d of log.days) {
-      const v = await verifyDay(records[d.day], d, before);
+    for (const [i, d] of log.days.entries()) {
+      const v = await verifyDay(records[d.day], d, before, expectedDay(log, i));
       assert.ok(v.ok, `${d.day} verifies`);
       before = d.fingerprint;
     }
     assert.deepEqual(log.days.map((d) => d.count), [2, 0, 3]);
     const last = await verifyDay(records["2026-12-03"], log.days[2], log.days[1].fingerprint);
     assert.deepEqual([...last.entries].sort(), ["moves removed", "verified", "verified"]);
+  });
+
+  await check("a sealed day missing from the listing does not match", async () => {
+    const { log, records } = FIXTURES["three-days"]();
+    const dropped = { ...log, days: [log.days[0], log.days[2]] };
+    const v = await verifyDay(records[log.days[2].day], dropped.days[1], dropped.days[0].fingerprint, expectedDay(dropped, 1));
+    assert.equal(v.sequence, false);
+    assert.equal(v.ok, false);
+    assert.equal(v.expected, log.days[1].day);
+    const late = { ...log, first: "2026-11-30" };
+    assert.equal((await verifyDay(records[log.days[0].day], log.days[0], ZERO, expectedDay(late, 0))).ok, false);
   });
 
   await check("a changed Move or a broken chain does not match", async () => {
