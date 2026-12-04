@@ -7,7 +7,7 @@ import { newToken, sha256Hex } from "../../src/secrets";
 import { call, freshIp } from "../helpers";
 import { append2, create2, events2, matchmaker, play2, redeem2, resetMatchmaker, tc, utc } from "./helpers";
 
-const record = () => vi.spyOn(env.ANALYTICS, "writeDataPoint");
+const record = () => vi.spyOn(env.ANALYTICS!, "writeDataPoint");
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -84,7 +84,7 @@ describe("request data points", () => {
 
 describe("a failed write", () => {
   it("never fails the request", async () => {
-    vi.spyOn(env.ANALYTICS, "writeDataPoint").mockImplementation(() => {
+    vi.spyOn(env.ANALYTICS!, "writeDataPoint").mockImplementation(() => {
       throw new Error("Analytics Engine is down");
     });
     expect((await call("GET", "/health")).status).toBe(200);
