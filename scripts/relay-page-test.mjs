@@ -1,0 +1,266 @@
+#!/usr/bin/env node
+// Tests the Relay's public page logic (relay/public) on fixture logs, and serves the page with them.
+//
+//   node scripts/relay-page-test.mjs                       run the assertions
+//   node scripts/relay-page-test.mjs --serve <name> [port]  serve relay/public with the fixture <name>
+//                                                          (empty, three-days, busy) on 127.0.0.1
+//
+// The fixtures' Entry Hashes and Fingerprints are computed here with node:crypto from hand-written
+// canonical JSON (brief section 4), not with the page's own code, so the page's verification is checked
+// against an independent reading of the format.
+
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { join, extname, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "relay", "public");
+const { replay, startPosition, legalMoves, playMove } = await import(join(PUBLIC, "chess.js"));
+const { verifyDay, readEntry, dayFigures, ZERO, openingOf } = await import(join(PUBLIC, "log.js"));
+const { boardSvg } = await import(join(PUBLIC, "board.js"));
+const { latestHeading, figureList } = await import(join(PUBLIC, "page.js"));
+
+const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
+
+function entry({ id, days = 3, moves, dayOf, endDay, ending, result }) {
+  const game = sha(id);
+  const json =
+    `{"game":"${game}","timeControl":{"kind":"correspondence","days":${days}},` +
+    `"moves":[${moves.map((m) => `"${m}"`).join(",")}],"days":[${dayOf.join(",")}],` +
+    `"endDay":${endDay},"ending":"${ending}","result":"${result}"}`;
+  return { h: sha(json), game, timeControl: { kind: "correspondence", days }, moves, days: dayOf, endDay, ending, result };
+}
+
+/** Seals [days] ({day, entries}) into a served log: the listing and each day record, chained. */
+function seal(first, days) {
+  const records = {};
+  const listing = [];
+  let prev = ZERO;
+  for (const { day, entries } of days) {
+    const hashes = entries.map((e) => e.h).sort();
+    const fingerprint = sha(`{"day":"${day}","prev":"${prev}","entries":[${hashes.map((h) => `"${h}"`).join(",")}]}`);
+    records[day] = { day, prev, fingerprint, entries: [...entries].sort((a, b) => (a.h < b.h ? -1 : 1)) };
+    listing.push({ day, count: entries.length, fingerprint });
+    prev = fingerprint;
+  }
+  return { log: { first, latest: listing.length ? listing[listing.length - 1].day : null, days: listing }, records };
+}
+
+const FOOLS = "f2f3 e7e5 g2g4 d8h4".split(" ");
+const CASTLES = "g1f3 g8f6 b1c3 b8c6 e2e4 e7e5 f1c4 f8c5 e1g1 e8g8 d2d3 d7d6 c1g5 h7h6 g5f6 d8f6 c3d5 f6d8".split(" ");
+const SCANDI = "e2e4 d7d5 e4d5 d8d5 b1c3 d5a5".split(" ");
+const SCHOLAR = "e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7".split(" ");
+const ones = (n) => Array.from({ length: n }, (_, i) => 1 + Math.floor(i / 4));
+
+const fools = entry({ id: "game-fools", moves: FOOLS, dayOf: [1, 1, 2, 2], endDay: 2, ending: "final-move", result: "0-1" });
+const castles = entry({ id: "game-castles", days: 1, moves: CASTLES, dayOf: ones(CASTLES.length), endDay: 6, ending: "resignation", result: "1-0" });
+const scandi = entry({ id: "game-scandi", days: 7, moves: SCANDI, dayOf: [1, 1, 2, 3, 3, 4], endDay: 12, ending: "time", result: "0-1" });
+const agreed = entry({ id: "game-agreed", moves: ["d2d4", "d7d5"], dayOf: [1, 1], endDay: 1, ending: "agreement", result: "1/2-1/2" });
+const removed = { h: entry({ id: "game-removed", moves: SCHOLAR, dayOf: ones(7), endDay: 2, ending: "final-move", result: "1-0" }).h, redacted: true };
+
+const FIXTURES = {
+  empty: () => seal("2026-12-04", []),
+  "three-days": () =>
+    seal("2026-12-01", [
+      { day: "2026-12-01", entries: [fools, castles] },
+      { day: "2026-12-02", entries: [] },
+      { day: "2026-12-03", entries: [scandi, agreed, removed] },
+    ]),
+  busy: () => {
+    const pool = [
+      [FOOLS, "final-move", "0-1"], [SCHOLAR, "final-move", "1-0"], [CASTLES, "resignation", "1-0"],
+      [SCANDI, "time", "0-1"], [["d2d4", "d7d5", "c2c4", "e7e6"], "agreement", "1/2-1/2"],
+      [["e2e4", "c7c5", "g1f3", "d7d6", "d2d4", "c5d4", "f3d4"], "resignation", "0-1"],
+    ];
+    const days = [];
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 70; i++) {
+      const day = new Date(Date.UTC(2026, 8, 25 + i)).toISOString().slice(0, 10);
+      const n = i === 69 ? 6 : Math.floor(rnd() * rnd() * 9 * Math.min(1, i / 30));
+      const entries = Array.from({ length: n }, (_, j) => {
+        const [moves, ending, result] = pool[Math.floor(rnd() * pool.length)];
+        const dayOf = moves.map((_, k) => 1 + Math.floor(k / 3));
+        return entry({ id: `${day}-${j}`, days: [1, 3, 7][j % 3], moves, dayOf, endDay: dayOf[dayOf.length - 1] + 1, ending, result });
+      });
+      days.push({ day, entries });
+    }
+    return seal("2026-09-25", days);
+  },
+};
+
+function perft(pos, depth) {
+  if (depth === 0) return 1;
+  let n = 0;
+  for (const m of legalMoves(pos)) n += perft(playMove(pos, m).pos, depth - 1);
+  return n;
+}
+
+async function test() {
+  const results = [];
+  const check = async (name, f) => {
+    await f();
+    results.push(name);
+    console.log(`ok - ${name}`);
+  };
+
+  await check("SAN of 1. f3 e5 2. g4 Qh4#, checkmate by the queen", () => {
+    const g = replay(FOOLS);
+    assert.deepEqual(g.plies.slice(1).map((p) => p.san), ["f3", "e5", "g4", "Qh4#"]);
+    assert.equal(g.end, "checkmate");
+    const e = readEntry(fools);
+    assert.equal(e.endingText, "Checkmate, by queen");
+    assert.equal(e.mated, "h4");
+    assert.equal(e.opening, "Barnes Opening");
+  });
+
+  await check("SAN of castling, captures and a recapture", () => {
+    const sans = replay(CASTLES).plies.slice(1).map((p) => p.san);
+    assert.deepEqual(sans.slice(8), ["O-O", "O-O", "d3", "d6", "Bg5", "h6", "Bxf6", "Qxf6", "Nd5", "Qd8"]);
+    assert.equal(openingOf(sans), "Réti Opening");
+    assert.equal(openingOf(["a3"]), "Other first moves");
+    assert.equal(openingOf(replay(SCHOLAR).plies.slice(1).map((p) => p.san)), "Bishop's Opening");
+  });
+
+  await check("SAN disambiguation, en passant, promotion with check", () => {
+    const sans = replay("g1f3 a7a6 b1c3 a6a5 c3e4 a5a4 e4g5 h7h6 e2e4 d7d5 e4d5 c7c5 d5c6 b7b6 c6c7 h6g5 c7d8q".split(" ")).plies.slice(1).map((p) => p.san);
+    assert.deepEqual(sans.slice(-7), ["exd5", "c5", "dxc6", "b6", "c7", "hxg5", "cxd8=Q+"]);
+    const both = replay("g1f3 a7a6 b1c3 a6a5 c3d5 a5a4 f3e5 a4a3 d5c3 h7h6 c3e4 h6h5 e4g5 h5h4 g5f3".split(" "));
+    assert.equal(both.plies.at(-1).san, "Ngf3");
+    assert.equal(replay(["e2e5"]).error.ply, 1, "an illegal Move stops the replay");
+  });
+
+  await check("perft from the start and from Kiwipete", () => {
+    assert.equal(perft(startPosition(), 3), 8902);
+    assert.equal(perft(kiwipete(), 3), 97862);
+  });
+
+  await check("captures counted per side", () => {
+    const f = dayFigures([readEntry(castles), readEntry(fools)]);
+    assert.deepEqual(f.captured.white, ["B"]);
+    assert.deepEqual(f.captured.black, ["n"]);
+    assert.equal(f.games, 2);
+    assert.equal(f.moves, 22);
+    assert.equal(f.medianDays, 4);
+    assert.equal(f.mateShare, 50);
+  });
+
+  await check("a log of three days verifies, the empty day included", async () => {
+    const { log, records } = FIXTURES["three-days"]();
+    let before = ZERO;
+    for (const d of log.days) {
+      const v = await verifyDay(records[d.day], d.fingerprint, before);
+      assert.ok(v.ok, `${d.day} verifies`);
+      before = d.fingerprint;
+    }
+    assert.deepEqual(log.days.map((d) => d.count), [2, 0, 3]);
+    const last = await verifyDay(records["2026-12-03"], log.days[2].fingerprint, log.days[1].fingerprint);
+    assert.deepEqual([...last.entries].sort(), ["moves removed", "verified", "verified"]);
+  });
+
+  await check("a changed Move or a broken chain does not match", async () => {
+    const { log, records } = FIXTURES["three-days"]();
+    const day = structuredClone(records["2026-12-01"]);
+    const j = day.entries.findIndex((e) => e.moves?.length === 4);
+    day.entries[j].moves = ["f2f4", "e7e5", "g2g4", "d8h4"];
+    const v = await verifyDay(day, log.days[0].fingerprint, ZERO);
+    assert.equal(v.entries[j], "does not match");
+    assert.equal(v.ok, false);
+    assert.equal(v.fingerprint, true, "the Fingerprint covers hashes, not Moves");
+    const w = await verifyDay(records["2026-12-02"], log.days[1].fingerprint, ZERO);
+    assert.equal(w.prev, false);
+    const swapped = { ...records["2026-12-02"], fingerprint: log.days[2].fingerprint };
+    assert.equal((await verifyDay(swapped, log.days[1].fingerprint, log.days[0].fingerprint)).fingerprint, false);
+  });
+
+  await check("a redacted entry reads as moves removed", async () => {
+    const e = readEntry(removed);
+    assert.equal(e.redacted, true);
+    const f = dayFigures(FIXTURES["three-days"]().records["2026-12-03"].entries.map(readEntry));
+    assert.equal(f.games, 3);
+    assert.equal(f.covered, 2);
+    assert.deepEqual(f.endings.map((r) => r[0]).sort(), ["Draw agreed", "Lost on time"]);
+  });
+
+  await check("the empty log and an empty day read well", () => {
+    const { log } = FIXTURES.empty();
+    const head = latestHeading(log, new Date("2026-12-04T12:00:00Z"));
+    assert.equal(head.title, "Yesterday");
+    assert.match(head.note, /^No day has been sealed yet\. The log starts on 4 Dec 2026\./);
+    const f = dayFigures([]);
+    assert.deepEqual(figureList(f), [
+      ["0", "Games entered the log"],
+      ["0", "Moves played in them"],
+      ["none", "median Game length"],
+      ["none", "ended in checkmate"],
+    ]);
+    const three = FIXTURES["three-days"]().log;
+    assert.equal(latestHeading(three, new Date("2026-12-04T00:10:00Z")).title, "Yesterday, 3 Dec 2026");
+    assert.equal(latestHeading(three, new Date("2026-12-09T00:10:00Z")).title, "Latest sealed day, 3 Dec 2026");
+  });
+
+  await check("the board draws the Tool's shades, marks and coordinates", () => {
+    const g = replay(FOOLS);
+    const last = g.plies.at(-1);
+    const svg = boardSvg({ board: last.pos.board, lastMove: last, check: 4 });
+    assert.equal((svg.match(/fill="#b2b2b2"/g) ?? []).length, 2, "two last-move squares");
+    assert.equal((svg.match(/<rect [^>]*width="3.6" height="12.6"\/>/g) ?? []).length, 8, "four corners on each");
+    assert.match(svg, /<circle [^>]*r="18" [^>]*stroke="#1e1e1e" stroke-width="4.95"/, "the check ring");
+    assert.ok(!/>e<\/text>/.test(svg), "no file letter on the checked king's square (K1)");
+    assert.ok(/>a<\/text>/.test(svg) && />8<\/text>/.test(svg), "coordinates elsewhere");
+    assert.equal((svg.match(/<use /g) ?? []).length, 32);
+  });
+
+  return results;
+}
+
+// A Position from FEN for perft: only the fields replay() keeps.
+function kiwipete() {
+  const [rows, side, castling, ep] = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -".split(" ");
+  const board = Array(64).fill("");
+  rows.split("/").forEach((row, i) => {
+    let f = 0;
+    for (const c of row) {
+      if (/\d/.test(c)) f += Number(c);
+      else board[(7 - i) * 8 + f++] = c;
+    }
+  });
+  return { board, white: side === "w", castling, ep: ep === "-" ? -1 : 0, halfmove: 0 };
+}
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
+
+async function serve(name, port) {
+  const { log, records } = FIXTURES[name]();
+  const json = (res, status, body) => {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
+  };
+  createServer(async (req, res) => {
+    const path = new URL(req.url, "http://x").pathname;
+    if (path === "/health") return json(res, 200, { status: "ok", protocol: "2.0", majors: [1, 2], commit: "fda93c1e0c2d4b6a8e0f1a2b3c4d5e6f7a8b9c0d" });
+    if (path === "/v2/log") return json(res, 200, log);
+    const day = path.match(/^\/v2\/log\/(\d{4}-\d{2}-\d{2})$/);
+    if (day) return records[day[1]] ? json(res, 200, records[day[1]]) : json(res, 404, { error: "not_found" });
+    const file = path === "/" ? "index.html" : path.slice(1);
+    if (file.includes("..") || !TYPES[extname(file)]) return json(res, 404, { error: "not_found" });
+    try {
+      const body = await readFile(join(PUBLIC, file));
+      res.writeHead(200, { "content-type": TYPES[extname(file)] });
+      res.end(body);
+    } catch {
+      json(res, 404, { error: "not_found" });
+    }
+  }).listen(port, "127.0.0.1", () => console.log(`serving ${name} on http://127.0.0.1:${port}/`));
+}
+
+const args = process.argv.slice(2);
+if (args[0] === "--serve") {
+  if (!FIXTURES[args[1]]) throw new Error(`fixture is one of ${Object.keys(FIXTURES).join(", ")}`);
+  await serve(args[1], Number(args[2] ?? 8787));
+} else {
+  const passed = await test();
+  console.log(`relay-page: ${passed.length} checks passed`);
+}
