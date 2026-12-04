@@ -264,14 +264,17 @@ class FriendOwner(
     /** Opens a Ticket at [daysPerMove], or sends the open one again; [done] gets the Game once paired. */
     fun findOpponent(daysPerMove: Int, done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.findOpponent(daysPerMove) }
 
-    /** Withdraws the Ticket, or drops one that expired or was matched. */
+    /** Withdraws the Ticket, or drops one that expired. */
     fun cancelFind(done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.cancelFind() }
 
-    /** Reads the open Ticket now: Find an opponent on screen does, every [TICKET_POLL_MS] (PV28). */
+    /**
+     * Reads the open Ticket now: Find an opponent on screen does, every [TICKET_POLL_MS] (PV28). It
+     * never opens a Ticket, and while a cancel waits it sends the cancel ([Correspondence.readTicket]).
+     */
     fun readTicket() {
         if (correspondence.ticket?.open != true) return
         scope.launch {
-            correspondence.findOpponent()
+            correspondence.readTicket()
             publish()
         }
     }

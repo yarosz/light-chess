@@ -399,3 +399,34 @@ Fail-safe
 gap
 time_up
 Typed Time Control
+
+# Protocol v2 on the phone (PR 53): wire bodies, serializers and plumbing. The domain words are the
+# glossary's (Ticket, Matchmaker, Time Control, Lost on time); these are how the code carries them.
+Major
+Ended
+OpenTicket
+NewTicket
+TicketBody
+TicketCancelled
+TimeControlSerializer
+ReachTransport
+# PGN's comment command for a Game Lost on time, beside `[%claim side]` for a Timeout Claim.
+{[%timeout ${event.side.name.lowercase()}]}
+# Play online's UI copy, built from constants DESIGN.md quotes ("Days per move · 3", "Play online ·
+# Your move: 2"), the bar button "FIND OPPONENT" in sentence case, and the late cancel's notice.
+$DAYS_PER_MOVE · $days
+$PLAY_ONLINE · Your move: $yourMove
+Find opponent
+Opponent found
+# Internal reasons a Game stops as Out of sync or Update Chess, and reply-parsing errors: logged,
+# never shown as copy.
+a log before the start
+a reply that isn't the protocol's
+a Ticket the phone can't read
+a v1 Game ends on time only by a Timeout Claim
+status ${response.status} with a body that isn't the protocol's
+the Game uses protocol ${view.v}, ${view.control}
+the Relay ended on time a Game that is over here (${game.result})
+the Relay ended the Game on time, this phone didn't
+the Relay says $side ran out, but ${game.position.sideToMove} is to move
+the Relay's Deadline is before this phone's

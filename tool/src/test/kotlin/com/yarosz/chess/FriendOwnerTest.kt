@@ -378,11 +378,83 @@ class FriendOwnerTest {
         val game = assertNotNull(runBlocking { (stranger.c.findOpponent(3) as com.yarosz.chess.correspondence.Delivery.Done).game })
         stranger.clean()
         owner.readTicket()
-        assertEquals(game.gameId, owner.state.value.ticket?.matched)
+        assertNull(owner.state.value.ticket, "the Game row replaces the matched Ticket")
         assertEquals(game.seat.side.opponent, owner.state.value.game(game.gameId)?.seat?.side)
         assertEquals(UiCopy.FIND_OPPONENT, findRow(owner.state.value.ticket))
-        owner.cancelFind()
+    }
+
+    @Test
+    fun `Find an opponent opens a paired Game only when the page showed its Ticket waiting`() {
+        val owner = owner()
+        owner.findOpponent(3)
+        val page = FriendViewModel(owner, FriendPage.FIND, null)
+        assertNull(page.paired(owner.state.value))
+        val stranger = Phone(relay, 8, "stranger")
+        val game = assertNotNull(runBlocking { (stranger.c.findOpponent(3) as Delivery.Done).game })
+        stranger.clean()
+        owner.readTicket()
+        assertEquals(game.gameId, page.paired(owner.state.value), "the page that showed the Ticket waiting opens its Game")
+        // Paired by the hourly job with no page open: a later Find an opponent opens nothing.
+        owner.findOpponent(7)
+        val second = Phone(relay, 9, "second")
+        assertNotNull(runBlocking { (second.c.findOpponent(7) as Delivery.Done).game })
+        second.clean()
+        runBlocking { owner.syncNow() }
         assertNull(owner.state.value.ticket)
+        assertNull(FriendViewModel(owner, FriendPage.FIND, null).paired(owner.state.value))
+        // A cancelled Ticket opens nothing either.
+        owner.findOpponent(1)
+        val cancelled = FriendViewModel(owner, FriendPage.FIND, null)
+        assertNull(cancelled.paired(owner.state.value))
+        owner.cancelFind()
+        assertNull(cancelled.paired(owner.state.value))
+    }
+
+    @Test
+    fun `the Ticket is read every 15 seconds only on Find an opponent, on screen and awake, never after a pause`() {
+        var now = 0L
+        val owner = owner()
+        val page = FriendViewModel(owner, FriendPage.FIND, null) { now }
+        assertFalse(page.pollsTicket, "not on screen yet")
+        page.shown()
+        assertTrue(page.pollsTicket)
+        now += PuzzleOwner.AWAKE_MS
+        assertFalse(page.pollsTicket, "5 minutes without a touch: the screen may be off (contradiction 4)")
+        page.touched()
+        assertTrue(page.pollsTicket)
+        page.onAppPause()
+        assertFalse(page.pollsTicket, "the poll stops on pause; the hourly job reads the Ticket")
+        page.shown()
+        assertTrue(page.pollsTicket)
+        assertFalse(FriendViewModel(owner, FriendPage.CODE, null) { now }.also { it.shown() }.pollsTicket, "only Find an opponent polls")
+        transport.calls = 0
+        owner.readTicket()
+        assertEquals(0, transport.calls, "with no open Ticket, the read sends nothing and opens none")
+    }
+
+    @Test
+    fun `the process owner's transport tells a Relay that can't be reached, and past the Deadline it shows No connection, never a loss`() {
+        val days = 1
+        val invite = assertNotNull(runBlocking { (friend.c.createInvite(Side.BLACK, days) as Delivery.Done).game })
+        val root = Files.createTempDirectory("friend-reach").toFile()
+        val files = File(root, "files").apply { mkdirs() }
+        try {
+            val store = CorrespondenceStore(CorrespondenceStore.noBackupDir(files))
+            runBlocking { Correspondence(RelayClient(transport), store) { relay.now }.redeemInvite(assertNotNull(invite.invite?.code)) }
+            // Nothing listens on the discard port: every request fails as no connection would.
+            val owner = assertNotNull(FriendOwner.of(files, { jobs }, url = "http://127.0.0.1:9"))
+            val game = owner.state.value.games.single()
+            assertTrue(owner.serverNow() > assertNotNull(game.deadline), "the fake Relay's start is long before this clock")
+            runBlocking { owner.syncNow() }
+            val state = owner.state.value
+            assertTrue(state.offline)
+            val after = state.game(game.gameId)!!
+            assertEquals(Stage.ACTIVE, after.stage)
+            assertNull(after.log?.game?.result)
+            assertEquals(UiCopy.refusal(Refusal.OFFLINE), FriendStrip.of(after, owner.serverNow(), offline = state.offline).status)
+        } finally {
+            root.deleteRecursively()
+        }
     }
 
     /** A Game the friend created as Black and this owner's phone took as White, through the same store. */

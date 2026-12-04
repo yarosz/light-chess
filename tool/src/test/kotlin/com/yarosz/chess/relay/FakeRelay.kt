@@ -66,6 +66,12 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     fun gameIds(): Set<String> = games.keys.toSet()
 
+    /** The side the Relay closed [gameId] on time for (v2 `ended.reason = "time"`), or null. */
+    fun ranOut(gameId: String): Side? = games.getValue(gameId).ended
+        ?.takeIf { (it["reason"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "time" }
+        ?.let { (it["side"] as? kotlinx.serialization.json.JsonPrimitive)?.content }
+        ?.let { if (it == "white") Side.WHITE else Side.BLACK }
+
     /** Appends [entry] (its gameId, seq and serverTime filled in) with no check at all, and closes the log if [closes]. */
     fun tamper(gameId: String, closes: Boolean = false, entry: (seq: Long, gameId: String, now: Long) -> LogEntry) {
         val game = games.getValue(gameId)

@@ -265,13 +265,14 @@ class Correspondence(
         if (old.pending != null || log == null || !log.closed || log.rematch != null) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, old)
         if (slotsFull()) return@locked Delivery.Refused(Refusal.CAP_REACHED, old)
         val side = old.seat.side.opponent
-        val created = when (val reply = relay.create(side, TimeControl.Correspondence(old.daysPerMove), InviteKind.TOKEN, newGames)) {
+        // A rematch stays on its Game's major, so a phone that speaks only v1 can accept a v1 Game's (never published, PV5).
+        val created = when (val reply = relay.create(side, TimeControl.Correspondence(old.daysPerMove), InviteKind.TOKEN, old.major)) {
             is RelayReply.Ok -> reply.value
             is RelayReply.Refused -> return@locked Delivery.Refused(refusal(reply.error), old)
             is RelayReply.Unreachable -> return@locked Delivery.Refused(Refusal.OFFLINE, old)
         }
         heard(created.serverTime)
-        if (Major.of(created.v) != newGames) return@locked Delivery.Refused(Refusal.NEEDS_UPDATE, old)
+        if (Major.of(created.v) != old.major) return@locked Delivery.Refused(Refusal.NEEDS_UPDATE, old)
         val fresh = CorrespondenceGame(
             created.gameId, Seat(created.side, created.seatSecret), created.v, old.daysPerMove,
             label = old.label, invite = OpenInvite(expiresAt = created.inviteExpiresAt), serverTime = created.serverTime, rematchOf = old.gameId,
@@ -328,9 +329,18 @@ class Correspondence(
     }
 
     /**
+     * Reads the open Ticket, what Find an opponent on screen does every 15 seconds (PV28). It
+     * never opens one: with no open Ticket it sends nothing, and while a cancel waits it sends the cancel.
+     */
+    suspend fun readTicket(): Delivery = locked {
+        val ticket = data.ticket?.takeIf { it.open } ?: return@locked Delivery.Done(null)
+        if (ticket.cancelling) sendTicketCancel() else sendTicket()
+    }
+
+    /**
      * Withdraws the Ticket. Its slot goes once the Relay confirms; offline, the cancel waits for
      * [syncAll]. If the Matchmaker paired it first, the Ticket becomes the Game ([Refusal.ALREADY_MATCHED]).
-     * A Ticket that expired or was matched is just dropped: Find an opponent has shown it.
+     * A Ticket that expired is just dropped: Find an opponent has shown it.
      */
     suspend fun cancelFind(): Delivery = locked {
         val ticket = data.ticket ?: return@locked Delivery.Done(null)
@@ -422,7 +432,7 @@ class Correspondence(
                 if (flush(game.gameId) is Delivery.Queued) retry = true
             }
             if (data.games.any { it.halt == null && it.invite?.cancelling == true }) retry = true
-            if (data.seats.isNotEmpty() || data.ticket?.let { it.open && it.expiresAt == null } == true) retry = true
+            if (data.seats.any { !it.needsUpdate } || data.ticket?.let { it.open && it.expiresAt == null } == true) retry = true
         } catch (e: IOException) {
             retry = true
         }
@@ -497,7 +507,9 @@ class Correspondence(
         heard(given.serverTime)
         val control = given.control
         if (Major.of(given.v) == null || control !is TimeControl.Correspondence) {
-            save(data.withoutSeat(pending))
+            // The Relay gave this secret the Seat: keep it, so the same redeem, sent again by an updated
+            // Chess, gets the same Seat back.
+            save(data.withSeat(pending.copy(needsUpdate = true)))
             return Delivery.Refused(Refusal.NEEDS_UPDATE)
         }
         val game = data.game(given.gameId) ?: CorrespondenceGame(
@@ -719,7 +731,9 @@ class Correspondence(
             match.gameId, Seat(match.side, ticket.secret), match.v, ticket.daysPerMove,
             label = matchedLabel(match.gameId), startedAt = match.startedAt, serverTime = match.serverTime,
         )
-        save(data.with(game).copy(ticket = ticket.copy(matched = game.gameId, cancelling = false)))
+        // The Game row replaces the Ticket: the Game's seat secret is the Ticket's, which is how Find an
+        // opponent, if it showed the Ticket waiting, knows which board to open.
+        save(data.with(game).copy(ticket = null))
         return Delivery.Done(game)
     }
 
@@ -827,7 +841,7 @@ class Correspondence(
 
     private fun CorrespondenceGame.withClosedAt(log: GameLog): CorrespondenceGame {
         if (closedAt != null || !log.closed) return this
-        val closing = log.entries.lastOrNull { !(it.entryKind?.isRematch ?: false) }
+        val closing = log.entries.lastOrNull { entry -> entry.entryKind.let { it == null || !it.isRematch && it != EntryKind.CONTACT_OFFER } }
         return copy(closedAt = closing?.serverTime ?: serverTime)
     }
 

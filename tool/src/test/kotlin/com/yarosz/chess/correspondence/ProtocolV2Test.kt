@@ -7,8 +7,10 @@ import com.yarosz.chess.relay.ErrorBody
 import com.yarosz.chess.relay.ErrorCode
 import com.yarosz.chess.relay.FakeRelay
 import com.yarosz.chess.relay.GameView
+import com.yarosz.chess.relay.InviteCodes
 import com.yarosz.chess.relay.Major
 import com.yarosz.chess.relay.Protocol
+import com.yarosz.chess.relay.RelayClient
 import com.yarosz.chess.relay.RelayRequest
 import com.yarosz.chess.relay.RelayResponse
 import com.yarosz.chess.relay.RelayTransport
@@ -26,6 +28,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -100,6 +105,16 @@ class ProtocolV2Test {
         try {
             val invite = assertNotNull(done(a.c.createInvite(Side.WHITE)))
             refused(c.c.redeemInvite(invite.invite!!.code!!), Refusal.NEEDS_UPDATE)
+            // The Relay gave the Seat: the redeem is kept, holds its slot, and the job doesn't retry it.
+            val kept = c.c.seats.single()
+            assertTrue(kept.needsUpdate)
+            assertFalse(c.c.syncAll().retry)
+            assertEquals(UiCopy.friendRow(InviteCodes.display(invite.invite!!.code!!), UiCopy.UPDATE_CHESS), com.yarosz.chess.FriendRows.of(c.c.games, c.c.seats, relay.now).single().text)
+            // An updated Chess over the same file sends the same redeem and gets the same Seat.
+            val updated = Correspondence(RelayClient(c.transport), c.store) { relay.now }
+            val seated = assertNotNull(done(updated.redeemInvite(invite.invite!!.code!!)))
+            assertEquals(kept.secret, seated.seat.secret)
+            assertTrue(updated.seats.isEmpty())
             val id = started()
             val d = Phone(relay, 4, "d", wrap = later)
             d.store.save(b.c.let { CorrespondenceData(games = it.games) })
@@ -130,8 +145,8 @@ class ProtocolV2Test {
         assertEquals(true, last.end)
         assertEquals("0-1", last.result)
         assertEquals(Result.Win(Side.BLACK, WinReason.CHECKMATE), a.log(id).game.result)
-        val rematch = assertNotNull(done(a.c.offerRematch(id)))
-        assertEquals(Major.V2, rematch.major)
+        done(a.c.offerRematch(id))
+        assertEquals(Major.V2, a.game(a.log(id).rematch!!.ref.gameId).major, "a rematch of a v2 Game stays v2")
     }
 
     @Test
@@ -165,6 +180,62 @@ class ProtocolV2Test {
         } finally {
             old.clean()
         }
+    }
+
+    @Test
+    fun `a rematch of a v1 Game is v1, so a phone that speaks only v1 accepts it, and a v2 phone joins one on v1`() = runBlocking<Unit> {
+        val old = Phone(relay, 5, "old", major = Major.V1)
+        try {
+            val id = started(white = old, black = b)
+            assertEquals(Major.V1, b.game(id).major)
+            old.plays(id, "e2e4")
+            b.c.syncAll()
+            done(b.c.resign(id))
+            old.c.syncAll()
+            done(b.c.offerRematch(id))
+            val offered = b.game(b.log(id).rematch!!.ref.gameId)
+            assertEquals(Major.V1, offered.major, "the rematch stays on the old Game's major")
+            assertTrue(relay.requests.contains("POST /v1/games"))
+            old.c.syncAll()
+            val accepted = assertNotNull(done(old.c.acceptRematch(id)))
+            assertEquals(offered.gameId, accepted.gameId)
+            assertEquals(Major.V1, accepted.major)
+            b.c.syncAll()
+            assertEquals(Stage.ACTIVE, b.game(offered.gameId).stage)
+            assertTrue(relay.requests.filter { offered.gameId in it }.all { "/v1/" in it || "/v2/games/${offered.gameId}/join" in it })
+
+            // The other way: the v1 phone offers, the v2 phone tries v2, then joins on the major the Relay names.
+            val rid = offered.gameId
+            done(old.c.resign(rid))
+            b.c.syncAll()
+            done(old.c.offerRematch(rid))
+            val second = old.game(old.log(rid).rematch!!.ref.gameId)
+            assertEquals(Major.V1, second.major)
+            b.c.syncAll()
+            val joined = assertNotNull(done(b.c.acceptRematch(rid)))
+            assertEquals(Major.V1, joined.major)
+            val joins = relay.requests.filter { it.endsWith("/games/${second.gameId}/join") }
+            assertEquals(listOf("POST /v2/games/${second.gameId}/join", "POST /v1/games/${second.gameId}/join"), joins)
+        } finally {
+            old.clean()
+        }
+    }
+
+    @Test
+    fun `a Game that ends keeps its end time when a contactOffer arrives after it`() = runBlocking<Unit> {
+        val id = started()
+        a.plays(id, "e2e4")
+        b.c.syncAll()
+        done(b.c.resign(id))
+        val ended = relay.entries(id).last().serverTime
+        relay.now += 3_600_000
+        val after = a.log(id).game.position.digest
+        relay.tamper(id) { seq, gameId, now -> com.yarosz.chess.relay.LogEntry("2.0", gameId, seq, 1, Side.WHITE, "contactOffer", hash = after, serverTime = now) }
+        a.c.syncAll()
+        b.c.syncAll()
+        assertNull(a.game(id).halt)
+        assertEquals(ended, a.game(id).closedAt)
+        assertEquals(ended, b.game(id).closedAt)
     }
 
     // ---- Losing on time (option B) -------------------------------------------------------------
@@ -204,6 +275,17 @@ class ProtocolV2Test {
         assertNull(b.game(id).pending)
         assertEquals(Result.Win(Side.WHITE, WinReason.TIME), b.log(id).game.result)
         assertEquals(1, relay.entries(id).size)
+    }
+
+    @Test
+    fun `a Relay Deadline earlier than the phone's stops the Game as Out of sync`() = runBlocking<Unit> {
+        val id = started(days = 1)
+        a.plays(id, "e2e4")
+        relay.extension = -3_600_000
+        relay.now += 60_000
+        b.c.syncAll()
+        assertEquals(HaltReason.OUT_OF_SYNC, b.game(id).halt?.reason)
+        assertEquals(UiCopy.OUT_OF_SYNC, FriendStrip.of(b.game(id), relay.now).status)
     }
 
     @Test
@@ -251,16 +333,61 @@ class ProtocolV2Test {
         a.c.syncAll()
         val mine = a.game(game.gameId)
         assertEquals(game.seat.side.opponent, mine.seat.side)
-        assertEquals(game.gameId, a.c.ticket?.matched)
-        assertFalse(a.c.ticket!!.open)
+        assertNull(a.c.ticket, "the Game row replaces a matched Ticket")
+        assertEquals(ticket.secret, mine.seat.secret, "the Ticket's secret is the Seat's")
         val white = if (mine.seat.side == Side.WHITE) a else b
         white.plays(game.gameId, "e2e4")
         a.c.syncAll()
         b.c.syncAll()
         assertEquals(1, a.log(game.gameId).game.ply)
         assertEquals(1, b.log(game.gameId).game.ply)
-        assertNull(done(a.c.cancelFind()), "Find an opponent drops a matched Ticket once its board opened")
+        assertNull(done(a.c.cancelFind()), "with no Ticket, a cancel does nothing")
+    }
+
+    @Test
+    fun `a cancel and the 15-second read, in either order or at once, never leave an open Ticket`() = runBlocking<Unit> {
+        done(a.c.findOpponent(3))
+        done(a.c.cancelFind())
+        assertNull(done(a.c.readTicket()), "a read after the cancel sends nothing")
         assertNull(a.c.ticket)
+        val afterCancel = relay.requests.drop(relay.requests.indexOfLast { it == "DELETE /v2/match" } + 1)
+        assertTrue(afterCancel.none { it.startsWith("POST /v2/match") }, "$afterCancel")
+        repeat(40) {
+            done(a.c.findOpponent(3))
+            coroutineScope {
+                val read = async(Dispatchers.Default) { a.c.readTicket() }
+                val cancel = async(Dispatchers.Default) { a.c.cancelFind() }
+                read.await()
+                cancel.await()
+            }
+            assertNull(a.c.ticket, "round $it")
+            assertEquals(0, relay.waitingTickets(), "round $it")
+        }
+    }
+
+    @Test
+    fun `while a cancel waits to send, the 15-second read sends the cancel`() = runBlocking<Unit> {
+        done(a.c.findOpponent(3))
+        a.weather = Weather(offline = 1.0)
+        refused(a.c.cancelFind(), Refusal.OFFLINE)
+        assertTrue(a.c.ticket!!.cancelling)
+        a.weather = Weather()
+        assertNull(done(a.c.readTicket()))
+        assertNull(a.c.ticket)
+        assertEquals(0, relay.waitingTickets())
+        assertEquals("DELETE /v2/match", relay.requests.last())
+    }
+
+    @Test
+    fun `a Ticket paired in the background leaves no marker, just the Game with the Ticket's secret`() = runBlocking<Unit> {
+        done(a.c.findOpponent(3))
+        val secret = a.c.ticket!!.secret
+        val game = assertNotNull(done(b.c.findOpponent(3)))
+        a.c.syncAll()
+        a.restart()
+        assertNull(a.c.ticket)
+        assertEquals(secret, a.game(game.gameId).seat.secret)
+        assertNull(done(a.c.readTicket()))
     }
 
     @Test

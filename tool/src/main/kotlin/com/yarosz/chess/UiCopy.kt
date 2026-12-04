@@ -174,7 +174,7 @@ object UiCopy {
 
     /** Find an opponent's bar button (LD3). */
     const val FIND = "Find opponent"
-    const val FIND_NOTE = "You play the next person who asks for the same days per move."
+    const val FIND_NOTE = "You play whoever else asks for the same days per move."
     const val WAITING_FOR_OPPONENT = "Waiting for an opponent"
     const val NO_OPPONENT = "No opponent found"
 
@@ -260,6 +260,9 @@ object UiCopy {
 
     /** The invite's strip (W4, W12): "Expires in 48h", in hours (an invite lasts 48) to the nearest, then minutes rounded up. */
     fun expiresIn(ms: Long) = "Expires in " + oneUnit(ms, days = false)
+
+    /** Find an opponent's waiting Ticket (it lasts 7 days, PV13): "Expires in 7d", in days from 48 hours, as Time Left. */
+    fun ticketExpiresIn(ms: Long) = "Expires in " + oneUnit(ms, days = true)
 
     /**
      * W12's rounding: under an hour, minutes rounded up; then hours to the nearest, half up, while

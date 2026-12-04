@@ -27,7 +27,7 @@ data class TimeoutClaim(val side: Side) : GameEvent
  * decides time, the phones derive the Result). The other side wins on time, with no exception for a
  * lone king: the Relay's public log records the same Result for every Game lost on time.
  */
-data class TimeExpired(val side: Side) : GameEvent
+data class LostOnTime(val side: Side) : GameEvent
 
 /** How a Game ended and why. */
 sealed interface Result {
@@ -109,7 +109,7 @@ class Game private constructor(
                 val result = if (loneKing) Result.Draw(DrawReason.INSUFFICIENT_MATERIAL) else Result.Win(event.side, WinReason.TIME)
                 copy(event, openDrawOffer = null, result = result)
             }
-            is TimeExpired -> {
+            is LostOnTime -> {
                 if (event.side != toMove) invalid("only the side to move can run out of time")
                 copy(event, openDrawOffer = null, result = Result.Win(event.side.opponent, WinReason.TIME))
             }

@@ -40,9 +40,9 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
 - Launch (`Navigation.launch`, N16): the place last used (`mode.txt`) is pushed over Home on the
   activity's first show, before Home is drawn: for Puzzles the Puzzles page and the board over it
   (so Chess opens on the board and back walks down the levels), else the computer's board or the Play
-  a friend list (the Puzzle when the Relay URL is empty). The launch doesn't write `mode.txt`; opening
-  the Puzzles page, the board, the computer's board or Play a friend does.
-- Depth (N16): Home; a place (the Puzzles page, the computer's board, Play a friend, Games, About); a
+  online page (the Puzzle when the Relay URL is empty). The launch doesn't write `mode.txt`; opening
+  the Puzzles page, the board, the computer's board or Play online does.
+- Depth (N16): Home; a place (the Puzzles page, the computer's board, Play online, Games, About); a
   page or board over it (the Puzzle board, Missed, Past Puzzles, Player Rating, a Correspondence
   Game's board or an invite, Games Review); a detail over that (a board's Menu and its pages).
   Play the computer with no Game in progress opens the new-game page, and Start replaces it with the
@@ -225,9 +225,11 @@ Game's board and in the middle of the row on the Puzzle board (E13, E14).
 
 The pages without a board put their text buttons in LightOS's bottom bar (`ActionBar`, LD2, LD3):
 light-sdk `LightBottomBar`'s geometry (4 grid units tall, one button centred, two at its ends inside
-2 units of padding) and its `Button` text, all caps: the Play a friend list's "NEW GAME" and "JOIN
-GAME", the computer's new-game page's "START GAME", the friend New game page's "CREATE CODE"
-("SENDING" while it is sent), and the invite page's "CANCEL" or "RETRY". A button that can't act now
+2 units of padding) and its `Button` text, all caps: Play online's one-time notice's "OK", Find an
+opponent's "FIND OPPONENT" ("SENDING" while it is sent) or, while its Ticket waits, "CANCEL" (with
+"RETRY" while it is not sent), the computer's new-game page's "START GAME", the New game page's
+"CREATE CODE" ("SENDING" while it is sent), and the invite page's "CANCEL" or "RETRY". The Play
+online page itself has no bottom bar: Find an opponent and Share or enter a code are its first rows. A button that can't act now
 is lightened, which the SDK's bar can't show. Join game's "JOIN" is the SDK text editor's own bar,
 given the caps label. Menu rows (Resign, Offer draw, Reset rating, ...) are list items and stay
 `Copy`.
@@ -239,7 +241,7 @@ in the page, centred under the code's note, and wraps rather than being cut shor
 
 Superseded: D's strip (N3 and N4 on the boards, before layout E) had the back arrow at its left (ink
 at pixels 48 to 82, a 48 dp target, the status from 112 px) and the Captured Pieces in its top band;
-E1 and E2 replaced it. The invite page and the Play a friend list kept it at their foot, a status
+E1 and E2 replaced it. The invite page and the Play a friend list (now the Play online page) kept it at their foot, a status
 beside up to three `Copy` buttons and the mark, until LD2 and LD3 moved their buttons into the bottom
 bar; no strip is drawn now.
 
@@ -538,11 +540,16 @@ set (`RelayConfig`, W8).
   both rows are lightened, with "Finish a game first" under them. A row opens the Game's board, or its
   invite; an "ABCD · Game deleted" row opens the Game's Menu, which starts "This game was deleted.
   Forget it to free its place." and has "Forget game" (W13).
-- Find an opponent (v2, `/v2/match`): "Days per move" (1, 3, 7), the note "You play the next person who
+- Find an opponent (v2, `/v2/match`): "Days per move" (1, 3, 7), the note "You play whoever else
   asks for the same days per move.", and "FIND OPPONENT" alone in the bottom bar ("SENDING" while it
-  is sent). While the Ticket waits: "Waiting for an opponent" and "Days per move · 3", lightened, with
-  "CANCEL" in the bar; "Not sent" adds "RETRY". The page reads the Ticket every 15 seconds (PV28); a
-  pairing opens the Game's board. A Ticket that expired shows "No opponent found" under the choices.
+  is sent). While the Ticket waits: "Waiting for an opponent", then "Days per move · 3" and "Expires
+  in 7d" (the Ticket's expiry, in the invite's one unit, days from 48 hours), lightened, with "CANCEL"
+  in the bar; "Not sent" adds "RETRY". The page reads the Ticket every 15 seconds while it is on
+  screen and the screen is awake (5 minutes after the last touch, contradiction 4), and stops on
+  pause; otherwise the hourly job reads it (PV28). The read never opens a Ticket, and while a cancel
+  waits to send it sends the cancel. A pairing opens the Game's board only if this page showed the
+  Ticket waiting; a Ticket paired while the page was closed just becomes the Game's row. A Ticket
+  that expired shows "No opponent found" under the choices.
   A Game Find an opponent paired is named by the first four characters of its id, in capitals.
 - Share or enter a code: two rows, "Create code" (the New game page below) and "Join game".
 - A v2 Game has no claim: once its Deadline passes the board reads "Time is up" with no button, or
@@ -610,4 +617,4 @@ set (`RelayConfig`, W8).
   opens one, pings every 5 s, and reads the Game when the Relay pushes an entry. It closes at once
   on pause, and 10 s after another screen (the board's Menu) covers the board, unless the board
   shows again first. While the socket is down and the Game waits on the opponent, the board syncs
-  once a minute (Y12). Home, Puzzles, the Play a friend list and an invite open no socket.
+  once a minute (Y12). Home, Puzzles, the Play online page and an invite open no socket.

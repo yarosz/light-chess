@@ -91,7 +91,7 @@ class RelayClient(private val transport: RelayTransport) {
      * the phone chose it and saved it first). The same secret again answers the Ticket as it is now.
      */
     suspend fun openTicket(timeControl: TimeControl.Correspondence, seatSecret: String): RelayReply<Ticket> =
-        post("${Major.V2.path}/match", null, TicketRequest(Major.V2.version, timeControl, secret(seatSecret)), TicketRequest.serializer(), TicketBody.serializer()).ticket()
+        post("${Major.V2.path}/match", null, NewTicket(Major.V2.version, timeControl, secret(seatSecret)), NewTicket.serializer(), TicketBody.serializer()).ticket()
 
     /** [seatSecret]'s Ticket as it is now: `404 ticket_not_found` once it expired, was cancelled or never arrived. */
     suspend fun ticket(seatSecret: String): RelayReply<Ticket> =

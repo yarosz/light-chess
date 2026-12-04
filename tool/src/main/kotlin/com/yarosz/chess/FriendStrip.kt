@@ -149,7 +149,7 @@ object FriendRows {
         return buildList {
             for (g in yours + theirs) add(FriendRow(UiCopy.friendRow(g.label, playingState(g, now)), g.gameId))
             for (g in invites) add(FriendRow(inviteText(g, now), g.gameId, invite = g.invite?.code != null))
-            for (s in seats) add(FriendRow(UiCopy.friendRow(s.code?.let(InviteCodes::display) ?: s.label, UiCopy.NOT_SENT), seat = s))
+            for (s in seats) add(FriendRow(UiCopy.friendRow(s.code?.let(InviteCodes::display) ?: s.label, if (s.needsUpdate) UiCopy.UPDATE_CHESS else UiCopy.NOT_SENT), seat = s))
             for (g in over) add(FriendRow(UiCopy.friendRow(g.label, overState(g)), g.gameId))
             for (g in stopped) add(FriendRow(UiCopy.friendRow(g.label, FriendStrip.of(g, now).status), g.gameId, menu = g.halt?.reason == HaltReason.GONE))
         }

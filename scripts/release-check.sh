@@ -76,6 +76,14 @@ check_relay() {
     [[ "$url" == https://* ]] || die "relay: RelayConfig.URL must be https://, got $url"
   fi
   echo "release-check: relay OK RelayConfig.URL=${url:-(empty)}, declared: $(declared_permissions | paste -sd' ' -)"
+  # Release order (RELEASING.md): a build that creates v2 Games needs a Relay that serves major 2. The
+  # script stays offline, so it names the manual check rather than making it.
+  local major
+  major=$(sed -nE 's/^[[:space:]]*val CURRENT = V([0-9]+)$/\1/p' tool/src/main/kotlin/com/yarosz/chess/relay/Protocol.kt)
+  [ -n "$major" ] || die "relay: can't read Major.CURRENT in relay/Protocol.kt"
+  if [ "$major" -ge 2 ] && [ -n "$url" ]; then
+    echo "release-check: relay MANUAL this build creates v$major Games: before submitting, curl -s $url/health must list $major in majors"
+  fi
 }
 
 build_emulator_release() {

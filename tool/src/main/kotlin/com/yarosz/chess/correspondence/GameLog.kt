@@ -12,10 +12,10 @@ import com.yarosz.chess.rules.DrawRefusal
 import com.yarosz.chess.rules.Game
 import com.yarosz.chess.rules.GameEvent
 import com.yarosz.chess.rules.InvalidGameEventException
+import com.yarosz.chess.rules.LostOnTime
 import com.yarosz.chess.rules.Move
 import com.yarosz.chess.rules.Resignation
 import com.yarosz.chess.rules.Side
-import com.yarosz.chess.rules.TimeExpired
 import com.yarosz.chess.rules.TimeoutClaim
 
 /** A rematch offer in a closed log (E8): who offered, the new Game, and the answer once given (true: accepted). */
@@ -135,10 +135,10 @@ class GameLog private constructor(
      * or `time_up`): [side] loses on time. The Relay decides time; the Result is still this phone's.
      */
     fun timeUp(side: Side): Verdict {
-        if (major == Major.V1) return Verdict.Rejected("a v1 Game ends on time only by a claim")
+        if (major == Major.V1) return Verdict.Rejected("a v1 Game ends on time only by a Timeout Claim")
         if (closed) return Verdict.Rejected("the Relay ended on time a Game that is over here (${game.result})")
         if (side != game.position.sideToMove) return Verdict.Rejected("the Relay says $side ran out, but ${game.position.sideToMove} is to move")
-        return Verdict.Accepted(GameLog(gameId, startedAt, daysPerMove, major, entries, game + TimeExpired(side), rematch, lastMoveAt))
+        return Verdict.Accepted(GameLog(gameId, startedAt, daysPerMove, major, entries, game + LostOnTime(side), rematch, lastMoveAt))
     }
 
     /**

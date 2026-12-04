@@ -79,7 +79,12 @@ sealed interface JoinStep {
 /** A second tap a page waits for (G2, W6, B5): cancel the invite, forget the Game, resign. */
 enum class FriendConfirm { CANCEL, FORGET, RESIGN }
 
-class FriendViewModel(private val friends: FriendOwner, startPage: FriendPage, startGame: String?) : WheelViewModel<FriendExit?>() {
+class FriendViewModel(
+    private val friends: FriendOwner,
+    startPage: FriendPage,
+    startGame: String?,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : WheelViewModel<FriendExit?>() {
     /** The page on screen: New game becomes its invite once the code is made, so back from the invite goes to the list (N6). */
     var page by mutableStateOf(startPage)
         private set
@@ -88,6 +93,41 @@ class FriendViewModel(private val friends: FriendOwner, startPage: FriendPage, s
 
     var side by mutableStateOf(SideChoice.WHITE)
     var days by mutableStateOf(Protocol.DEFAULT_DAYS_PER_MOVE)
+
+    /** Whether this page is on screen with the Tool in front. */
+    private var onScreen = false
+    private var touchedAt = clock()
+
+    /** The user touched the page or turned the wheel: the screen counts as awake for 5 minutes (contradiction 4). */
+    fun touched() {
+        touchedAt = clock()
+    }
+
+    /**
+     * PV28: Find an opponent reads its Ticket every 15 seconds only while it is on screen, the Tool in
+     * front and the screen awake (contradiction 4, as a Game's board polls); otherwise the hourly job does.
+     */
+    val pollsTicket: Boolean get() = onScreen && page == FriendPage.FIND && clock() - touchedAt < PuzzleOwner.AWAKE_MS
+
+    suspend fun pollTicket() {
+        while (true) {
+            delay(FriendOwner.TICKET_POLL_MS)
+            if (pollsTicket) friends.readTicket()
+        }
+    }
+
+    /** The secret of the Ticket this page showed waiting: once a Game holds it as its seat secret, the page opens that Game. */
+    private var waitingFor: String? = null
+
+    /**
+     * The Game to open because the Matchmaker paired the Ticket this page showed waiting, or null. A
+     * Ticket paired while the page was closed (by the hourly job) opens nothing: its Game is on the list.
+     */
+    fun paired(state: FriendState): String? {
+        state.ticket?.takeIf { it.open }?.let { waitingFor = it.secret }
+        val secret = waitingFor ?: return null
+        return state.games.firstOrNull { it.seat.secret == secret }?.gameId
+    }
 
     var creating by mutableStateOf(false)
         private set
@@ -149,6 +189,7 @@ class FriendViewModel(private val friends: FriendOwner, startPage: FriendPage, s
 
     /** Find an opponent: a Ticket at [days], or the open one sent again. A pairing opens the board ([FriendState.ticket]'s match). */
     fun find() {
+        touched()
         if (finding) return
         finding = true
         findError = null
@@ -159,6 +200,7 @@ class FriendViewModel(private val friends: FriendOwner, startPage: FriendPage, s
     }
 
     fun cancelFind() {
+        touched()
         findError = null
         friends.cancelFind { delivery -> findError = (delivery as? Delivery.Refused)?.takeIf { it.reason != Refusal.ALREADY_MATCHED }?.let { UiCopy.refusal(it.reason) } }
     }
@@ -192,6 +234,7 @@ class FriendViewModel(private val friends: FriendOwner, startPage: FriendPage, s
     }
 
     override fun onWheel(key: Wheel): Boolean {
+        touched()
         if (!page.scrolls) return false
         when (key) {
             Wheel.BACK -> steps.tryEmit(-1)
@@ -202,10 +245,23 @@ class FriendViewModel(private val friends: FriendOwner, startPage: FriendPage, s
     }
 
     /** W7: Play a friend on screen syncs. */
-    override fun onScreenShow(screen: SimpleLightScreen<FriendExit?>) = friends.sync()
+    override fun onScreenShow(screen: SimpleLightScreen<FriendExit?>) = shown()
 
-    /** Over a Game's board (its Menu, Moves), only this page hears the pause: the socket closes now (U1). */
-    override fun onAppPause() = friends.pause()
+    fun shown() {
+        onScreen = true
+        touched()
+        friends.sync()
+    }
+
+    override fun onScreenHide(screen: SimpleLightScreen<FriendExit?>) {
+        onScreen = false
+    }
+
+    /** Over a Game's board (its Menu, Moves), only this page hears the pause: the socket closes now (U1). The Ticket poll stops too. */
+    override fun onAppPause() {
+        onScreen = false
+        friends.pause()
+    }
 }
 
 /**
@@ -290,34 +346,35 @@ class FriendScreen(
 
     /**
      * Find an opponent (v2): Days per move and the note, then FIND OPPONENT in the bar; while the
-     * Ticket waits, "Waiting for an opponent" (or "Not sent") with CANCEL. The Ticket is read every
-     * 15 s while the page shows (PV28); a pairing opens the Game's board.
+     * Ticket waits, "Waiting for an opponent" (or "Not sent"), its days per move and "Expires in 7d",
+     * with CANCEL. The Ticket is read every 15 s while the page shows and the screen is awake (PV28);
+     * a pairing of the Ticket this page showed waiting opens the Game's board.
      */
     @Composable
     private fun Find(state: FriendState) {
         val vm = viewModel
         val ticket = state.ticket
-        val matched = ticket?.matched
-        LaunchedEffect(matched) {
-            if (matched != null) {
-                friends.cancelFind()
-                goBack(FriendExit(matched))
-            }
-        }
-        LaunchedEffect(ticket?.open == true) {
-            while (ticket?.open == true) {
-                delay(FriendOwner.TICKET_POLL_MS)
-                friends.readTicket()
+        val paired = vm.paired(state)
+        LaunchedEffect(paired) { if (paired != null) goBack(FriendExit(paired)) }
+        LaunchedEffect(Unit) { vm.pollTicket() }
+        val now by produceState(friends.serverNow()) {
+            while (true) {
+                delay(30_000L)
+                value = friends.serverNow()
             }
         }
         if (ticket != null && ticket.open) {
             MenuLine(if (ticket.unsent) UiCopy.NOT_SENT else UiCopy.WAITING_FOR_OPPONENT)
             MenuLine(UiCopy.daysRow(ticket.daysPerMove), lighten = true)
+            ticket.expiresAt?.let { MenuLine(UiCopy.ticketExpiresIn(it - now), lighten = true) }
             vm.findError?.let { MenuLine(it, lighten = true) }
             return
         }
         MenuLine(UiCopy.DAYS_PER_MOVE)
-        MenuChoices(Protocol.DAYS_PER_MOVE.map { "$it" }, Protocol.DAYS_PER_MOVE.indexOf(vm.days)) { vm.days = Protocol.DAYS_PER_MOVE[it] }
+        MenuChoices(Protocol.DAYS_PER_MOVE.map { "$it" }, Protocol.DAYS_PER_MOVE.indexOf(vm.days)) {
+            vm.touched()
+            vm.days = Protocol.DAYS_PER_MOVE[it]
+        }
         MenuLine(UiCopy.FIND_NOTE, lighten = true)
         val error = vm.findError ?: UiCopy.NO_OPPONENT.takeIf { ticket?.expired == true } ?: UiCopy.refusal(Refusal.CAP_REACHED).takeIf { state.full }
         if (error != null) MenuLine(error, lighten = true)

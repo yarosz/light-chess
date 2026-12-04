@@ -8,12 +8,12 @@ import com.yarosz.chess.rules.FenException
 import com.yarosz.chess.rules.Game
 import com.yarosz.chess.rules.GameEvent
 import com.yarosz.chess.rules.InvalidGameEventException
+import com.yarosz.chess.rules.LostOnTime
 import com.yarosz.chess.rules.Move
 import com.yarosz.chess.rules.Position
 import com.yarosz.chess.rules.Resignation
 import com.yarosz.chess.rules.Result
 import com.yarosz.chess.rules.Side
-import com.yarosz.chess.rules.TimeExpired
 import com.yarosz.chess.rules.TimeoutClaim
 import com.yarosz.chess.rules.WinReason
 import com.yarosz.chess.rules.moveFromSan
@@ -203,7 +203,7 @@ object Pgn {
                 is DrawAcceptance -> { add(command("accept", event.side)); numberNext = true }
                 is DrawRefusal -> { add(command("refuse", event.side)); numberNext = true }
                 is TimeoutClaim -> { add("{[%claim ${event.side.name.lowercase()}]}"); numberNext = true }
-                is TimeExpired -> { add("{[%timeout ${event.side.name.lowercase()}]}"); numberNext = true }
+                is LostOnTime -> { add("{[%timeout ${event.side.name.lowercase()}]}"); numberNext = true }
                 is Resignation -> {} // the Result tag carries it
             }
         }
@@ -224,7 +224,7 @@ object Pgn {
             match.groupValues[1] == "offer" -> DrawOffer(side)
             match.groupValues[1] == "accept" -> DrawAcceptance(side)
             match.groupValues[1] == "refuse" -> DrawRefusal(side)
-            match.groupValues[2] == "timeout" -> TimeExpired(side)
+            match.groupValues[2] == "timeout" -> LostOnTime(side)
             else -> TimeoutClaim(side)
         }
     }.toList()

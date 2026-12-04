@@ -168,16 +168,14 @@ data class OpenTicket(
     val cancelling: Boolean = false,
     /** The Relay no longer has it (7 days without an opponent): shown once as "No opponent found", holds no slot. */
     val expired: Boolean = false,
-    /** The Game the Matchmaker paired it into, until Find an opponent has opened its board; holds no slot of its own. */
-    val matched: String? = null,
 ) {
-    /** Still asking the Relay: neither expired nor matched. */
-    val open: Boolean get() = !expired && matched == null
+    /** Still asking the Relay. A matched Ticket is gone: its Game row, with the Ticket's secret as its seat secret, replaces it. */
+    val open: Boolean get() = !expired
 
     /** Sent and not yet acknowledged, or a cancel not yet confirmed: "Not sent" (W9). */
     val unsent: Boolean get() = open && (expiresAt == null || cancelling)
 
-    override fun toString() = "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired, matched=$matched)"
+    override fun toString() = "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired)"
 }
 
 /**
@@ -195,6 +193,8 @@ data class PendingSeat(
     val gameId: String? = null,
     val joinToken: String? = null,
     val rematchOf: String? = null,
+    /** The Relay gave the Seat, on a Time Control this Chess doesn't know: kept for the same redeem after an update. */
+    val needsUpdate: Boolean = false,
 ) {
     override fun toString() = "PendingSeat(${code ?: gameId})"
 }

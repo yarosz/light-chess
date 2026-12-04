@@ -399,8 +399,8 @@ data class Health(val status: String, val protocol: String, val majors: List<Int
 
 /** `POST /v2/match` (Find an opponent): a Ticket for [timeControl], with the Seat's secret this phone chose (W9). */
 @Serializable
-data class TicketRequest(val v: String, val timeControl: TimeControl, val seatSecret: String) {
-    override fun toString() = "TicketRequest($v, $timeControl)"
+data class NewTicket(val v: String, val timeControl: TimeControl, val seatSecret: String) {
+    override fun toString() = "NewTicket($v, $timeControl)"
 }
 
 /** A Ticket's state as the Relay answers it (`POST`, `GET /v2/match`), before [RelayClient] reads it as a [Ticket]. */
