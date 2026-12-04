@@ -25,8 +25,9 @@ LIVE NOW
   Find an opponent), due to be sealed into its 2026-12-04 day at 00:05 UTC on 2026-12-05: the page
   to review with data, once that seal has run.
 - After this PR merges, main is ahead of production: its page fix (the state before the first
-  heartbeat, which production has already passed) goes live with the next `relay-v*` tag, so
-  /health will show 05fee8d until then.
+  heartbeat, which production has already passed) goes live with the next deploy: a `relay-v*` tag
+  once parked step 2 has set the CI secrets, or a deploy by hand (parked step 1 gives the commands).
+  /health shows 05fee8d until then.
 - Main also holds the phone side (#53): Play online with Find an opponent and Share or enter a code,
   typed Time Control, losing on time, the one-time notice. It is not released and not submitted to
   Light.
