@@ -81,10 +81,31 @@ and backups (light-sdk docs/backups: Tool Manager `canBeBackedUp` for the save f
   per Tool), not `schedule` alerts (they wake the screen); push is still undocumented. Copy: one Game
   "Your move" / "<Opponent Label> played <SAN>", several "Your move" / "N games". Events: the user's
   Move, a draw offer, a rematch offer, a code joined, and a Game the opponent ended (resigned or timed
-  out). Ask POST_NOTIFICATIONS the first time a friend Game is created or joined. Open: an adaptive
-  sync cadence (the owner asked whether it can follow the players' activity; `enqueuePeriodic`
-  replaces the schedule, so it can), and whether the events are configurable in Chess (LightOS has
-  no per-Tool notification settings).
+  out). Ask POST_NOTIFICATIONS the first time a friend Game is created or joined. Adaptive sync
+  cadence approved: 15 min, 30 min, 1 h or 3 h by the opponent's last Move (`enqueuePeriodic`
+  replaces the schedule). Deadline reminders before a Game times out: approved as recommended. Chess
+  gets its own switches, at least one and possibly one per group of events, since LightOS has no
+  per-Tool notification settings ("attention is a precious commodity"). Open: which groups start
+  off, and the reminder times.
+  Time running out (owner, 2026-12-03): the owner wants a Game to end for both players when the
+  Deadline passes, lost by whoever ran out, with no claim. Today a late Move is accepted and only a
+  tapped claim ends the Game (R3). Recommended: the Relay refuses a Move after the Deadline and both
+  phones derive the loss, so the Relay still writes no Result (ADR 0002 holds). Needs protocol v2
+  for new Games and an ADR; awaiting the owner's pick.
+  Strangers (matchmaking, still parked behind C6): the owner ruled LP3-only proof is not needed;
+  abuse protection is layered instead: a WAF rate-limit rule per IP, Workers rate-limit bindings per
+  IP and per Seat (a ticket weighted above a sync), hard caps in a Matchmaker Durable Object (one
+  open ticket per Seat), Cloudflare spending limits with email alerts on Workers and Durable
+  Objects, and losing on time to clear abandoned Games. Counts of rejections go to Workers Analytics
+  Engine with coarse labels only (event and route, no address, Seat or Game; 3-month retention),
+  which needs a note against C6. Findings behind it (2026-12-03): Android key attestation works on
+  one LP3 (Google RKP chain, app id = package + signing cert) but a second retail LP3 is refused by
+  Google ("Device not registered", RKP 444), so it can't gate every owner; the LightOS service token
+  is a local random id (light-sdk `LightSdkService`), not verifiable off the phone. The owner asked
+  Light whether it can issue a token a server can verify; LP3-only stays optional on that answer.
+  0.6.1 on an LP3 (LightOS 606, 2026-12-03): Join game reopens on a refused code with the text kept,
+  back leaves, Rename opens prefilled with SAVE; LightOS 606 has no keyboard app, so the SDK's
+  embedded keyboard shows, as designed.
 FOLLOW-UPS (low, from code review; none blocking):
 - LightOS's "Allowed Tools" setting has four values: Default Only, Community Tools (Light-approved),
   Built with SDK (Light-signed) and All Tools. The SDK v0.2.0 emulator's LightOS defaults to
