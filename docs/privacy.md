@@ -9,7 +9,8 @@ Chess has no accounts. It doesn't ask for your name, email or phone number.
 about them anywhere.
 
 **Online Games are public.** Chess will publish every finished online Game the day after it ends, in
-a public log that is also copied to GitHub. A log entry shows:
+a public log that is also copied to GitHub. Games started with Chess 0.6.2 or older (protocol 1) are
+never published, even if you finish them on a newer version. A log entry shows:
 
 - the moves and the result;
 - the time control;

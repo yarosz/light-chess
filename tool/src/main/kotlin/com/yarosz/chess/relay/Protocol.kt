@@ -327,6 +327,12 @@ enum class ErrorCode(val wire: String) {
     BODY_TOO_LARGE("body_too_large"),
     UPGRADE_REQUIRED("upgrade_required"),
     RATE_LIMITED("rate_limited"),
+    UNSUPPORTED_TIME_CONTROL("unsupported_time_control"),
+    TICKET_NOT_FOUND("ticket_not_found"),
+    TIME_UP("time_up"),
+    TICKET_MATCHED("ticket_matched"),
+    CONTACT_ALREADY_OFFERED("contact_already_offered"),
+    MATCHMAKER_FULL("matchmaker_full"),
     UNKNOWN(""),
     ;
 

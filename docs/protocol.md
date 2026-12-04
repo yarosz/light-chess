@@ -1,12 +1,19 @@
-# Relay protocol, v1.0
+# Relay protocol, v1.0 and v2.0
 
 The contract between the Chess Tool and the Relay (ADR 0002). The Relay keeps each Correspondence
 Game's Game Events in order, stamps them with its own time, and passes them between the two Seats.
 It has no chess logic: it never checks a Move, never reads a Position and never records a Result.
 Each phone checks every Game Event with its own rules core and derives the Result itself.
 
+The Relay serves two majors. v1.0 is the protocol of Chess 0.6.x and earlier, and every Game created
+with it keeps speaking it. v2.0 is the protocol of new Games from the Play online release: a typed
+Time Control, losing on time without a claim (ADR 0006), Find an opponent, Contacts, and the Public
+Log (ADR 0005). The "Conventions", "Versions", "Errors" and "Endpoints" sections apply to both. The
+"v1.0" section is unchanged from the v1.0 spec. The "v2.0" section says what v2.0 changes and adds.
+
 The implementation is `relay/` (a Cloudflare Worker with one SQLite-backed Durable Object per
-Game). The Kotlin client implements this document. Decision-log ids are cited in brackets.
+Game, and in v2.0 three singleton Durable Objects: `Heartbeat`, `Matchmaker` and `PublicLog`). The
+Kotlin client implements this document. Decision-log ids are cited in brackets.
 
 ## Conventions
 
@@ -32,7 +39,8 @@ Game). The Kotlin client implements this document. Decision-log ids are cited in
   castling in KQkq order) [C4, contradiction 8]. The Relay checks only that it is 64 lowercase hex
   characters.
 - The Relay logs nothing about requests (Workers Logs off) [C6]. It stores no names, no chat and no
-  ratings.
+  ratings. From v2.0 it counts requests per route in Workers Analytics Engine, with no address, Seat,
+  Game, ticket or contact id (see "Analytics"), for v1 and v2 requests alike [PV26].
 
 ## Versions [E9]
 
@@ -51,6 +59,9 @@ Game). The Kotlin client implements this document. Decision-log ids are cited in
 - The phone handles `400 unsupported_version` and `409 version_mismatch` on every endpoint, not
   only on appends [R6].
 - The Relay keeps serving every major pinned by a live Game, and `/health` lists them.
+- The Relay serves majors 1 and 2. A v1 Game answers only under `/v1/` and a v2 Game only under
+  `/v2/`. Since there are now two majors, the `version_mismatch` check runs on `GET events`, `/sync`,
+  `/join` and `/live` too [R6]. A 0.6.x phone never holds a v2 Game, so it never sees one.
 
 ## Errors
 
@@ -67,11 +78,13 @@ Every error has one shape:
 |---|---|---|
 | 400 | `bad_request` | The body, query or path is malformed. |
 | 400 | `unsupported_version` | The Relay doesn't serve this major, or `v` disagrees with the path. Adds `majors`. |
-| 401 | `bad_seat_secret` | No bearer seat secret, or it belongs to neither Seat of this Game. |
+| 400 | `unsupported_time_control` | v2: a `timeControl` whose `kind` the Relay doesn't play (`live`, or any unknown kind). |
+| 401 | `bad_seat_secret` | No bearer seat secret, or it belongs to neither Seat of this Game. On `GET` and `DELETE /v2/match`, a missing or malformed bearer. |
 | 403 | `not_your_turn` | The ply parity says the other side moves (or claims, or offers a draw, or answers a rematch). |
-| 404 | `not_found` | No such endpoint. |
+| 404 | `not_found` | No such endpoint, or (v2) no such sealed log day. |
 | 404 | `game_not_found` | No such Game: never created, cancelled, expired or deleted. |
-| 404 | `invite_not_found` | No such Invite Code, or it expired, or it was cancelled. |
+| 404 | `invite_not_found` | No such Invite Code, or it expired, or it was cancelled. In v2, also no such open Contact Invite. |
+| 404 | `ticket_not_found` | v2: no Ticket for this seat secret, or it expired or was cancelled. |
 | 405 | `method_not_allowed` | The endpoint exists but not with this method. |
 | 409 | `version_mismatch` | The Game is pinned to another major. Adds `gameV`. |
 | 409 | `invite_used` | The Invite Code or join token was already redeemed. |
@@ -87,11 +100,68 @@ Every error has one shape:
 | 409 | `no_draw_offer` | No open draw offer from the other Seat to accept or decline. |
 | 409 | `game_not_over` | A `rematchOffer` on an open log. |
 | 409 | `log_full` | The Game already holds 2,000 entries (only `move`, `drawOffer` and `drawDecline`). |
+| 409 | `time_up` | v2: the side to move's Deadline has passed, so the Game is lost on time. Adds `deadline` and `side` (the side that ran out). |
+| 409 | `ticket_matched` | v2: cancel came too late, the Ticket is already matched. Adds, inside `error`, the matched answer's `status`, `gameId`, `side`, `timeControl`, `startedAt` and `serverTime`. |
+| 409 | `contact_already_offered` | v2: this Seat has already sent its `contactOffer` in this Game. |
 | 413 | `body_too_large` | The request body is over 4,096 bytes. |
 | 426 | `upgrade_required` | The request came over plain HTTP (use HTTPS), or the live endpoint needs a WebSocket upgrade. Sends `Upgrade`. |
-| 429 | `rate_limited` | Too many invite redemptions or Games created from this address. Sends `Retry-After`. |
+| 429 | `rate_limited` | Too many invite redemptions, Games created or Tickets from this address. Sends `Retry-After`. |
+| 429 | `matchmaker_full` | v2: the Matchmaker already holds 1,000 open Tickets. Sends `Retry-After: 60`. |
 
-## The entry
+A v2 request never gets `claim_too_early`: v2 has no `claim` kind.
+
+## Endpoints
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| `GET /health` | none | Liveness and the served majors. |
+| `POST /v1/games` | none, rate-limited | Create a Game and its invite. The Relay makes the creator's seat secret. |
+| `POST /v1/invites/{code}/redeem` | none, rate-limited | Take the other Seat with an Invite Code and the phone's own seat secret. |
+| `POST /v1/games/{gameId}/join` | none | Take the other Seat with a rematch join token and the phone's own seat secret. |
+| `DELETE /v1/games/{gameId}/invite` | creator's seat | Cancel an unredeemed invite. |
+| `GET /v1/games/{gameId}/events?since={seq}` | seat | The Game and its entries after `seq`. |
+| `POST /v1/games/{gameId}/events` | seat | Append one entry. |
+| `POST /v1/sync` | a seat per Game | Up to 5 Games' events at once. |
+| `GET /v1/games/{gameId}/live` | seat | WebSocket for presence and pushed entries. |
+| `POST /v2/games` | none, rate-limited | As v1, with `timeControl`. |
+| `POST /v2/invites/{code}/redeem` | none, rate-limited | As v1. |
+| `POST /v2/games/{gameId}/join` | none | As v1. |
+| `DELETE /v2/games/{gameId}/invite` | creator's seat | As v1. |
+| `GET /v2/games/{gameId}/events?since={seq}` | seat | As v1, with `timeControl`, `ended` and the extended `deadline`. |
+| `POST /v2/games/{gameId}/events` | seat | As v1, with v2's kinds and `time_up`. |
+| `POST /v2/sync` | a seat per Game | As v1, for v2 Games. |
+| `GET /v2/games/{gameId}/live` | seat | As v1. |
+| `POST /v2/match` | none, rate-limited | Find an opponent: open a Ticket, or read it again. |
+| `GET /v2/match` | the Ticket's seat secret | The Ticket's state. |
+| `DELETE /v2/match` | the Ticket's seat secret | Cancel a waiting Ticket. |
+| `PUT /v2/contact-invites/{id}` | none, rate-limited | Open a Contact Invite at a derived id. |
+| `GET /v2/contact-invites/{id}` | none | Read an open Contact Invite. |
+| `POST /v2/contact-invites/{id}/redeem` | none | Take the other Seat of a Contact Invite. |
+| `DELETE /v2/contact-invites/{id}` | creator's seat | Cancel an unredeemed Contact Invite. |
+| `GET /v2/log` | none | The Public Log's sealed days. |
+| `GET /v2/log/{YYYY-MM-DD}` | none | One sealed day's record and entries. |
+| `GET /` | none | The public page (static assets). |
+
+### `GET /health`
+
+```json
+{ "status": "ok", "protocol": "2.0", "majors": [1, 2], "commit": "9f2c1e0…" }
+```
+
+`majors` lists every major the Relay serves [E9, C7]. `protocol` is the highest version it serves.
+`commit` is the deployed git commit, from the `RELAY_COMMIT` variable, or `"unknown"` when it is
+unset. A 0.6.x phone ignores the keys it doesn't know.
+
+### `GET /`: the public page
+
+The Relay serves a static page from Workers static assets (`relay/public/`). The plain-HTTP refusal
+still runs first (`assets.run_worker_first: true`). The page reads `/health` (for `commit`) and
+`/v2/log`. It loads nothing from any other host: no fonts, scripts or images from a third party, so
+a visitor's address reaches only the Relay [PV14].
+
+## v1.0
+
+### The entry
 
 A Game is its list of entries, in order. Each entry is one Game Event:
 
@@ -148,7 +218,7 @@ ends the Game as its `end` flag says, are for the phones. A phone that finds an 
 core refuses, a `hash` that doesn't match its own digest, or an `end` flag that doesn't match the
 Result its rules core derives, freezes the Game as "Out of sync" [C5].
 
-### Draw offers [R1]
+#### Draw offers [R1]
 
 The Relay tracks the open draw offer from the kinds alone, as `openDrawBy` (`null`, `"white"` or
 `"black"`, returned by `GET events`):
@@ -162,7 +232,7 @@ The Relay tracks the open draw offer from the kinds alone, as `openDrawBy` (`nul
 - A `move` or a `drawDecline` clears `openDrawBy`. A `drawAccept` closes the log, and a closed log
   has no open offer, so `openDrawBy` is `null` on every closed log.
 
-### The timeout deadline [C2]
+#### The timeout deadline [C2]
 
 `deadline = T + daysPerMove × 86,400,000`, where `T` is the `serverTime` of the latest `move` entry,
 or the Game's `startedAt` before the first Move. Draw offers and their answers don't reset it. A
@@ -176,7 +246,7 @@ opens at the deadline and closes as soon as a `move` from the late side is store
 side's clock then runs from that Move's `serverTime`. After the deadline, `resign`, `drawAccept`,
 `drawDecline` and a late `move` with `end` are all still accepted.
 
-### After the end [C5, E8]
+#### After the end [C5, E8]
 
 The log closes at the first `resign`, `drawAccept`, `claim`, or `move` with `end: true` [R2].
 A closed log accepts only the rematch kinds:
@@ -193,7 +263,7 @@ Any other kind on a closed log gets `game_closed`. A `rematchOffer` on an open l
 the Move that ends the Game carries `end: true`, set by the mover's rules core, and that closes the
 log before any rematch.
 
-### Appending
+#### Appending
 
 `POST /v1/games/{gameId}/events`, with the bearer seat secret:
 
@@ -216,26 +286,9 @@ log before any rematch.
   Game can still end and be followed by a rematch; each of them can appear only a few times, since
   the first three close the log. The Relay has no N-ply draw rule.
 
-## Endpoints
+### Endpoints
 
-| Method and path | Auth | Purpose |
-|---|---|---|
-| `GET /health` | none | Liveness and the served majors. |
-| `POST /v1/games` | none, rate-limited | Create a Game and its invite. The Relay makes the creator's seat secret. |
-| `POST /v1/invites/{code}/redeem` | none, rate-limited | Take the other Seat with an Invite Code and the phone's own seat secret. |
-| `POST /v1/games/{gameId}/join` | none | Take the other Seat with a rematch join token and the phone's own seat secret. |
-| `DELETE /v1/games/{gameId}/invite` | creator's seat | Cancel an unredeemed invite. |
-| `GET /v1/games/{gameId}/events?since={seq}` | seat | The Game and its entries after `seq`. |
-| `POST /v1/games/{gameId}/events` | seat | Append one entry. |
-| `POST /v1/sync` | a seat per Game | Up to 5 Games' events at once. |
-| `GET /v1/games/{gameId}/live` | seat | WebSocket for presence and pushed entries. |
-
-### `GET /health`
-
-`200 { "status": "ok", "protocol": "1.0", "majors": [1] }`. `majors` lists every major the Relay
-serves [E9, C7].
-
-### `POST /v1/games`: create
+#### `POST /v1/games`: create
 
 ```json
 { "v": "1.0", "side": "white", "daysPerMove": 3, "invite": "code" }
@@ -273,7 +326,7 @@ Rate limit [L2]: creates are limited to 10 per 60 seconds per client address, an
 `Retry-After: 60`. A phone creates one Game per invite or rematch offer and holds at most 5, so
 10 a minute leaves room for all 5 at once plus a retry of each after lost responses.
 
-### `POST /v1/invites/{code}/redeem` and `POST /v1/games/{gameId}/join`: redeem
+#### `POST /v1/invites/{code}/redeem` and `POST /v1/games/{gameId}/join`: redeem
 
 Body `{ "v": "1.0", "seatSecret": "…" }` for a code; `{ "v": "1.0", "seatSecret": "…", "joinToken":
 "…" }` for a join token. `seatSecret` is the joining Seat's secret: 32 random bytes the phone chose,
@@ -318,7 +371,7 @@ phone has it.
 - Cloudflare's rate-limiting binding is per location and eventually consistent, so every limit is
   approximate.
 
-### `DELETE /v1/games/{gameId}/invite`: cancel [G2]
+#### `DELETE /v1/games/{gameId}/invite`: cancel [G2]
 
 With the creator's seat secret. Cancelling and redeeming are serialised by the Game's Durable
 Object, so exactly one of them wins:
@@ -329,7 +382,7 @@ Object, so exactly one of them wins:
 - Already expired or cancelled: `404 game_not_found`. The phone drops the row.
 - The joining Seat's secret, or any other: `401 bad_seat_secret`.
 
-### `GET /v1/games/{gameId}/events?since={seq}`: read
+#### `GET /v1/games/{gameId}/events?since={seq}`: read
 
 `since` defaults to 0. `200`:
 
@@ -351,7 +404,7 @@ Object, so exactly one of them wins:
   deadline"), or `null` while `waiting` and once `closed`.
 - `rematch`: `null`, or `{ "offeredBy": "white", "gameId": "…", "answer": null | "accept" | "decline" }`.
 
-### `POST /v1/sync`: batched read [E7]
+#### `POST /v1/sync`: batched read [E7]
 
 ```json
 { "v": "1.0", "games": [ { "gameId": "…", "seatSecret": "…", "since": 3 } ] }
@@ -370,7 +423,7 @@ travel in the body). `200`:
 Results come in request order. One Game's error doesn't fail the batch. More than 5 Games, or a
 `seatSecret` that isn't 43 base64url characters, is a `400 bad_request` for the whole batch.
 
-### `GET /v1/games/{gameId}/live`: WebSocket [C1, G3]
+#### `GET /v1/games/{gameId}/live`: WebSocket [C1, G3]
 
 A WebSocket upgrade with the bearer seat secret in `Authorization` (OkHttp sets it on the upgrade
 request). Allowed once the Game has started. A Seat has at most one live socket: a new one closes
@@ -399,7 +452,7 @@ The socket is for presence and pushed entries only. Appends still go through
 
 The Durable Object uses the WebSocket Hibernation API, so an idle socket costs no duration.
 
-## Retention [C6]
+### Retention [C6]
 
 - An invite unredeemed after 48 hours: the Game is deleted.
 - A started Game is deleted 30 days after its last entry (or 30 days after it started, if it has
@@ -407,7 +460,7 @@ The Durable Object uses the WebSocket Hibernation API, so an idle socket costs n
   request about the Game gets `game_not_found`.
 - A cancelled invite deletes its Game at once.
 
-## What the phone does with this
+### What the phone does with this
 
 Not part of the wire format, but it is why the format looks the way it does [C2, C8]:
 
@@ -428,3 +481,620 @@ Not part of the wire format, but it is why the format looks the way it does [C2,
   phone never claims by itself.
 - Show time left from `deadline` and `serverTime`, so both phones agree.
 - Handle `400 unsupported_version` and `409 version_mismatch` on every endpoint [R6].
+
+## v2.0
+
+v2.0 keeps everything in v1.0 that this section doesn't change: the entry, `seq` and `ply`,
+appending and idempotent re-append, draw offers, rematches, Invite Codes, seat secrets, rate limits,
+`/sync`, the live socket and its messages. Every v1 endpoint exists under `/v2/` with the same
+rules. The differences:
+
+- `timeControl` replaces `daysPerMove` in every body and response (see "Time Control").
+- There is no `claim` kind. The Relay decides when a Deadline has passed, and a Game whose side to
+  move runs out of time is lost on time with no claim (ADR 0006, see "Losing on time"). R3's
+  late-Move acceptance does not apply to v2 Games.
+- A `move` with `end: true` carries `result`, and a v2 read carries `ended` (see "The end of a
+  Game").
+- A new kind, `contactOffer`, and Contact Invites (see "Contacts").
+- Find an opponent: `/v2/match` and the Matchmaker (see "Find an opponent").
+- Every v2 Game with at least one Move enters the Public Log when it ends (ADR 0005, see "The Public
+  Log"). v1 Games never do [PV5].
+
+### Time Control
+
+```json
+{ "kind": "correspondence", "days": 3 }
+```
+
+- `kind: "correspondence"`: each side has `days` per Move. `days` is `1`, `3` or `7` [C2]. Any other
+  value gets `400 bad_request`.
+- `kind: "live"` is reserved: `{ "kind": "live", "base": <seconds>, "increment": <seconds> }`. The
+  2.0 Relay refuses it with `400 unsupported_time_control`. A `timeControl` with any other `kind`
+  gets the same error.
+- A `timeControl` that isn't an object with a string `kind` gets `400 bad_request`.
+- A phone refuses any Game, Ticket or log entry whose `kind` it doesn't know, and shows "Update
+  Chess".
+- Canonical form (used in log entries, and to compare two Tickets): keys in the order `kind`, then
+  `days` (or `base`, then `increment`), written as "Canonical JSON" below says.
+
+### The entry
+
+A v2 entry has every v1 field, with `v: "2.0"`, plus:
+
+| Field | Set by | Meaning |
+|---|---|---|
+| `result` | phone | Only on a `move` with `end: true`, and required there: `"1-0"`, `"0-1"` or `"1/2-1/2"`, the Result the mover's rules core derived. |
+| `contact` | phone | Only on `contactOffer`: the sender's half of a Contact, 43 base64url characters. Absent once the Relay has forgotten it. |
+| `contactForgotten` | Relay | Only on a `contactOffer` whose `contact` the Relay has forgotten: `true`. |
+
+Kinds: v1's kinds without `claim`, plus `contactOffer`. A `claim` on a v2 Game gets
+`400 bad_request`.
+
+| `kind` | Meaning | Who may append |
+|---|---|---|
+| `contactOffer` | The sender's half of a Contact. Neither closes nor reopens the log. | Either Seat, once per Game, at any time after the Game has started, the log open or closed. |
+
+The Relay checks only that `result` is a win for the mover or a draw: White's `move` may carry
+`"1-0"` or `"1/2-1/2"`, Black's `"0-1"` or `"1/2-1/2"`. Anything else, `result` on any other entry,
+or a `move` with `end: true` and no `result`, gets `400 bad_request`. The other phone compares
+`result` with the Result its own rules core derives; a mismatch freezes the Game as "Out of sync"
+[C5]. `resign` and `drawAccept` carry no `result`.
+
+`contactOffer` rules [PV19]:
+
+- `contact` must be 43 base64url characters. `contact` on any other kind gets `400 bad_request`.
+- It repeats the previous entry's `ply`, takes the next `seq`, and is exempt from `time_up` and from
+  the 2,000-entry cap. It doesn't change the Deadline or `openDrawBy`.
+- A second `contactOffer` from the same Seat gets `409 contact_already_offered`. On a Game that
+  hasn't started it gets `409 game_not_started`, as every append does.
+- It is accepted on a closed log, after the rematch answer included. The rest of v1's "After the
+  end" holds: any kind other than `contactOffer` and the rematch kinds gets `game_closed` on a
+  closed log.
+- Idempotent re-append compares `contact` and `result` too, with v1's fields.
+
+### Losing on time [ADR 0006]
+
+The **Deadline** of the side to move:
+
+```
+Deadline = turnStart + days × 86,400,000 + extension
+```
+
+`turnStart` is the `serverTime` of the latest `move`, or the Game's `startedAt` before the first
+Move. Draw offers, their answers and `contactOffer` don't move it. `extension` is the Outage Grace
+below. A Game that hasn't started has no Deadline.
+
+**time_up.** A v2 append of any kind except `rematchOffer`, `rematchAccept`, `rematchDecline` and
+`contactOffer`, arriving at or after the Deadline (checked when the request arrives, by the Relay's
+clock), gets:
+
+```json
+{ "error": { "code": "time_up", "message": "…", "deadline": 1790259700000, "side": "black" } }
+```
+
+`deadline` is the Deadline that passed, extension included. `side` is the side that ran out: the
+side to move.
+
+The order of checks on a v2 append [PV16]:
+
+1. The seat secret: `401 bad_seat_secret`.
+2. A Game that hasn't started: `409 game_not_started`.
+3. `v` (`400 unsupported_version`, `409 version_mismatch`), then the body's format
+   (`400 bad_request`).
+4. Idempotent re-append: an existing entry at `seq` with the same content answers `200`, even after
+   the Deadline or on a closed log, so a retry of an entry stored in time is never refused.
+5. For every kind except the rematch kinds and `contactOffer`: a log closed by `resign`,
+   `drawAccept` or a `move` with `end: true` answers `409 game_closed`; a log closed by time, or an
+   open log at or past its Deadline, answers `409 time_up` (and an open log closes by time).
+6. `seq_conflict`, then `ply`, `not_your_turn` and the rules for each kind (the closed-log rules
+   for the rematch kinds, `contact_already_offered`, `log_full`).
+
+So a late Move on a Game the other side has resigned gets `game_closed`, not `time_up`.
+
+**Closed by time.** When the Relay finds the Deadline has passed, it closes the Game's log and
+records `ended: { "reason": "time", "side": "<side that ran out>" }`. It adds no entry: `latestSeq`
+doesn't change. It finds this:
+
+- on an append, at the moment it answers `time_up`;
+- on any read of the Game (`GET events`, `/sync`, opening `/live`) after the Deadline;
+- from the Game Durable Object's alarm, set at the Deadline, so an abandoned Game ends without any
+  request [PV29].
+
+From then on a read returns `status: "closed"` and `ended`, and every append of a kind that would get
+`time_up` keeps getting `time_up` with the same `deadline` and `side`, so a retry sees the same
+answer [PV16]. The rematch kinds and `contactOffer` follow the closed-log rules. The live socket sends
+no message for a close by time; a phone reads `GET events` when the Deadline it shows has passed.
+
+The Relay writes no Result. Each phone derives it from `ended`: the side that ran out loses, with no
+exception for the winner's material [PV15].
+
+**Heartbeat.** A Cron Trigger every 5 minutes (`*/5 * * * *`) records a beat, the Relay's time, in
+the singleton `Heartbeat` Durable Object (a SQLite table of beat times, kept 60 days). A **gap** is
+two consecutive beats more than 15 minutes (900,000 ms) apart. Its length is the time between them.
+
+**Outage Grace.** `extension` is the sum of the lengths of every gap that overlaps
+`[turnStart, Deadline + 6 h)`. A gap between beats `a` and `b` overlaps it when
+`a < Deadline + 21,600,000` and `b > turnStart`. Adding a gap moves the Deadline, which can bring
+another gap into range, so the Relay computes it to a fixed point:
+
+```
+D0 = turnStart + days × 86,400,000
+E  = 0
+repeat:
+  E' = sum of (b − a) over gaps (a, b) with a < D0 + E + 21,600,000 and b > turnStart
+  if E' == E: stop
+  E = E'
+Deadline = D0 + E
+```
+
+The loop ends: `E` only grows, and `Heartbeat` holds finitely many gaps.
+
+The Relay reads `Heartbeat` only when `now` is at or past `D0`. Before that it uses `D0` and answers
+no `time_up`.
+
+**Fail-safe** [PV9]. When a time decision is due (`now` at or past `D0`) and the latest beat in
+`Heartbeat` is more than 15 minutes old, or `Heartbeat` can't be reached, the Relay treats the
+Deadline as not passed: the append is accepted, the read doesn't close the Game, and the alarm is
+set again 15 minutes later. The scheduler itself may be down, so an outage never loses a Game. Once
+beats resume, the outage is a gap and extends the Deadline.
+
+**`deadline` on reads** [PV18]: `GET events` and `/sync` return the side to move's Deadline. Before
+`now` reaches `D0` this is `D0`. From then on it is the extended Deadline as of the latest beat. It
+is `null` while `waiting` and once `closed`. A phone's Time Left can therefore grow once, when the
+Relay first applies an extension.
+
+### The end of a Game
+
+A v2 read carries `ended`: `null` while the log is open, and once it closes one of:
+
+```json
+{ "reason": "final-move", "result": "1-0" }
+{ "reason": "resignation", "side": "black" }
+{ "reason": "agreement" }
+{ "reason": "time", "side": "white" }
+```
+
+| `reason` | Closed by | `side` | `result` |
+|---|---|---|---|
+| `final-move` | a `move` with `end: true` | absent | copied from that entry |
+| `resignation` | `resign` | the side that resigned | absent |
+| `agreement` | `drawAccept` | absent | absent |
+| `time` | the Deadline passing | the side that ran out | absent |
+
+The Game's **end time** is the `serverTime` of the closing entry, or, for `time`, the moment the
+Relay closed the log [PV17]. It is not returned; the Public Log uses it.
+
+### Endpoints (v2)
+
+Every v1 endpoint under `/v2/` behaves as its v1 section says, with these differences.
+
+#### `POST /v2/games`: create
+
+```json
+{ "v": "2.0", "side": "white", "timeControl": { "kind": "correspondence", "days": 3 }, "invite": "code" }
+```
+
+`201` as v1, with `timeControl` in place of `daysPerMove`:
+
+```json
+{
+  "v": "2.0", "gameId": "5f0c…", "side": "white",
+  "timeControl": { "kind": "correspondence", "days": 3 },
+  "seatSecret": "q3…", "inviteCode": "ABCD-EFGH", "inviteExpiresAt": 1790172800000,
+  "serverTime": 1790000000000
+}
+```
+
+A missing or malformed `timeControl` gets `400 bad_request`; a live or unknown kind,
+`400 unsupported_time_control`. A rematch (`"invite": "token"`) uses the old Game's `timeControl`,
+which the phone copies into the body.
+
+#### Redeem and join
+
+`POST /v2/invites/{code}/redeem` and `POST /v2/games/{gameId}/join` take v1's bodies with
+`v: "2.0"` and answer as v1, with `timeControl` in place of `daysPerMove`.
+
+#### `GET /v2/games/{gameId}/events?since={seq}`: read
+
+As v1, with `timeControl` in place of `daysPerMove`, plus `ended`:
+
+```json
+{
+  "v": "2.0", "gameId": "5f0c…", "status": "active", "side": "white",
+  "timeControl": { "kind": "correspondence", "days": 3 },
+  "createdAt": 1790000000000, "startedAt": 1790000500000, "inviteExpiresAt": null,
+  "latestSeq": 3, "latestPly": 2, "openDrawBy": null, "deadline": 1790259700000,
+  "ended": null, "rematch": null, "serverTime": 1790001000000,
+  "entries": [ … ]
+}
+```
+
+A matched Game has `createdAt` equal to `startedAt` and `inviteExpiresAt: null`. A read after the
+Deadline closes the Game first (see "Losing on time"). A read also records the highest `seq` this
+Seat has received (see "Forgetting").
+
+#### `POST /v2/sync` and `GET /v2/games/{gameId}/live`
+
+As v1, for v2 Games. Each `/v2/sync` result's `game` is the object `GET /v2/games/{gameId}/events`
+returns: `timeControl` in place of `daysPerMove`, plus `ended`, with the same `deadline`. A read
+through `/sync` after the Deadline closes the Game too. A `/v2/sync` result for a v1 Game is
+`409 version_mismatch`, and a `/v1/sync` result for a v2 Game too.
+
+The live socket's messages are v1's: `ping`, `presence`, `entry` and `error`, with the close codes
+`4001` and `4004`. An `entry` push carries the v2 entry, with `result`, `contact` or
+`contactForgotten` where they apply. A close by time sends no message [PV18].
+
+### Find an opponent
+
+The singleton `Matchmaker` Durable Object pairs two waiting phones. A **Ticket** is one phone's
+request to be paired, keyed by the SHA-256 of the seat secret the phone chose for the Game to come.
+
+#### `POST /v2/match`
+
+```json
+{ "v": "2.0", "timeControl": { "kind": "correspondence", "days": 3 }, "seatSecret": "<43 base64url>" }
+```
+
+- `seatSecret` is chosen by the phone and written to its file before the request is sent, as for a
+  redeem [W9]. It becomes the phone's seat secret in the Game. It must be 43 base64url characters,
+  or `400 bad_request`.
+- Rate limit: 10 per 60 seconds per client address (`MATCH_LIMITER`) and 100 per 60 seconds per
+  IPv6 /48 (`MATCH_WIDE_LIMITER`), keyed as for creates and counted before the body is read [L1,
+  L5]. Past it: `429 rate_limited` with `Retry-After: 60`.
+- Idempotent per `seatSecret` [W9]: if a Ticket with this secret exists, the Relay answers its
+  current state and ignores the body's `timeControl` [PV23].
+- Otherwise the Relay opens a Ticket. If 1,000 Tickets are already waiting: `429 matchmaker_full`
+  with `Retry-After: 60` [PV12]. If a waiting Ticket has the same `timeControl`, the two are paired
+  at once.
+
+Answers, both `200`:
+
+```json
+{ "status": "waiting", "ticketExpiresAt": 1790604800000 }
+```
+
+```json
+{
+  "status": "matched", "gameId": "5f0c…", "side": "black",
+  "timeControl": { "kind": "correspondence", "days": 3 },
+  "startedAt": 1790000500000, "serverTime": 1790000600000
+}
+```
+
+`side` is this phone's side.
+
+#### `GET /v2/match`
+
+With `Authorization: Bearer <seatSecret>`. Answers as `POST`, or `404 ticket_not_found` when there is
+no Ticket for this secret (never opened, expired, or cancelled). A missing bearer, or one that isn't
+43 base64url characters, gets `401 bad_seat_secret` [PV23]. Not rate-limited: the secret carries
+256 bits.
+
+#### `DELETE /v2/match`
+
+With the bearer seat secret (`401 bad_seat_secret` if it is missing or malformed, as for `GET`).
+Cancelling and pairing are serialised by the Matchmaker, so exactly one wins:
+
+- Still waiting: `200 { "cancelled": true }`, and the Ticket is gone.
+- Already matched: `409 ticket_matched`. Inside `error`, next to `code` and `message`, it carries
+  the matched answer's fields: `status` (`"matched"`), `gameId`, `side`, `timeControl`, `startedAt`
+  and `serverTime`. The phone turns the Ticket into the Game.
+- No Ticket: `404 ticket_not_found`.
+
+#### Pairing
+
+- First in, first out among waiting Tickets whose `timeControl` is identical (the same canonical
+  JSON) [PV11]. A new Ticket pairs with the oldest such Ticket.
+- The two secret hashes become the two Seats of a new Game Durable Object (`newUniqueId`). Sides are
+  random. `startedAt` is now, so White's time starts at once. The Game has no invite. It is pinned
+  to the `v` of the older Ticket [PV23].
+- A Ticket expires 7 days after it was opened (`ticketExpiresAt`) [PV13]. A matched Ticket is kept 7
+  days from the pairing, so the waiting phone can read it, then forgotten. After either, the same
+  secret may open a new Ticket.
+- One Ticket per seat-secret hash. The Relay can't tell that two Tickets come from one phone. A phone
+  holds at most one Ticket, and a waiting Ticket counts toward its 5 Games [E7].
+
+### Contacts
+
+A **Contact** lets two players who have played once play again, with no identity beyond a secret
+the two phones share. The Relay passes the two halves through a Game and then forgets them. The
+phone's Contact screens are parked [PV10]; the protocol below ships with v2.0.
+
+- Each phone makes its half: 32 random bytes, 43 base64url characters. It sends it in a
+  `contactOffer` entry. A phone sends its half automatically once a code Game (Share or enter a code)
+  has started; after a matched Game, only when the user taps "Play again sometime". A Contact exists
+  only if both halves were sent.
+- The **contact secret** is computed by the phones only: sort the two halves as ASCII strings, join
+  them with `"."`, and take the SHA-256 of those bytes (32 raw bytes).
+
+#### Forgetting [PV20]
+
+The Relay tracks, per Seat, the highest `seq` that Seat has received: the highest `seq` returned to
+it in a `GET events` or `/sync` answer, or the `since` of such a read when that is higher (capped at
+`latestSeq`), since a read with `since = s` says the phone already holds every entry up to `s`, its
+own appends included. An append's own answer and a live push don't count. Once both Seats' highest `seq` is
+at or past a `contactOffer`, the Relay blanks that entry's `contact` in storage. Every read after
+that returns the entry without `contact` and with `contactForgotten: true`. A `contact` never
+enters the Public Log.
+
+Until then the Relay holds both halves, at most until the Game is deleted (see "Retention (v2)"),
+and could compute the contact secret and link later Contact Invites to this Game. Once it has
+forgotten them it can't: to the Relay a Contact Invite is an ordinary invite at an id it can't
+trace.
+
+#### Contact Invite ids [PV21]
+
+A **Contact Invite** is an invite at an id both phones derive from the contact secret:
+
+```
+id(n) = lowercase hex of HMAC-SHA256(key = contact secret, message = ASCII decimal of n)
+```
+
+`n` starts at 1 (message `"1"`). Both phones keep the same `n`: it goes up by one each time a Game
+starts through the Contact Invite at `id(n)`, and only then. An invite that expires or is cancelled
+leaves `n` as it is, and `id(n)` can be opened again. To invite, a phone opens `id(n)`. To find an
+invite, the other phone reads `id(n)` on each sync. To the Relay, an id is 64 lowercase hex
+characters and nothing more.
+
+#### `PUT /v2/contact-invites/{id}`
+
+```json
+{ "v": "2.0", "side": "white", "timeControl": { "kind": "correspondence", "days": 3 }, "seatSecret": "<43 base64url>" }
+```
+
+- `side` is the creator's side. `seatSecret` is the creator's, chosen by the phone (unlike a code
+  create, where the Relay makes it) and written to its file first [W9].
+- Rate-limited as `POST /v2/games` (the create limits).
+- The Game is stored in the Durable Object named `contact:<id>`, so opening, redeeming and
+  cancelling one id are serialised [H6].
+- `201`, then `200` with the same body for a retry with the same `seatSecret`, however far the Game
+  has gone on since [PV22]:
+
+  ```json
+  {
+    "v": "2.0", "gameId": "7a1d…", "side": "white",
+    "timeControl": { "kind": "correspondence", "days": 3 },
+    "inviteExpiresAt": 1790172800000, "serverTime": 1790000000000
+  }
+  ```
+
+- Another `seatSecret` while the invite is open or after it was redeemed: `409 invite_used`. A phone
+  that gets it reads the id and redeems it if it is open: the other phone invited first.
+- An `id` that isn't 64 lowercase hex characters: `400 bad_request`.
+- The invite expires 48 hours after it was opened. An unredeemed invite's Game is then deleted, as
+  for an Invite Code.
+
+#### `GET /v2/contact-invites/{id}`
+
+No auth, not rate-limited (an id carries 256 bits). While the invite is open:
+
+```json
+{ "timeControl": { "kind": "correspondence", "days": 3 }, "side": "black", "inviteExpiresAt": 1790172800000 }
+```
+
+`side` is the joiner's side. Anything else (never opened, redeemed, expired, cancelled):
+`404 invite_not_found` [PV22].
+
+#### `POST /v2/contact-invites/{id}/redeem`
+
+Body `{ "v": "2.0", "seatSecret": "…" }`. Answers as a code redeem: `200` with `v`, `gameId`, `side`,
+`timeControl`, `startedAt` and `serverTime`, idempotent for the same secret, `409 invite_used` for
+another, `404 invite_not_found` for none. Not rate-limited.
+
+#### `DELETE /v2/contact-invites/{id}`
+
+With the creator's bearer seat secret. As v1's cancel: `200 { "cancelled": true, "gameId": "…" }`,
+`409 invite_redeemed`, `404 game_not_found` or `401 bad_seat_secret`.
+
+### The Public Log [ADR 0005]
+
+Every v2 Game with at least one Move enters the Public Log when its log closes, whatever the reason
+[PV6]. A v2 Game that ends before White's first Move (resigned, or White ran out of time) does not.
+The singleton `PublicLog` Durable Object (SQLite) holds it. v1 Games never enter it [PV5].
+
+#### Canonical JSON
+
+Log entries and day records are hashed as canonical JSON:
+
+- Keys appear in exactly the order this section gives, every key present, no other key.
+- No whitespace anywhere outside strings.
+- Strings hold only the characters their field allows (lowercase hex, UCI, the fixed words below,
+  `YYYY-MM-DD` dates), so no string ever needs an escape.
+- Integers are written in decimal with no sign, no leading zero, no fraction and no exponent.
+- Arrays keep their order.
+- The bytes hashed are the UTF-8 encoding, which for these characters is ASCII. `sha256hex` is
+  SHA-256 written as 64 lowercase hex characters.
+
+#### Log Entry
+
+```
+{"game":"<hex>","timeControl":{"kind":"correspondence","days":3},"moves":["e2e4","e7e5"],"days":[1,1],"endDay":2,"ending":"resignation","result":"0-1"}
+```
+
+| Key | Value |
+|---|---|
+| `game` | `sha256hex` of the `gameId` string (its UTF-8 bytes). |
+| `timeControl` | The Game's Time Control, in canonical form. |
+| `moves` | Every Move in order, in UCI, as the `move` entries carry them. At least one. |
+| `days` | One per Move: `days[i]` is the day number of Move i+1. |
+| `endDay` | The day number of the Game's end time. |
+| `ending` | `ended.reason`: `"final-move"`, `"resignation"`, `"agreement"` or `"time"`. |
+| `result` | `"1-0"`, `"0-1"` or `"1/2-1/2"`, projected from the ending (below). |
+
+A **day number** is (the UTC date of the time − the UTC date of the first Move's `serverTime`) + 1,
+counted in whole calendar days. The first Move is on day 1.
+
+`result` [PV8]: `resignation` → the side that didn't resign wins; `time` → the side that didn't run
+out wins; `agreement` → `"1/2-1/2"`; `final-move` → the closing Move's `result`.
+
+An entry never holds a time of day, a Seat or seat secret, which phone played which side, how the
+players met (code, Contact or Find an opponent), the rematch link, a `contact`, or draw offers.
+
+**Entry Hash**: `h = sha256hex(canonical entry JSON)`. The Relay stores the entry's fields beside
+`h`.
+
+#### Log Day and sealing
+
+- The Game Durable Object sends its entry to the `PublicLog` when its log closes. It retries, from its
+  alarm, until the `PublicLog` acknowledges. The `PublicLog` stores one entry per `game`; a repeat is
+  acknowledged and ignored [PV24].
+- An entry's **Log Day** is the UTC date of the Game's end time [PV7]. If that day is already
+  sealed, or is before `first`, when the entry arrives, it goes in the earliest unsealed day [PV17].
+- The first Log Day, `first`, is written by the first heartbeat after the first v2 deploy: each run
+  of the 5-minute Cron Trigger, after recording its beat, asks the `PublicLog` to write its
+  `log_meta` row if it has none, with that beat's UTC date [PV31]. Until the row exists the
+  `PublicLog` acknowledges no entry, and the Game retries from its alarm [PV24].
+- A Cron Trigger at 00:05 UTC (`5 0 * * *`) seals every unsealed day up to yesterday, in date order,
+  never skipping a day, empty days included. If the trigger missed days, the next run seals them all.
+- A day's entries are served only once it is sealed.
+
+**Day record** (canonical JSON):
+
+```
+{"day":"2026-12-05","prev":"<fingerprint of the day before>","entries":["<h1>","<h2>"]}
+```
+
+`entries` is every Entry Hash of the day, sorted ascending (as strings, which for lowercase hex is
+numeric order). `prev` is the Fingerprint of the day before, or 64 `0` characters for the first day.
+The **Fingerprint** of a day is `sha256hex(canonical day record JSON)`. Each Fingerprint covers the
+day before, so the days form one chain.
+
+#### Redaction
+
+The operator alone can redact an entry, for a Game published by mistake or under a legal order. It
+is not reachable over HTTP: the operator calls the `PublicLog` Durable Object directly. Redaction
+deletes the entry's fields and keeps `h`, so the day record and every Fingerprint still verify. A
+redacted entry is served as:
+
+```json
+{ "h": "<hex>", "redacted": true }
+```
+
+There is no user-facing removal (ADR 0005).
+
+#### `GET /v2/log`
+
+```json
+{
+  "first": "2026-12-04",
+  "latest": "2026-12-05",
+  "days": [
+    { "day": "2026-12-04", "count": 0, "fingerprint": "…" },
+    { "day": "2026-12-05", "count": 2, "fingerprint": "…" }
+  ]
+}
+```
+
+Sealed days only, ascending. `first` is the first Log Day, or `null` until the first heartbeat has
+written it [PV31]. `latest` is the latest sealed day, or `null` before the first seal (then `days`
+is empty). `count` counts redacted entries too.
+
+#### `GET /v2/log/{YYYY-MM-DD}`
+
+For a sealed day:
+
+```json
+{
+  "day": "2026-12-05",
+  "prev": "…",
+  "fingerprint": "…",
+  "entries": [
+    { "h": "…", "game": "…", "timeControl": { "kind": "correspondence", "days": 3 },
+      "moves": ["e2e4", "e7e5"], "days": [1, 1], "endDay": 2, "ending": "resignation", "result": "0-1" },
+    { "h": "…", "redacted": true }
+  ]
+}
+```
+
+`entries` is in the day record's order (ascending `h`). Anything that isn't a sealed day (an
+unsealed or future day, a day before `first`, a malformed date) gets `404 not_found` [PV25].
+
+Both log endpoints are `GET` only, need no auth, and send `Cache-Control: public, max-age=300` on a
+`200`. They send no CORS headers, deliberately: the page is served from the same origin, and a
+verifier runs outside a browser [PV25].
+
+#### Verifying
+
+A verifier (`scripts/verify-log.mjs`) needs only the two log endpoints:
+
+1. Read `GET /v2/log`. The days must run from `first` to `latest` with no date missing.
+2. For each day, read `GET /v2/log/{day}`. For each entry that isn't redacted, rebuild its
+   canonical JSON from the served fields (without `h`) and check that its `sha256hex` is `h`.
+3. Check that `entries` is sorted ascending by `h`, with no repeat.
+4. Rebuild the day record from `day`, `prev` and the list of `h`. Check that its `sha256hex` equals
+   the served `fingerprint` and the index's `fingerprint`, and that the index's `count` is the
+   number of entries.
+5. Check that `prev` is 64 `0` characters for `first`, and the day before's Fingerprint otherwise.
+
+A phone finds its own Game by `game`, the `sha256hex` of its `gameId`, in the Log Day of its end
+time or a later day.
+
+Test vector. A Game with `gameId` of 64 `a` characters, played on days 1, 1 and 2, resigned by
+Black on day 3, as the only entry of a first day `2026-12-05`:
+
+```
+game        = ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb
+entry       = {"game":"ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb","timeControl":{"kind":"correspondence","days":3},"moves":["e2e4","e7e5","d1h5"],"days":[1,1,2],"endDay":3,"ending":"resignation","result":"1-0"}
+h           = f7b3d7728729b22f8d8fa2ec956a5a47292e9bfd868a2c6dc449b8073841df14
+day record  = {"day":"2026-12-05","prev":"0000000000000000000000000000000000000000000000000000000000000000","entries":["f7b3d7728729b22f8d8fa2ec956a5a47292e9bfd868a2c6dc449b8073841df14"]}
+fingerprint = dc7696ad4439fdef27da087225cf1d75edd0e3996db986ff05ae687f59669ad6
+```
+
+#### Witness
+
+A GitHub Actions workflow runs daily at 01:00 UTC. It runs the verifier against `/v2/log`, then
+writes `witness/<day>.txt` for each newly sealed day on the branch `log-witness`, through GitHub's
+contents API (so the commits are verified). The file holds the day's Fingerprint and a newline
+[PV25]. If a day's witness file already exists with another Fingerprint, the workflow fails: the
+served chain has changed since it was witnessed.
+
+### Analytics [PV26]
+
+The Relay writes to Workers Analytics Engine (binding `ANALYTICS`; dataset `chess_relay` in
+production, `chess_relay_staging` in staging). Analytics Engine keeps data 3 months. A write failure
+never fails a request. Workers observability stays off [H8].
+
+- One data point per request: `blobs = [major, route, status class]`, `doubles = [1]`,
+  `indexes = [route]`. `major` is `"v1"`, `"v2"` or `"-"` (for `/health`, the page and unknown
+  paths). The status class is `"1xx"` (a `/live` upgrade), `"2xx"`, `"3xx"`, `"4xx"` or `"5xx"`.
+- Route names: `health`, `page`, `games_create`, `invite_redeem`, `game_join`, `invite_cancel`,
+  `events_read`, `events_append`, `sync`, `live`, `match_open`, `match_read`, `match_cancel`,
+  `contact_invite_open`, `contact_invite_read`, `contact_invite_redeem`, `contact_invite_cancel`,
+  `log_index`, `log_day`, and `unknown` for a path that matches no route.
+- One data point per event, `blobs = [event]`, `doubles = [1]`, `indexes = [event]`:
+  `game_created`, `invite_redeemed`, `match_waiting`, `match_paired`, `game_ended:<reason>` (the
+  `ended.reason`), `log_day_sealed`.
+- No address, Seat, seat secret, Game id, Ticket or contact id is ever written.
+- No endpoint or page reads Analytics Engine; its data and timestamps stay with the operator.
+
+**Daily Matchmaker summary.** The Matchmaker counts the Tickets it opens per source, keyed by
+`HMAC-SHA256(salt, clientKey)`, where `salt` is 32 random bytes made at the start of each UTC day
+and `clientKey` is the rate-limit key [L1]. Both live only in the Matchmaker's storage. At 00:05 UTC
+the cron asks it to write one data point for the day that ended: `blobs = ["matchmaker_daily",
+"<YYYY-MM-DD>"]`, `doubles = [tickets, distinct sources, top-source share]`, where the share is the
+largest source's Tickets over all Tickets (0 when there were none). Then it deletes the counters and
+the salt. Neither the salt nor any key leaves the Durable Object.
+
+### Retention (v2)
+
+- A v2 Game is deleted 30 days after its latest entry or its close by time, whichever is later
+  [C6, PV27]. Its log entry is not deleted: the Public Log keeps it.
+- An unredeemed invite (Invite Code or Contact Invite) is deleted after 48 hours, as in v1.
+- A Ticket is forgotten 7 days after it was opened if it is still waiting, and 7 days after it was
+  matched otherwise.
+- `Heartbeat` keeps beats 60 days. The Matchmaker's per-source counters and salt last one UTC day.
+
+### What the phone does with this (v2)
+
+v1's list holds, with these changes:
+
+- Create every new Game as v2. A Game created as v1 keeps speaking v1 [E9].
+- Never offer a timeout claim on a v2 Game. Derive a loss on time from `ended`, and read
+  `GET events` when the shown Deadline passes.
+- Treat `time_up` on a pending entry as the Game's end: drop the pending entry and read the Game.
+- Set `result` on the Move that ends the Game. Compare a received `result` with the rules core's own
+  Result; a mismatch freezes the Game as "Out of sync" [C5].
+- While Find an opponent is on screen, read `GET /v2/match` every 15 seconds; otherwise read it from
+  the hourly sync job while a Ticket waits [PV28].
+- Refuse a Game, Ticket or log entry whose `timeControl.kind` it doesn't know.
+- A phone that can't reach the Relay shows that, never a loss.

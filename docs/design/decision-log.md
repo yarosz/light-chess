@@ -2082,3 +2082,114 @@ does, in 0.6.2. AMENDS W1 and ADR 0004's privacy line ("nothing shared"); the de
   exists; no version cut-off is stated.
 - PV4 Private contact, RULING (owner, 2026-12-04): GitHub private vulnerability reporting is on, and
   docs/privacy.md points requests about a published Game there, not to public issues.
+
+## Protocol v2 (overnight, 2026-12-04)
+The choices behind docs/protocol.md v2.0, ADR 0005 (Play online and the Public Log) and ADR 0006
+(losing on time). The owner's rulings they build on are in LEDGER.md ("Time running out",
+"Live-ready", "Strangers", "Who sees a Game", "Open design, pairwise contacts") and PV1-PV4 above.
+The owner asked for the ledger's default wherever a choice was open, so every entry below is
+decided overnight, owner to confirm. PV5-PV15 come from the overnight design brief. PV16-PV31 are
+details the brief left open or review raised, chosen while writing the spec (the simplest rule each
+time).
+- PV5 v1 Games are never published. Decided overnight, owner to confirm. NARROWS PV3: Games played
+  on 0.6.2 speak v1 and stay out of the log. Why: a permanent log can't unpublish, and v1 carries no
+  `result` or `ended`, so a v1 entry's Result would be the Relay's guess.
+- PV6 Only v2 Games with at least one Move enter the Public Log. Decided overnight, owner to confirm.
+  A Game resigned or lost on time before White's first Move has nothing to publish.
+- PV7 A Log Entry's Log Day is the UTC date the Game ended (its end date, not its start). Decided
+  overnight, owner to confirm.
+- PV8 The entry's `result` is projected from the ending: resignation, the other side wins; time, the
+  other side wins; agreement, a draw; final-move, the closing Move's `result`. Decided overnight,
+  owner to confirm.
+- PV9 Fail-safe: if the latest Heartbeat is more than 15 minutes old (or the `Heartbeat` Durable
+  Object, named so in code because "clock" is an Avoid word, can't be reached) when a time decision
+  is due, the Deadline counts as not passed and the alarm is set again 15 minutes later. Decided
+  overnight, owner to confirm. Why: the scheduler itself may be down, and an outage must never lose
+  a Game.
+- PV10 Contacts ship as protocol and Relay support only; the phone's Contact screens ("Play again
+  sometime", Contact Invites) wait for the owner's design review. Decided overnight, owner to
+  confirm.
+- PV11 Find an opponent pairs first in, first out among Tickets with an identical Time Control (the
+  same canonical JSON). No rating, no region, no other preference. Decided overnight, owner to
+  confirm.
+- PV12 The Matchmaker holds at most 1,000 waiting Tickets; past that, `429 matchmaker_full`.
+  Decided overnight, owner to confirm.
+- PV13 A Ticket expires 7 days after it was opened, and a matched Ticket is kept 7 days for the
+  waiting phone to read. Decided overnight, owner to confirm.
+- PV14 The public page loads nothing from a third party (no web fonts, no CDN; system fonts only), so
+  a visitor's address reaches only the Relay. Decided overnight, owner to confirm.
+- PV15 A v2 loss on time has no lone-king exception: the side that ran out loses. Decided overnight,
+  owner to confirm. AMENDS V4 (FIDE 6.9, a claimant with a lone king draws) for v2 Games only. The
+  brief said this matched today's claim; V4 says otherwise. Why keep it: the Relay can't see material,
+  so the Public Log's projected `result` (PV8) would disagree with the phones' Result for those
+  Games. The alternative is to keep V4 on the phones and have the log record `ending: "time"` with
+  the phones' Result sent on a later entry.
+- PV16 Order of checks on a v2 append: the seat secret, `game_not_started`, `v` and the body's
+  format, idempotent re-append, then, for every kind except the rematch kinds and `contactOffer`,
+  `game_closed` on a log closed by resignation, agreement or a final Move and `time_up` on a log
+  closed by time or an open log past its Deadline, then `seq_conflict`, `ply`, `not_your_turn` and
+  the rules for each kind. A Move stored before the Deadline whose answer was lost is never refused
+  on retry, a late Move on a resigned Game gets `game_closed`, and a log closed by time keeps
+  answering `time_up` (same `deadline` and `side`). Decided overnight, owner to confirm.
+- PV17 A Game's end time is its closing entry's `serverTime`, or for a loss on time the moment the
+  Relay closed the log. An entry whose Log Day is already sealed when it reaches the PublicLog (a
+  late alarm, say) goes in the earliest unsealed day. Decided overnight, owner to confirm. Why: a
+  sealed day can never change.
+- PV18 `deadline` on reads is the unextended Deadline until it passes, then the extended one (the
+  Relay reads `Heartbeat` only then). A phone's Time Left can grow once. The live socket sends
+  nothing for a close by time; the phone reads `GET events` when the Deadline it shows passes.
+  Decided overnight, owner to confirm.
+- PV19 `contactOffer`: once per Seat per Game (a second gets the new `409 contact_already_offered`),
+  only on a started Game (`game_not_started` otherwise), accepted on a closed log even after the
+  rematch answer, exempt from `time_up` and the 2,000-entry cap, and compared on idempotent
+  re-append. Decided overnight, owner to confirm.
+- PV20 The Relay counts a Seat as having received an entry once a `GET events` or `/sync` answer to
+  that Seat included it, or once that Seat reads with `since` at or past it (a read with `since = s`
+  says the phone holds every entry up to `s`, its own appends included). An append's answer and a
+  live push don't count. Decided overnight, owner to confirm. Why: only a read proves the phone
+  stored what it got; the `since` rule was added after code review found that a phone never reads
+  its own `contactOffer` back, so without it the halves would stay until the Game is deleted.
+- PV21 Contact secret and invite ids: the secret is SHA-256 of the two halves sorted as ASCII and
+  joined with `"."`; `id(n)` is the lowercase hex HMAC-SHA256 keyed by the secret over the ASCII
+  decimal of `n`, from 1. `n` goes up only when a Game starts through `id(n)`, so an expired or
+  cancelled invite leaves it unchanged. Decided overnight, owner to confirm.
+- PV22 Contact Invite answers: `PUT` is `201`, then `200` with the same body for a retry with the
+  same secret; `GET` answers only while the invite is open, `404 invite_not_found` otherwise; a
+  malformed id is `400 bad_request`; the Game is stored in the Durable Object `contact:<id>`.
+  Decided overnight, owner to confirm.
+- PV23 Matchmaker details: a repeated `POST /v2/match` with a known secret answers the Ticket's
+  state and ignores the body's Time Control; a matched Game is pinned to the older Ticket's `v`;
+  `matchmaker_full` sends `Retry-After: 60`; `GET` and `DELETE /v2/match` are not rate-limited; a
+  secret whose Ticket expired or was forgotten may open a new one; `GET` and `DELETE /v2/match` with
+  a missing or malformed bearer get `401 bad_seat_secret`. Decided overnight, owner to confirm.
+- PV24 A Game Durable Object retries sending its Log Entry from its alarm until the PublicLog
+  acknowledges it; the PublicLog stores one entry per `game` hash. Decided overnight, owner to
+  confirm.
+- PV25 Log API: anything that isn't a sealed day gets `404 not_found`; `Cache-Control` is sent on
+  `200` only; no CORS headers, deliberately (the page is same-origin, and a verifier needs no
+  browser). A witness file holds the day's Fingerprint and a newline, and the workflow fails if a
+  day's existing witness file disagrees. Decided overnight, owner to confirm.
+- PV26 Analytics count v1 requests too, under major `"v1"`, with the route names listed in
+  docs/protocol.md. AMENDS the spec's "The Relay logs nothing about requests" with a sentence on
+  these counts; C6's "Workers Logs off" and H8's "observability off" stand. This is the note against
+  C6 that LEDGER.md "Strangers" asked for. Decided overnight, owner to confirm.
+- PV27 A v2 Game is deleted 30 days after its latest entry or its close by time, whichever is later,
+  so both phones have 30 days to read a loss on time. AMENDS the 30-day rule in LEDGER.md ("Who sees
+  a Game"), ADR 0004 rule 3 and C6, for v2 Games. Decided overnight, owner to confirm.
+- PV28 While Find an opponent is on screen the phone reads its Ticket every 15 seconds; otherwise
+  the hourly sync job reads it. Decided overnight, owner to confirm.
+- PV29 A v2 Game also closes by time on a read after its Deadline and from the Game Durable Object's
+  alarm, set at the Deadline. Decided overnight, owner to confirm. DEPARTS from LEDGER.md "Time
+  running out" ("a check when the request arrives, no timer"). Why: an abandoned Game must end and
+  enter the Public Log without any request. The `time_up` check on arrival is unchanged. The spot
+  check that the Heartbeat sees real gaps is still open (ADR 0006).
+- PV30 docs/privacy.md says Games started with Chess 0.6.2 or older (protocol 1) are never
+  published. Decided overnight, owner to confirm. AMENDS PV3's "no version cut-off is stated": it
+  narrows the approved wording in the safe direction, telling players what PV5 already rules.
+- PV31 The Public Log's `first` day is the UTC date of the first heartbeat after the first v2
+  deploy: the 5-minute cron asks the PublicLog to write its `log_meta` row if absent. Until then
+  `GET /v2/log` answers `first: null`, and the PublicLog acknowledges no entry (the Game retries,
+  PV24); an entry whose Log Day is before `first` goes in the earliest unsealed day. Decided
+  overnight, owner to confirm.
+- Kept: the term Correspondence Game, though a Live Time Control is reserved. If live play is ever
+  built, the term needs a pass. Decided overnight, owner to confirm.

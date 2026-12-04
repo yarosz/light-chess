@@ -1,7 +1,8 @@
 # Chess
 
-A LightOS Tool for the Light Phone III: chess Puzzles first (v1), then the computer (v2), then a friend
-by correspondence (v3), for any LP3 owner who wants a quiet, serious game.
+A LightOS Tool for the Light Phone III: chess Puzzles first (v1), then the computer (v2), then other
+people through Play online, by correspondence (v3), for any LP3 owner who wants a quiet, serious
+game.
 
 - **Architecture decisions:** `docs/adr/`. Read the relevant ADR before changing the engine boundary, the
   Relay, the Pack or the network story.
@@ -65,10 +66,11 @@ out of type names.
 - Reflection is blocked, including `.javaClass`. Native code (NDK/JNI) is disallowed by Light policy.
 - The plugin generates the manifest from `tool/lighttool.toml`. Chess declares no capability, so
   cleartext HTTP stays off and no Tool Manager file provider is exported.
-- Chess declares one permission, INTERNET, for the Relay and only for Games with a friend (ADR 0004,
-  W1; v1 declared none, D5). `ToolMetadataTest` guards it, and `scripts/release-check.sh relay`
-  refuses a release that declares it with no Relay URL (W8). Light's SDK libraries also merge
-  INTERNET, CAMERA and others into the APK's manifest; `scripts/release-check.sh apk` pins that set.
+- Chess declares one permission, INTERNET, for the Relay and only for Play online (ADR 0004 and
+  0005, W1; v1 declared none, D5). `ToolMetadataTest` guards it, and the release check
+  (`scripts/release-check.sh relay`) refuses a release that declares it with no Relay URL (W8).
+  Light's SDK libraries also merge INTERNET, CAMERA and others into the APK's manifest;
+  `scripts/release-check.sh apk` pins that set.
   Puzzles and Games against the computer never open a connection.
 - `tool/build.gradle.kts` excludes ML Kit, Play services, Firebase, Data Transport and CameraX,
   which `sdk:ui` brings only for `LightQrCodeScanner` (decision log T1). Never call the scanner: it

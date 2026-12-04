@@ -1,8 +1,8 @@
 # Chess
 
 The language of the Chess tool: a Light Phone III Tool for solving chess puzzles, playing the
-computer, and playing a friend by correspondence, built for any LP3 owner who wants a quiet,
-serious game.
+computer, and playing other people online by correspondence, built for any LP3 owner who wants a
+quiet, serious game.
 
 ## Platform
 
@@ -114,14 +114,15 @@ else about a Game, including the current Position and its Result, follows from r
 _Avoid_: match, session
 
 **Game Event**:
-One thing that happens in a Game: a Move, a resignation, a draw offer, acceptance or refusal, or a
-Timeout Claim.
+One thing that happens in a Game: a Move, a resignation, a draw offer, acceptance or refusal, or (in
+a v1 Game) a Timeout Claim.
 _Avoid_: action, message
 
 **Result**:
 How a Game ended and why: a win for one side, or a draw, by checkmate, resignation, stalemate,
 agreement, repetition, the 50-move rule, insufficient material or time. In a Correspondence Game each
-phone derives it from the Game Events; the Relay never states one.
+phone derives it from the Game Events and, when a v2 Game is Lost on time, from the Relay's report
+that the Deadline passed; the Relay never states one.
 _Avoid_: outcome, score
 
 **Level**:
@@ -163,18 +164,26 @@ _Avoid_: advantage, points
 The computer's best Move in the current Position of a Game, shown briefly. Recorded with the Game.
 _Avoid_: tip, suggestion, hint (alone)
 
-## Playing a friend
+## Playing online
+
+**Play online**:
+The one way to play another person: Find an opponent, or Share or enter a code. "Friend" and
+"stranger" name how two players met, not a kind of Game or a policy. Every Game played online is
+public (ADR 0005).
+_Avoid_: Play a friend (the name before protocol v2), multiplayer
 
 **Correspondence Game**:
-A Game between two Light Phone users, played at any pace, with days per Move. It is Live while both
-players have it on screen, but that is a state of the Game, not a different kind of Game.
-_Avoid_: online game, match, live game
+A Game between two Light Phone users through the Relay, played at any pace under a Correspondence
+Time Control, however the players met. It is Live while both players have it on screen, but that is
+a state of the Game, not a different kind of Game.
+_Avoid_: online game, match, live game, friend game
 
 **Live**:
 The state of a Correspondence Game while both players have its board open: each phone holds a live
 socket to the Relay, and the Relay has heard from both in the last 10 seconds. Game Events then
 arrive at once, and the board says "Live" in place of the Time Left. Nothing else about the Game
-changes: the same Days per Move and Deadline (decision log G3, U1-U6).
+changes: the same Time Control and Deadline (decision log G3, U1-U6). Not the reserved Live Time
+Control.
 _Avoid_: online, real-time
 
 **Seat**:
@@ -182,41 +191,97 @@ One side's place in a Correspondence Game, held by one phone. Losing the phone, 
 Tool, loses the Seat.
 _Avoid_: player, account, slot
 
+**Find an opponent**:
+Asking the Relay to pair this phone with another phone waiting for a Game on the same Time Control.
+The phone holds a Ticket until the Matchmaker pairs it, it expires, or the user cancels it.
+_Avoid_: matchmaking (in copy), quick game, lobby
+
+**Ticket**:
+One phone's request to be paired by Find an opponent, for one Time Control, keyed by the SHA-256 of
+the secret of the Seat it will take. It waits, is matched into a Game, expires after 7 days, or is
+cancelled.
+_Avoid_: request, queue entry, seek
+
+**Matchmaker**:
+The part of the Relay that holds the waiting Tickets and pairs a new Ticket with the oldest waiting
+one on the same Time Control.
+_Avoid_: lobby, matcher, queue
+
 **Invite Code**:
 A short code that one player passes to another, outside the Tool, to let them take the other Seat
-of a new Correspondence Game. It works once and expires.
+of a new Correspondence Game: Share or enter a code, in Play online. It works once and expires after
+48 hours.
 _Avoid_: game code, link, token
+
+**Contact**:
+Two players who have played once and can play again: a secret only their two phones hold, built from
+two halves passed through a Game. The Relay holds the halves until both phones have read them (at
+most until the Game is deleted), then forgets them. From then on no one else, the Relay included,
+can link a Contact Invite to that Game or tell that the two phones know each other. Its screens are
+parked (decision log PV10).
+_Avoid_: friend list, buddy, follower
+
+**Contact Invite**:
+An invite between the two phones of a Contact, opened at an id both phones derive from the Contact's
+secret. To the Relay it looks like any invite, with the same 48-hour expiry.
+_Avoid_: friend request, challenge
 
 **Relay**:
 The server that keeps each Correspondence Game's Game Events in order and passes them between the
-two phones. It knows nothing about chess: each phone checks every Game Event itself.
+two phones. It knows nothing about chess: each phone checks every Game Event itself. It decides when
+a Deadline has passed, never a Result (ADR 0006).
 _Avoid_: server (alone), backend, lobby
 
+**Time Control**:
+How much time each side has in a Correspondence Game, fixed when the Game is created. Its kind is
+Correspondence (1, 3 or 7 days per Move) or Live (a base time and an increment per Move; reserved,
+not played). A phone refuses a Game whose kind it doesn't know.
+_Avoid_: clock, timer, speed
+
+**Days per Move**:
+How long each side has for each of its Moves under a Correspondence Time Control: 1, 3 or 7 days,
+chosen by the player who creates the Game (3 by default). The Deadline follows from it. In protocol
+v1 it is the Game's whole time control.
+_Avoid_: clock, time per move
+
 **Deadline**:
-When the side to move's time for its Move runs out in a Correspondence Game: its days per Move after
-the latest Move (or after the Game started), in the Relay's time. A Move made after it still counts
-until the other side makes a Timeout Claim.
-_Avoid_: clock, flag, time control
+When the side to move's time for its Move runs out: its days per Move after the latest Move (or
+after the Game started), plus any Outage Grace, in the Relay's time. In a v1 Game a Move made after
+it still counts until the other side makes a Timeout Claim. In a v2 Game the side to move has Lost
+on time the moment it passes.
+_Avoid_: clock, flag
+
+**Lost on time**:
+How a v2 Correspondence Game ends when the side to move's Deadline passes: the Relay refuses any
+further Move (`time_up`) and closes the Game, and each phone derives that the side that ran out
+lost. No one claims it.
+_Avoid_: flag, flagged, timeout (alone)
+
+**Heartbeat**:
+A beat the Relay records every 5 minutes from a scheduled trigger, in its `Heartbeat` Durable
+Object. Two beats more than 15 minutes apart show a gap, when the Relay or its scheduler was down.
+_Avoid_: ping (a ping is the live socket's message), tick
+
+**Outage Grace**:
+The time added to a Deadline for every Heartbeat gap during the turn or soon after it, so that an
+outage of the Relay never makes a player lose on time.
+_Avoid_: extension (alone, in prose; docs/protocol.md's `extension` is its variable), grace period
 
 **Timeout Claim**:
-The Game Event by which the side not to move, once the Deadline has passed, wins the Game on time. It
-is one tap, never automatic. If the claimant has only its king left, the Game is drawn instead.
+In a v1 Correspondence Game, the Game Event by which the side not to move, once the Deadline has
+passed, wins the Game on time. It is one tap, never automatic. If the claimant has only its king
+left, the Game is drawn instead. v2 Games have no Timeout Claim: they are Lost on time.
 _Avoid_: flag, timeout (alone), claim (alone)
 
 **Rematch**:
 A new Correspondence Game offered through the log of one that is over, with the Sides swapped and the
-same days per Move. Each Game gets one offer, which the other Seat accepts or declines.
+same Time Control. Each Game gets one offer, which the other Seat accepts or declines.
 _Avoid_: return game, revenge
 
 **Out of Sync**:
 The state of a Correspondence Game whose phone found a Game Event its rules core refuses, or whose
 Relay disagrees with its own record. Nothing more is sent or accepted for that Game.
 _Avoid_: desync, corrupted, conflict
-
-**Days per Move**:
-How long each side has for each of its Moves in a Correspondence Game: 1, 3 or 7 days, chosen by the
-player who creates the Invite Code (3 by default). The Deadline follows from it.
-_Avoid_: time control, clock
 
 **Time Left**:
 How long the side to move has until the Deadline, in the Relay's time as this phone estimates it,
@@ -240,3 +305,41 @@ A Correspondence Game that nothing more is sent or accepted for: Out of Sync, wa
 update Chess, deleted by the Relay, or its Seat lost. It counts toward the five Games until the user
 forgets it.
 _Avoid_: frozen, broken
+
+## The Public Log
+
+**Public Log**:
+The permanent public record of every finished v2 Correspondence Game with at least one Move,
+published one Log Day at a time and chained by day (ADR 0005).
+_Avoid_: ledger (LEDGER.md is the repo's ledger), history, archive
+
+**Log Day**:
+The UTC date a Game in the Public Log ended, or a later day if that date was already sealed when its
+Log Entry arrived (decision log PV17). A day's Log Entries are published once the day is sealed,
+the next day.
+_Avoid_: batch, date (alone)
+
+**Log Entry**:
+One Game in the Public Log: a hash of its Game id, its Time Control, its Moves, a day number for each
+Move counted from the first Move's day, how it ended and its Result. Never a time of day, a Seat or
+how the players met.
+_Avoid_: record (a day has a record), row
+
+**Entry Hash**:
+The SHA-256 of a Log Entry's canonical JSON. A Log Day lists its Entry Hashes in ascending order.
+_Avoid_: entry id, digest (a digest is a Position's)
+
+**Fingerprint**:
+The SHA-256 of a Log Day's record: its date, the Fingerprint of the day before, and its Entry
+Hashes. Each Fingerprint covers the day before, so changing any day changes every later one.
+_Avoid_: digest, checksum, root
+
+**Witness**:
+The daily check, run on GitHub, that verifies the Public Log's chain and writes each new Log Day's
+Fingerprint to a branch of the public repo, outside the Relay's control.
+_Avoid_: audit, backup, mirror
+
+**Redaction**:
+The operator's removal of a Log Entry's Moves, keeping its Entry Hash so the chain still verifies,
+for a Game published by mistake or under a legal order. Players have no removal.
+_Avoid_: deletion, takedown, unpublish
