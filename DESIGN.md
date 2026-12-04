@@ -268,9 +268,9 @@ The Puzzle board's buttons by context (`PuzzleStrip`), in the action row, and th
 top bar in every state but the end of the Pack, which draws no board (N17, E1). Its Menu:
 "Difficulty · Easier" (PD2; a tap moves to the next value), "Pieces · Geometric", then "Puzzle
 00sHx" over "lichess.org/training/00sHx" in grey, for the Puzzle on screen, a Missed replay's own
-(N18). Games Review's top bar has the mark, in Review too, and its Menu is Pieces alone (N21), then a
-finished online Game's Log code line (PV39). A
-Missed replay started before the seed shows first; the seed screen follows it (N22).
+(N18). Games Review's top bar has the mark, in Review too, and its Menu is Pieces (N21), then, for a
+finished v2 online Game, its Log code line in grey (PV39). A Missed replay started before the seed
+shows first; the seed screen follows it (N22).
 
 | When | Buttons |
 |---|---|

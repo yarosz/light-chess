@@ -2245,7 +2245,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   (UiCopy.PRIVACY_FRIENDS) already said neither and is unchanged.
 
 ## Log codes (owner, 2026-12-04)
-- PV39 RULING (owner, 2026-12-04): log codes ship in 0.7.0. A finished v2 Game with at least one
+- PV39 RULING (owner, 2026-12-04; AMENDS N17, N21): log codes ship in 0.7.0. A finished v2 Game with at least one
   Move (PV5, PV6) shows a Log code, three words that find its entry in the Public Log, on the phone
   and on the public page (relay/public, its own PR). The words are the EFF short word list 1,
   verbatim, pinned by its SHA-256; the code is 3 words from the first 40 bits of the entry's `game`
