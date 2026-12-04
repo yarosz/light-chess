@@ -8,8 +8,8 @@ Chess has no accounts. It doesn't ask for your name, email or phone number.
 **Puzzles and Games against the computer** happen entirely on your phone. Chess never sends anything
 about them anywhere.
 
-**Online Games are public.** Chess will publish every online Game the day after it ends, in a public
-log that is also copied to GitHub. A log entry shows:
+**Online Games are public.** Chess will publish every finished online Game the day after it ends, in
+a public log that is also copied to GitHub. A log entry shows:
 
 - the moves and the result;
 - the time control;
@@ -17,10 +17,10 @@ log that is also copied to GitHub. A log entry shows:
 - a scrambled form of the Game's ID, so either player can find their Game.
 
 It never shows names, times of day, or which phones played. Because a Game appears the day after it
-ends, the log shows roughly which days it was played. Your opponent knows the moves and can find your
-Game in the log, and so can anyone they tell. Published Games are kept indefinitely, and you can't
-remove one yourself. The developer may remove a Game's moves if it was published by mistake or the
-law requires it. If you want a Game no one else can see, play a Puzzle, the computer, or a real board.
+ends, the log shows roughly which days it was played. Your opponent knows the moves and can find
+your Game in the log, and so can anyone they tell. Published Games are kept indefinitely, and you
+can't remove one yourself. If you want a Game no one else can see, play a Puzzle, the computer, or a
+real board.
 
 **How online Games work.** Online Games pass through a server, the relay, that the developer runs on
 Cloudflare (`relay/` in this repository).
