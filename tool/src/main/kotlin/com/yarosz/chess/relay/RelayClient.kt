@@ -15,7 +15,7 @@ sealed interface RelayReply<out T> {
 
     /**
      * No answer the phone can use: no response at all (offline, a timeout, a lost response), a 5xx
-     * (a Relay restart or an outage), or a body that isn't protocol 1.0. The request may or may not
+     * (a Relay restart or an outage), or a body that isn't the protocol's. The request may or may not
      * have been acted on; try again later.
      */
     data class Unreachable(val why: String) : RelayReply<Nothing>
@@ -23,56 +23,102 @@ sealed interface RelayReply<out T> {
 
 /**
  * The Relay's endpoints (docs/protocol.md "Endpoints"), typed. Every call returns a [RelayReply] and
- * never throws for anything the network or the Relay does. The live WebSocket (`/live`) is not here:
- * it comes with the v3 game screen.
+ * never throws for anything the network or the Relay does. A call about a Game goes to its pinned
+ * [Major]'s path; an [Append] names its major in its `v`. The live WebSocket (`/live`) is
+ * [OkHttpLiveConnector]'s.
  */
 class RelayClient(private val transport: RelayTransport) {
 
     suspend fun health(): RelayReply<Health> = call(RelayRequest("GET", "/health"), Health.serializer())
 
-    /** Creates a Game with the creator's [side] and [daysPerMove] (C2, C3), passed by an Invite Code or a join token. */
-    suspend fun create(side: Side, daysPerMove: Int, invite: InviteKind): RelayReply<Created> =
-        post("/v$MAJOR/games", null, CreateRequest(side = side, daysPerMove = daysPerMove, invite = invite.wire), CreateRequest.serializer(), Created.serializer())
-            .checked { Protocol.isGameId(it.gameId) && Protocol.isToken(it.seatSecret) && it.side == side &&
+    /**
+     * Creates a Game on [major] with the creator's [side] and [timeControl] (C2, C3), passed by an
+     * Invite Code or a join token. v1's body carries the days as `daysPerMove`.
+     */
+    suspend fun create(side: Side, timeControl: TimeControl.Correspondence, invite: InviteKind, major: Major = Major.CURRENT): RelayReply<Created> {
+        val body = if (major == Major.V1) CreateRequest(major.version, side, daysPerMove = timeControl.days, invite = invite.wire)
+        else CreateRequest(major.version, side, timeControl = timeControl, invite = invite.wire)
+        return post("${major.path}/games", null, body, CreateRequest.serializer(), Created.serializer())
+            .checked { Protocol.isGameId(it.gameId) && Protocol.isToken(it.seatSecret) && it.side == side && it.control == timeControl &&
                 if (invite == InviteKind.CODE) it.inviteCode?.let(InviteCodes::normalize) != null else it.joinToken?.let(Protocol::isToken) == true }
+    }
 
     /**
      * Takes the other Seat with an Invite Code, already [InviteCodes.normalize]d, and [seatSecret], the
-     * secret this phone chose (W9). Sent again with the same secret, it answers the same Seat.
+     * secret this phone chose (W9), on [major]. Sent again with the same secret, it answers the same Seat.
      */
-    suspend fun redeem(code: String, seatSecret: String = SeatSecrets.fresh()): RelayReply<Redeemed> =
-        post("/v$MAJOR/invites/${requireNotNull(InviteCodes.normalize(code))}/redeem", null, RedeemRequest(seatSecret = secret(seatSecret)), RedeemRequest.serializer(), Redeemed.serializer())
+    suspend fun redeem(code: String, seatSecret: String = SeatSecrets.fresh(), major: Major = Major.CURRENT): RelayReply<Redeemed> =
+        post("${major.path}/invites/${requireNotNull(InviteCodes.normalize(code))}/redeem", null, RedeemRequest(major.version, secret(seatSecret)), RedeemRequest.serializer(), Redeemed.serializer())
             .checked(::seated).withSecret(seatSecret)
 
     /** Takes the other Seat of a rematch Game with its join token (E8) and [seatSecret], as [redeem] does. */
-    suspend fun join(gameId: String, joinToken: String, seatSecret: String = SeatSecrets.fresh()): RelayReply<Redeemed> =
-        post("/v$MAJOR/games/${id(gameId)}/join", null, JoinRequest(seatSecret = secret(seatSecret), joinToken = joinToken), JoinRequest.serializer(), Redeemed.serializer())
+    suspend fun join(gameId: String, joinToken: String, seatSecret: String = SeatSecrets.fresh(), major: Major = Major.CURRENT): RelayReply<Redeemed> =
+        post("${major.path}/games/${id(gameId)}/join", null, JoinRequest(major.version, secret(seatSecret), joinToken), JoinRequest.serializer(), Redeemed.serializer())
             .checked { seated(it) && it.gameId == gameId }.withSecret(seatSecret)
 
     /** Cancels the creator's unredeemed invite, which deletes the Game (G2). */
-    suspend fun cancelInvite(gameId: String, seatSecret: String): RelayReply<Cancelled> =
-        call(RelayRequest("DELETE", "/v$MAJOR/games/${id(gameId)}/invite", seatSecret), Cancelled.serializer())
+    suspend fun cancelInvite(gameId: String, seatSecret: String, major: Major): RelayReply<Cancelled> =
+        call(RelayRequest("DELETE", "${major.path}/games/${id(gameId)}/invite", seatSecret), Cancelled.serializer())
 
     /** The Game as [seatSecret]'s Seat sees it, with the entries after [since]. */
-    suspend fun events(gameId: String, seatSecret: String, since: Long): RelayReply<GameView> =
-        call(RelayRequest("GET", "/v$MAJOR/games/${id(gameId)}/events?since=$since", seatSecret), GameView.serializer())
+    suspend fun events(gameId: String, seatSecret: String, since: Long, major: Major): RelayReply<GameView> =
+        call(RelayRequest("GET", "${major.path}/games/${id(gameId)}/events?since=$since", seatSecret), GameView.serializer())
 
-    /** Appends one entry, compare-and-swap on its seq; a repeat of a stored entry answers 200 with it (C8). */
-    suspend fun append(gameId: String, seatSecret: String, append: Append): RelayReply<LogEntry> =
-        when (val reply = post("/v$MAJOR/games/${id(gameId)}/events", seatSecret, append, Append.serializer(), AppendReply.serializer())) {
+    /** Appends one entry to its `v`'s major, compare-and-swap on its seq; a repeat of a stored entry answers 200 with it (C8). */
+    suspend fun append(gameId: String, seatSecret: String, append: Append): RelayReply<LogEntry> {
+        val major = requireNotNull(Major.of(append.v)) { "an entry of a major the phone doesn't speak" }
+        return when (val reply = post("${major.path}/games/${id(gameId)}/events", seatSecret, append, Append.serializer(), AppendReply.serializer())) {
             is RelayReply.Ok -> RelayReply.Ok(reply.value.entry, reply.status)
             is RelayReply.Refused -> reply
             is RelayReply.Unreachable -> reply
         }
+    }
 
-    /** Reads up to [Protocol.MAX_SYNC_GAMES] Games at once, in request order (E7). */
-    suspend fun sync(items: List<SyncItem>): RelayReply<List<SyncResult>> {
+    /** Reads up to [Protocol.MAX_SYNC_GAMES] Games of one [major] at once, in request order (E7). */
+    suspend fun sync(items: List<SyncItem>, major: Major): RelayReply<List<SyncResult>> {
         require(items.size in 1..Protocol.MAX_SYNC_GAMES) { "a sync reads 1 to ${Protocol.MAX_SYNC_GAMES} Games" }
-        return when (val reply = post("/v$MAJOR/sync", null, SyncRequest(games = items), SyncRequest.serializer(), SyncReply.serializer())) {
+        return when (val reply = post("${major.path}/sync", null, SyncRequest(major.version, items), SyncRequest.serializer(), SyncReply.serializer())) {
             is RelayReply.Ok -> RelayReply.Ok(reply.value.results, reply.status)
             is RelayReply.Refused -> reply
             is RelayReply.Unreachable -> reply
         }
+    }
+
+    // ---- Find an opponent (v2) ------------------------------------------------------------------
+
+    /**
+     * Asks the Matchmaker for an opponent with the same [timeControl], as [seatSecret]'s Ticket (W9:
+     * the phone chose it and saved it first). The same secret again answers the Ticket as it is now.
+     */
+    suspend fun match(timeControl: TimeControl.Correspondence, seatSecret: String): RelayReply<Ticket> =
+        post("${Major.V2.path}/match", null, MatchRequest(Major.V2.version, timeControl, secret(seatSecret)), MatchRequest.serializer(), MatchBody.serializer()).ticket()
+
+    /** [seatSecret]'s Ticket as it is now: `404 ticket_not_found` once it expired, was cancelled or never arrived. */
+    suspend fun ticket(seatSecret: String): RelayReply<Ticket> =
+        call(RelayRequest("GET", "${Major.V2.path}/match", secret(seatSecret)), MatchBody.serializer()).ticket()
+
+    /** Withdraws [seatSecret]'s Ticket; `409 ticket_matched` when the Matchmaker paired it first. */
+    suspend fun cancelMatch(seatSecret: String): RelayReply<MatchCancelled> =
+        call(RelayRequest("DELETE", "${Major.V2.path}/match", secret(seatSecret)), MatchCancelled.serializer())
+
+    /** A Ticket body as a [Ticket], or no answer the phone can use when it is neither. */
+    private fun RelayReply<MatchBody>.ticket(): RelayReply<Ticket> {
+        val b = when (this) {
+            is RelayReply.Ok -> value
+            is RelayReply.Refused -> return this
+            is RelayReply.Unreachable -> return this
+        }
+        val ticket = when (b.status) {
+            "waiting" -> b.ticketExpiresAt?.let { Ticket.Waiting(it) }
+            "matched" -> {
+                val gameId = b.gameId?.takeIf(Protocol::isGameId)
+                if (gameId != null && b.side != null && b.timeControl != null && b.startedAt != null) {
+                    Ticket.Matched(gameId, b.side, b.timeControl, b.startedAt, b.serverTime ?: b.startedAt, b.v ?: Major.V2.version)
+                } else null
+            }
+            else -> null
+        }
+        return if (ticket != null) RelayReply.Ok(ticket, (this as RelayReply.Ok).status) else RelayReply.Unreachable("a Ticket the phone can't read")
     }
 
     private fun seated(r: Redeemed) = Protocol.isGameId(r.gameId)
@@ -87,7 +133,7 @@ class RelayClient(private val transport: RelayTransport) {
 
     /** An Ok reply whose value fails [valid] is no answer the phone can use. */
     private inline fun <T> RelayReply<T>.checked(valid: (T) -> Boolean): RelayReply<T> =
-        if (this is RelayReply.Ok && !valid(value)) RelayReply.Unreachable("a reply that isn't protocol ${Protocol.VERSION}") else this
+        if (this is RelayReply.Ok && !valid(value)) RelayReply.Unreachable("a reply that isn't the protocol's") else this
 
     private suspend fun <B, T> post(path: String, bearer: String?, body: B, bodySerializer: KSerializer<B>, serializer: KSerializer<T>): RelayReply<T> {
         val text = Protocol.json.encodeToString(bodySerializer, body)
@@ -105,8 +151,6 @@ class RelayClient(private val transport: RelayTransport) {
     }
 
     companion object {
-        private const val MAJOR = Protocol.MAJOR
-
         /** A response as a [RelayReply]: a 2xx body read as [serializer], a 4xx as the error shape, anything else unreachable. */
         fun <T> decode(response: RelayResponse, serializer: KSerializer<T>): RelayReply<T> = try {
             when (response.status) {
@@ -118,9 +162,9 @@ class RelayClient(private val transport: RelayTransport) {
                 else -> RelayReply.Unreachable("status ${response.status}")
             }
         } catch (e: SerializationException) {
-            RelayReply.Unreachable("status ${response.status} with a body that isn't protocol ${Protocol.VERSION}")
+            RelayReply.Unreachable("status ${response.status} with a body that isn't the protocol's")
         } catch (e: IllegalArgumentException) {
-            RelayReply.Unreachable("status ${response.status} with a body that isn't protocol ${Protocol.VERSION}")
+            RelayReply.Unreachable("status ${response.status} with a body that isn't the protocol's")
         }
     }
 }

@@ -2,6 +2,8 @@ package com.yarosz.chess.correspondence
 
 import com.yarosz.chess.relay.EntryKind
 import com.yarosz.chess.relay.FakeRelay
+import com.yarosz.chess.relay.Major
+import com.yarosz.chess.rules.TimeExpired
 import com.yarosz.chess.relay.LogEntry
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.Weather
@@ -67,7 +69,9 @@ class CorrespondencePropertyTest {
     private suspend fun play(seed: Int, stats: Stats) {
         val random = Random(seed)
         val relay = FakeRelay(seed = seed)
-        val phones = listOf(Phone(relay, seed * 2, "a$seed"), Phone(relay, seed * 2 + 1, "b$seed"))
+        // Half the Games are v1 (claims, late Moves), half v2 (the Relay ends a Game on time).
+        val major = if (seed % 2 == 0) Major.V1 else Major.V2
+        val phones = listOf(Phone(relay, seed * 2, "a$seed", major = major), Phone(relay, seed * 2 + 1, "b$seed", major = major))
         try {
             val id = start(phones, random)
             stats.games++
@@ -108,7 +112,10 @@ class CorrespondencePropertyTest {
             val (a, b) = phones.map { it.log(id) }
             assertEquals(a.game.position.digest, b.game.position.digest)
             assertEquals(a.game.result, b.game.result)
-            assertEquals(replay(entries).result, a.game.result)
+            val replayed = replay(entries)
+            val ranOut = phones[0].game(id).ranOut
+            assertEquals(ranOut, phones[1].game(id).ranOut)
+            assertEquals((if (ranOut != null && !replayed.isOver) replayed + TimeExpired(ranOut) else replayed).result, a.game.result)
             if (a.closed) stats.over++
             val result = a.game.result
             val name = when (result) {

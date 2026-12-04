@@ -85,7 +85,7 @@ class FriendOwnerTest {
     /** An owner with a live socket on the fake Relay, under virtual time: the test ticks it. */
     private fun liveOwner(): FriendOwner {
         val correspondence = Correspondence(RelayClient(transport), CorrespondenceStore(dir)) { relay.now }
-        val live = LiveConnector { id, secret, listener -> opens++; relay.live().open(id, secret, listener) }
+        val live = LiveConnector { id, secret, major, listener -> opens++; relay.live().open(id, secret, major, listener) }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         return FriendOwner(correspondence, jobs, scope, Dispatchers.Unconfined, live = live, clock = { relay.now }, liveTickMs = null)
     }
@@ -355,6 +355,34 @@ class FriendOwnerTest {
         transport.cancelled = true
         assertFailsWith<CancellationException> { FriendJobs.run(owner, periodic = false) }
         assertFailsWith<CancellationException> { FriendJobs.run(owner, periodic = true) }
+    }
+
+    @Test
+    fun `Play online's notice shows until OK, once, across a restart`() {
+        val owner = owner()
+        assertFalse(owner.state.value.noticeShown)
+        owner.noticeSeen()
+        assertTrue(owner.state.value.noticeShown)
+        assertTrue(owner().state.value.noticeShown, "a new process reads it from the file")
+    }
+
+    @Test
+    fun `Find an opponent waits with the periodic job on, holds a slot, and a pairing opens the Game`() {
+        val owner = owner()
+        owner.findOpponent(3)
+        val ticket = assertNotNull(owner.state.value.ticket)
+        assertTrue(ticket.open)
+        assertEquals(UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.WAITING), findRow(ticket))
+        assertTrue("periodic on" in jobs.calls, "the hourly job reads a waiting Ticket")
+        val stranger = Phone(relay, 8, "stranger")
+        val game = assertNotNull(runBlocking { (stranger.c.findOpponent(3) as com.yarosz.chess.correspondence.Delivery.Done).game })
+        stranger.clean()
+        owner.readTicket()
+        assertEquals(game.gameId, owner.state.value.ticket?.matched)
+        assertEquals(game.seat.side.opponent, owner.state.value.game(game.gameId)?.seat?.side)
+        assertEquals(UiCopy.FIND_OPPONENT, findRow(owner.state.value.ticket))
+        owner.cancelFind()
+        assertNull(owner.state.value.ticket)
     }
 
     /** A Game the friend created as Black and this owner's phone took as White, through the same store. */

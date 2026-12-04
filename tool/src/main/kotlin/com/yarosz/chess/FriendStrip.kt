@@ -6,7 +6,10 @@ import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.PendingSeat
 import com.yarosz.chess.correspondence.Stage
+import com.yarosz.chess.correspondence.OpenTicket
+import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.relay.InviteCodes
+import com.yarosz.chess.relay.Major
 import com.yarosz.chess.rules.Move
 import com.yarosz.chess.rules.san
 
@@ -50,6 +53,7 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
             notice: String? = null,
             reviewPly: Int? = null,
             live: Boolean = false,
+            offline: Boolean = false,
         ): FriendStrip {
             val log = game.log
             // Review hides the Menu mark (N21): the Menu's actions (Resign, Offer draw) act on the live Game.
@@ -81,7 +85,10 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
             // W4's SAN + Send + Undo, and the Menu for W2's "Send and offer draw" (Y7, N4); StripFitTest
             // holds it to one line.
             if (chosen != null) return FriendStrip(position.san(chosen), listOf(FriendButton.SEND, FriendButton.UNDO))
-            val left = (log.deadline ?: now) - now
+            val left = (game.deadline ?: now) - now
+            // v2: the Relay ends the Game once the Deadline has passed, so no claim; a phone that can't
+            // reach the Relay says so, never a loss of its own making.
+            if (game.major != Major.V1 && left <= 0) return FriendStrip(if (offline) UiCopy.refusal(Refusal.OFFLINE) else UiCopy.TIME_IS_UP, emptyList())
             return when {
                 // N9: "Draw? · Accept · Decline", and the Menu mark.
                 position.sideToMove == game.seat.side && log.game.openDrawOffer == game.seat.side.opponent ->
@@ -110,6 +117,13 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
     }
 }
 
+/** Find an opponent's row on Play online: "Find an opponent", or with its Ticket's state while one waits. */
+fun findRow(ticket: OpenTicket?): String = when {
+    ticket == null || !ticket.open -> UiCopy.FIND_OPPONENT
+    ticket.unsent -> UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.NOT_SENT)
+    else -> UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.WAITING)
+}
+
 /**
  * One row of the Play a friend page (W6), and what a tap on it opens: the Game's board, its invite, a
  * Seat sent again, or with [menu] the Game's Menu, straight to Forget game for a Game the Relay
@@ -124,7 +138,7 @@ data class FriendRow(val text: String, val gameId: String? = null, val seat: Pen
  */
 object FriendRows {
     fun of(games: List<CorrespondenceGame>, seats: List<PendingSeat>, now: Long): List<FriendRow> {
-        fun left(game: CorrespondenceGame) = (game.log?.deadline ?: now) - now
+        fun left(game: CorrespondenceGame) = (game.deadline ?: now) - now
         val stopped = games.filter { it.stopped }
         val live = games - stopped.toSet()
         val playing = live.filter { it.stage == Stage.ACTIVE }
@@ -152,9 +166,10 @@ object FriendRows {
 
     private fun playingState(game: CorrespondenceGame, now: Long): String {
         val log = game.log ?: return ""
-        val left = (log.deadline ?: now) - now
+        val left = (game.deadline ?: now) - now
         return when {
             game.pending != null -> UiCopy.NOT_SENT
+            game.major != Major.V1 && left <= 0 -> UiCopy.TIME_IS_UP
             log.game.position.sideToMove == game.seat.side ->
                 if (log.game.openDrawOffer == game.seat.side.opponent) UiCopy.DRAW_OFFERED else UiCopy.yourMoveLeft(left)
             left <= 0 -> UiCopy.TIME_IS_UP

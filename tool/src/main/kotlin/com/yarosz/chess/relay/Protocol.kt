@@ -1,5 +1,6 @@
 package com.yarosz.chess.relay
 
+import com.yarosz.chess.rules.Result
 import com.yarosz.chess.rules.Side
 import java.security.SecureRandom
 import java.util.Base64
@@ -12,24 +13,27 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 
 /**
- * The Relay's wire protocol, version 1.0 (docs/protocol.md, ADR 0002): constants, every request and
- * response body, and the error codes. Pure Kotlin, no network: [RelayClient] sends these through a
- * [RelayTransport].
+ * The Relay's wire protocol, versions 1.0 and 2.0 (docs/protocol.md, ADR 0002): constants, every
+ * request and response body, and the error codes. Pure Kotlin, no network: [RelayClient] sends these
+ * through a [RelayTransport].
  *
- * Versions (E9, R6): the path carries the major (`/v1/`), every body that the phone sends carries
- * [VERSION], and a Game is pinned to the version it was created with. A later minor only adds
- * optional fields, kinds and endpoints, so [json] ignores fields it doesn't know; an unknown kind in
- * a Game's log is the Correspondence Game's question (it stops as "Update Chess").
+ * Versions (E9, R6): the path carries the major (`/v1/`, `/v2/`), every body that the phone sends
+ * carries its [Major]'s version, and a Game is pinned to the version it was created with. A later
+ * minor only adds optional fields, kinds and endpoints, so [json] ignores fields it doesn't know; an
+ * unknown kind in a Game's log is the Correspondence Game's question (it stops as "Update Chess").
  */
 object Protocol {
-    const val VERSION = "1.0"
-    const val MAJOR = 1
-
     /** A batched sync reads at most this many Games (E7). */
     const val MAX_SYNC_GAMES = 5
 
@@ -53,6 +57,13 @@ object Protocol {
 
     /** The major of a `major.minor` version, or null when [v] isn't one. */
     fun majorOf(v: String): Int? = VERSION_TEXT.matchEntire(v)?.groupValues?.get(1)?.toIntOrNull()
+
+    /** A Result as a v2 final Move's `result` carries it: `1-0`, `0-1` or `1/2-1/2`; null for none. */
+    fun resultText(result: Result?): String? = when (result) {
+        null -> null
+        is Result.Draw -> "1/2-1/2"
+        is Result.Win -> if (result.winner == Side.WHITE) "1-0" else "0-1"
+    }
 
     /**
      * The codec for every body: unknown fields ignored, absent optional fields left out (the Relay
@@ -87,17 +98,103 @@ object WireSide : KSerializer<Side> {
     fun name(side: Side): String = if (side == Side.WHITE) "white" else "black"
 }
 
-/** The kinds of entry in protocol 1.0 (C4, E8, contradiction 9). A later minor may add kinds. */
+/**
+ * A protocol major the phone speaks (E9). A Game is pinned to one for its whole life: a Game created
+ * by an older Chess goes on with [V1], and every Game created now, a rematch included, is [CURRENT].
+ */
+enum class Major(val number: Int, val version: String) {
+    /** Late Moves accepted, a timeout claim ends the Game (R3). */
+    V1(1, "1.0"),
+
+    /** A typed Time Control; the Relay ends a Game whose Deadline has passed (`time_up`, `ended`); no claim. */
+    V2(2, "2.0"),
+    ;
+
+    val path: String get() = "/v$number"
+
+    companion object {
+        val CURRENT = V2
+
+        /** The major of version [v], or null when the phone doesn't speak it. */
+        fun of(v: String): Major? = Protocol.majorOf(v)?.let { n -> entries.firstOrNull { it.number == n } }
+    }
+}
+
+/**
+ * A Game's Time Control (protocol v2, CONTEXT.md): `{"kind":"correspondence","days":3}` on the wire.
+ * v1 bodies carry `daysPerMove` instead, read as [Correspondence]. A kind this version doesn't know,
+ * or days outside 1, 3 and 7, reads as [Unknown]: the phone shows "Update Chess to continue this game"
+ * and never plays it. `live` is reserved by the protocol and refused by the 2.0 Relay.
+ */
+@Serializable(with = TimeControlSerializer::class)
+sealed interface TimeControl {
+    data class Correspondence(val days: Int) : TimeControl {
+        init {
+            require(days in Protocol.DAYS_PER_MOVE) { "days per Move is 1, 3 or 7" }
+        }
+    }
+
+    data class Unknown(val kind: String) : TimeControl
+
+    companion object {
+        /** A v1 body's `daysPerMove`, or a v2 kind's days, as a Time Control. */
+        fun days(days: Int): TimeControl = if (days in Protocol.DAYS_PER_MOVE) TimeControl.Correspondence(days) else Unknown("correspondence")
+    }
+}
+
+object TimeControlSerializer : KSerializer<TimeControl> {
+    override val descriptor: SerialDescriptor = JsonObject.serializer().descriptor
+
+    override fun serialize(encoder: Encoder, value: TimeControl) {
+        val control = value as? TimeControl.Correspondence ?: throw SerializationException("the phone never sends a Time Control it doesn't know")
+        (encoder as JsonEncoder).encodeJsonElement(buildJsonObject { put("kind", "correspondence"); put("days", control.days) })
+    }
+
+    override fun deserialize(decoder: Decoder): TimeControl {
+        val o = (decoder as JsonDecoder).decodeJsonElement() as? JsonObject ?: throw SerializationException("a Time Control is an object")
+        val kind = (o["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw SerializationException("a Time Control without its kind")
+        val days = (o["days"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
+        return if (kind == "correspondence" && days != null) TimeControl.days(days) else TimeControl.Unknown(kind)
+    }
+}
+
+/**
+ * How a v2 Game's log closed, on a read (`ended`): `final-move`, `resignation`, `agreement` or `time`.
+ * [side] is the resigning side or the side that ran out; [result] the final Move's.
+ */
+@Serializable
+data class Ended(
+    val reason: String,
+    @Serializable(with = WireSide::class) val side: Side? = null,
+    val result: String? = null,
+) {
+    /** The side that ran out of time, when the Relay ended the Game on time. */
+    val ranOut: Side? get() = side.takeIf { reason == TIME }
+
+    companion object {
+        const val TIME = "time"
+    }
+}
+
+/** The kinds of entry (C4, E8, contradiction 9). A later minor may add kinds. */
 enum class EntryKind(val wire: String) {
     MOVE("move"),
     RESIGN("resign"),
     DRAW_OFFER("drawOffer"),
     DRAW_ACCEPT("drawAccept"),
     DRAW_DECLINE("drawDecline"),
+
+    /** v1 only: a v2 Game ends on time by itself. */
     CLAIM("claim"),
     REMATCH_OFFER("rematchOffer"),
     REMATCH_ACCEPT("rematchAccept"),
     REMATCH_DECLINE("rematchDecline"),
+
+    /**
+     * v2 only: one Seat's half of a Contact. The phone sends none yet (the Contact UI waits for its
+     * design review) but reads one: it changes nothing in the Game.
+     */
+    CONTACT_OFFER("contactOffer"),
     ;
 
     val isRematch: Boolean get() = this == REMATCH_OFFER || this == REMATCH_ACCEPT || this == REMATCH_DECLINE
@@ -115,7 +212,7 @@ data class RematchRef(val gameId: String, val joinToken: String)
 /**
  * One entry of a Game's log, as the Relay returns it: one Game Event, or a rematch entry once the
  * log is closed. [kind] stays text so that a kind from a later minor still reads; [entryKind] is
- * null for one. [end] is `true` or absent (R2).
+ * null for one. [end] is `true` or absent (R2); on v2 the final Move also carries its [result].
  */
 @Serializable
 data class LogEntry(
@@ -130,19 +227,20 @@ data class LogEntry(
     val hash: String,
     val rematch: RematchRef? = null,
     val serverTime: Long,
+    val result: String? = null,
 ) {
     val entryKind: EntryKind? get() = EntryKind.of(kind)
 
     /** Whether this stored entry is the one [append] asked for: what the Relay's idempotent retry compares. */
     fun matches(append: Append, side: Side): Boolean =
-        seq == append.seq && this.side == side && kind == append.kind && ply == append.ply &&
-            uci == append.uci && (end == true) == (append.end == true) && hash == append.hash && rematch == append.rematch
+        seq == append.seq && this.side == side && kind == append.kind && ply == append.ply && uci == append.uci &&
+            (end == true) == (append.end == true) && hash == append.hash && rematch == append.rematch && result == append.result
 }
 
-/** `POST /v1/games/{gameId}/events`: an entry without the fields the Relay stamps (gameId, side, serverTime). */
+/** `POST /v<major>/games/{gameId}/events`: an entry without the fields the Relay stamps (gameId, side, serverTime). [v] names the major it goes to. */
 @Serializable
 data class Append(
-    val v: String = Protocol.VERSION,
+    val v: String,
     val seq: Long,
     val ply: Int,
     val kind: String,
@@ -150,6 +248,7 @@ data class Append(
     val end: Boolean? = null,
     val hash: String,
     val rematch: RematchRef? = null,
+    val result: String? = null,
 ) {
     init {
         require(end == null || end) { "end is true or absent (R2)" }
@@ -164,38 +263,42 @@ data class AppendReply(val entry: LogEntry)
 /** How the other Seat of a new Game is passed: an Invite Code by hand, or a join token through a rematch offer. */
 enum class InviteKind(val wire: String) { CODE("code"), TOKEN("token") }
 
-/** `POST /v1/games`. */
+/** `POST /v<major>/games`: v1 carries [daysPerMove], v2 [timeControl]. */
 @Serializable
 data class CreateRequest(
-    val v: String = Protocol.VERSION,
+    val v: String,
     @Serializable(with = WireSide::class) val side: Side,
-    val daysPerMove: Int,
+    val daysPerMove: Int? = null,
+    val timeControl: TimeControl? = null,
     val invite: String,
 )
 
-/** `201` from `POST /v1/games`: the creator's Seat, and exactly one of [inviteCode] or [joinToken]. */
+/** `201` from `POST /v<major>/games`: the creator's Seat, and exactly one of [inviteCode] or [joinToken]. */
 @Serializable
 data class Created(
     val v: String,
     val gameId: String,
     @Serializable(with = WireSide::class) val side: Side,
-    val daysPerMove: Int,
+    val daysPerMove: Int? = null,
+    val timeControl: TimeControl? = null,
     val seatSecret: String,
     val inviteCode: String? = null,
     val joinToken: String? = null,
     val inviteExpiresAt: Long,
     val serverTime: Long,
-)
+) {
+    val control: TimeControl? get() = timeControl ?: daysPerMove?.let(TimeControl::days)
+}
 
-/** `POST /v1/invites/{code}/redeem`, with the seat secret this phone chose (W9). */
+/** `POST /v<major>/invites/{code}/redeem`, with the seat secret this phone chose (W9). */
 @Serializable
-data class RedeemRequest(val v: String = Protocol.VERSION, val seatSecret: String) {
+data class RedeemRequest(val v: String, val seatSecret: String) {
     override fun toString() = "RedeemRequest($v)"
 }
 
-/** `POST /v1/games/{gameId}/join`, with the seat secret this phone chose (W9). */
+/** `POST /v<major>/games/{gameId}/join`, with the seat secret this phone chose (W9). */
 @Serializable
-data class JoinRequest(val v: String = Protocol.VERSION, val seatSecret: String, val joinToken: String) {
+data class JoinRequest(val v: String, val seatSecret: String, val joinToken: String) {
     override fun toString() = "JoinRequest($v)"
 }
 
@@ -209,11 +312,14 @@ data class Redeemed(
     val v: String,
     val gameId: String,
     @Serializable(with = WireSide::class) val side: Side,
-    val daysPerMove: Int,
+    val daysPerMove: Int? = null,
+    val timeControl: TimeControl? = null,
     val startedAt: Long,
     val serverTime: Long,
     val seatSecret: String = "",
 ) {
+    val control: TimeControl? get() = timeControl ?: daysPerMove?.let(TimeControl::days)
+
     override fun toString() = "Redeemed($gameId, $side)"
 }
 
@@ -231,7 +337,7 @@ object SeatSecrets {
     }
 }
 
-/** `200` from `DELETE /v1/games/{gameId}/invite`. */
+/** `200` from `DELETE /v<major>/games/{gameId}/invite`. */
 @Serializable
 data class Cancelled(val cancelled: Boolean, val gameId: String)
 
@@ -251,7 +357,8 @@ data class GameView(
     /** `waiting`, `active` or `closed`. */
     val status: String,
     @Serializable(with = WireSide::class) val side: Side,
-    val daysPerMove: Int,
+    val daysPerMove: Int? = null,
+    val timeControl: TimeControl? = null,
     val createdAt: Long,
     val startedAt: Long? = null,
     val inviteExpiresAt: Long? = null,
@@ -262,18 +369,22 @@ data class GameView(
     val rematch: RematchStatus? = null,
     val serverTime: Long,
     val entries: List<LogEntry> = emptyList(),
+    /** v2: how the log closed, once it has. */
+    val ended: Ended? = null,
 ) {
     val waiting: Boolean get() = status == "waiting"
+
+    val control: TimeControl? get() = timeControl ?: daysPerMove?.let(TimeControl::days)
 }
 
-/** `POST /v1/sync`: one Game to read, with its own Seat's secret. */
+/** `POST /v<major>/sync`: one Game to read, with its own Seat's secret. */
 @Serializable
 data class SyncItem(val gameId: String, val seatSecret: String, val since: Long) {
     override fun toString() = "SyncItem($gameId, since=$since)"
 }
 
 @Serializable
-data class SyncRequest(val v: String = Protocol.VERSION, val games: List<SyncItem>)
+data class SyncRequest(val v: String, val games: List<SyncItem>)
 
 /** One Game's answer in a batch: [game] when [ok], else [error]. */
 @Serializable
@@ -284,7 +395,38 @@ data class SyncReply(val results: List<SyncResult>)
 
 /** `GET /health`. */
 @Serializable
-data class Health(val status: String, val protocol: String, val majors: List<Int>)
+data class Health(val status: String, val protocol: String, val majors: List<Int>, val commit: String? = null)
+
+/** `POST /v2/match` (Find an opponent): a Ticket for [timeControl], with the Seat's secret this phone chose (W9). */
+@Serializable
+data class MatchRequest(val v: String, val timeControl: TimeControl, val seatSecret: String) {
+    override fun toString() = "MatchRequest($v, $timeControl)"
+}
+
+/** A Ticket's state as the Relay answers it (`POST`, `GET /v2/match`), before [RelayClient] reads it as a [Ticket]. */
+@Serializable
+data class MatchBody(
+    val status: String,
+    val ticketExpiresAt: Long? = null,
+    val v: String? = null,
+    val gameId: String? = null,
+    @Serializable(with = WireSide::class) val side: Side? = null,
+    val timeControl: TimeControl? = null,
+    val startedAt: Long? = null,
+    val serverTime: Long? = null,
+)
+
+/** A Ticket (Find an opponent) as the Relay sees it: still waiting, or matched into a new Game. */
+sealed interface Ticket {
+    data class Waiting(val expiresAt: Long) : Ticket
+
+    /** The Relay paired this Ticket: its secret is the Seat's of [gameId], on [side]. */
+    data class Matched(val gameId: String, val side: Side, val timeControl: TimeControl, val startedAt: Long, val serverTime: Long, val v: String) : Ticket
+}
+
+/** `200` from `DELETE /v2/match`. */
+@Serializable
+data class MatchCancelled(val cancelled: Boolean)
 
 /** The one error shape; the fields after [message] come with some codes only. */
 @Serializable
@@ -295,6 +437,8 @@ data class ErrorDetail(
     val deadline: Long? = null,
     val gameV: String? = null,
     val majors: List<Int>? = null,
+    /** `time_up`: the side that ran out. */
+    @Serializable(with = WireSide::class) val side: Side? = null,
 )
 
 @Serializable
@@ -345,8 +489,12 @@ enum class ErrorCode(val wire: String) {
 data class RelayError(val status: Int, val detail: ErrorDetail, val retryAfterSeconds: Long? = null) {
     val code: ErrorCode get() = ErrorCode.of(detail.code)
 
-    /** `unsupported_version` or `version_mismatch`, on any endpoint: "Update Chess to continue this game" (E9, R6). */
-    val needsUpdate: Boolean get() = code == ErrorCode.UNSUPPORTED_VERSION || code == ErrorCode.VERSION_MISMATCH
+    /**
+     * `unsupported_version`, `version_mismatch` or `unsupported_time_control`, on any endpoint: "Update
+     * Chess to continue this game" (E9, R6).
+     */
+    val needsUpdate: Boolean
+        get() = code == ErrorCode.UNSUPPORTED_VERSION || code == ErrorCode.VERSION_MISMATCH || code == ErrorCode.UNSUPPORTED_TIME_CONTROL
 }
 
 /**
@@ -369,7 +517,7 @@ object InviteCodes {
 }
 
 /**
- * What the Relay sends down a Game's live socket (`GET /v1/games/{gameId}/live`, G3): presence, a
+ * What the Relay sends down a Game's live socket (`GET /v<major>/games/{gameId}/live`, G3): presence, a
  * pushed entry, or an error. The phone sends only [PING]. A message of a type this version doesn't
  * know reads as null (a later minor may add types), as does one it can't read.
  */

@@ -192,7 +192,7 @@ class FriendGameScreen(
         val shownGame = chosen?.let { runCatching { played + it }.getOrNull() }
         val positions = played.positions
         val shown = review.ply ?: positions.lastIndex
-        val strip = FriendStrip.of(game, now, chosen, gameId in state.sending, state.notices[gameId]?.text, review.ply, live = state.live == gameId)
+        val strip = FriendStrip.of(game, now, chosen, gameId in state.sending, state.notices[gameId]?.text, review.ply, live = state.live == gameId, offline = state.offline)
         val buttons = strip.buttons.map { button ->
             StripButton(button.label, button.description) {
                 vm.touched()

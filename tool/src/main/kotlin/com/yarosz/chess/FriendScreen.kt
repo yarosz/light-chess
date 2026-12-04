@@ -55,6 +55,8 @@ import kotlinx.coroutines.flow.SharedFlow
  * back stack, so system back pops one level (S3, N6); only New game turns into its invite in place.
  */
 enum class FriendPage(val title: String, val scrolls: Boolean) {
+    FIND(UiCopy.FIND_OPPONENT, true),
+    CODE(UiCopy.SHARE_OR_ENTER_CODE, true),
     NEW(UiCopy.NEW_GAME, true),
     INVITE(UiCopy.INVITE, false),
     ENTER_CODE(UiCopy.JOIN_GAME, false),
@@ -137,6 +139,28 @@ class FriendViewModel(private val friends: FriendOwner, startPage: FriendPage, s
                 createError = (delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason) }
             }
         }
+    }
+
+    var finding by mutableStateOf(false)
+        private set
+
+    var findError by mutableStateOf<String?>(null)
+        private set
+
+    /** Find an opponent: a Ticket at [days], or the open one sent again. A pairing opens the board ([FriendState.ticket]'s match). */
+    fun find() {
+        if (finding) return
+        finding = true
+        findError = null
+        friends.findOpponent(days) { delivery ->
+            finding = false
+            findError = (delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason) }
+        }
+    }
+
+    fun cancelFind() {
+        findError = null
+        friends.cancelFind { delivery -> findError = (delivery as? Delivery.Refused)?.takeIf { it.reason != Refusal.ALREADY_MATCHED }?.let { UiCopy.refusal(it.reason) } }
     }
 
     var join by mutableStateOf<JoinStep>(JoinStep.Editing(UiCopy.JOIN_GAME, ""))
@@ -234,6 +258,12 @@ class FriendScreen(
                         }
                         LightScrollView(Modifier.weight(1f).fillMaxWidth(), scrollState = scrollState) {
                             when (page) {
+                                FriendPage.FIND -> Find(state)
+                                FriendPage.CODE -> {
+                                    MenuRow(UiCopy.CREATE_CODE, lighten = state.full) { open(FriendPage.NEW) }
+                                    MenuRow(UiCopy.JOIN_GAME, lighten = state.full) { open(FriendPage.ENTER_CODE) }
+                                    if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
+                                }
                                 FriendPage.NEW -> NewGame(state)
                                 FriendPage.MENU -> if (game != null) GameMenu(game, state, puzzles.pieceSet.collectAsState().value.takeIf { overBoard })
                                 FriendPage.MOVES -> game?.log?.let { MoveList(it.game) }
@@ -241,6 +271,7 @@ class FriendScreen(
                             }
                         }
                         if (page == FriendPage.NEW) NewGameBar(state)
+                        if (page == FriendPage.FIND) FindBar(state)
                     }
                 }
             }
@@ -255,6 +286,58 @@ class FriendScreen(
             center = LightTopBarCenter.Text(page.title),
             rightButton = menu?.let { menuMark(it) },
         )
+    }
+
+    /**
+     * Find an opponent (v2): Days per move and the note, then FIND OPPONENT in the bar; while the
+     * Ticket waits, "Waiting for an opponent" (or "Not sent") with CANCEL. The Ticket is read every
+     * 15 s while the page shows (PV28); a pairing opens the Game's board.
+     */
+    @Composable
+    private fun Find(state: FriendState) {
+        val vm = viewModel
+        val ticket = state.ticket
+        val matched = ticket?.matched
+        LaunchedEffect(matched) {
+            if (matched != null) {
+                friends.cancelFind()
+                goBack(FriendExit(matched))
+            }
+        }
+        LaunchedEffect(ticket?.open == true) {
+            while (ticket?.open == true) {
+                delay(FriendOwner.TICKET_POLL_MS)
+                friends.readTicket()
+            }
+        }
+        if (ticket != null && ticket.open) {
+            MenuLine(if (ticket.unsent) UiCopy.NOT_SENT else UiCopy.WAITING_FOR_OPPONENT)
+            MenuLine(UiCopy.daysRow(ticket.daysPerMove), lighten = true)
+            vm.findError?.let { MenuLine(it, lighten = true) }
+            return
+        }
+        MenuLine(UiCopy.DAYS_PER_MOVE)
+        MenuChoices(Protocol.DAYS_PER_MOVE.map { "$it" }, Protocol.DAYS_PER_MOVE.indexOf(vm.days)) { vm.days = Protocol.DAYS_PER_MOVE[it] }
+        MenuLine(UiCopy.FIND_NOTE, lighten = true)
+        val error = vm.findError ?: UiCopy.NO_OPPONENT.takeIf { ticket?.expired == true } ?: UiCopy.refusal(Refusal.CAP_REACHED).takeIf { state.full }
+        if (error != null) MenuLine(error, lighten = true)
+    }
+
+    /** Find an opponent's bar (LD3): FIND OPPONENT, or CANCEL (with RETRY while not sent) once a Ticket waits. */
+    @Composable
+    private fun FindBar(state: FriendState) {
+        val vm = viewModel
+        val ticket = state.ticket
+        val buttons = if (ticket != null && ticket.open) {
+            listOfNotNull(
+                StripButton(UiCopy.RETRY, UiCopy.RETRY_DESCRIPTION) { if (ticket.cancelling) vm.cancelFind() else vm.find() }.takeIf { ticket.unsent },
+                StripButton(UiCopy.CANCEL, UiCopy.CANCEL) { vm.cancelFind() }.takeIf { !ticket.cancelling },
+            )
+        } else {
+            val label = if (vm.finding) UiCopy.SENDING else UiCopy.FIND
+            listOf(StripButton(label, label, enabled = !vm.finding && !state.full) { vm.find() })
+        }
+        ActionBar(buttons)
     }
 
     /** New game (W6): Play as, Days per move (1 / 3 / 7, default 3, C2); Create code is in its bar (LD3). */

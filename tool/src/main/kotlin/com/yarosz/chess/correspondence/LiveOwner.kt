@@ -166,11 +166,13 @@ class LiveOwner(
     }
 
     private fun connect(id: String) {
-        val secret = correspondence.game(id)?.seat?.secret ?: return
+        val game = correspondence.game(id) ?: return
+        val secret = game.seat.secret
+        val major = game.major
         val mine = ++generation
         socket = null
         effects += {
-            val opened = connector.open(id, secret, listener(mine))
+            val opened = connector.open(id, secret, major, listener(mine))
             var stale = false
             synchronized(lock) {
                 val state = connection?.state

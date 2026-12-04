@@ -163,15 +163,36 @@ object UiCopy {
     const val PRIVACY_FRIENDS = "Online games are public. Chess will publish each finished game's moves and result, " +
         "without names or the time of day. Chess has no accounts and doesn't ask for your name, email or phone number. " +
         "Puzzles and games against the computer are never sent anywhere."
-    const val PLAY_FRIEND = "Play a friend"
-    /** The Play a friend list's bar button and the page it opens, where a friend's code is typed (LD2). */
+    /** Home's row and the page it opens (owner, 2026-12-04: one Play online path, LEDGER "Who sees a Game"). */
+    const val PLAY_ONLINE = "Play online"
+
+    /** Play online's first row: the Matchmaker pairs this phone with the next one asking for the same Time Control. */
+    const val FIND_OPPONENT = "Find an opponent"
+
+    /** Play online's second row: an Invite Code made here for a friend, or a friend's typed here. */
+    const val SHARE_OR_ENTER_CODE = "Share or enter a code"
+
+    /** Find an opponent's bar button (LD3). */
+    const val FIND = "Find opponent"
+    const val FIND_NOTE = "You play the next person who asks for the same days per move."
+    const val WAITING_FOR_OPPONENT = "Waiting for an opponent"
+    const val NO_OPPONENT = "No opponent found"
+
+    /** Find an opponent's row on Play online while its Ticket waits: "Find an opponent · Waiting". */
+    const val WAITING = "Waiting"
+
+    /** The one-time notice's button, when Play online first opens (PV1). */
+    const val OK = "OK"
+
+    /** "Days per move · 3", under Find an opponent's waiting line. */
+    fun daysRow(days: Int) = "$DAYS_PER_MOVE · $days"
+
+    /** Share or enter a code's row that opens Join game, where a friend's code is typed (LD2). */
     const val JOIN_GAME = "Join game"
-    const val JOIN_GAME_DESCRIPTION = "Join a friend's game with their code"
     const val DAYS_PER_MOVE = "Days per move"
     const val CREATE_CODE = "Create code"
     const val CODE_NOTE = "Tell your friend this code. It works once, for 48 hours."
     const val JOIN = "Join"
-    const val NO_FRIEND_GAMES = "No games yet. Create a code for a friend, or join theirs."
     const val SEND = "Send"
     const val SEND_DESCRIPTION = "Send this Move"
     const val UNDO = "Undo"
@@ -257,13 +278,13 @@ object UiCopy {
     }
 
     /**
-     * Home's entry (W6, LD1): "Play a friend", with LightOS's notification asterisk, "Play a friend*",
+     * Home's entry (W6, LD1): "Play online", with LightOS's notification asterisk, "Play online*",
      * while a Game waits on the user's Move.
      */
-    fun playFriend(yourMove: Int) = if (yourMove > 0) "$PLAY_FRIEND*" else PLAY_FRIEND
+    fun playOnline(yourMove: Int) = if (yourMove > 0) "$PLAY_ONLINE*" else PLAY_ONLINE
 
-    /** [playFriend]'s spoken label: the asterisk read as the count. */
-    fun playFriendDescription(yourMove: Int) = if (yourMove > 0) "$PLAY_FRIEND · Your move: $yourMove" else PLAY_FRIEND
+    /** [playOnline]'s spoken label: the asterisk read as the count. */
+    fun playOnlineDescription(yourMove: Int) = if (yourMove > 0) "$PLAY_ONLINE · Your move: $yourMove" else PLAY_ONLINE
 
     /** A Play a friend row (W6): "ABCD · Your move · 2d". */
     fun friendRow(label: String, state: String) = "$label · $state"
@@ -291,6 +312,10 @@ object UiCopy {
         Refusal.ROLLED_BACK -> "The game moved on"
         Refusal.TOO_EARLY -> NOT_YET
         Refusal.NOT_SAVED -> "Couldn't save"
+        Refusal.TIME_UP -> TIME_IS_UP
+        Refusal.TICKET_EXPIRED -> NO_OPPONENT
+        Refusal.ALREADY_MATCHED -> "Opponent found"
+        Refusal.MATCHMAKER_FULL -> "Try again later"
     }
 
     private const val MINUTE_MS = 60_000L

@@ -41,7 +41,7 @@ class FriendPagesTest {
     fun `your move comes soonest Time Left first, and a finished Game leaves after the rematch window`() {
         val now = scenes.now
         val fresh = scenes.yourMove()
-        val older = fresh.copy(gameId = "0".repeat(64), startedAt = fresh.startedAt!! - Protocol.DAY_MS)
+        val older = fresh.copy(gameId = "0".repeat(64), startedAt = fresh.startedAt!! - Protocol.DAY_MS, relayDeadline = null)
         assertEquals(listOf(older.gameId, fresh.gameId), FriendRows.of(listOf(fresh, older), emptyList(), now).map { it.gameId })
         val over = scenes.over()
         assertEquals(1, FriendRows.of(listOf(over), emptyList(), now).size)
@@ -62,9 +62,9 @@ class FriendPagesTest {
 
     @Test
     fun `the Menu entry counts the user's Move (W6)`() {
-        assertEquals("Play a friend", UiCopy.playFriend(0))
-        assertEquals("Play a friend*", UiCopy.playFriend(2))
-        assertEquals("Play a friend · Your move: 2", UiCopy.playFriendDescription(2))
+        assertEquals("Play online", UiCopy.playOnline(0))
+        assertEquals("Play online*", UiCopy.playOnline(2))
+        assertEquals("Play online · Your move: 2", UiCopy.playOnlineDescription(2))
     }
 
     @Test

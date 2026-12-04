@@ -34,14 +34,14 @@ class MenuTest {
 
     /** Everything Home and the Puzzles page offer (N11, N12): none of it belongs in a board's Menu (N5). */
     private val places = setOf(
-        UiCopy.PUZZLES, UiCopy.PLAY_COMPUTER, UiCopy.PLAY_FRIEND, UiCopy.GAMES, UiCopy.ABOUT, UiCopy.PLAYER_RATING, UiCopy.MISSED,
+        UiCopy.PUZZLES, UiCopy.PLAY_COMPUTER, UiCopy.PLAY_ONLINE, UiCopy.GAMES, UiCopy.ABOUT, UiCopy.PLAYER_RATING, UiCopy.MISSED,
         UiCopy.PAST_PUZZLES,
     )
 
     private fun noPlaces(texts: List<String>) {
         for (text in texts) {
             assertFalse(text in places || text.startsWith(UiCopy.PLAYER_RATING) || text.startsWith(UiCopy.PUZZLES) ||
-                text.startsWith(UiCopy.MISSED) || text.startsWith(UiCopy.PLAY_FRIEND) || text.startsWith("Puzzle "), "\"$text\" is a place")
+                text.startsWith(UiCopy.MISSED) || text.startsWith(UiCopy.PLAY_ONLINE) || text.startsWith("Puzzle "), "\"$text\" is a place")
         }
     }
 

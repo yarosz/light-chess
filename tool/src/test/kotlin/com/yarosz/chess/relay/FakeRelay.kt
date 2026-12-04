@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -17,9 +18,11 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /**
- * An in-memory Relay that follows docs/protocol.md 1.0 the way relay/src does (game.ts, index.ts,
- * protocol.ts): the same routes, checks, error codes and bookkeeping, with a clock the test moves
- * ([now]). It knows no chess, like the real one.
+ * An in-memory Relay that follows docs/protocol.md 1.0 and 2.0 the way relay/src does (game.ts,
+ * index.ts, protocol.ts): the same routes, checks, error codes and bookkeeping, with a clock the test
+ * moves ([now]). It knows no chess, like the real one. On v2 it ends a Game whose Deadline has passed
+ * (`time_up`, `ended`), with [extension] standing for Outage Grace, and runs the Matchmaker
+ * (`/v2/match`).
  *
  * For the tests that a real Relay can't stage, [tamper] appends an entry without any check (a
  * Relay bug, or a phone the protocol can't catch), and [rewrite] changes a stored entry.
@@ -37,7 +40,10 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     /** Every request handled, as "METHOD path" (secrets never recorded). */
     val requests = mutableListOf<String>()
 
-    var majors = listOf(1)
+    var majors = listOf(1, 2)
+
+    /** Outage Grace added to every v2 Deadline (the heartbeat's gaps, docs/protocol.md "Losing on time"). */
+    var extension = 0L
 
     /** How many times each error code was answered. */
     val refusals = mutableMapOf<String, Int>()
@@ -99,7 +105,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         private set
 
     /** The live endpoint as a [LiveConnector]. */
-    fun live(): LiveConnector = LiveConnector { gameId, secret, listener -> openLive(gameId, secret, listener) }
+    fun live(): LiveConnector = LiveConnector { gameId, secret, major, listener -> openLive(gameId, secret, major, listener) }
 
     /** The open sockets of [gameId]. */
     fun liveSockets(gameId: String): Int = sockets[gameId].orEmpty().count { it.open }
@@ -142,15 +148,16 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         }
     }
 
-    private fun openLive(gameId: String, secret: String, listener: LiveListener): LiveSocket = outer {
+    private fun openLive(gameId: String, secret: String, major: Major, listener: LiveListener): LiveSocket = outer {
         liveOpens++
-        requests += "GET /v1/games/$gameId/live"
+        requests += "GET ${major.path}/games/$gameId/live"
         val game = live(gameId)
         val side = game?.seatOf(secret)
         val status = when {
             game == null -> 404
             side == null -> 401
             game.invite != null -> 409
+            game.major != major.number -> 409
             else -> null
         }
         if (status != null || side == null) {
@@ -217,7 +224,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         val query = request.path.substringAfter('?', "")
         if (path == "/health") {
             if (request.method != "GET") fail("method_not_allowed")
-            return ok(buildJsonObject { put("status", "ok"); put("protocol", "1.0"); put("majors", JsonArray(majors.map { JsonPrimitive(it) })) })
+            return ok(buildJsonObject { put("status", "ok"); put("protocol", "${majors.max()}.0"); put("majors", JsonArray(majors.map { JsonPrimitive(it) })); put("commit", "fake") })
         }
         val versioned = Regex("""^/v(\d+)(/.*)$""").matchEntire(path) ?: fail("not_found")
         val major = versioned.groupValues[1].toInt()
@@ -231,10 +238,18 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         Regex("^/games/([^/]+)/events$").matchEntire(rest)?.let {
             methods("GET", "POST")
             val game = it.groupValues[1]
-            return if (request.method == "GET") read(game, bearer(request), since(query)) else append(game, bearer(request), body(request), major)
+            return if (request.method == "GET") read(game, bearer(request), since(query), major) else append(game, bearer(request), body(request), major)
         }
         Regex("^/games/([^/]+)/live$").matchEntire(rest)?.let { methods("GET"); fail("upgrade_required") }
         Regex("^/sync$").matchEntire(rest)?.let { methods("POST"); return sync(body(request), major) }
+        if (major >= 2) Regex("^/match$").matchEntire(rest)?.let {
+            methods("POST", "GET", "DELETE")
+            return when (request.method) {
+                "POST" -> match(body(request), major)
+                "GET" -> ok(ticketBody(tickets[bearer(request)] ?: fail("ticket_not_found")))
+                else -> cancelMatch(bearer(request))
+            }
+        }
         fail("not_found")
     }
 
@@ -268,11 +283,32 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     private fun JsonObject.count(key: String): Long? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it >= 0 }
 
+    /** v1's `daysPerMove`, or v2's `timeControl` (only correspondence; live and unknown kinds refused). */
+    private fun days(o: JsonObject, major: Int): Int {
+        if (major == 1) return o.count("daysPerMove")?.toInt()?.takeIf { it in Protocol.DAYS_PER_MOVE } ?: fail("bad_request")
+        val tc = o["timeControl"] as? JsonObject ?: fail("bad_request")
+        val kind = tc.string("kind") ?: fail("bad_request")
+        if (kind != "correspondence") fail("unsupported_time_control")
+        return tc.count("days")?.toInt()?.takeIf { it in Protocol.DAYS_PER_MOVE } ?: fail("bad_request")
+    }
+
+    private fun JsonObjectBuilder.timeControl(major: Int, days: Int) {
+        if (major == 1) put("daysPerMove", days)
+        else put("timeControl", buildJsonObject { put("kind", "correspondence"); put("days", days) })
+    }
+
     private fun parseAppend(o: JsonObject, major: Int): Pending {
         val v = checkVersion(o["v"], major)
         val seq = o.count("seq")?.takeIf { it >= 1 } ?: fail("bad_request")
         val ply = o.count("ply")?.toInt() ?: fail("bad_request")
         val kind = o.string("kind")?.takeIf { EntryKind.of(it) != null } ?: fail("bad_request")
+        if (major == 1 && kind == "contactOffer") fail("bad_request")
+        if (major >= 2 && kind == "claim") fail("bad_request")
+        var result: String? = null
+        if ("result" in o) {
+            if (major == 1 || kind != "move" || (o["end"] as? JsonPrimitive)?.booleanOrNull != true) fail("bad_request")
+            result = o.string("result")?.takeIf { it in setOf("1-0", "0-1", "1/2-1/2") } ?: fail("bad_request")
+        } else if (major >= 2 && kind == "move" && (o["end"] as? JsonPrimitive)?.booleanOrNull == true) fail("bad_request")
         val hash = o.string("hash")?.takeIf { Regex("[0-9a-f]{64}").matches(it) } ?: fail("bad_request")
         var uci: String? = null
         var end: Boolean? = null
@@ -290,10 +326,10 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             val token = r.string("joinToken")?.takeIf { Protocol.isToken(it) } ?: fail("bad_request")
             rematch = RematchRef(gameId, token)
         } else if ("rematch" in o) fail("bad_request")
-        return Pending(v, seq, ply, kind, uci, end, hash, rematch)
+        return Pending(v, seq, ply, kind, uci, end, hash, rematch, result)
     }
 
-    private class Pending(val v: String, val seq: Long, val ply: Int, val kind: String, val uci: String?, val end: Boolean?, val hash: String, val rematch: RematchRef?)
+    private class Pending(val v: String, val seq: Long, val ply: Int, val kind: String, val uci: String?, val end: Boolean?, val hash: String, val rematch: RematchRef?, val result: String?)
 
     // ---- The Durable Object (game.ts) --------------------------------------------------------
 
@@ -316,9 +352,23 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         var closed: Boolean = false,
         var openDrawBy: Side? = null,
         var rematch: RematchStatus? = null,
+        /** v2: how the log closed. */
+        var ended: JsonObject? = null,
     ) {
         fun seatOf(secret: String): Side? = seats.entries.firstOrNull { it.value == secret }?.key
-        val deadline: Long get() = (lastMoveAt ?: startedAt!!) + daysPerMove * Protocol.DAY_MS
+        val major: Int get() = v.substringBefore('.').toInt()
+        val toMove: Side get() = if ((latestPly + 1) % 2 == 1) Side.WHITE else Side.BLACK
+        var extension = 0L
+        val deadline: Long get() = (lastMoveAt ?: startedAt!!) + daysPerMove * Protocol.DAY_MS + (if (major >= 2) extension else 0)
+    }
+
+    /** A v2 Game whose Deadline has passed is closed on time now, as the Relay does on any read or append. */
+    private fun closeIfTimeUp(game: Stored) {
+        game.extension = extension
+        if (game.major < 2 || game.closed || game.invite != null || now < game.deadline) return
+        game.closed = true
+        game.openDrawBy = null
+        game.ended = buildJsonObject { put("reason", "time"); put("side", WireSide.name(game.toMove)) }
     }
 
     /** The Game, or null; an expired invite or a Game past its retention is deleted on sight (the alarm). */
@@ -335,7 +385,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     private fun create(o: JsonObject, major: Int): RelayResponse {
         val v = checkVersion(o["v"], major)
         val side = when (o.string("side")) { "white" -> Side.WHITE; "black" -> Side.BLACK; else -> fail("bad_request") }
-        val days = o.count("daysPerMove")?.toInt()?.takeIf { it in Protocol.DAYS_PER_MOVE } ?: fail("bad_request")
+        val days = days(o, major)
         val invite = if (o["invite"] == null || o["invite"] is JsonNull) "code" else o.string("invite") ?: fail("bad_request")
         if (invite != "code" && invite != "token") fail("bad_request")
         val seat = token()
@@ -345,7 +395,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         game.seats[side] = seat
         games[gameId] = game
         return ok(buildJsonObject {
-            put("v", v); put("gameId", gameId); put("side", WireSide.name(side)); put("daysPerMove", days)
+            put("v", v); put("gameId", gameId); put("side", WireSide.name(side)); timeControl(major, days)
             put("inviteExpiresAt", now + INVITE_TTL); put("serverTime", now); put("seatSecret", seat)
             if (invite == "code") put("inviteCode", "${secret.take(4)}-${secret.drop(4)}") else put("joinToken", secret)
         }, 201)
@@ -378,7 +428,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         val game = live(gameId) ?: fail("invite_not_found")
         val side = game.creatorSide.opponent
         fun seated() = ok(buildJsonObject {
-            put("v", game.v); put("gameId", game.gameId); put("side", WireSide.name(side)); put("daysPerMove", game.daysPerMove)
+            put("v", game.v); put("gameId", game.gameId); put("side", WireSide.name(side)); timeControl(game.major, game.daysPerMove)
             put("startedAt", game.startedAt!!); put("serverTime", now)
         })
         val invite = game.invite
@@ -407,14 +457,17 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         return ok(buildJsonObject { put("cancelled", true); put("gameId", gameId) })
     }
 
-    private fun view(gameId: String, secret: String, since: Long): JsonObject {
+    private fun view(gameId: String, secret: String, since: Long, major: Int): JsonObject {
         if (!Protocol.isGameId(gameId)) fail("game_not_found")
         val game = live(gameId) ?: fail("game_not_found")
         val side = game.seatOf(secret) ?: fail("bad_seat_secret")
+        if (game.major != major) fail("version_mismatch", extra = mapOf("gameV" to JsonPrimitive(game.v)))
+        closeIfTimeUp(game)
         return buildJsonObject {
             put("v", game.v); put("gameId", game.gameId)
             put("status", if (game.invite != null) "waiting" else if (game.closed) "closed" else "active")
-            put("side", WireSide.name(side)); put("daysPerMove", game.daysPerMove); put("createdAt", game.createdAt)
+            put("side", WireSide.name(side)); timeControl(game.major, game.daysPerMove); put("createdAt", game.createdAt)
+            if (game.major >= 2) put("ended", game.ended ?: JsonNull)
             put("startedAt", game.startedAt?.let(::JsonPrimitive) ?: JsonNull)
             put("inviteExpiresAt", game.invite?.expiresAt?.let(::JsonPrimitive) ?: JsonNull)
             put("latestSeq", game.entries.size); put("latestPly", game.latestPly)
@@ -431,7 +484,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         }
     }
 
-    private fun read(gameId: String, secret: String, since: Long) = ok(view(gameId, secret, since))
+    private fun read(gameId: String, secret: String, since: Long, major: Int) = ok(view(gameId, secret, since, major))
 
     private fun append(gameId: String, secret: String, o: JsonObject, major: Int): RelayResponse {
         val e = parseAppend(o, major)
@@ -441,20 +494,29 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         if (game.invite != null) fail("game_not_started")
         if (e.v.substringBefore('.') != game.v.substringBefore('.')) fail("version_mismatch", extra = mapOf("gameV" to JsonPrimitive(game.v)))
         val latestSeq = game.entries.size.toLong()
+        // PV16: an identical re-append is answered before time_up.
         if (e.seq <= latestSeq) {
             val stored = game.entries[(e.seq - 1).toInt()]
             val same = stored.side == side && stored.kind == e.kind && stored.ply == e.ply && stored.hash == e.hash &&
-                stored.uci == e.uci && stored.end == e.end && stored.rematch == e.rematch
+                stored.uci == e.uci && stored.end == e.end && stored.rematch == e.rematch && stored.result == e.result
             if (same) return ok(buildJsonObject { put("entry", Protocol.json.encodeToJsonElement(LogEntry.serializer(), stored)) })
-            fail("seq_conflict", extra = mapOf("latestSeq" to JsonPrimitive(latestSeq)))
         }
+        if (game.major >= 2 && !EntryKind.of(e.kind)!!.isRematch && e.kind != "contactOffer") {
+            val wasOpen = !game.closed
+            closeIfTimeUp(game)
+            if (game.ended?.string("reason") == "time" && (wasOpen || game.closed)) {
+                fail("time_up", extra = mapOf("deadline" to JsonPrimitive(game.deadline), "side" to game.ended!!["side"]!!))
+            }
+        }
+        if (e.seq <= latestSeq) fail("seq_conflict", extra = mapOf("latestSeq" to JsonPrimitive(latestSeq)))
         if (e.seq != latestSeq + 1) fail("seq_conflict", extra = mapOf("latestSeq" to JsonPrimitive(latestSeq)))
         if (latestSeq >= MAX_ENTRIES && e.kind in setOf("move", "drawOffer", "drawDecline")) fail("log_full")
         val expectedPly = if (e.kind == "move") game.latestPly + 1 else game.latestPly
         if (e.ply != expectedPly) fail("bad_request")
         refusal(game, side, e)?.let { fail(it.first, extra = it.second) }
+        if (e.result != null && e.result != "1/2-1/2" && e.result != (if (side == Side.WHITE) "1-0" else "0-1")) fail("bad_request")
 
-        val entry = LogEntry(e.v, gameId, e.seq, e.ply, side, e.kind, e.uci, e.end, e.hash, e.rematch, now)
+        val entry = LogEntry(e.v, gameId, e.seq, e.ply, side, e.kind, e.uci, e.end, e.hash, e.rematch, now, e.result)
         game.entries += entry
         game.latestPly = e.ply
         if (e.kind == "move") game.lastMoveAt = now
@@ -463,6 +525,13 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         if (e.kind in setOf("resign", "drawAccept", "claim") || e.end == true) {
             game.closed = true
             game.openDrawBy = null
+            if (game.major >= 2) game.ended = buildJsonObject {
+                when (e.kind) {
+                    "resign" -> { put("reason", "resignation"); put("side", WireSide.name(side)) }
+                    "drawAccept" -> put("reason", "agreement")
+                    else -> { put("reason", "final-move"); put("result", e.result) }
+                }
+            }
         }
         when (e.kind) {
             "rematchOffer" -> game.rematch = RematchStatus(side, e.rematch!!.gameId, null)
@@ -489,6 +558,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
                 game.rematch!!.offeredBy == side -> no("not_your_turn")
                 else -> null
             }
+            "contactOffer" -> null
             else -> {
                 if (game.closed) return no("game_closed")
                 val toMove = if ((game.latestPly + 1) % 2 == 1) Side.WHITE else Side.BLACK
@@ -521,13 +591,61 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             val secret = item.string("seatSecret") ?: fail("bad_request")
             val since = if (item["since"] == null) 0 else item.count("since") ?: fail("bad_request")
             try {
-                buildJsonObject { put("gameId", gameId); put("ok", true); put("game", view(gameId, secret, since)) }
+                buildJsonObject { put("gameId", gameId); put("ok", true); put("game", view(gameId, secret, since, major)) }
             } catch (e: Refusal) {
                 val error = Protocol.json.parseToJsonElement(e.response.body).jsonObject
                 JsonObject(mapOf("gameId" to JsonPrimitive(gameId), "ok" to JsonPrimitive(false)) + error)
             }
         }
         return ok(buildJsonObject { put("results", JsonArray(results)) })
+    }
+
+    // ---- The Matchmaker (v2) ------------------------------------------------------------------
+
+    private class FakeTicket(val days: Int, val v: String, val expiresAt: Long, var gameId: String? = null, var side: Side? = null, var startedAt: Long? = null)
+
+    private val tickets = LinkedHashMap<String, FakeTicket>()
+
+    /** How many Tickets wait. */
+    fun waitingTickets(): Int = tickets.values.count { it.gameId == null && now < it.expiresAt }
+
+    private fun ticketBody(t: FakeTicket): JsonObject {
+        if (t.gameId == null && now >= t.expiresAt) fail("ticket_not_found")
+        return buildJsonObject {
+            if (t.gameId == null) {
+                put("status", "waiting"); put("ticketExpiresAt", t.expiresAt)
+            } else {
+                put("status", "matched"); put("gameId", t.gameId); put("side", WireSide.name(t.side!!))
+                timeControl(2, t.days); put("startedAt", t.startedAt!!); put("serverTime", now)
+            }
+        }
+    }
+
+    private fun match(o: JsonObject, major: Int): RelayResponse {
+        val v = checkVersion(o["v"], major)
+        val secret = seatSecret(o)
+        tickets[secret]?.takeIf { it.gameId != null || now < it.expiresAt }?.let { return ok(ticketBody(it)) }
+        val days = days(o, major)
+        val waiting = tickets.entries.firstOrNull { (_, t) -> t.gameId == null && now < t.expiresAt && t.days == days }
+        val ticket = FakeTicket(days, v, now + TICKET_TTL)
+        tickets[secret] = ticket
+        if (waiting != null) {
+            val (otherSecret, other) = waiting
+            val gameId = hex("unique:${random.nextLong()}")
+            val otherSide = if (random.nextBoolean()) Side.WHITE else Side.BLACK
+            val game = Stored(other.v, gameId, now, days, otherSide, mutableMapOf(otherSide to otherSecret, otherSide.opponent to secret), null, startedAt = now, deleteAt = now + RETENTION)
+            games[gameId] = game
+            other.gameId = gameId; other.side = otherSide; other.startedAt = now
+            ticket.gameId = gameId; ticket.side = otherSide.opponent; ticket.startedAt = now
+        }
+        return ok(ticketBody(ticket))
+    }
+
+    private fun cancelMatch(secret: String): RelayResponse {
+        val ticket = tickets[secret]?.takeIf { it.gameId != null || now < it.expiresAt } ?: fail("ticket_not_found")
+        if (ticket.gameId != null) fail("ticket_matched", extra = ticketBody(ticket).filterKeys { it != "status" })
+        tickets.remove(secret)
+        return ok(buildJsonObject { put("cancelled", true) })
     }
 
     // ---- Secrets and replies -----------------------------------------------------------------
@@ -564,6 +682,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         const val RETENTION = 30 * Protocol.DAY_MS
         const val MAX_ENTRIES = 2_000
         const val REDEEM_LIMIT = 10
+        const val TICKET_TTL = 7 * Protocol.DAY_MS
 
         /** game.ts: PRESENCE_TIMEOUT_MS and MAX_WS_MESSAGE_BYTES. */
         const val PRESENCE_TIMEOUT = 10_000L

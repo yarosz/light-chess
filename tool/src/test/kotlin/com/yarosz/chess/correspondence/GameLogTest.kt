@@ -3,6 +3,7 @@ package com.yarosz.chess.correspondence
 import com.yarosz.chess.relay.Append
 import com.yarosz.chess.relay.EntryKind
 import com.yarosz.chess.relay.LogEntry
+import com.yarosz.chess.relay.Major
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.RematchRef
 import com.yarosz.chess.rules.DrawReason
@@ -23,7 +24,7 @@ class GameLogTest {
     private val id = "a".repeat(64)
     private val t0 = 1_790_000_000_000L
     private val day = Protocol.DAY_MS
-    private val empty = GameLog.start(id, t0, 3)
+    private val empty = GameLog.start(id, t0, 3, Major.V1)
 
     /** The entry [side] would append as [append], stored at [time]. */
     private fun entry(append: Append, side: Side, time: Long = t0) =
@@ -174,14 +175,14 @@ class GameLogTest {
         assertNull(empty.draft(Side.WHITE, EntryKind.DRAW_ACCEPT))
         assertNull(empty.draft(Side.WHITE, EntryKind.REMATCH_OFFER, rematch = RematchRef("b".repeat(64), "t".repeat(43))))
         val resign = assertNotNull(empty.draft(Side.WHITE, EntryKind.RESIGN))
-        assertEquals(Append(seq = 1, ply = 0, kind = "resign", hash = Position.START.digest), resign)
+        assertEquals(Append(v = "1.0", seq = 1, ply = 0, kind = "resign", hash = Position.START.digest), resign)
     }
 
     @Test
     fun `replay stops at the first refused entry`() {
         val log = empty.moves("e2e4", "e7e5")
         val bad = log.entries + log.raw(Side.WHITE, "drawAccept")
-        rejected(GameLog.replay(id, t0, 3, bad), "entry 3")
-        assertEquals(log.game, accepted(GameLog.replay(id, t0, 3, log.entries)).game)
+        rejected(GameLog.replay(id, t0, 3, Major.V1, bad), "entry 3")
+        assertEquals(log.game, accepted(GameLog.replay(id, t0, 3, Major.V1, log.entries)).game)
     }
 }
