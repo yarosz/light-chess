@@ -2,12 +2,12 @@
 // (checked with `shasum -a 256`), sealing every day in order with empty days and the chain, the two
 // GET endpoints, and which Games enter it.
 import { createScheduledController, env, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../../src/index";
-import { GENESIS, canonicalDay, canonicalEntry, dayNumbers, type LogEntry } from "../../src/log";
+import { GENESIS, PublicLog, canonicalDay, canonicalEntry, dayNumbers, type LogEntry } from "../../src/log";
 import { sha256Hex } from "../../src/secrets";
 import { append, call, play, start, stub } from "../helpers";
-import { append2, play2, publicLog, resetLog, start2, utc } from "./helpers";
+import { append2, events2, meta, play2, publicLog, publishNow, resetLog, start2, utc } from "./helpers";
 
 // The spec's test vector: gameId "a" x 64, three Moves on days 1, 1 and 2, Black resigns on day 3.
 const VECTOR_GAME = "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb";
@@ -41,6 +41,7 @@ const loggedJson = async (gameId: string): Promise<string | null> => {
 };
 
 beforeEach(resetLog);
+afterEach(() => vi.restoreAllMocks());
 
 describe("canonical JSON", () => {
   it("matches the spec's test vector, byte for byte and hash for hash", async () => {
@@ -186,6 +187,7 @@ describe("which Games enter the log", () => {
     const game = await start2();
     await play2(game, ["e2e4"]);
     await append2(game.gameId, game.black, { seq: 2, ply: 1, kind: "resign" });
+    await runDurableObjectAlarm(stub(game.gameId));
     expect(await loggedJson(game.gameId)).toBeNull();
     const pending = await runInDurableObject(stub(game.gameId), async (_i, state) => ({
       published: JSON.parse(state.storage.sql.exec<{ json: string }>("SELECT json FROM meta WHERE id = 1").one().json).published,
@@ -194,13 +196,71 @@ describe("which Games enter the log", () => {
     expect(pending.published).toBe(false);
     expect(pending.alarm).toBeLessThanOrEqual(Date.now() + 60_000);
     await cron("*/5 * * * *", Date.now());
+    await publishNow(game.gameId);
+    expect(JSON.parse((await loggedJson(game.gameId))!)).toMatchObject({ ending: "resignation", moves: ["e2e4"] });
+  });
+
+  it("answers the final Move at once when the Public Log throws, and sends the entry from a later alarm", async () => {
+    const add = vi.spyOn(PublicLog.prototype, "add").mockRejectedValue(new Error("the Public Log is down"));
+    const game = await start2(1);
+    await play2(game, ["f2f3", "e7e5", "g2g4"]);
+    const mate = await append2(game.gameId, game.black, { seq: 4, ply: 4, kind: "move", uci: "d8h4", end: true, result: "0-1" });
+    expect(mate.status).toBe(201);
+    await runDurableObjectAlarm(stub(game.gameId));
+    await vi.waitFor(async () => expect((await meta(game.gameId)).publishAt).toBeGreaterThan(Date.now()));
+    expect(add).toHaveBeenCalled();
+    expect((await meta(game.gameId)).published).toBe(false);
+    add.mockRestore();
+    await publishNow(game.gameId);
+    expect(JSON.parse((await loggedJson(game.gameId))!)).toMatchObject({ ending: "final-move", result: "0-1" });
+  });
+
+  it("answers the final Move at once when the Public Log hangs", async () => {
+    let release: (acknowledged: boolean) => void = () => {};
+    vi.spyOn(PublicLog.prototype, "add").mockReturnValue(new Promise<boolean>((resolve) => (release = resolve)));
+    const game = await start2(1);
+    await play2(game, ["f2f3", "e7e5", "g2g4"]);
+    const started = Date.now();
+    const mate = await append2(game.gameId, game.black, { seq: 4, ply: 4, kind: "move", uci: "d8h4", end: true, result: "0-1" });
+    expect(mate.status).toBe(201);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    vi.restoreAllMocks();
+    release(false);
+    await publishNow(game.gameId);
+    expect(JSON.parse((await loggedJson(game.gameId))!)).toMatchObject({ ending: "final-move", result: "0-1" });
+  });
+
+  it("keeps a Game past its deletion time until the Public Log acknowledges it (PV24)", async () => {
+    await resetLog();
+    const game = await start2();
+    await play2(game, ["e2e4"]);
+    await append2(game.gameId, game.black, { seq: 2, ply: 1, kind: "resign" });
+    await runDurableObjectAlarm(stub(game.gameId));
+    await vi.waitFor(async () => expect((await meta(game.gameId)).publishAt).toBeGreaterThan(Date.now()));
+    const expire = () =>
+      runInDurableObject(stub(game.gameId), (_i, state) => {
+        const m = JSON.parse(state.storage.sql.exec<{ json: string }>("SELECT json FROM meta WHERE id = 1").one().json);
+        m.deleteAt = Date.now() - 1;
+        state.storage.sql.exec("UPDATE meta SET json = ? WHERE id = 1", JSON.stringify(m));
+      });
+    await expire();
     expect(await runDurableObjectAlarm(stub(game.gameId))).toBe(true);
+    const kept = await meta(game.gameId);
+    expect(kept.published).toBe(false);
+    expect(kept.deleteAt).toBeGreaterThan(Date.now());
+    expect((await events2(game.gameId, game.white)).status).toBe(200);
+
+    await publicLog().open(Date.now());
+    await expire();
+    expect(await runDurableObjectAlarm(stub(game.gameId))).toBe(true);
+    expect((await events2(game.gameId, game.white)).json.error.code).toBe("game_not_found");
     expect(JSON.parse((await loggedJson(game.gameId))!)).toMatchObject({ ending: "resignation", moves: ["e2e4"] });
   });
 
   it("a v2 Game ended by its final Move, with its Moves, day numbers and result", async () => {
     const game = await start2(1);
     await play2(game, ["f2f3", "e7e5", "g2g4", "d8h4"], { end: true, result: "0-1" });
+    await publishNow(game.gameId);
     const json = await loggedJson(game.gameId);
     expect(JSON.parse(json!)).toEqual({
       game: await sha256Hex(game.gameId),
@@ -218,17 +278,21 @@ describe("which Games enter the log", () => {
     const resigned = await start2();
     await play2(resigned, ["e2e4", "e7e5"]);
     await append2(resigned.gameId, resigned.white, { seq: 3, ply: 2, kind: "resign" });
+    await publishNow(resigned.gameId);
     expect(JSON.parse((await loggedJson(resigned.gameId))!)).toMatchObject({ ending: "resignation", result: "0-1" });
     const drawn = await start2();
     await play2(drawn, ["e2e4"]);
     await append2(drawn.gameId, drawn.white, { seq: 2, ply: 1, kind: "drawOffer" });
     await append2(drawn.gameId, drawn.black, { seq: 3, ply: 1, kind: "drawAccept" });
+    await publishNow(drawn.gameId);
     expect(JSON.parse((await loggedJson(drawn.gameId))!)).toMatchObject({ ending: "agreement", result: "1/2-1/2", moves: ["e2e4"] });
   });
 
   it("never a v2 Game that ended before any Move", async () => {
     const game = await start2();
     await append2(game.gameId, game.black, { seq: 1, ply: 0, kind: "resign" });
+    await runDurableObjectAlarm(stub(game.gameId));
+    expect((await meta(game.gameId)).published).toBe(true);
     expect(await loggedJson(game.gameId)).toBeNull();
   });
 
@@ -250,6 +314,7 @@ describe("which Games enter the log", () => {
     await play2(game, ["e2e4"]);
     await append2(game.gameId, game.black, { seq: 2, ply: 1, kind: "resign" });
     const today = new Date().toISOString().slice(0, 10);
+    await publishNow(game.gameId);
     const day = await runInDurableObject(publicLog(), (_i, state) => state.storage.sql.exec<{ day: string }>("SELECT day FROM entries").one().day);
     expect(day).toBe(today);
     const json = (await loggedJson(game.gameId))!;

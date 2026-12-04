@@ -43,6 +43,8 @@ import { sha256Hex } from "./secrets";
 
 /** How soon the alarm retries sending a finished Game to the Public Log after a failed send. */
 const PUBLISH_RETRY_MS = 60_000;
+/** How long the alarm waits for the Public Log to acknowledge an entry before counting the send as failed. */
+const PUBLISH_TIMEOUT_MS = 30_000;
 
 interface Meta {
   v: string;
@@ -78,6 +80,8 @@ interface Meta {
   readSeq?: Record<Side, number>;
   /** False while a finished Game with Moves is still to be sent to the Public Log. */
   published?: boolean;
+  /** When the alarm next sends the unpublished Game to the Public Log. */
+  publishAt?: number | null;
 }
 
 interface EntryRow {
@@ -356,7 +360,8 @@ export class CorrespondenceGame extends DurableObject<Env> {
       .exec<EntryRow>("SELECT * FROM entries WHERE seq > ? ORDER BY seq", since)
       .toArray()
       .map((row) => this.toEntry(meta, row));
-    if (meta.timeControl) this.received(meta, side, entries.at(-1)?.seq ?? 0);
+    // A read with `since = s` says the phone holds every entry up to s, its own appends included (PV20).
+    if (meta.timeControl) this.received(meta, side, entries.at(-1)?.seq ?? Math.min(since, meta.latestSeq));
     return ok({
       v: meta.v,
       gameId: meta.gameId,
@@ -489,7 +494,6 @@ export class CorrespondenceGame extends DurableObject<Env> {
     });
     await this.arm(meta);
     this.broadcast({ type: "entry", entry });
-    await this.publish();
     return ok({ entry }, 201);
   }
 
@@ -566,23 +570,33 @@ export class CorrespondenceGame extends DurableObject<Env> {
 
   // ---- Retention ---------------------------------------------------------------------------
 
-  /** Deletes the Game when its time is up; on a v2 Game it also decides time and retries publishing. */
+  /**
+   * Deletes the Game when its time is up; on a v2 Game it also decides time and sends the finished
+   * Game to the Public Log. A Game not yet sent is kept until the log acknowledges it (PV24).
+   */
   async alarm(): Promise<void> {
     if (!this.readMeta()) return;
     const now = Date.now();
-    await this.publish();
     await this.settleTime(now);
+    await this.publish();
     const meta = this.readMeta();
     if (!meta) return;
-    if (now >= meta.deleteAt) await this.wipe();
-    else await this.arm(meta);
+    if (now >= meta.deleteAt && meta.published !== false) {
+      await this.wipe();
+      return;
+    }
+    if (now >= meta.deleteAt) {
+      meta.deleteAt = meta.publishAt ?? now + PUBLISH_RETRY_MS;
+      this.writeMeta(meta);
+    }
+    await this.arm(meta);
   }
 
   /** The one alarm serves retention, the v2 time decision and a pending publish: the soonest of them. */
   private async arm(meta: Meta): Promise<void> {
     let at = meta.deleteAt;
     if (meta.timeControl && meta.startedAt !== null && !meta.closed) at = Math.min(at, meta.timeCheckAt ?? deadlineOf(meta));
-    if (meta.published === false) at = Math.min(at, Date.now() + PUBLISH_RETRY_MS);
+    if (meta.published === false) at = Math.min(at, meta.publishAt ?? Date.now());
     await this.ctx.storage.setAlarm(at);
   }
 
@@ -622,53 +636,58 @@ export class CorrespondenceGame extends DurableObject<Env> {
     this.end(meta, { reason: "time", side: sideOfPly(meta.latestPly + 1) }, now);
     this.writeMeta(meta);
     await this.arm(meta);
-    await this.publish();
     return null;
   }
 
-  /** Marks a v2 Game ended; the caller writes [meta]. Only a Game with a Move goes to the Public Log. */
+  /**
+   * Marks a v2 Game ended; the caller writes [meta] and arms the alarm, which sends the Game to the
+   * Public Log. Only a Game with a Move goes there.
+   */
   private end(meta: Meta, ended: Ended, now: number): void {
     meta.ended = ended;
     meta.endedAt = now;
     meta.timeCheckAt = null;
     meta.published = meta.latestPly === 0;
+    meta.publishAt = meta.published ? null : now;
     recordEvent(this.env, `game_ended:${ended.reason}`);
   }
 
   /**
-   * Sends a finished v2 Game to the Public Log if it is still to be sent. Idempotent at the log, so
-   * a retry after a lost answer adds nothing; a failure leaves the alarm to try again.
+   * Sends a finished v2 Game to the Public Log if it is still to be sent. Called from the alarm only,
+   * so no answer to a phone waits on the log. Idempotent at the log, so a retry after a lost answer
+   * adds nothing; any failure, a hang included, leaves the alarm to try again.
    */
   private async publish(): Promise<void> {
     const meta = this.readMeta();
     if (meta?.published !== false || !meta.ended || meta.endedAt == null) return;
-    const moves = this.sql
-      .exec<{ uci: string; server_time: number }>("SELECT uci, server_time FROM entries WHERE kind = 'move' ORDER BY seq")
-      .toArray();
-    const entry: LogEntry = {
-      game: await sha256Hex(meta.gameId),
-      timeControl: meta.timeControl!,
-      moves: moves.map((m) => m.uci),
-      ...dayNumbers(
-        moves.map((m) => m.server_time),
-        meta.endedAt,
-      ),
-      ending: meta.ended.reason,
-      result: resultOf(meta.ended),
-    };
     let acknowledged = false;
     try {
-      acknowledged = await this.env.PUBLIC_LOG.getByName("log").add(entry, meta.endedAt);
+      const moves = this.sql
+        .exec<{ uci: string; server_time: number }>("SELECT uci, server_time FROM entries WHERE kind = 'move' ORDER BY seq")
+        .toArray();
+      const entry: LogEntry = {
+        game: await sha256Hex(meta.gameId),
+        timeControl: meta.timeControl!,
+        moves: moves.map((m) => m.uci),
+        ...dayNumbers(
+          moves.map((m) => m.server_time),
+          meta.endedAt,
+        ),
+        ending: meta.ended.reason,
+        result: resultOf(meta.ended),
+      };
+      acknowledged = await withTimeout(this.env.PUBLIC_LOG.getByName("log").add(entry, meta.endedAt), PUBLISH_TIMEOUT_MS);
     } catch {
-      // Retried below, from the alarm.
-    }
-    if (!acknowledged) {
-      await this.arm(meta);
-      return;
+      // Not acknowledged: retried from the alarm.
     }
     const fresh = this.readMeta();
     if (!fresh) return;
-    fresh.published = true;
+    if (acknowledged) {
+      fresh.published = true;
+      fresh.publishAt = null;
+    } else {
+      fresh.publishAt = Date.now() + PUBLISH_RETRY_MS;
+    }
     this.writeMeta(fresh);
   }
 
@@ -785,6 +804,19 @@ function sameEvent(stored: Entry, e: Append, side: Side): boolean {
     stored.rematch?.gameId === e.rematch?.gameId &&
     stored.rematch?.joinToken === e.rematch?.joinToken
   );
+}
+
+/** [promise]'s value, or false once [ms] pass without one. */
+async function withTimeout(promise: Promise<boolean>, ms: number): Promise<boolean> {
+  let timer: number | null = null;
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
 }
 
 /** When the side to move's time runs out: daysPerMove after the latest Move, or after the start (C2). */

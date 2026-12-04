@@ -49,7 +49,7 @@
   ],
   "env": {
     // `wrangler deploy --env staging`: a second Worker, chess-relay-staging, at its workers.dev
-    // address only, with its own Durable Objects, limiter counts and dataset. Bindings are not
+    // address only, with its own Durable Objects and limiter counts. Bindings are not
     // inherited by an environment, so every one is repeated here.
     "staging": {
       "name": "chess-relay-staging",

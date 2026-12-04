@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { GAP_MS, GRACE_TAIL_MS, extensionOf } from "../../src/heartbeat";
 import { sha256Hex } from "../../src/secrets";
 import { call, stub } from "../helpers";
-import { DAY, HOUR, MINUTE, age, append2, events2, heartbeat, meta, play2, publicLog, setBeats, start2, steadyBeats } from "./helpers";
+import { DAY, HOUR, MINUTE, age, append2, events2, heartbeat, meta, play2, publicLog, publishNow, setBeats, start2, steadyBeats } from "./helpers";
 
 /** Beats every 5 minutes over the last 10 days up to now: no gap, not stale. */
 const healthy = () => setBeats(steadyBeats(Date.now() - 10 * DAY, Date.now()));
@@ -251,6 +251,7 @@ describe("the alarm", () => {
     const game = await start2(1);
     await play2(game, ["e2e4"]);
     expect((await append2(game.gameId, game.black, { seq: 2, ply: 1, kind: "resign" })).status).toBe(201);
+    await publishNow(game.gameId);
     const h = await sha256Hex(game.gameId);
     const count = () => runInDurableObject(publicLog(), (_i, state) => state.storage.sql.exec("SELECT 1 FROM entries WHERE game = ?", h).toArray().length);
     expect(await count()).toBe(1);

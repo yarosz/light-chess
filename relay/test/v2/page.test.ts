@@ -23,8 +23,11 @@ describe("the page", () => {
       const res = await worker.fetch(new Request(`${ORIGIN}${path}`), withEnv({ ASSETS: fakeAssets }));
       expect(res.status, path).toBe(200);
       expect(await res.text()).toContain("<title>Chess</title>");
-      expect(res.headers.get("Content-Security-Policy")).toBe("frame-ancestors 'none'");
+      expect(res.headers.get("Content-Security-Policy")).toBe(
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      );
       expect(res.headers.get("X-Frame-Options")).toBe("DENY");
+      expect(res.headers.get("Referrer-Policy")).toBe("no-referrer");
     }
   });
 

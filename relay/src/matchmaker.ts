@@ -2,11 +2,13 @@
 // Tickets with the same Time Control. Two paired Tickets' seat-secret hashes become the two Seats
 // of a new Game, so neither phone needs anything more than the secret it chose.
 //
-// It also counts Tickets per source for the daily summary, under an HMAC keyed by a random salt that
-// never leaves this object and is deleted, with the counts, once the day's summary is written.
+// It also counts Tickets per source for the daily summary, under an HMAC keyed by a random salt made
+// for each UTC day, which never leaves this object and is deleted, with the day's counts, once the
+// day's summary is written.
 
 import { DurableObject } from "cloudflare:workers";
 import { recordEvent, recordMatchmakerDay } from "./analytics";
+import { utcDay } from "./log";
 import { MAX_OPEN_TICKETS, SIDES, TICKET_TTL_MS, fail, ok, opponentOf, timeControlKey, type Reply, type Side, type TimeControl } from "./protocol";
 
 interface TicketRow {
@@ -46,8 +48,16 @@ export class Matchmaker extends DurableObject<Env> {
       game_ready INTEGER NOT NULL DEFAULT 0
     )`);
     sql.exec("CREATE INDEX IF NOT EXISTS tickets_waiting ON tickets (tc, created_at) WHERE game_id IS NULL");
-    sql.exec("CREATE TABLE IF NOT EXISTS sources (source TEXT PRIMARY KEY, tickets INTEGER NOT NULL)");
-    sql.exec("CREATE TABLE IF NOT EXISTS salt (id INTEGER PRIMARY KEY CHECK (id = 1), salt TEXT NOT NULL)");
+    // The first v2 build kept one undated salt and its counts; staging may still hold them.
+    sql.exec("DROP TABLE IF EXISTS sources");
+    sql.exec("DROP TABLE IF EXISTS salt");
+    sql.exec(`CREATE TABLE IF NOT EXISTS source_counts (
+      day TEXT NOT NULL,
+      source TEXT NOT NULL,
+      tickets INTEGER NOT NULL,
+      PRIMARY KEY (day, source)
+    )`);
+    sql.exec("CREATE TABLE IF NOT EXISTS salts (day TEXT PRIMARY KEY, salt TEXT NOT NULL)");
   }
 
   private get sql(): SqlStorage {
@@ -64,7 +74,7 @@ export class Matchmaker extends DurableObject<Env> {
 
   /** Opens a Ticket for [seatHash], or answers its current state if it has one (W9). */
   async enter(v: string, seatHash: string, timeControl: TimeControl, clientKey: string): Promise<Reply> {
-    const source = await this.sourceOf(clientKey);
+    const counted = await this.sourceOf(clientKey);
     const now = Date.now();
     this.purge(now);
     const existing = this.ticket(seatHash);
@@ -72,10 +82,14 @@ export class Matchmaker extends DurableObject<Env> {
     const open = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM tickets WHERE game_id IS NULL").one().n;
     if (open >= MAX_OPEN_TICKETS) return fail("matchmaker_full", "Too many players are waiting; try again later");
 
-    this.sql.exec(
-      "INSERT INTO sources (source, tickets) VALUES (?, 1) ON CONFLICT (source) DO UPDATE SET tickets = tickets + 1",
-      source,
-    );
+    // A salt deleted during the await belongs to a day already summarized: the Ticket goes uncounted.
+    if (this.saltOf(counted.day) === counted.salt) {
+      this.sql.exec(
+        "INSERT INTO source_counts (day, source, tickets) VALUES (?, ?, 1) ON CONFLICT (day, source) DO UPDATE SET tickets = tickets + 1",
+        counted.day,
+        counted.source,
+      );
+    }
     const tc = timeControlKey(timeControl);
     const partner = this.sql
       .exec<TicketRow>("SELECT * FROM tickets WHERE game_id IS NULL AND tc = ? ORDER BY created_at, rowid LIMIT 1", tc)
@@ -165,27 +179,33 @@ export class Matchmaker extends DurableObject<Env> {
     this.sql.exec("UPDATE tickets SET game_ready = 1 WHERE game_id = ?", gameId);
   }
 
-  /** The source key [clientKey] counts under today: an HMAC under the day's salt, made on first use. */
-  private async sourceOf(clientKey: string): Promise<string> {
-    let salt = this.sql.exec<{ salt: string }>("SELECT salt FROM salt WHERE id = 1").toArray()[0]?.salt;
+  private saltOf(day: string): string | undefined {
+    return this.sql.exec<{ salt: string }>("SELECT salt FROM salts WHERE day = ?", day).toArray()[0]?.salt;
+  }
+
+  /** The source key [clientKey] counts under today: an HMAC under today's salt, made on the day's first use. */
+  private async sourceOf(clientKey: string): Promise<{ day: string; salt: string; source: string }> {
+    const day = utcDay(Date.now());
+    let salt = this.saltOf(day);
     if (!salt) {
       salt = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
-      this.sql.exec("INSERT INTO salt (id, salt) VALUES (1, ?)", salt);
+      this.sql.exec("DELETE FROM salts WHERE day < ?", day);
+      this.sql.exec("INSERT INTO salts (day, salt) VALUES (?, ?)", day, salt);
     }
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(salt), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(clientKey));
-    return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    return { day, salt, source: [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("") };
   }
 
-  /** Writes [day]'s summary to Analytics Engine, then deletes the counts and the salt. */
+  /** Writes [day]'s summary to Analytics Engine, then deletes the counts and salts of that day and before. */
   summarize(day: string): MatchmakerDay {
-    const rows = this.sql.exec<{ tickets: number }>("SELECT tickets FROM sources").toArray();
+    const rows = this.sql.exec<{ tickets: number }>("SELECT tickets FROM source_counts WHERE day = ?", day).toArray();
     const tickets = rows.reduce((sum, r) => sum + r.tickets, 0);
     const top = rows.reduce((max, r) => Math.max(max, r.tickets), 0);
     const summary = { tickets, sources: rows.length, topShare: tickets === 0 ? 0 : top / tickets };
     recordMatchmakerDay(this.env, day, summary.tickets, summary.sources, summary.topShare);
-    this.sql.exec("DELETE FROM sources");
-    this.sql.exec("DELETE FROM salt");
+    this.sql.exec("DELETE FROM source_counts WHERE day <= ?", day);
+    this.sql.exec("DELETE FROM salts WHERE day <= ?", day);
     return summary;
   }
 }

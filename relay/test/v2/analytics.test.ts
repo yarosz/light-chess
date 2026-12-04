@@ -3,9 +3,11 @@
 import { createScheduledController, env, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../../src/index";
+import { PublicLog, utcDay } from "../../src/log";
+import { Matchmaker } from "../../src/matchmaker";
 import { newToken, sha256Hex } from "../../src/secrets";
 import { call, freshIp } from "../helpers";
-import { append2, create2, events2, matchmaker, play2, redeem2, resetMatchmaker, tc, utc } from "./helpers";
+import { DAY, append2, create2, events2, matchmaker, play2, redeem2, resetMatchmaker, tc, utc } from "./helpers";
 
 const record = () => vi.spyOn(env.ANALYTICS!, "writeDataPoint");
 
@@ -96,31 +98,92 @@ describe("a failed write", () => {
 describe("the daily Matchmaker summary", () => {
   it("writes the day's Tickets, sources and top share, then deletes the counts and the salt", async () => {
     await resetMatchmaker();
+    const today = utcDay(Date.now());
     const busy = freshIp();
     for (const [ip, days] of [[busy, 1], [busy, 3], [busy, 7], [freshIp(), 7]] as const) {
       await call("POST", "/v2/match", { ip, body: { v: "2.0", timeControl: tc(days), seatSecret: newToken() } });
     }
     const salted = await runInDurableObject(matchmaker(), (_i, state) => ({
-      salts: state.storage.sql.exec("SELECT 1 FROM salt").toArray().length,
-      sources: state.storage.sql.exec<{ source: string }>("SELECT source FROM sources").toArray().map((r) => r.source),
+      salts: state.storage.sql.exec<{ day: string }>("SELECT day FROM salts").toArray().map((r) => r.day),
+      sources: state.storage.sql.exec<{ day: string; source: string }>("SELECT day, source FROM source_counts").toArray(),
     }));
-    expect(salted.salts).toBe(1);
+    expect(salted.salts).toEqual([today]);
     expect(salted.sources).toHaveLength(2);
-    for (const source of salted.sources) expect(source).toMatch(/^[0-9a-f]{64}$/);
+    for (const { day, source } of salted.sources) {
+      expect(day).toBe(today);
+      expect(source).toMatch(/^[0-9a-f]{64}$/);
+    }
 
     const spy = record();
-    await worker.scheduled(createScheduledController({ cron: "5 0 * * *", scheduledTime: utc("2026-12-05T00:05:00Z") }), env);
+    await worker.scheduled(createScheduledController({ cron: "5 0 * * *", scheduledTime: Date.parse(`${today}T00:05:00Z`) + DAY }), env);
     expect(spy.mock.calls.map(([p]) => p!).filter((p) => p.blobs![0] === "matchmaker_daily")).toEqual([
-      { blobs: ["matchmaker_daily", "2026-12-04"], doubles: [4, 2, 0.75], indexes: ["matchmaker_daily"] },
+      { blobs: ["matchmaker_daily", today], doubles: [4, 2, 0.75], indexes: ["matchmaker_daily"] },
     ]);
     const after = await runInDurableObject(matchmaker(), (_i, state) => ({
-      salts: state.storage.sql.exec("SELECT 1 FROM salt").toArray().length,
-      sources: state.storage.sql.exec("SELECT 1 FROM sources").toArray().length,
+      salts: state.storage.sql.exec("SELECT 1 FROM salts").toArray().length,
+      sources: state.storage.sql.exec("SELECT 1 FROM source_counts").toArray().length,
     }));
     expect(after).toEqual({ salts: 0, sources: 0 });
     // A day with no Tickets writes zeros.
     spy.mockClear();
-    expect(await matchmaker().summarize("2026-12-05")).toEqual({ tickets: 0, sources: 0, topShare: 0 });
+    expect(await matchmaker().summarize(today)).toEqual({ tickets: 0, sources: 0, topShare: 0 });
+  });
+
+  it("makes a new salt when the stored one is from an earlier UTC day, and counts under today", async () => {
+    await resetMatchmaker();
+    const today = utcDay(Date.now());
+    await runInDurableObject(matchmaker(), (_i, state) => {
+      state.storage.sql.exec("INSERT INTO salts (day, salt) VALUES ('2000-01-01', ?)", "0".repeat(64));
+      state.storage.sql.exec("INSERT INTO source_counts (day, source, tickets) VALUES ('2000-01-01', ?, 3)", "a".repeat(64));
+    });
+    await call("POST", "/v2/match", { ip: freshIp(), body: { v: "2.0", timeControl: tc(3), seatSecret: newToken() } });
+    const state = await runInDurableObject(matchmaker(), (_i, s) => ({
+      salts: s.storage.sql.exec<{ day: string; salt: string }>("SELECT day, salt FROM salts").toArray(),
+      counts: s.storage.sql.exec<{ day: string; tickets: number }>("SELECT day, tickets FROM source_counts ORDER BY day").toArray(),
+    }));
+    expect(state.salts).toHaveLength(1);
+    expect(state.salts[0]!.day).toBe(today);
+    expect(state.salts[0]!.salt).not.toBe("0".repeat(64));
+    expect(state.counts).toEqual([
+      { day: "2000-01-01", tickets: 3 },
+      { day: today, tickets: 1 },
+    ]);
+  });
+
+  it("leaves a Ticket uncounted when the day's summary ran while its source was being computed", async () => {
+    await resetMatchmaker();
+    const sign = crypto.subtle.sign.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, "sign").mockImplementation(async (...args: Parameters<typeof crypto.subtle.sign>) => {
+      await matchmaker().summarize(utcDay(Date.now()));
+      return sign(...args);
+    });
+    const res = await call("POST", "/v2/match", { ip: freshIp(), body: { v: "2.0", timeControl: tc(3), seatSecret: newToken() } });
+    vi.restoreAllMocks();
+    expect(res.status).toBe(200);
+    const left = await runInDurableObject(matchmaker(), (_i, state) => ({
+      salts: state.storage.sql.exec("SELECT 1 FROM salts").toArray().length,
+      counts: state.storage.sql.exec("SELECT 1 FROM source_counts").toArray().length,
+    }));
+    expect(left).toEqual({ salts: 0, counts: 0 });
+  });
+
+  it("records the sealed days when the summary fails, and writes the summary when sealing fails", async () => {
+    const spy = record();
+    await runInDurableObject(env.PUBLIC_LOG.getByName("log"), (_i, state) => {
+      for (const table of ["entries", "days", "log_meta"]) state.storage.sql.exec(`DELETE FROM ${table}`);
+      state.storage.sql.exec("INSERT INTO log_meta (key, value) VALUES ('first', '2026-12-05')");
+    });
+    const daily = (at: string) => worker.scheduled(createScheduledController({ cron: "5 0 * * *", scheduledTime: utc(at) }), env);
+    const summarize = vi.spyOn(Matchmaker.prototype, "summarize").mockImplementation(() => {
+      throw new Error("the Matchmaker is down");
+    });
+    await expect(daily("2026-12-07T00:05:00Z")).rejects.toThrow();
+    expect(spy.mock.calls.filter(([p]) => p!.blobs![0] === "log_day_sealed")).toHaveLength(2);
+    summarize.mockRestore();
+    vi.spyOn(PublicLog.prototype, "seal").mockRejectedValue(new Error("the Public Log is down"));
+    spy.mockClear();
+    await expect(daily("2026-12-08T00:05:00Z")).rejects.toThrow();
+    expect(spy.mock.calls.map(([p]) => p!.blobs![0])).toContain("matchmaker_daily");
   });
 
   it("is written beside one log_day_sealed event per day sealed", async () => {

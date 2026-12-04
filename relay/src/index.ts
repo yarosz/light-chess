@@ -131,11 +131,12 @@ async function heartbeat(env: Env, now: number): Promise<void> {
 
 /** 00:05 UTC: seal the Public Log up to yesterday, and write yesterday's Matchmaker summary. */
 async function daily(env: Env, now: number): Promise<void> {
-  const [sealed] = await Promise.all([
+  const [sealed, summary] = await Promise.allSettled([
     env.PUBLIC_LOG.getByName("log").seal(now),
     env.MATCHMAKER.getByName("matchmaker").summarize(utcDay(now - DAY_MS)),
   ]);
-  for (const _ of sealed) recordEvent(env, "log_day_sealed");
+  if (sealed.status === "fulfilled") for (const _ of sealed.value) recordEvent(env, "log_day_sealed");
+  for (const settled of [sealed, summary]) if (settled.status === "rejected") throw settled.reason;
 }
 
 async function route(request: Request, env: Env, counted: Counted): Promise<Response> {
@@ -190,12 +191,16 @@ async function page(request: Request, env: Env, counted: Counted): Promise<Respo
   const asset = await env.ASSETS.fetch(request);
   if (asset.status === 404) return notFound();
   counted.route = "page";
-  // A meta tag can't set frame-ancestors, so the page refuses framing here.
-  const framed = new Response(asset.body, asset);
-  framed.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
-  framed.headers.set("X-Frame-Options", "DENY");
-  return framed;
+  // The page's whole policy, plus frame-ancestors, which a meta tag can't set.
+  const served = new Response(asset.body, asset);
+  served.headers.set("Content-Security-Policy", PAGE_CSP);
+  served.headers.set("X-Frame-Options", "DENY");
+  served.headers.set("Referrer-Policy", "no-referrer");
+  return served;
 }
+
+const PAGE_CSP =
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /**
  * The JSON body, at most MAX_BODY_BYTES (R5). Content-Length is checked first, and the bytes are

@@ -1,6 +1,7 @@
 // v2 test helpers. The v1 ones in ../helpers.ts stay as they are; these speak /v2/ with a typed Time
 // Control, and reach the singletons (Heartbeat, PublicLog, Matchmaker) to set their state.
-import { env, runInDurableObject } from "cloudflare:test";
+import { env, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import { vi } from "vitest";
 import type { Side } from "../../src/protocol";
 import { newToken } from "../../src/secrets";
 import { call, digest, freshIp, freshV6, stub, type Res } from "../helpers";
@@ -76,6 +77,20 @@ export async function age(gameId: string, ms: number): Promise<void> {
   });
 }
 
+/**
+ * Runs the Game's alarm, which sends a finished Game to the Public Log, and waits until the Public
+ * Log has acknowledged it. The runtime may already be running the alarm, set to fire at once.
+ */
+export async function publishNow(gameId: string): Promise<void> {
+  await runDurableObjectAlarm(stub(gameId));
+  await vi.waitFor(async () => {
+    if ((await meta(gameId)).published === false) {
+      await runDurableObjectAlarm(stub(gameId));
+      throw new Error("not yet in the Public Log");
+    }
+  });
+}
+
 export const meta = (gameId: string) =>
   runInDurableObject(stub(gameId), (_i, state) =>
     JSON.parse(state.storage.sql.exec<{ json: string }>("SELECT json FROM meta WHERE id = 1").one().json),
@@ -109,7 +124,7 @@ export async function resetLog(): Promise<void> {
 
 export async function resetMatchmaker(): Promise<void> {
   await runInDurableObject(matchmaker(), (_i, state) => {
-    for (const table of ["tickets", "sources", "salt"]) state.storage.sql.exec(`DELETE FROM ${table}`);
+    for (const table of ["tickets", "source_counts", "salts"]) state.storage.sql.exec(`DELETE FROM ${table}`);
   });
 }
 

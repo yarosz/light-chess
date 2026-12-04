@@ -3,7 +3,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { newToken, sha256Hex } from "../../src/secrets";
 import { call, freshV6, oneWindow, stub } from "../helpers";
-import { DAY, append2, create2, events2, play2, publicLog, start2, tc } from "./helpers";
+import { DAY, append2, create2, events2, play2, publicLog, publishNow, start2, tc } from "./helpers";
 
 const half = () => newToken();
 const offer = (gameId: string, secret: string, seq: number, ply: number, contact: string = half()) =>
@@ -86,6 +86,28 @@ describe("forgetting (PV20)", () => {
     expect(after.json.entries[0].contactForgotten).toBe(true);
   });
 
+  it("forgets both halves when each Seat reads only from its own last seq, as a phone does", async () => {
+    const game = await start2();
+    await offer(game.gameId, game.white, 1, 0);
+    expect((await events2(game.gameId, game.black, 0)).json.entries).toHaveLength(1);
+    await offer(game.gameId, game.black, 2, 0);
+    expect((await events2(game.gameId, game.white, 1)).json.entries).toHaveLength(1);
+    expect((await stored(game.gameId)).map((r) => r.contact_forgotten)).toEqual([1, null]);
+    expect((await events2(game.gameId, game.black, 2)).json.entries).toEqual([]);
+    expect(await stored(game.gameId)).toEqual([
+      { contact: null, contact_forgotten: 1 },
+      { contact: null, contact_forgotten: 1 },
+    ]);
+  });
+
+  it("counts a since past the latest seq only up to the latest seq", async () => {
+    const game = await start2();
+    await events2(game.gameId, game.white, 5);
+    await offer(game.gameId, game.black, 1, 0);
+    await events2(game.gameId, game.black, 1);
+    expect((await stored(game.gameId))[0]!.contact).not.toBeNull();
+  });
+
   it("counts /sync as a read, and only entries actually returned", async () => {
     const game = await start2();
     await play2(game, ["e2e4"]);
@@ -106,6 +128,7 @@ describe("forgetting (PV20)", () => {
     await play2(game, ["e2e4"]);
     await offer(game.gameId, game.white, 2, 1, mine);
     await append2(game.gameId, game.black, { seq: 3, ply: 1, kind: "resign" });
+    await publishNow(game.gameId);
     const h = await sha256Hex(game.gameId);
     const json = await runInDurableObject(publicLog(), (_i, state) => state.storage.sql.exec<{ json: string }>("SELECT json FROM entries WHERE game = ?", h).one().json);
     expect(json).not.toContain(mine);
