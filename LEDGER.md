@@ -103,6 +103,21 @@ and backups (light-sdk docs/backups: Tool Manager `canBeBackedUp` for the save f
   Google ("Device not registered", RKP 444), so it can't gate every owner; the LightOS service token
   is a local random id (light-sdk `LightSdkService`), not verifiable off the phone. The owner asked
   Light whether it can issue a token a server can verify; LP3-only stays optional on that answer.
+  Who sees a Game (owner, locked 2026-12-04): Puzzles and Play the computer never leave the phone;
+  Play a friend (a code, one use, 48 hours) stays private on the Relay and is deleted 30 days after
+  the last move; Play a stranger goes into a public log the next day. No per-Game choice: privacy
+  comes from choosing a friend Game, a Puzzle or the computer. The log: one batch per day, chained by
+  day (each fingerprint covers the day before) and witnessed daily on GitHub; entries ordered by hash
+  within a day; an entry holds the moves, the result, day numbers counted from the first move and a
+  hash of the Game ID, never a time of day, the pairing, Seats or a rematch link; entries are never
+  deleted. The Relay's own copy of a stranger Game (Seats, times, rematch link) is still deleted
+  after 30 days. A one-time notice when matchmaking first opens. Rule: nothing finer than a whole
+  day and never a time of day, in the log or on the public page. The phone checks the next day's log
+  for its Game (a signed inclusion receipt is proposed). Before matchmaking ships: new privacy
+  wording (About, README, docs/privacy.md; "analytics", "shared" and "only for Games with a friend"
+  change, "never stores" the IP stays) and an ADR. Open: no user-facing removal; whether the Relay
+  keeps an operator-only redaction (delete the moves, keep the hash) for a Game published by mistake
+  or a legal order.
   0.6.1 on an LP3 (LightOS 606, 2026-12-03): Join game reopens on a refused code with the text kept,
   back leaves, Rename opens prefilled with SAVE; LightOS 606 has no keyboard app, so the SDK's
   embedded keyboard shows, as designed.
