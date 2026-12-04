@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+// Verifies the Relay's Public Log from what it serves (docs/protocol.md, "The Public Log"): every
+// entry hash, the order of entries, every day's fingerprint and the chain from the first day.
+// Needs Node 20 or later and nothing else.
+//
+//   node scripts/verify-log.mjs <base URL>                     verify, print one line per day
+//   node scripts/verify-log.mjs <base URL> --witness-dir <dir> also write <dir>/<day>.txt
+//   node scripts/verify-log.mjs --self-test                    check the hashing on a fixed log
+
+import { createHash } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const ZERO = "0".repeat(64);
+const sha256 = (text) => createHash("sha256").update(text, "utf8").digest("hex");
+
+function canonicalTimeControl(tc) {
+  if (tc.kind === "correspondence") return { kind: tc.kind, days: tc.days };
+  if (tc.kind === "live") return { kind: tc.kind, base: tc.base, increment: tc.increment };
+  throw new Error(`unknown Time Control kind ${JSON.stringify(tc.kind)}`);
+}
+
+export function canonicalEntry(e) {
+  return JSON.stringify({
+    game: e.game,
+    timeControl: canonicalTimeControl(e.timeControl),
+    moves: e.moves,
+    days: e.days,
+    endDay: e.endDay,
+    ending: e.ending,
+    result: e.result,
+  });
+}
+
+export const entryHash = (e) => sha256(canonicalEntry(e));
+
+export const fingerprint = (day, prev, hashes) => sha256(JSON.stringify({ day, prev, entries: hashes }));
+
+const nextDay = (day) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/** Problems found in one served day, given the fingerprint of the day before it. */
+export function checkDay(served, expectedPrev) {
+  const problems = [];
+  if (served.prev !== expectedPrev) problems.push(`prev is ${served.prev}, the day before's fingerprint is ${expectedPrev}`);
+  const hashes = served.entries.map((e) => e.h);
+  for (const e of served.entries) {
+    if (e.redacted) continue;
+    const h = entryHash(e);
+    if (h !== e.h) problems.push(`entry ${e.h} hashes to ${h}`);
+    if (e.moves.length !== e.days.length) problems.push(`entry ${e.h} has ${e.moves.length} moves and ${e.days.length} day numbers`);
+  }
+  const sorted = [...hashes].sort();
+  if (hashes.some((h, i) => h !== sorted[i])) problems.push("entries are not in ascending order of hash");
+  const fp = fingerprint(served.day, served.prev, hashes);
+  if (fp !== served.fingerprint) problems.push(`fingerprint is ${served.fingerprint}, recomputed ${fp}`);
+  return problems;
+}
+
+async function getJson(url) {
+  const response = await fetch(url, { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  return response.json();
+}
+
+async function verify(base, witnessDir) {
+  const index = await getJson(`${base}/v2/log`);
+  let prev = ZERO;
+  let expectedDay = index.first;
+  let failed = false;
+  for (const summary of index.days) {
+    if (summary.day !== expectedDay) {
+      console.log(`FAIL ${summary.day}: expected the next sealed day to be ${expectedDay}`);
+      failed = true;
+    }
+    const served = await getJson(`${base}/v2/log/${summary.day}`);
+    const problems = checkDay(served, prev);
+    if (served.fingerprint !== summary.fingerprint) problems.push("the index and the day disagree on the fingerprint");
+    if (served.entries.length !== summary.count) problems.push("the index and the day disagree on the count");
+    if (problems.length) {
+      failed = true;
+      for (const p of problems) console.log(`FAIL ${summary.day}: ${p}`);
+    } else {
+      console.log(`ok ${summary.day} ${served.entries.length} entries ${served.fingerprint}`);
+    }
+    if (witnessDir) {
+      mkdirSync(witnessDir, { recursive: true });
+      writeFileSync(join(witnessDir, `${summary.day}.txt`), `${served.fingerprint}\n`);
+    }
+    prev = served.fingerprint;
+    expectedDay = nextDay(summary.day);
+  }
+  console.log(`${index.days.length} sealed days from ${index.first}, latest ${index.latest ?? "none"}`);
+  return !failed;
+}
+
+function selfTest() {
+  const entry = {
+    game: sha256("example-game-id"),
+    timeControl: { days: 3, kind: "correspondence" },
+    moves: ["f2f3", "e7e5", "g2g4", "d8h4"],
+    days: [1, 1, 2, 3],
+    endDay: 3,
+    ending: "final-move",
+    result: "0-1",
+  };
+  const canonical = canonicalEntry(entry);
+  const expected =
+    `{"game":"${entry.game}","timeControl":{"kind":"correspondence","days":3},"moves":["f2f3","e7e5","g2g4","d8h4"],` +
+    `"days":[1,1,2,3],"endDay":3,"ending":"final-move","result":"0-1"}`;
+  if (canonical !== expected) throw new Error(`canonical entry\n${canonical}\n!=\n${expected}`);
+  const h = entryHash(entry);
+  const day1 = { day: "2026-12-04", prev: ZERO, entries: [] };
+  day1.fingerprint = fingerprint(day1.day, day1.prev, []);
+  const day2 = { day: "2026-12-05", prev: day1.fingerprint, entries: [{ h, ...entry }, { h: "f".repeat(64), redacted: true }] };
+  day2.fingerprint = fingerprint(day2.day, day2.prev, [h, "f".repeat(64)]);
+  const problems = [...checkDay(day1, ZERO), ...checkDay(day2, day1.fingerprint)];
+  if (problems.length) throw new Error(problems.join("\n"));
+  const tampered = { ...day2, entries: [{ h, ...entry, result: "1-0" }, day2.entries[1]] };
+  if (!checkDay(tampered, day1.fingerprint).some((p) => p.includes("hashes to"))) throw new Error("a changed result went unnoticed");
+  console.log(`self-test ok: empty day ${day1.fingerprint}, entry ${h}`);
+}
+
+const args = process.argv.slice(2);
+if (args[0] === "--self-test") {
+  selfTest();
+} else if (args[0]) {
+  const base = args[0].replace(/\/+$/, "");
+  const w = args.indexOf("--witness-dir");
+  const ok = await verify(base, w >= 0 ? args[w + 1] : null);
+  process.exit(ok ? 0 : 1);
+} else {
+  console.error("usage: node scripts/verify-log.mjs <base URL> [--witness-dir <dir>] | --self-test");
+  process.exit(2);
+}
