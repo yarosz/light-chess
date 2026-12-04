@@ -6,6 +6,7 @@ import com.yarosz.chess.correspondence.Halt
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.Phone
 import com.yarosz.chess.relay.FakeRelay
+import com.yarosz.chess.relay.Major
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.Weather
 import com.yarosz.chess.rules.Side
@@ -28,12 +29,12 @@ class FriendScenes {
 
     inner class Pair(val a: Phone, val b: Phone, val id: String)
 
-    private fun phone() = Phone(relay, ++seed, "scene$seed").also(phones::add)
+    private fun phone(major: Major = Major.CURRENT) = Phone(relay, ++seed, "scene$seed", major = major).also(phones::add)
 
     /** A started Game of [daysPerMove]: [Pair.a] White, created it; [Pair.b] redeemed it. */
-    fun started(daysPerMove: Int = 3): Pair = runBlocking {
-        val a = phone()
-        val b = phone()
+    fun started(daysPerMove: Int = 3, major: Major = Major.CURRENT): Pair = runBlocking {
+        val a = phone(major)
+        val b = phone(major)
         val invite = checkNotNull((a.c.createInvite(Side.WHITE, daysPerMove) as Delivery.Done).game)
         b.c.redeemInvite(checkNotNull(invite.invite?.code))
         a.c.syncAll()
@@ -60,9 +61,9 @@ class FriendScenes {
         p.b.game(p.id)
     }
 
-    /** White's view once Black let its time run out. */
+    /** White's view of a v1 Game once Black let its time run out: the claim (v2 has none). */
     fun timeUp(): CorrespondenceGame = runBlocking {
-        val p = started()
+        val p = started(major = Major.V1)
         p.a.c.play(p.id, p.a.move(p.id, "e2e4"))
         relay.now += 3 * Protocol.DAY_MS + 1
         p.a.c.syncAll()

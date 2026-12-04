@@ -26,7 +26,7 @@ class BoundaryTest {
 
     @Test
     fun `only FriendOwner constructs the Relay's client, the transport and the sync engine`() {
-        val constructions = Regex("""\b(OkHttpTransport|OkHttpLiveConnector|RelayClient|Correspondence|LiveOwner)\(""")
+        val constructions = Regex("""(?<!TimeControl\.)(?<!class )\b(OkHttpTransport|OkHttpLiveConnector|RelayClient|Correspondence|LiveOwner)\(""")
         val definitions = setOf("relay/RelayTransport.kt", "relay/RelayClient.kt", "correspondence/Correspondence.kt", "correspondence/LiveOwner.kt")
         val uses = sources()
             .filter { it.relativeTo(main).path !in definitions }
@@ -39,7 +39,7 @@ class BoundaryTest {
     fun `FriendOwner makes a client and the live connector only after checking that the URL is set`() {
         val owner = File(main, "FriendOwner.kt").readText()
         val check = owner.indexOf("if (url.isEmpty()) return null")
-        val client = owner.indexOf("RelayClient(OkHttpTransport(url, http))")
+        val client = owner.indexOf("OkHttpTransport(url, http)")
         val live = owner.indexOf("OkHttpLiveConnector(url, ")
         assertTrue(check in 0 until client, "the URL check comes before the client")
         assertTrue(check in 0 until live, "the URL check comes before the live connector")

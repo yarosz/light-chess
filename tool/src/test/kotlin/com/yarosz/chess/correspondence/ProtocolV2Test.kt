@@ -1,0 +1,477 @@
+package com.yarosz.chess.correspondence
+
+import com.yarosz.chess.FriendStrip
+import com.yarosz.chess.UiCopy
+import com.yarosz.chess.relay.Ended
+import com.yarosz.chess.relay.ErrorBody
+import com.yarosz.chess.relay.ErrorCode
+import com.yarosz.chess.relay.FakeRelay
+import com.yarosz.chess.relay.GameView
+import com.yarosz.chess.relay.InviteCodes
+import com.yarosz.chess.relay.Major
+import com.yarosz.chess.relay.Protocol
+import com.yarosz.chess.relay.RelayClient
+import com.yarosz.chess.relay.RelayRequest
+import com.yarosz.chess.relay.RelayResponse
+import com.yarosz.chess.relay.RelayTransport
+import com.yarosz.chess.relay.TimeControl
+import com.yarosz.chess.relay.Weather
+import com.yarosz.chess.rules.Position
+import com.yarosz.chess.rules.Result
+import com.yarosz.chess.rules.Side
+import com.yarosz.chess.rules.WinReason
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
+
+/**
+ * Protocol v2 on the phone (docs/protocol.md "v2.0"): the typed Time Control, losing on time from
+ * `ended` and `time_up` with no claim, `result` on the final Move, Find an opponent, the one-time
+ * notice, and the Games an older Chess created, which keep speaking v1.
+ */
+class ProtocolV2Test {
+
+    private val relay = FakeRelay()
+    private val a = Phone(relay, 1, "a")
+    private val b = Phone(relay, 2, "b")
+    private val day = Protocol.DAY_MS
+
+    @AfterTest
+    fun cleanUp() {
+        a.clean()
+        b.clean()
+    }
+
+    private suspend fun started(white: Phone = a, black: Phone = b, days: Int = 3): String {
+        val invite = assertNotNull(done(white.c.createInvite(Side.WHITE, days)))
+        done(black.c.redeemInvite(assertNotNull(invite.invite?.code)))
+        white.c.syncAll()
+        return invite.gameId
+    }
+
+    private suspend fun Phone.plays(id: String, vararg uci: String) {
+        for (m in uci) {
+            c.syncAll()
+            done(c.play(id, move(id, m)))
+        }
+    }
+
+    // ---- The wire ------------------------------------------------------------------------------
+
+    @Test
+    fun `v2 bodies read, and a Time Control of an unknown kind reads as Unknown`() {
+        val view = Protocol.json.decodeFromString(
+            GameView.serializer(),
+            """{ "v": "2.0", "gameId": "g", "status": "closed", "side": "white",
+              "timeControl": { "kind": "correspondence", "days": 3 },
+              "createdAt": 1, "startedAt": 1, "inviteExpiresAt": null, "latestSeq": 1, "latestPly": 1,
+              "openDrawBy": null, "deadline": null, "ended": { "reason": "time", "side": "black" },
+              "rematch": null, "serverTime": 2, "entries": [] }""",
+        )
+        assertEquals(TimeControl.Correspondence(3), view.control)
+        assertEquals(Ended("time", Side.BLACK), view.ended)
+        assertEquals(Side.BLACK, view.ended?.ranOut)
+        assertNull(Ended("resignation", Side.BLACK).ranOut)
+        val live = Protocol.json.decodeFromString(TimeControl.serializer(), """{ "kind": "live", "base": 300, "increment": 5 }""")
+        assertEquals(TimeControl.Unknown("live"), live)
+        assertEquals(TimeControl.Unknown("correspondence"), Protocol.json.decodeFromString(TimeControl.serializer(), """{ "kind": "correspondence", "days": 2 }"""))
+        assertEquals("""{"kind":"correspondence","days":7}""", Protocol.json.encodeToString(TimeControl.serializer(), TimeControl.Correspondence(7)))
+        val timeUp = Protocol.json.decodeFromString(ErrorBody.serializer(), """{ "error": { "code": "time_up", "message": "", "deadline": 9, "side": "white" } }""").error
+        assertEquals(ErrorCode.TIME_UP, ErrorCode.of(timeUp.code))
+        assertEquals(Side.WHITE, timeUp.side)
+        assertEquals("1-0", Protocol.resultText(Result.Win(Side.WHITE, WinReason.CHECKMATE)))
+        assertEquals("1/2-1/2", Protocol.resultText(Result.Draw(com.yarosz.chess.rules.DrawReason.STALEMATE)))
+    }
+
+    @Test
+    fun `a Game whose Time Control the phone doesn't know stops as Update Chess`() = runBlocking<Unit> {
+        // The Relay as a later Chess would see it: every Time Control it answers is live.
+        val later = { inner: RelayTransport ->
+            RelayTransport { request ->
+                val response = inner.exchange(request)
+                RelayResponse(response.status, response.body.replace(""""kind":"correspondence","days":3""", """"kind":"live","base":300,"increment":5"""), response.retryAfter)
+            }
+        }
+        val c = Phone(relay, 3, "c", wrap = later)
+        try {
+            val invite = assertNotNull(done(a.c.createInvite(Side.WHITE)))
+            refused(c.c.redeemInvite(invite.invite!!.code!!), Refusal.NEEDS_UPDATE)
+            // The Relay gave the Seat: the redeem is kept, holds its slot, and the job doesn't retry it.
+            val kept = c.c.seats.single()
+            assertTrue(kept.needsUpdate)
+            assertFalse(c.c.syncAll().retry)
+            assertEquals(UiCopy.friendRow(InviteCodes.display(invite.invite!!.code!!), UiCopy.UPDATE_CHESS), com.yarosz.chess.FriendRows.of(c.c.games, c.c.seats, relay.now).single().text)
+            // An updated Chess over the same file sends the same redeem and gets the same Seat.
+            val updated = Correspondence(RelayClient(c.transport), c.store) { relay.now }
+            val seated = assertNotNull(done(updated.redeemInvite(invite.invite!!.code!!)))
+            assertEquals(kept.secret, seated.seat.secret)
+            assertTrue(updated.seats.isEmpty())
+            val id = started()
+            val d = Phone(relay, 4, "d", wrap = later)
+            d.store.save(b.c.let { CorrespondenceData(games = it.games) })
+            d.restart()
+            d.c.syncAll()
+            assertEquals(HaltReason.NEEDS_UPDATE, d.game(id).halt?.reason)
+            assertEquals(UiCopy.UPDATE_CHESS, FriendStrip.of(d.game(id), relay.now).status)
+            d.clean()
+        } finally {
+            c.clean()
+        }
+    }
+
+    // ---- Every new Game is v2; an old one keeps its major ---------------------------------------
+
+    @Test
+    fun `a new Game, a code and a rematch are v2, and the final Move carries its result`() = runBlocking<Unit> {
+        val id = started()
+        assertEquals(Major.V2, a.game(id).major)
+        assertTrue(relay.requests.any { it.startsWith("POST /v2/games") })
+        assertTrue(relay.requests.none { it.contains("/v1/") })
+        a.plays(id, "f2f3")
+        b.plays(id, "e7e5")
+        a.plays(id, "g2g4")
+        b.plays(id, "d8h4")
+        a.c.syncAll()
+        val last = relay.entries(id).last()
+        assertEquals(true, last.end)
+        assertEquals("0-1", last.result)
+        assertEquals(Result.Win(Side.BLACK, WinReason.CHECKMATE), a.log(id).game.result)
+        done(a.c.offerRematch(id))
+        assertEquals(Major.V2, a.game(a.log(id).rematch!!.ref.gameId).major, "a rematch of a v2 Game stays v2")
+    }
+
+    @Test
+    fun `a final Move whose result disagrees with the rules core is Out of sync`() = runBlocking<Unit> {
+        val id = started()
+        a.plays(id, "f2f3")
+        b.plays(id, "e7e5")
+        a.plays(id, "g2g4")
+        b.plays(id, "d8h4")
+        relay.rewrite(id, 4) { it.copy(result = "1/2-1/2") }
+        a.c.syncAll()
+        assertEquals(HaltReason.OUT_OF_SYNC, a.game(id).halt?.reason)
+    }
+
+    @Test
+    fun `a v1 Game an older Chess created still claims on v1, with late Moves accepted`() = runBlocking<Unit> {
+        val old = Phone(relay, 5, "old", major = Major.V1)
+        try {
+            val id = started(white = old, black = b, days = 1)
+            assertEquals(Major.V1, b.game(id).major, "the newer phone redeemed the old code on its own major")
+            old.plays(id, "e2e4")
+            relay.now += day + 1
+            // R3: a late Move is still accepted on v1, and nothing ends the Game but a claim.
+            b.plays(id, "e7e5")
+            relay.now += day + 1
+            b.c.syncAll()
+            assertEquals(Stage.ACTIVE, b.game(id).stage)
+            done(b.c.claimTimeout(id))
+            assertEquals(Result.Win(Side.BLACK, WinReason.TIME), b.log(id).game.result)
+            assertTrue(relay.requests.filter { "/games/$id/" in it }.all { "/v1/" in it })
+        } finally {
+            old.clean()
+        }
+    }
+
+    @Test
+    fun `a rematch of a v1 Game is v1, so a phone that speaks only v1 accepts it, and a v2 phone joins one on v1`() = runBlocking<Unit> {
+        val old = Phone(relay, 5, "old", major = Major.V1)
+        try {
+            val id = started(white = old, black = b)
+            assertEquals(Major.V1, b.game(id).major)
+            old.plays(id, "e2e4")
+            b.c.syncAll()
+            done(b.c.resign(id))
+            old.c.syncAll()
+            done(b.c.offerRematch(id))
+            val offered = b.game(b.log(id).rematch!!.ref.gameId)
+            assertEquals(Major.V1, offered.major, "the rematch stays on the old Game's major")
+            assertTrue(relay.requests.contains("POST /v1/games"))
+            old.c.syncAll()
+            val accepted = assertNotNull(done(old.c.acceptRematch(id)))
+            assertEquals(offered.gameId, accepted.gameId)
+            assertEquals(Major.V1, accepted.major)
+            b.c.syncAll()
+            assertEquals(Stage.ACTIVE, b.game(offered.gameId).stage)
+            assertTrue(relay.requests.filter { offered.gameId in it }.all { "/v1/" in it || "/v2/games/${offered.gameId}/join" in it })
+
+            // The other way: the v1 phone offers, the v2 phone tries v2, then joins on the major the Relay names.
+            val rid = offered.gameId
+            done(old.c.resign(rid))
+            b.c.syncAll()
+            done(old.c.offerRematch(rid))
+            val second = old.game(old.log(rid).rematch!!.ref.gameId)
+            assertEquals(Major.V1, second.major)
+            b.c.syncAll()
+            val joined = assertNotNull(done(b.c.acceptRematch(rid)))
+            assertEquals(Major.V1, joined.major)
+            val joins = relay.requests.filter { it.endsWith("/games/${second.gameId}/join") }
+            assertEquals(listOf("POST /v2/games/${second.gameId}/join", "POST /v1/games/${second.gameId}/join"), joins)
+        } finally {
+            old.clean()
+        }
+    }
+
+    @Test
+    fun `a Game that ends keeps its end time when a contactOffer arrives after it`() = runBlocking<Unit> {
+        val id = started()
+        a.plays(id, "e2e4")
+        b.c.syncAll()
+        done(b.c.resign(id))
+        val ended = relay.entries(id).last().serverTime
+        relay.now += 3_600_000
+        val after = a.log(id).game.position.digest
+        relay.tamper(id) { seq, gameId, now -> com.yarosz.chess.relay.LogEntry("2.0", gameId, seq, 1, Side.WHITE, "contactOffer", hash = after, serverTime = now) }
+        a.c.syncAll()
+        b.c.syncAll()
+        assertNull(a.game(id).halt)
+        assertEquals(ended, a.game(id).closedAt)
+        assertEquals(ended, b.game(id).closedAt)
+    }
+
+    // ---- Losing on time (option B) -------------------------------------------------------------
+
+    @Test
+    fun `a v2 Game ends on time from ended, lost by the side that ran out, with no claim`() = runBlocking<Unit> {
+        val id = started(days = 1)
+        a.plays(id, "e2e4")
+        relay.now += day + 1
+        assertEquals(UiCopy.TIME_IS_UP, FriendStrip.of(a.game(id), relay.now).status)
+        assertTrue(FriendStrip.of(a.game(id), relay.now).buttons.isEmpty(), "no claim on v2")
+        refused(a.c.claimTimeout(id), Refusal.NOT_ALLOWED)
+        a.c.syncAll()
+        b.c.syncAll()
+        val lost = Result.Win(Side.WHITE, WinReason.TIME)
+        assertEquals(lost, a.log(id).game.result)
+        assertEquals(lost, b.log(id).game.result)
+        assertNull(a.game(id).halt)
+        assertNull(b.game(id).halt)
+        assertEquals("You lost on time", FriendStrip.of(b.game(id), relay.now).status)
+        assertEquals(Stage.OVER, a.game(id).stage)
+        // A rematch offer after a close by time replays with the time loss before it.
+        done(a.c.offerRematch(id))
+        b.c.syncAll()
+        b.restart()
+        assertEquals(lost, b.log(id).game.result)
+        assertEquals(Side.WHITE, b.log(id).rematch?.offeredBy)
+    }
+
+    @Test
+    fun `a Move sent after the Deadline gets time_up and the Game is lost on time`() = runBlocking<Unit> {
+        val id = started(days = 1)
+        a.plays(id, "e2e4")
+        b.c.syncAll()
+        relay.now += day + 1
+        refused(b.c.play(id, b.move(id, "e7e5")), Refusal.TIME_UP)
+        assertNull(b.game(id).pending)
+        assertEquals(Result.Win(Side.WHITE, WinReason.TIME), b.log(id).game.result)
+        assertEquals(1, relay.entries(id).size)
+    }
+
+    @Test
+    fun `a Relay Deadline earlier than the phone's stops the Game as Out of sync`() = runBlocking<Unit> {
+        val id = started(days = 1)
+        a.plays(id, "e2e4")
+        relay.extension = -3_600_000
+        relay.now += 60_000
+        b.c.syncAll()
+        assertEquals(HaltReason.OUT_OF_SYNC, b.game(id).halt?.reason)
+        assertEquals(UiCopy.OUT_OF_SYNC, FriendStrip.of(b.game(id), relay.now).status)
+    }
+
+    @Test
+    fun `Outage Grace moves the Deadline later and nothing disagrees`() = runBlocking<Unit> {
+        val id = started(days = 1)
+        a.plays(id, "e2e4")
+        relay.extension = 3_600_000
+        relay.now += day + 60_000
+        b.c.syncAll()
+        assertEquals(Stage.ACTIVE, b.game(id).stage)
+        assertNull(b.game(id).halt)
+        assertEquals(b.log(id).deadline!! + 3_600_000, b.game(id).deadline)
+        b.plays(id, "e7e5")
+        assertEquals(2, relay.entries(id).size)
+    }
+
+    @Test
+    fun `a phone that can't reach the Relay past the Deadline shows that, never a loss`() = runBlocking<Unit> {
+        val id = started(days = 1)
+        a.plays(id, "e2e4")
+        relay.now += day + 1
+        b.weather = Weather(offline = 1.0)
+        b.c.syncAll()
+        assertEquals(Stage.ACTIVE, b.game(id).stage)
+        assertNull(b.log(id).game.result)
+        assertEquals(UiCopy.refusal(Refusal.OFFLINE), FriendStrip.of(b.game(id), relay.now, offline = true).status)
+    }
+
+    // ---- Find an opponent ----------------------------------------------------------------------
+
+    @Test
+    fun `two Tickets of the same days are paired into a Game, waiting then matched`() = runBlocking<Unit> {
+        assertNull(done(a.c.findOpponent(3)))
+        val ticket = assertNotNull(a.c.ticket)
+        assertTrue(ticket.open)
+        assertNotNull(ticket.expiresAt)
+        assertTrue(a.c.syncAll().waitingOnOpponent, "the hourly job reads the Ticket")
+        assertNull(done(b.c.findOpponent(1)), "another Time Control waits apart")
+        assertNull(done(b.c.cancelFind()))
+        assertNull(b.c.ticket)
+        val game = assertNotNull(done(b.c.findOpponent(3)))
+        assertEquals(Major.V2, game.major)
+        assertEquals(Stage.ACTIVE, game.stage)
+        assertEquals(Correspondence.matchedLabel(game.gameId), game.label)
+        a.c.syncAll()
+        val mine = a.game(game.gameId)
+        assertEquals(game.seat.side.opponent, mine.seat.side)
+        assertNull(a.c.ticket, "the Game row replaces a matched Ticket")
+        assertEquals(ticket.secret, mine.seat.secret, "the Ticket's secret is the Seat's")
+        val white = if (mine.seat.side == Side.WHITE) a else b
+        white.plays(game.gameId, "e2e4")
+        a.c.syncAll()
+        b.c.syncAll()
+        assertEquals(1, a.log(game.gameId).game.ply)
+        assertEquals(1, b.log(game.gameId).game.ply)
+        assertNull(done(a.c.cancelFind()), "with no Ticket, a cancel does nothing")
+    }
+
+    @Test
+    fun `a cancel and the 15-second read, in either order or at once, never leave an open Ticket`() = runBlocking<Unit> {
+        done(a.c.findOpponent(3))
+        done(a.c.cancelFind())
+        assertNull(done(a.c.readTicket()), "a read after the cancel sends nothing")
+        assertNull(a.c.ticket)
+        val afterCancel = relay.requests.drop(relay.requests.indexOfLast { it == "DELETE /v2/match" } + 1)
+        assertTrue(afterCancel.none { it.startsWith("POST /v2/match") }, "$afterCancel")
+        repeat(40) {
+            done(a.c.findOpponent(3))
+            coroutineScope {
+                val read = async(Dispatchers.Default) { a.c.readTicket() }
+                val cancel = async(Dispatchers.Default) { a.c.cancelFind() }
+                read.await()
+                cancel.await()
+            }
+            assertNull(a.c.ticket, "round $it")
+            assertEquals(0, relay.waitingTickets(), "round $it")
+        }
+    }
+
+    @Test
+    fun `while a cancel waits to send, the 15-second read sends the cancel`() = runBlocking<Unit> {
+        done(a.c.findOpponent(3))
+        a.weather = Weather(offline = 1.0)
+        refused(a.c.cancelFind(), Refusal.OFFLINE)
+        assertTrue(a.c.ticket!!.cancelling)
+        a.weather = Weather()
+        assertNull(done(a.c.readTicket()))
+        assertNull(a.c.ticket)
+        assertEquals(0, relay.waitingTickets())
+        assertEquals("DELETE /v2/match", relay.requests.last())
+    }
+
+    @Test
+    fun `a Ticket paired in the background leaves no marker, just the Game with the Ticket's secret`() = runBlocking<Unit> {
+        done(a.c.findOpponent(3))
+        val secret = a.c.ticket!!.secret
+        val game = assertNotNull(done(b.c.findOpponent(3)))
+        a.c.syncAll()
+        a.restart()
+        assertNull(a.c.ticket)
+        assertEquals(secret, a.game(game.gameId).seat.secret)
+        assertNull(done(a.c.readTicket()))
+    }
+
+    @Test
+    fun `a cancel that comes after the match turns the Ticket into the Game`() = runBlocking<Unit> {
+        done(a.c.findOpponent(7))
+        val game = assertNotNull(done(b.c.findOpponent(7)))
+        val mine = assertNotNull(refused(a.c.cancelFind(), Refusal.ALREADY_MATCHED))
+        assertEquals(game.gameId, mine.gameId)
+        assertEquals(Stage.ACTIVE, a.game(game.gameId).stage)
+    }
+
+    @Test
+    fun `a Ticket nobody answers expires after 7 days, and a new one can start`() = runBlocking<Unit> {
+        done(a.c.findOpponent(3))
+        relay.now += 7 * day
+        a.c.syncAll()
+        val expired = assertNotNull(a.c.ticket)
+        assertTrue(expired.expired)
+        assertFalse(a.c.hasWork)
+        assertFalse(a.c.syncAll().waitingOnOpponent)
+        done(a.c.findOpponent(3))
+        assertTrue(a.c.ticket!!.open)
+        assertEquals(1, relay.waitingTickets())
+    }
+
+    @Test
+    fun `a Ticket whose answer was lost is sent again with the same secret (W9)`() = runBlocking<Unit> {
+        a.weather = Weather(lostResponse = 1.0)
+        refused(a.c.findOpponent(3), Refusal.OFFLINE)
+        assertTrue(a.c.ticket!!.unsent)
+        assertTrue(a.c.syncAll().retry)
+        a.weather = Weather()
+        val game = assertNotNull(done(b.c.findOpponent(3)), "the lost request had opened the Ticket")
+        a.c.syncAll()
+        assertEquals(game.seat.side.opponent, a.game(game.gameId).seat.side)
+    }
+
+    @Test
+    fun `an open Ticket counts toward the five Games`() = runBlocking<Unit> {
+        repeat(Correspondence.MAX_GAMES - 1) { done(a.c.createInvite(Side.WHITE)) }
+        done(a.c.findOpponent(3))
+        refused(a.c.createInvite(Side.WHITE), Refusal.CAP_REACHED)
+        done(b.c.findOpponent(1))
+        repeat(Correspondence.MAX_GAMES - 1) { done(b.c.createInvite(Side.WHITE)) }
+        done(b.c.cancelFind())
+        done(b.c.createInvite(Side.WHITE))
+        refused(b.c.findOpponent(3), Refusal.CAP_REACHED)
+    }
+
+    // ---- The one-time notice and the saved file -------------------------------------------------
+
+    @Test
+    fun `the notice that online Games are public shows once`() = runBlocking<Unit> {
+        assertFalse(a.c.noticeShown)
+        done(a.c.noticeSeen())
+        a.restart()
+        assertTrue(a.c.noticeShown)
+    }
+
+    @Test
+    fun `a file Chess 0_6_2 wrote still reads, its Games on v1`() = runBlocking<Unit> {
+        val id = "c".repeat(64)
+        val after = Position.START.play(Position.START.moveFromUci("e2e4")!!).digest
+        val secret = "s".repeat(43)
+        // correspondence.json as 0.6.2 wrote it: daysPerMove, no Time Control, ticket, notice or time fields.
+        val v062 = """{"schemaVersion":1,"games":[{"gameId":"$id","seat":{"side":"black","secret":"$secret"},"v":"1.0","daysPerMove":3,
+            "label":"ABCD","invite":null,"startedAt":1790000000000,"entries":[{"v":"1.0","gameId":"$id","seq":1,"ply":1,"side":"white",
+            "kind":"move","uci":"e2e4","hash":"$after","serverTime":1790000100000}],"pending":null,"rolledBack":null,"halt":null,
+            "serverTime":1790000100000,"closedAt":null,"rematchOf":null,"drawOfferHeld":false}],"clockOffset":12,"seats":[]}"""
+        val dir = Files.createTempDirectory("v062").toFile()
+        try {
+            java.io.File(CorrespondenceStore.noBackupDir(dir).also { it.mkdirs() }, CorrespondenceStore.FILE).writeText(v062)
+            val data = assertNotNull(CorrespondenceStore(CorrespondenceStore.noBackupDir(dir)).load())
+            val game = data.games.single()
+            assertEquals(Major.V1, game.major)
+            assertEquals(3, game.daysPerMove)
+            assertEquals(1, game.log?.game?.ply)
+            assertTrue(game.yourMove)
+            assertNull(game.ranOut)
+            assertNull(data.ticket)
+            assertFalse(data.noticeShown)
+            assertEquals(game.log!!.deadline, game.deadline)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+}

@@ -3,14 +3,17 @@ package com.yarosz.chess.correspondence
 import com.yarosz.chess.relay.EntryKind
 import com.yarosz.chess.relay.FakeRelay
 import com.yarosz.chess.relay.LogEntry
+import com.yarosz.chess.relay.Major
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.Weather
 import com.yarosz.chess.rules.Game
+import com.yarosz.chess.rules.LostOnTime
 import com.yarosz.chess.rules.Position
 import com.yarosz.chess.rules.Side
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -67,7 +70,9 @@ class CorrespondencePropertyTest {
     private suspend fun play(seed: Int, stats: Stats) {
         val random = Random(seed)
         val relay = FakeRelay(seed = seed)
-        val phones = listOf(Phone(relay, seed * 2, "a$seed"), Phone(relay, seed * 2 + 1, "b$seed"))
+        // Half the Games are v1 (claims, late Moves), half v2 (the Relay ends a Game on time).
+        val major = if (seed % 2 == 0) Major.V1 else Major.V2
+        val phones = listOf(Phone(relay, seed * 2, "a$seed", major = major), Phone(relay, seed * 2 + 1, "b$seed", major = major))
         try {
             val id = start(phones, random)
             stats.games++
@@ -108,7 +113,27 @@ class CorrespondencePropertyTest {
             val (a, b) = phones.map { it.log(id) }
             assertEquals(a.game.position.digest, b.game.position.digest)
             assertEquals(a.game.result, b.game.result)
-            assertEquals(replay(entries).result, a.game.result)
+            val replayed = replay(entries)
+            val ranOut = phones[0].game(id).ranOut
+            assertEquals(ranOut, phones[1].game(id).ranOut)
+            // v2 keeps every v1 invariant; the one difference is a Game the Relay really ended on time.
+            if (ranOut == null) {
+                assertEquals(replayed.result, a.game.result, "seed $seed")
+                assertNull(relay.ranOut(id), "seed $seed: the Relay ended it on time, the phones didn't")
+            } else {
+                assertEquals(Major.V2, major, "seed $seed: a v1 Game ends on time only by a Timeout Claim")
+                assertEquals(ranOut, relay.ranOut(id), "seed $seed: the side that ran out is the Relay's")
+                assertFalse(replayed.isOver, "seed $seed: a Game already over can't be lost on time")
+                assertEquals(replayed.position.sideToMove, ranOut, "seed $seed: only the side to move runs out")
+                assertEquals((replayed + LostOnTime(ranOut)).result, a.game.result, "seed $seed")
+            }
+            if (major == Major.V2) {
+                assertTrue(entries.none { it.entryKind == EntryKind.CLAIM }, "seed $seed: no claim on v2")
+                for (e in entries.filter { it.end == true }) {
+                    assertEquals(Protocol.resultText(checkNotNull(replay(entries.take(e.seq.toInt())).result)), e.result, "seed $seed: the final Move's result")
+                }
+            }
+            assertTrue(relay.requests.filter { "/games/$id" in it }.all { major.path in it }, "seed $seed: every request on the Game's major")
             if (a.closed) stats.over++
             val result = a.game.result
             val name = when (result) {

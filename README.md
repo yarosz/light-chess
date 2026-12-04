@@ -15,7 +15,7 @@ never names. Puzzles and Games against the computer never leave the phone.
 Questions or bugs: https://github.com/yarosz/light-chess/issues
 
 <p>
-  <img src="docs/screenshots/home.png" width="32%" alt="Home: the title Chess, then Puzzles, Play the computer, Play a friend, Games and About in large type">
+  <img src="docs/screenshots/home.png" width="32%" alt="Home: the title Chess, then Puzzles, Play the computer, Play online, Games and About in large type">
   <img src="docs/screenshots/puzzle.png" width="32%" alt="A Puzzle, Black to move after a wrong try: the Hint rings the black queen on h7, with HINT and SOLUTION under the board">
   <img src="docs/screenshots/live.png" width="32%" alt="A Game with a friend, Live · Your move: the Ruy Lopez Exchange, Black's last Move a pawn taking on c6">
 </p>
@@ -25,7 +25,7 @@ _Home, a Puzzle with its Hint, and a live Game with a friend. Taken on a Light P
 ## What it does
 
 - **Home.** Chess opens where you left off, with Home underneath: Puzzles, Play the computer, Play
-  a friend, Games and About. "Play a friend*" has LightOS's asterisk while a Game waits on your Move. Puzzles opens a page of its own: continue the Puzzle on screen, Missed,
+  online, Games and About. "Play online*" has LightOS's asterisk while a Game waits on your Move. Puzzles opens a page of its own: continue the Puzzle on screen, Missed,
   Past Puzzles and your Player Rating, in parentheses until it has settled. On a board, the top bar
   says what is happening: its arrow goes back, as the phone's back does, and the three squares at
   its right open the board's Menu, with Pieces (and, for Puzzles, Difficulty). The buttons for the
@@ -45,12 +45,16 @@ _Home, a Puzzle with its Hint, and a live Game with a friend. Taken on a Light P
   GAME replaces a Game in progress at once, and the old one goes to Games, unfinished. A Game
   in progress is kept when you leave, and Games lists your last 50 finished ones to look back
   through.
-- **Play a friend.** NEW GAME opens a page where you choose your Side and 1, 3 or 7 days per Move.
-  CREATE CODE then makes an Invite Code to tell your friend. It works once, for 48 hours. JOIN GAME
-  takes your friend's code. Each Move waits for SEND, with UNDO until then. The Menu has
-  Offer draw and Resign; a finished Game offers a rematch. Moves pass through Chess's Relay, with no
-  name or account. While both phones have the Game open, Moves arrive at once and the board shows
-  "Live · Your move" or "Live · Their move".
+- **Play online.** The first time it opens, a notice says that online Games are public, with OK.
+  The page lists Find an opponent, Share or enter a code, then your Games. Find an opponent: choose
+  1, 3 or 7 days per Move, then FIND OPPONENT; you play whoever else asks for the same days per
+  Move, and the page waits with CANCEL until someone does (a request expires after 7 days). Share or
+  enter a code: Create code lets you choose your Side and the days per Move, then makes an Invite
+  Code to tell a friend. It works once, for 48 hours. Join game takes a friend's code. Each Move
+  waits for SEND, with UNDO until then. The Menu has Offer draw and Resign; a finished Game offers a
+  rematch. When a player's time for a Move runs out, that player loses on time. Moves pass through
+  Chess's Relay, with no name or account. While both phones have the Game open, Moves arrive at
+  once and the board shows "Live · Your move" or "Live · Their move".
 - **Review.** Turn the scroll wheel back to step through the Moves of the Puzzle or Game on screen.
 - **Pieces.** Two sets, geometric and rounded; choose one in any board's Menu, which shows the set.
 - **Captured Pieces.** In a Game, a row under the board shows the pieces each Side has taken, and

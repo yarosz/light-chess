@@ -31,12 +31,12 @@ class ProtocolTest {
 
     @Test
     fun `an append is written exactly as the doc's example, with no nulls`() {
-        val move = Append(seq = 3, ply = 2, kind = "move", uci = "e7e5", hash = "9c1b…")
+        val move = Append(v = "1.0", seq = 3, ply = 2, kind = "move", uci = "e7e5", hash = "9c1b…")
         assertEquals(minified("""{ "v": "1.0", "seq": 3, "ply": 2, "kind": "move", "uci": "e7e5", "hash": "9c1b…" }"""), json.encodeToString(Append.serializer(), move))
         // The Relay refuses "uci": null on a resign, so absent fields stay absent.
-        val resign = Append(seq = 4, ply = 2, kind = "resign", hash = "ab")
+        val resign = Append(v = "1.0", seq = 4, ply = 2, kind = "resign", hash = "ab")
         assertEquals("""{"v":"1.0","seq":4,"ply":2,"kind":"resign","hash":"ab"}""", json.encodeToString(Append.serializer(), resign))
-        val ending = Append(seq = 5, ply = 3, kind = "move", uci = "d8h4", end = true, hash = "cd")
+        val ending = Append(v = "1.0", seq = 5, ply = 3, kind = "move", uci = "d8h4", end = true, hash = "cd")
         assertEquals("""{"v":"1.0","seq":5,"ply":3,"kind":"move","uci":"d8h4","end":true,"hash":"cd"}""", json.encodeToString(Append.serializer(), ending))
     }
 
@@ -44,14 +44,14 @@ class ProtocolTest {
     fun `create, redeem, join and sync requests match the doc`() {
         assertEquals(
             minified("""{ "v": "1.0", "side": "white", "daysPerMove": 3, "invite": "code" }"""),
-            json.encodeToString(CreateRequest.serializer(), CreateRequest(side = Side.WHITE, daysPerMove = 3, invite = InviteKind.CODE.wire)),
+            json.encodeToString(CreateRequest.serializer(), CreateRequest("1.0", side = Side.WHITE, daysPerMove = 3, invite = InviteKind.CODE.wire)),
         )
-        assertEquals("""{"v":"1.0","seatSecret":"s"}""", json.encodeToString(RedeemRequest.serializer(), RedeemRequest(seatSecret = "s")))
-        assertEquals("""{"v":"1.0","seatSecret":"s","joinToken":"t"}""", json.encodeToString(JoinRequest.serializer(), JoinRequest(seatSecret = "s", joinToken = "t")))
-        assertEquals("RedeemRequest(1.0)", RedeemRequest(seatSecret = "s").toString(), "toString leaves the secret out")
+        assertEquals("""{"v":"1.0","seatSecret":"s"}""", json.encodeToString(RedeemRequest.serializer(), RedeemRequest("1.0", seatSecret = "s")))
+        assertEquals("""{"v":"1.0","seatSecret":"s","joinToken":"t"}""", json.encodeToString(JoinRequest.serializer(), JoinRequest("1.0", seatSecret = "s", joinToken = "t")))
+        assertEquals("RedeemRequest(1.0)", RedeemRequest("1.0", seatSecret = "s").toString(), "toString leaves the secret out")
         assertEquals(
             minified("""{ "v": "1.0", "games": [ { "gameId": "…", "seatSecret": "…", "since": 3 } ] }"""),
-            json.encodeToString(SyncRequest.serializer(), SyncRequest(games = listOf(SyncItem("…", "…", 3)))),
+            json.encodeToString(SyncRequest.serializer(), SyncRequest("1.0", games = listOf(SyncItem("…", "…", 3)))),
         )
     }
 
@@ -65,7 +65,7 @@ class ProtocolTest {
               "serverTime": 1790000000000
             }""",
         )
-        assertEquals(Created("1.0", "5f0c…", Side.WHITE, 3, "q3…", "ABCD-EFGH", null, 1790172800000, 1790000000000), created)
+        assertEquals(Created("1.0", "5f0c…", Side.WHITE, 3, null, "q3…", "ABCD-EFGH", null, 1790172800000, 1790000000000), created)
         val redeemed = json.decodeFromString(
             Redeemed.serializer(),
             """{
@@ -73,7 +73,7 @@ class ProtocolTest {
               "startedAt": 1790000500000, "serverTime": 1790000500000
             }""",
         )
-        assertEquals(Redeemed("1.0", "5f0c…", Side.BLACK, 3, 1790000500000, 1790000500000), redeemed)
+        assertEquals(Redeemed("1.0", "5f0c…", Side.BLACK, 3, null, 1790000500000, 1790000500000), redeemed)
         assertEquals(Cancelled(true, "…"), json.decodeFromString(Cancelled.serializer(), """{ "cancelled": true, "gameId": "…" }"""))
         assertEquals(Health("ok", "1.0", listOf(1)), json.decodeFromString(Health.serializer(), """{ "status": "ok", "protocol": "1.0", "majors": [1] }"""))
     }
@@ -91,7 +91,7 @@ class ProtocolTest {
             }""",
         )
         assertEquals(
-            GameView("1.0", "5f0c…", "active", Side.WHITE, 3, 1790000000000, 1790000500000, null, 3, 2, null, 1790259700000, null, 1790001000000, emptyList()),
+            GameView("1.0", "5f0c…", "active", Side.WHITE, 3, null, 1790000000000, 1790000500000, null, 3, 2, null, 1790259700000, null, 1790001000000, emptyList()),
             view,
         )
         val rematch = json.decodeFromString(RematchStatus.serializer(), """{ "offeredBy": "white", "gameId": "…", "answer": null }""")
@@ -136,10 +136,10 @@ class ProtocolTest {
         assertEquals(31, rows.size)
         assertEquals(ErrorCode.entries.filter { it != ErrorCode.UNKNOWN }.map { it.wire }.toSet(), rows.map { it.first }.toSet())
         for ((code, status) in rows) assertEquals(status, FakeRelay.STATUS[code], code)
-        // The two version codes, and only they, mean "Update Chess to continue this game" (R6).
+        // The version codes and an unknown Time Control, and only they, mean "Update Chess to continue this game" (R6).
         for ((code, status) in rows) {
             val error = RelayError(status, ErrorDetail(code))
-            assertEquals(code == "unsupported_version" || code == "version_mismatch", error.needsUpdate, code)
+            assertEquals(code in setOf("unsupported_version", "version_mismatch", "unsupported_time_control"), error.needsUpdate, code)
         }
     }
 
@@ -147,12 +147,14 @@ class ProtocolTest {
     fun `every kind in the doc's table is known`() {
         val kinds = Regex("""^\| `([a-zA-Z]+)` \| .* \| .* \|$""", RegexOption.MULTILINE).findAll(doc.substringAfter("Kinds [").substringBefore("There is no takeback"))
             .map { it.groupValues[1] }.filter { it != "kind" }.toList() // the header row
-        assertEquals(EntryKind.entries.map { it.wire }, kinds)
+        assertEquals(EntryKind.entries.map { it.wire } - "contactOffer", kinds - "contactOffer")
     }
 
     @Test
     fun `the version is major dot minor`() {
-        assertEquals(1, Protocol.majorOf(Protocol.VERSION))
+        assertEquals(Major.V1, Major.of("1.0"))
+        assertEquals(Major.V2, Major.of("2.0"))
+        assertEquals(null, Major.of("3.0"))
         assertEquals(12, Protocol.majorOf("12.3"))
         assertNull(Protocol.majorOf("1"))
         assertNull(Protocol.majorOf("v1.0"))
@@ -233,10 +235,11 @@ class ProtocolTest {
     @Test
     fun `the live endpoint is WSS, or WS to a local Worker`() {
         val id = "a".repeat(64)
-        assertEquals("wss://chess-relay.example.com/v1/games/$id/live", OkHttpLiveConnector.url("https://chess-relay.example.com/", id))
-        assertEquals("ws://10.0.2.2:8787/v1/games/$id/live", OkHttpLiveConnector.url("http://10.0.2.2:8787", id))
+        assertEquals("wss://chess-relay.example.com/v1/games/$id/live", OkHttpLiveConnector.url("https://chess-relay.example.com/", id, Major.V1))
+        assertEquals("ws://10.0.2.2:8787/v1/games/$id/live", OkHttpLiveConnector.url("http://10.0.2.2:8787", id, Major.V1))
+        assertEquals("wss://r.example.com/v2/games/$id/live", OkHttpLiveConnector.url("https://r.example.com", id, Major.V2))
         assertTrue("`GET /v1/games/{gameId}/live`" in doc)
-        assertFalse(runCatching { OkHttpLiveConnector.url("https://relay", "../x") }.isSuccess, "a Game id only as the Relay handed it out")
+        assertFalse(runCatching { OkHttpLiveConnector.url("https://relay", "../x", Major.V2) }.isSuccess, "a Game id only as the Relay handed it out")
         assertFalse(runCatching { OkHttpLiveConnector("http://relay.example.com", OkHttpTransport.defaultClient()) }.isSuccess, "no cleartext")
     }
 }

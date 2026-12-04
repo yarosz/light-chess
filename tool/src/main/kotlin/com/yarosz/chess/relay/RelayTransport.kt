@@ -36,12 +36,12 @@ fun interface RelayTransport {
 }
 
 /**
- * How the phone opens a Game's live socket (`GET /v1/games/{gameId}/live`, C1, G3), beside
+ * How the phone opens a Game's live socket (`GET /v<major>/games/{gameId}/live`, C1, G3), beside
  * [RelayTransport]: a seam, so the live session is tested on the JVM against the fake Relay. [open]
  * returns at once; what happens next reaches [listener], on any thread.
  */
 fun interface LiveConnector {
-    fun open(gameId: String, seatSecret: String, listener: LiveListener): LiveSocket
+    fun open(gameId: String, seatSecret: String, major: Major, listener: LiveListener): LiveSocket
 }
 
 /** One live socket, open or opening. Both calls return at once and do nothing once it has closed. */
@@ -125,8 +125,8 @@ class OkHttpLiveConnector(baseUrl: String, private val client: OkHttpClient) : L
         require(RelayConfig.allowed(root)) { "the Relay is reached over HTTPS" }
     }
 
-    override fun open(gameId: String, seatSecret: String, listener: LiveListener): LiveSocket {
-        val request = Request.Builder().url(url(root, gameId)).header("Authorization", "Bearer $seatSecret").build()
+    override fun open(gameId: String, seatSecret: String, major: Major, listener: LiveListener): LiveSocket {
+        val request = Request.Builder().url(url(root, gameId, major)).header("Authorization", "Bearer $seatSecret").build()
         val opened = AtomicBoolean(false)
         val socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -163,11 +163,11 @@ class OkHttpLiveConnector(baseUrl: String, private val client: OkHttpClient) : L
         private const val NORMAL = 1000
         private const val SWITCHING = 101
 
-        /** The live endpoint of [gameId] under [root]: `https://` becomes `wss://`, a local `http://` `ws://`. */
-        fun url(root: String, gameId: String): String {
+        /** The live endpoint of [gameId] on [major] under [root]: `https://` becomes `wss://`, a local `http://` `ws://`. */
+        fun url(root: String, gameId: String, major: Major): String {
             require(Protocol.isGameId(gameId)) { "not a Game id" }
             val scheme = if (root.startsWith("https://")) "wss://" else "ws://"
-            return scheme + root.trimEnd('/').substringAfter("://") + "/v${Protocol.MAJOR}/games/$gameId/live"
+            return scheme + root.trimEnd('/').substringAfter("://") + "${major.path}/games/$gameId/live"
         }
     }
 }

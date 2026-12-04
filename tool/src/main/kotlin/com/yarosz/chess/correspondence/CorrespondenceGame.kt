@@ -2,6 +2,7 @@ package com.yarosz.chess.correspondence
 
 import com.yarosz.chess.relay.Append
 import com.yarosz.chess.relay.LogEntry
+import com.yarosz.chess.relay.Major
 import com.yarosz.chess.relay.WireSide
 import com.yarosz.chess.rules.Side
 import kotlinx.serialization.Serializable
@@ -52,8 +53,11 @@ enum class Stage { WAITING, ACTIVE, OVER }
  * ([pending], C8). Everything else, the Position and the Result included, follows from replaying
  * [entries] through the rules core ([log]).
  *
- * [v] is the version the Game is pinned to (E9). [label] is the local name for the opponent, the
- * first four characters of the Invite Code by default, never sent (F11).
+ * [v] is the version the Game is pinned to (E9): a Game an older Chess created stays on v1, every
+ * Game created now is v2. [label] is the local name for the opponent, the first four characters of
+ * the Invite Code (or of the Game's id, for a Game Find an opponent paired) by default, never sent
+ * (F11). A Game this phone holds is always Correspondence: a Time Control of any other kind stops at
+ * the Relay's boundary as "Update Chess", so [daysPerMove] is the whole of it.
  */
 @Serializable
 data class CorrespondenceGame(
@@ -85,12 +89,31 @@ data class CorrespondenceGame(
      * opponent has moved by then.
      */
     val drawOfferHeld: Boolean = false,
+    /** v2: the side that ran out of time, as the Relay reported it (`ended`, `time_up`). The log closes on it ([GameLog.timeUp]). */
+    @Serializable(with = WireSide::class) val ranOut: Side? = null,
+    /** v2: the Deadline the Relay last reported, which Outage Grace may have moved past the phone's own. */
+    val relayDeadline: RelayDeadline? = null,
 ) {
+    /** The protocol major the Game is pinned to; the file holds only Games whose version was checked. */
+    val major: Major get() = checkNotNull(Major.of(v)) { "a Game of protocol $v" }
+
     /** [entries] replayed through the rules core; null while waiting, or if a stored log no longer replays. */
     val log: GameLog? by lazy {
         val started = startedAt ?: return@lazy null
-        (GameLog.replay(gameId, started, daysPerMove, entries) as? Verdict.Accepted)?.log
+        (GameLog.replay(gameId, started, daysPerMove, major, entries, ranOut) as? Verdict.Accepted)?.log
     }
+
+    /**
+     * When the side to move's time runs out, in the Relay's time: the log's own Deadline, or the later
+     * one the Relay reported for this same Move (Outage Grace, v2). Null while waiting or once over.
+     */
+    val deadline: Long?
+        get() {
+            val log = log ?: return null
+            val own = log.deadline ?: return null
+            val reported = relayDeadline?.takeIf { it.ply == log.game.ply }?.at ?: return own
+            return maxOf(own, reported)
+        }
 
     val stage: Stage
         get() = when {
@@ -126,6 +149,35 @@ data class CorrespondenceGame(
     override fun toString() = "CorrespondenceGame($gameId, $seat, $stage, ${entries.size} entries, pending=${pending?.kind}, halt=${halt?.reason})"
 }
 
+/** A Deadline the Relay reported ([at]) while the Game stood at [ply]: it holds until the next Move. */
+@Serializable
+data class RelayDeadline(val at: Long, val ply: Int)
+
+/**
+ * This phone's Ticket for Find an opponent (v2): the seat secret it chose, saved before the request
+ * is sent (W9) so a retry after a lost response finds the same Ticket, and the days per Move asked
+ * for. [expiresAt] is null until the Relay has answered once. A Ticket holds a slot of the five (E7)
+ * until it is matched, cancelled or expired.
+ */
+@Serializable
+data class OpenTicket(
+    val secret: String,
+    val daysPerMove: Int,
+    val expiresAt: Long? = null,
+    /** A cancel was asked for and the Relay hasn't confirmed it. */
+    val cancelling: Boolean = false,
+    /** The Relay no longer has it (7 days without an opponent): shown once as "No opponent found", holds no slot. */
+    val expired: Boolean = false,
+) {
+    /** Still asking the Relay. A matched Ticket is gone: its Game row, with the Ticket's secret as its seat secret, replaces it. */
+    val open: Boolean get() = !expired
+
+    /** Sent and not yet acknowledged, or a cancel not yet confirmed: "Not sent" (W9). */
+    val unsent: Boolean get() = open && (expiresAt == null || cancelling)
+
+    override fun toString() = "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired)"
+}
+
 /**
  * A Seat this phone is taking but the Relay hasn't confirmed (W9): the redeem of an Invite Code, or
  * the join of a rematch Game ([gameId] and [joinToken], for the Game [rematchOf]). [secret] is the
@@ -141,6 +193,8 @@ data class PendingSeat(
     val gameId: String? = null,
     val joinToken: String? = null,
     val rematchOf: String? = null,
+    /** The Relay gave the Seat, on a Time Control this Chess doesn't know: kept for the same redeem after an update. */
+    val needsUpdate: Boolean = false,
 ) {
     override fun toString() = "PendingSeat(${code ?: gameId})"
 }

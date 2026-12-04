@@ -32,9 +32,9 @@ class RelayEndToEndTest {
 
     private val url: String? = System.getProperty("relay.e2e")?.takeIf { it.isNotBlank() }
 
-    private fun phone(): Correspondence {
+    private fun phone(major: Major = Major.CURRENT): Correspondence {
         val dir = Files.createTempDirectory("relay-e2e").toFile().also { it.deleteOnExit() }
-        return Correspondence(RelayClient(OkHttpTransport(url!!)), CorrespondenceStore(dir))
+        return Correspondence(RelayClient(OkHttpTransport(url!!)), CorrespondenceStore(dir), major)
     }
 
     private fun done(delivery: Delivery) = assertIs<Delivery.Done>(delivery, "$delivery").game
@@ -53,8 +53,7 @@ class RelayEndToEndTest {
         assumeTrue("set -Drelay.e2e=<local Worker URL> to run", url != null)
         val client = RelayClient(OkHttpTransport(url!!))
         val health = assertIs<RelayReply.Ok<Health>>(client.health()).value
-        assertEquals(Protocol.VERSION, health.protocol)
-        assertTrue(Protocol.MAJOR in health.majors)
+        assertTrue(Major.V1.number in health.majors && Major.V2.number in health.majors, "the Relay serves the majors this test plays: ${health.majors}")
 
         val a = phone()
         val b = phone()
@@ -84,10 +83,13 @@ class RelayEndToEndTest {
         assertEquals(Result.Win(Side.WHITE, WinReason.CHECKMATE), b.game(id)!!.log!!.game.result)
         assertEquals(a.game(id)!!.entries, b.game(id)!!.entries)
         assertEquals(true, a.game(id)!!.entries.last().end)
+        assertEquals(Major.V2, a.game(id)!!.major)
+        assertEquals("1-0", a.game(id)!!.entries.last().result, "v2: the final Move carries its result")
+        println("e2e v2: checkmate stored with result ${a.game(id)!!.entries.last().result}, both phones ${b.game(id)!!.log!!.game.result}")
 
         // A repeat of a stored entry answers 200 with it: what a lost response's retry gets.
         val last = a.game(id)!!.entries.last()
-        val again = client.append(id, a.game(id)!!.seat.secret, Append(seq = last.seq, ply = last.ply, kind = last.kind, uci = last.uci, end = last.end, hash = last.hash))
+        val again = client.append(id, a.game(id)!!.seat.secret, Append(v = last.v, seq = last.seq, ply = last.ply, kind = last.kind, uci = last.uci, end = last.end, hash = last.hash, result = last.result))
         assertEquals(200, assertIs<RelayReply.Ok<LogEntry>>(again).status)
         assertEquals(last, again.value)
 
@@ -137,5 +139,54 @@ class RelayEndToEndTest {
         val spare = assertNotNull(done(a.createInvite(Side.BLACK)))
         assertEquals(null, done(a.cancelInvite(spare.gameId)))
         assertIs<RelayReply.Refused>(client.redeem(InviteCodes.normalize(spare.invite!!.code!!)!!))
+    }
+
+    @Test
+    fun `a v1 Game an older Chess created still plays on v1 beside v2`() = runBlocking<Unit> {
+        assumeTrue("set -Drelay.e2e=<local Worker URL> to run", url != null)
+        val old = phone(Major.V1)
+        val b = phone()
+        val invite = assertNotNull(done(old.createInvite(Side.WHITE, 3)))
+        val id = invite.gameId
+        assertEquals(Major.V1, invite.major)
+        val joined = assertNotNull(done(b.redeemInvite(invite.invite!!.code!!)))
+        assertEquals(Major.V1, joined.major, "the newer phone took the v1 Seat on v1")
+        suspend fun play(phone: Correspondence, uci: String) {
+            phone.syncAll()
+            done(phone.play(id, checkNotNull(phone.game(id)!!.log!!.game.position.moveFromUci(uci))))
+        }
+        play(old, "f2f3")
+        play(b, "e7e5")
+        play(old, "g2g4")
+        play(b, "d8h4")
+        old.syncAll()
+        assertEquals(Result.Win(Side.BLACK, WinReason.CHECKMATE), old.game(id)!!.log!!.game.result)
+        assertEquals(null, old.game(id)!!.entries.last().result, "v1 carries no result")
+        println("e2e v1: fool's mate on v1, ${old.game(id)!!.entries.size} entries, result ${old.game(id)!!.log!!.game.result}")
+    }
+
+    @Test
+    fun `Find an opponent pairs two phones into a v2 Game`() = runBlocking<Unit> {
+        assumeTrue("set -Drelay.e2e=<local Worker URL> to run", url != null)
+        val lone = phone()
+        assertEquals(null, done(lone.findOpponent(7)))
+        assertTrue(lone.ticket!!.open)
+        assertEquals(null, done(lone.cancelFind()))
+        assertEquals(null, lone.ticket)
+
+        val a = phone()
+        val b = phone()
+        assertEquals(null, done(a.findOpponent(1)), "the first Ticket waits")
+        val game = assertNotNull(done(b.findOpponent(1)), "the second is paired at once")
+        a.syncAll()
+        val mine = assertNotNull(a.game(game.gameId))
+        assertEquals(game.seat.side.opponent, mine.seat.side)
+        assertEquals(Major.V2, mine.major)
+        val white = if (mine.seat.side == Side.WHITE) a else b
+        val black = if (white === a) b else a
+        done(white.play(game.gameId, white.game(game.gameId)!!.log!!.game.position.moveFromUci("e2e4")!!))
+        black.syncAll()
+        assertEquals(1, black.game(game.gameId)!!.log!!.game.ply)
+        println("e2e match: paired ${Correspondence.matchedLabel(game.gameId)}, ${mine.seat.side} and ${game.seat.side}, first Move read by both")
     }
 }

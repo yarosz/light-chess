@@ -45,7 +45,7 @@ class OkHttpLiveConnectorTest {
                 ended.countDown()
             }
         }
-        val socket = OkHttpLiveConnector("http://127.0.0.1:${server.localPort}", client).open("a".repeat(64), "secret", listener)
+        val socket = OkHttpLiveConnector("http://127.0.0.1:${server.localPort}", client).open("a".repeat(64), "secret", Major.V2, listener)
         assertTrue(accepted.await(5, TimeUnit.SECONDS), "the upgrade reached the server")
         assertEquals(1, client.dispatcher.runningCallsCount(), "the upgrade waits for its 101")
 

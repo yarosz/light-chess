@@ -11,6 +11,7 @@ import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.CorrespondenceStore
 import com.yarosz.chess.correspondence.Delivery
 import com.yarosz.chess.correspondence.LiveOwner
+import com.yarosz.chess.correspondence.OpenTicket
 import com.yarosz.chess.correspondence.PendingSeat
 import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.SyncReport
@@ -21,6 +22,10 @@ import com.yarosz.chess.relay.OkHttpLiveConnector
 import com.yarosz.chess.relay.OkHttpTransport
 import com.yarosz.chess.relay.RelayClient
 import com.yarosz.chess.relay.RelayConfig
+import com.yarosz.chess.relay.RelayRequest
+import com.yarosz.chess.relay.RelayResponse
+import com.yarosz.chess.relay.RelayTransport
+import java.io.IOException
 import com.yarosz.chess.rules.Move
 import com.yarosz.chess.rules.Side
 import java.io.File
@@ -56,14 +61,37 @@ data class FriendState(
     val linked: String? = null,
     /** The Game that is Live: its socket open, and the Relay reporting both Seats here (G3). */
     val live: String? = null,
+    /** Find an opponent's Ticket (v2), or null. */
+    val ticket: OpenTicket? = null,
+    /** The one-time notice that online Games are public has been shown (PV1). */
+    val noticeShown: Boolean = false,
+    /** The Relay didn't answer the last request: a passed Deadline shows "No connection", never a loss. */
+    val offline: Boolean = false,
 ) {
     fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
 
     /** The Menu's "Your move: N" (W10): the user's Move and not Stopped. */
     val yourMove: Int get() = games.count { it.yourMove }
 
-    /** The cap of five is reached (E7, F9, V13): the list's New game and Join game show lightened (LD2). */
-    val full: Boolean get() = games.count { it.takesASlot } + seats.size >= Correspondence.MAX_GAMES
+    /** The cap of five is reached (E7, F9, V13), an open Ticket included: Create code and Join game show lightened (LD2). */
+    val full: Boolean get() = games.count { it.takesASlot } + seats.size + (if (ticket?.open == true) 1 else 0) >= Correspondence.MAX_GAMES
+}
+
+/**
+ * A [RelayTransport] that remembers whether the Relay answered the last request: no response, or a
+ * 5xx, is not an answer. The screens show "No connection" from it, never a loss on time.
+ */
+class ReachTransport(private val inner: RelayTransport) : RelayTransport {
+    @Volatile
+    var reached: Boolean = true
+        private set
+
+    override suspend fun exchange(request: RelayRequest): RelayResponse = try {
+        inner.exchange(request).also { reached = it.status < 500 }
+    } catch (e: IOException) {
+        reached = false
+        throw e
+    }
 }
 
 /** The LightWork schedule of the background sync (W7), a seam so the owner is tested on the JVM. */
@@ -114,8 +142,10 @@ class FriendOwner(
     live: LiveConnector? = null,
     clock: () -> Long = System::currentTimeMillis,
     liveTickMs: Long? = LiveOwner.TICK_MS,
+    /** Whether the Relay answered the last request ([ReachTransport]). */
+    private val reached: () -> Boolean = { true },
 ) {
-    private val states = MutableStateFlow(FriendState(correspondence.games, correspondence.seats))
+    private val states = MutableStateFlow(FriendState(correspondence.games, correspondence.seats, ticket = correspondence.ticket, noticeShown = correspondence.noticeShown))
 
     private val liveOwner: LiveOwner? = live?.let { LiveOwner(correspondence, it, scope, clock, tickMs = liveTickMs, changed = { publish() }) }
 
@@ -229,6 +259,31 @@ class FriendOwner(
     /** Takes the other Seat with a typed code; [done] gets the Game or why not (W6's Enter code errors). */
     fun redeem(typed: String, done: (Delivery) -> Unit) = run(null, done = done) { correspondence.redeemInvite(typed) }
 
+    // ---- Find an opponent (v2) ------------------------------------------------------------------
+
+    /** Opens a Ticket at [daysPerMove], or sends the open one again; [done] gets the Game once paired. */
+    fun findOpponent(daysPerMove: Int, done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.findOpponent(daysPerMove) }
+
+    /** Withdraws the Ticket, or drops one that expired. */
+    fun cancelFind(done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.cancelFind() }
+
+    /**
+     * Reads the open Ticket now: Find an opponent on screen does, every [TICKET_POLL_MS] (PV28). It
+     * never opens a Ticket, and while a cancel waits it sends the cancel ([Correspondence.readTicket]).
+     * [done] gets what the Relay answered.
+     */
+    fun readTicket(done: (Delivery) -> Unit = {}) {
+        if (correspondence.ticket?.open != true) return
+        scope.launch {
+            val delivery = correspondence.readTicket()
+            publish()
+            withContext(ui) { done(delivery) }
+        }
+    }
+
+    /** The one-time notice was shown (PV1). */
+    fun noticeSeen() = run(null, notify = false) { correspondence.noticeSeen() }
+
     // ---- Inside -------------------------------------------------------------------------------
 
     private fun run(
@@ -292,6 +347,9 @@ class FriendOwner(
             s.copy(
                 games = games,
                 seats = correspondence.seats,
+                ticket = correspondence.ticket,
+                noticeShown = correspondence.noticeShown,
+                offline = !reached(),
                 chosen = s.chosen.filterKeys { id -> games.any { it.gameId == id && it.yourMove } },
             )
         }
@@ -312,13 +370,13 @@ class FriendOwner(
      */
     private fun schedule(afterUserAction: Boolean = false, stopIdlePeriodic: Boolean = false) {
         val games = correspondence.games
-        val waiting = games.any { it.waitingOnOpponent }
+        val waiting = games.any { it.waitingOnOpponent } || correspondence.ticket?.open == true
         synchronized(this) {
             if (waiting && periodicOn != true) jobs.periodic(true)
             if (!waiting && (periodicOn == true || stopIdlePeriodic)) jobs.periodic(false)
             periodicOn = waiting
         }
-        val unsent = correspondence.seats.isNotEmpty() ||
+        val unsent = correspondence.seats.isNotEmpty() || correspondence.ticket?.unsent == true ||
             games.any { it.halt == null && (it.pending != null || it.invite?.cancelling == true) }
         if (afterUserAction && unsent) jobs.soon()
     }
@@ -326,6 +384,9 @@ class FriendOwner(
     companion object {
         /** How long a notice stays in the strip (W4: a rolled-back claim shows "Not yet" for 5 s). */
         const val NOTICE_MS = 5_000L
+
+        /** Find an opponent on screen reads its Ticket this often (PV28); off screen, the hourly job does. */
+        const val TICKET_POLL_MS = 15_000L
 
         private val owners = HashMap<String, FriendOwner>()
 
@@ -339,9 +400,10 @@ class FriendOwner(
                 owners.getOrPut(filesDir.canonicalPath) {
                     val store = CorrespondenceStore(CorrespondenceStore.noBackupDir(filesDir))
                     val http = OkHttpTransport.defaultClient()
-                    val correspondence = Correspondence(RelayClient(OkHttpTransport(url, http)), store)
+                    val transport = ReachTransport(OkHttpTransport(url, http))
+                    val correspondence = Correspondence(RelayClient(transport), store)
                     val live = OkHttpLiveConnector(url, http)
-                    FriendOwner(correspondence, jobs(), CoroutineScope(SupervisorJob() + Dispatchers.IO), live = live)
+                    FriendOwner(correspondence, jobs(), CoroutineScope(SupervisorJob() + Dispatchers.IO), live = live, reached = { transport.reached })
                 }
             }
         }

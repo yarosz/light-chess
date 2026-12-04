@@ -18,6 +18,10 @@ data class CorrespondenceData(
     val clockOffset: Long = 0,
     /** Seats being taken, sent again until the Relay answers (W9). */
     val seats: List<PendingSeat> = emptyList(),
+    /** Find an opponent's Ticket, at most one. */
+    val ticket: OpenTicket? = null,
+    /** The one-time notice that online Games are public was shown when Play online first opened (PV1). */
+    val noticeShown: Boolean = false,
 ) {
     fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
 

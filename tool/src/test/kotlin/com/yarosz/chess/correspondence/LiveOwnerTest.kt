@@ -66,9 +66,9 @@ class LiveOwnerTest {
         done(a.c.play(id, a.move(id, "e2e4")))
         assertEquals(1, b.log(id).game.ply, "the pushed entry made B read the Game")
         val after = relay.requests.drop(reads)
-        assertTrue(after.none { it.startsWith("POST /v1/sync") }, "no batched poll: $after")
+        assertTrue(after.none { it.startsWith("POST /v2/sync") }, "no batched poll: $after")
         // The push reaches both sockets: B reads the Move, A reads its own once more.
-        assertEquals(2, after.count { it.startsWith("GET /v1/games/$id/events") }, "one read per phone: $after")
+        assertEquals(2, after.count { it.startsWith("GET /v2/games/$id/events") }, "one read per phone: $after")
         done(b.c.play(id, b.move(id, "e7e5")))
         assertEquals(2, a.log(id).game.ply)
     }
@@ -189,7 +189,7 @@ class LiveOwnerTest {
             override fun onClosed(code: Int) {}
             override fun onFailure(status: Int?) {}
         }
-        relay.live().open(id, b.game(id).seat.secret, quiet)
+        relay.live().open(id, b.game(id).seat.secret, b.game(id).major, quiet)
         assertEquals(LiveState.Stopped(LiveStop.REPLACED), liveB.state)
         val opens = relay.liveOpens
         pass(60_000, liveB)
@@ -231,7 +231,7 @@ class LiveOwnerTest {
         val id = started()
         val hung = mutableListOf<Boolean>()
         // A Relay that takes the connection and never answers the upgrade: no callback ever comes.
-        val connector = LiveConnector { _, _, _ ->
+        val connector = LiveConnector { _, _, _, _ ->
             val index = hung.size
             hung += false
             object : LiveSocket {
@@ -286,7 +286,7 @@ class LiveOwnerTest {
             override fun onClosed(code: Int) {}
             override fun onFailure(status: Int?) {}
         }
-        relay.live().open(id, b.game(id).seat.secret, quiet)
+        relay.live().open(id, b.game(id).seat.secret, b.game(id).major, quiet)
         assertEquals(LiveState.Stopped(LiveStop.REPLACED), owner.state)
         assertFalse(owner.ticking, "a Stopped connection has nothing to time")
         owner.watch(id)

@@ -2,6 +2,7 @@ package com.yarosz.chess.correspondence
 
 import com.yarosz.chess.relay.FakeRelay
 import com.yarosz.chess.relay.FlakyTransport
+import com.yarosz.chess.relay.Major
 import com.yarosz.chess.relay.RelayClient
 import com.yarosz.chess.relay.RelayTransport
 import com.yarosz.chess.relay.Weather
@@ -16,7 +17,7 @@ import kotlin.test.assertIs
  * test sets. [restart] is a process death: a new [Correspondence] over the same files. [skew] is how
  * far this phone's clock is ahead of the Relay's.
  */
-class Phone(val relay: FakeRelay, seed: Int, val name: String = "phone$seed", private val wrap: ((RelayTransport) -> RelayTransport)? = null) {
+class Phone(val relay: FakeRelay, seed: Int, val name: String = "phone$seed", private val major: Major = Major.CURRENT, private val wrap: ((RelayTransport) -> RelayTransport)? = null) {
     val dir: File = Files.createTempDirectory("correspondence-$name").toFile()
     val transport = FlakyTransport(relay, Random(seed))
     var skew = 0L
@@ -24,7 +25,7 @@ class Phone(val relay: FakeRelay, seed: Int, val name: String = "phone$seed", pr
     var c = open()
         private set
 
-    private fun open() = Correspondence(RelayClient(wrap?.invoke(transport) ?: transport), store) { relay.now + skew }
+    private fun open() = Correspondence(RelayClient(wrap?.invoke(transport) ?: transport), store, major) { relay.now + skew }
 
     fun restart() {
         c = open()

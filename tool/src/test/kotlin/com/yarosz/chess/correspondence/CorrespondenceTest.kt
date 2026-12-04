@@ -2,6 +2,7 @@ package com.yarosz.chess.correspondence
 
 import com.yarosz.chess.relay.FakeRelay
 import com.yarosz.chess.relay.LogEntry
+import com.yarosz.chess.relay.Major
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.RelayRequest
 import com.yarosz.chess.relay.RelayTransport
@@ -21,12 +22,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
-/** The sync engine against the fake Relay: invites, play, draws, timeouts, rematches, and what the network does wrong. */
+/** The sync engine against the fake Relay on v1 Games: invites, play, draws, timeouts, rematches, and what the network does wrong. */
 class CorrespondenceTest {
 
     private val relay = FakeRelay()
-    private val a = Phone(relay, 1, "a")
-    private val b = Phone(relay, 2, "b")
+    // The Games of 0.6.x, which stay on v1 (claims, late Moves, R3); ProtocolV2Test covers what v2 changes.
+    private val a = Phone(relay, 1, "a", major = Major.V1)
+    private val b = Phone(relay, 2, "b", major = Major.V1)
     private val offline = Weather(offline = 1.0)
 
     @AfterTest

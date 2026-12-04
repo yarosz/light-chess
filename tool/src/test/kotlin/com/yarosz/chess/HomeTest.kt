@@ -13,7 +13,7 @@ class HomeTest {
     fun `Home lists five rows in N11's order`() {
         val rows = HomeRows.of(yourMove = 2)
         assertEquals(
-            listOf("Puzzles", "Play the computer", "Play a friend*", "Games", "About"),
+            listOf("Puzzles", "Play the computer", "Play online*", "Games", "About"),
             rows.map { it.text },
         )
         assertEquals(HomeEntry.entries, rows.map { it.entry }, "one row per entry, in the enum's order")
@@ -29,8 +29,8 @@ class HomeTest {
     }
 
     @Test
-    fun `Play a friend shows its count only above 0, and not at all without the Relay (W6, W8)`() {
-        assertTrue(UiCopy.PLAY_FRIEND in HomeRows.of(0).map { it.text })
+    fun `Play online shows its count only above 0, and not at all without the Relay (W6, W8)`() {
+        assertTrue(UiCopy.PLAY_ONLINE in HomeRows.of(0).map { it.text })
         val off = HomeRows.of(null)
         assertTrue(off.none { it.entry == HomeEntry.PLAY_FRIEND })
         assertEquals(4, off.size)

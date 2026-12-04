@@ -44,7 +44,7 @@ class ErrorCodeTest {
     }
 
     private val injector = Injector()
-    private val a = Phone(relay, 1, "a", injector::wrap)
+    private val a = Phone(relay, 1, "a", wrap = injector::wrap)
     private val joiners = mutableListOf<Phone>()
 
     @AfterTest
@@ -89,13 +89,18 @@ class ErrorCodeTest {
     @Test
     fun `each code on an append`() = runBlocking<Unit> {
         for (code in codes) {
-            relay.majors = listOf(1)
             val id = started()
             inject(code, if (code == "seq_conflict") ""","latestSeq":0""" else "", isAppend)
             val delivery = a.c.play(id, a.move(id, "e2e4"))
             val game = a.game(id)
             when (code) {
-                "unsupported_version", "version_mismatch" -> {
+                "time_up" -> {
+                    // v2: the Game ended on time when the Move arrived; the read decides the Result.
+                    refused(delivery, Refusal.TIME_UP)
+                    assertNull(game.pending, code)
+                    assertNull(game.halt, code)
+                }
+                "unsupported_version", "version_mismatch", "unsupported_time_control" -> {
                     refused(delivery, Refusal.NEEDS_UPDATE)
                     assertEquals(HaltReason.NEEDS_UPDATE, game.halt?.reason, code)
                     assertNotNull(game.pending, "kept for the updated Tool")
@@ -137,7 +142,7 @@ class ErrorCodeTest {
             val waiting = assertNotNull(done(a.c.createInvite(Side.WHITE))).gameId
             inject(code) { it.path.endsWith("/sync") }
             val report = a.c.syncAll()
-            if (code == "unsupported_version" || code == "version_mismatch") {
+            if (code == "unsupported_version" || code == "version_mismatch" || code == "unsupported_time_control") {
                 assertEquals(HaltReason.NEEDS_UPDATE, a.game(id).halt?.reason, code)
                 assertEquals(HaltReason.NEEDS_UPDATE, a.game(waiting).halt?.reason, code)
             } else {
@@ -167,7 +172,7 @@ class ErrorCodeTest {
             phone.syncAll()
             val game = phone.game(id)
             when (code) {
-                "unsupported_version", "version_mismatch" -> assertEquals(HaltReason.NEEDS_UPDATE, game?.halt?.reason, code)
+                "unsupported_version", "version_mismatch", "unsupported_time_control" -> assertEquals(HaltReason.NEEDS_UPDATE, game?.halt?.reason, code)
                 "game_not_found" -> assertEquals(HaltReason.GONE, game?.halt?.reason, code)
                 "bad_seat_secret" -> assertEquals(HaltReason.SEAT_LOST, game?.halt?.reason, code)
                 else -> assertNull(game?.halt, code)
@@ -191,6 +196,7 @@ class ErrorCodeTest {
         val expected = mapOf(
             "unsupported_version" to Refusal.NEEDS_UPDATE,
             "version_mismatch" to Refusal.NEEDS_UPDATE,
+            "unsupported_time_control" to Refusal.NEEDS_UPDATE,
             "invite_not_found" to Refusal.INVITE_NOT_FOUND,
             "invite_used" to Refusal.INVITE_USED,
             "rate_limited" to Refusal.RATE_LIMITED,
@@ -216,7 +222,7 @@ class ErrorCodeTest {
                 }
                 "invite_redeemed" -> refused(cancel, Refusal.ALREADY_REDEEMED)
                 "bad_seat_secret" -> assertEquals(HaltReason.SEAT_LOST, a.game(invite.gameId).halt?.reason)
-                "unsupported_version", "version_mismatch" -> assertEquals(HaltReason.NEEDS_UPDATE, a.game(invite.gameId).halt?.reason)
+                "unsupported_version", "version_mismatch", "unsupported_time_control" -> assertEquals(HaltReason.NEEDS_UPDATE, a.game(invite.gameId).halt?.reason)
                 else -> {
                     assertIs<Delivery.Refused>(cancel, code)
                     assertEquals(false, a.game(invite.gameId).invite?.cancelling, code)

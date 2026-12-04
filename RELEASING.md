@@ -52,6 +52,12 @@ Release PR (version bump, notes, and the `light-sdk` submodule at Light's newest
       `RelayConfig.URL` must name the deployed Relay over HTTPS; it fails while the URL is empty (W8).
       The script doesn't reach the Relay: also check that `curl https://chess-relay.yarosz.com/health`
       answers `{"status":"ok",...}` (W11, relay/README.md "Deploying").
+- [ ] Release order for protocol v2: the deployed Relay must serve major 2 before any Chess that
+      creates v2 Games is submitted to Light. `scripts/release-check.sh relay` reads the major this
+      build creates new Games on (`Major.CURRENT` in `relay/Protocol.kt`) and, for 2, prints the
+      step: `curl -s https://chess-relay.yarosz.com/health` must list `2` in `majors` (for example
+      `"majors":[1,2]`). It stays offline, so this check is by hand: a Chess on a Relay without
+      major 2 could create no Game, and Find an opponent would not exist.
 - [ ] `scripts/release-check.sh apk`: the unsigned, minified release, as Light builds it. It checks
       the package, `versionCode` and `versionName` with `aapt dump badging`, fails on any permission
       beyond the set Light's SDK merges in, and prints the APK's size.

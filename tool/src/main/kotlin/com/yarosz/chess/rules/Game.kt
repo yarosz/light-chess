@@ -1,8 +1,8 @@
 package com.yarosz.chess.rules
 
 /**
- * One thing that happens in a Game: a [Move], a resignation, a draw offer and its answer, or a
- * timeout claim (v3). Threefold repetition and the 50-move rule need no claim (contradiction 9).
+ * One thing that happens in a Game: a [Move], a resignation, a draw offer and its answer, a
+ * timeout claim (v3), or time running out (protocol v2). Threefold repetition and the 50-move rule need no claim (contradiction 9).
  */
 sealed interface GameEvent
 
@@ -21,6 +21,13 @@ data class DrawRefusal(val side: Side) : GameEvent
  * only its king left, which can never give checkmate: then the Game is drawn (FIDE 6.9).
  */
 data class TimeoutClaim(val side: Side) : GameEvent
+
+/**
+ * [side], to move, ran out of time, and the Relay ended the Game by itself (protocol v2: the Relay
+ * decides time, the phones derive the Result). The other side wins on time, with no exception for a
+ * lone king: the Relay's public log records the same Result for every Game lost on time.
+ */
+data class LostOnTime(val side: Side) : GameEvent
 
 /** How a Game ended and why. */
 sealed interface Result {
@@ -101,6 +108,10 @@ class Game private constructor(
                 val loneKing = position.pieces.all { (_, piece) -> piece.side != event.side || piece.type == PieceType.KING }
                 val result = if (loneKing) Result.Draw(DrawReason.INSUFFICIENT_MATERIAL) else Result.Win(event.side, WinReason.TIME)
                 copy(event, openDrawOffer = null, result = result)
+            }
+            is LostOnTime -> {
+                if (event.side != toMove) invalid("only the side to move can run out of time")
+                copy(event, openDrawOffer = null, result = Result.Win(event.side.opponent, WinReason.TIME))
             }
         }
     }

@@ -62,14 +62,18 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
         }
         LightTheme(colors = themeColors) {
             Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
-                FriendList(
-                    state = state,
-                    now = now,
-                    onBack = { goBack() },
-                    onRow = { row -> open(row, state) },
-                    onNew = { navigateTo({ FriendScreen(it, FriendPage.NEW) }, ::openNext) },
-                    onEnterCode = { navigateTo({ FriendScreen(it, FriendPage.ENTER_CODE) }, ::openNext) },
-                )
+                if (!state.noticeShown) {
+                    OnlineNotice(onBack = { goBack() }, onOk = friends::noticeSeen)
+                } else {
+                    FriendList(
+                        state = state,
+                        now = now,
+                        onBack = { goBack() },
+                        onRow = { row -> open(row, state) },
+                        onFind = { navigateTo({ FriendScreen(it, FriendPage.FIND) }, ::openNext) },
+                        onCode = { navigateTo({ FriendScreen(it, FriendPage.CODE) }, ::openNext) },
+                    )
+                }
             }
         }
     }
@@ -100,27 +104,41 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
 }
 
 /**
- * The Play a friend list's content (W6, N7, LD2): the top bar, the Games in E7's order, then the bar's
- * New game and Join game, lightened with "Finish a game first" at the cap of five.
+ * Play online (owner, 2026-12-04, one path): the top bar, Find an opponent (with its Ticket's state)
+ * and Share or enter a code, then the Games in E7's order. At the cap of five, Share or enter a code is
+ * lightened with "Finish a game first"; Find an opponent stays open while its Ticket waits.
  */
 @Composable
-fun FriendList(state: FriendState, now: Long, onBack: () -> Unit, onRow: (FriendRow) -> Unit, onNew: () -> Unit, onEnterCode: () -> Unit) {
+fun FriendList(state: FriendState, now: Long, onBack: () -> Unit, onRow: (FriendRow) -> Unit, onFind: () -> Unit, onCode: () -> Unit) {
     val rows = FriendRows.of(state.games, state.seats, now)
     Column(Modifier.fillMaxSize()) {
-        LightTopBar(
-            leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = onBack, contentDescription = UiCopy.BACK_DESCRIPTION),
-            center = LightTopBarCenter.Text(UiCopy.PLAY_FRIEND),
-        )
+        OnlineTopBar(onBack)
         LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
-            if (rows.isEmpty()) MenuLine(UiCopy.NO_FRIEND_GAMES, lighten = true)
+            MenuRow(findRow(state.ticket), lighten = state.full && state.ticket?.open != true, onClick = onFind)
+            MenuRow(UiCopy.SHARE_OR_ENTER_CODE, lighten = state.full, onClick = onCode)
+            if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
             for (row in rows) MenuRow(row.text) { onRow(row) }
         }
-        if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
-        ActionBar(
-            listOf(
-                StripButton(UiCopy.NEW_GAME, UiCopy.NEW_GAME_DESCRIPTION, enabled = !state.full, onClick = onNew),
-                StripButton(UiCopy.JOIN_GAME, UiCopy.JOIN_GAME_DESCRIPTION, enabled = !state.full, onClick = onEnterCode),
-            ),
-        )
+    }
+}
+
+/** Play online's top bar: LightOS's back arrow and the title. */
+@Composable
+private fun OnlineTopBar(onBack: () -> Unit) {
+    LightTopBar(
+        leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = onBack, contentDescription = UiCopy.BACK_DESCRIPTION),
+        center = LightTopBarCenter.Text(UiCopy.PLAY_ONLINE),
+    )
+}
+
+/** The one-time notice when Play online first opens (PV1's About line), with OK alone in the bar. */
+@Composable
+fun OnlineNotice(onBack: () -> Unit, onOk: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        OnlineTopBar(onBack)
+        LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
+            MenuLine(UiCopy.PRIVACY_FRIENDS)
+        }
+        ActionBar(listOf(StripButton(UiCopy.OK, UiCopy.OK, onClick = onOk)))
     }
 }

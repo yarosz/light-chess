@@ -15,7 +15,7 @@ import kotlinx.coroutines.runBlocking
 class RelayClientTest {
 
     private val relay = FakeRelay()
-    private val client = RelayClient(relay)
+    private val client = V1(RelayClient(relay))
 
     private fun <T> ok(reply: RelayReply<T>): T {
         assertIs<RelayReply.Ok<T>>(reply, "$reply")
@@ -39,7 +39,7 @@ class RelayClientTest {
 
     @Test
     fun `health lists the majors`() = runBlocking<Unit> {
-        assertEquals(Health("ok", "1.0", listOf(1)), ok(client.health()))
+        assertEquals(Health("ok", "2.0", listOf(1, 2), "fake"), ok(client.health()))
     }
 
     @Test
@@ -59,24 +59,24 @@ class RelayClientTest {
     @Test
     fun `an append is compare-and-swap on seq, and a repeat answers 200 with the stored entry`() = runBlocking<Unit> {
         val (_, white, gameId) = started()
-        val move = Append(seq = 1, ply = 1, kind = "move", uci = "e2e4", hash = after("e2e4"))
+        val move = Append(v = "1.0", seq = 1, ply = 1, kind = "move", uci = "e2e4", hash = after("e2e4"))
         val first = client.append(gameId, white.seatSecret, move)
         assertEquals(201, (first as RelayReply.Ok).status)
         relay.now += 5_000
         val again = client.append(gameId, white.seatSecret, move)
         assertEquals(200, (again as RelayReply.Ok).status)
         assertEquals(first.value, again.value, "the original serverTime")
-        val other = Append(seq = 1, ply = 1, kind = "move", uci = "d2d4", hash = after("d2d4"))
+        val other = Append(v = "1.0", seq = 1, ply = 1, kind = "move", uci = "d2d4", hash = after("d2d4"))
         assertEquals(1L, refused(client.append(gameId, white.seatSecret, other), ErrorCode.SEQ_CONFLICT).detail.latestSeq)
-        val skip = Append(seq = 3, ply = 2, kind = "resign", hash = start)
+        val skip = Append(v = "1.0", seq = 3, ply = 2, kind = "resign", hash = start)
         assertEquals(1L, refused(client.append(gameId, white.seatSecret, skip), ErrorCode.SEQ_CONFLICT).detail.latestSeq)
     }
 
     @Test
     fun `events since a seq, and a batched sync in request order with one Game's error`() = runBlocking<Unit> {
         val (created, white, gameId) = started()
-        ok(client.append(gameId, white.seatSecret, Append(seq = 1, ply = 1, kind = "move", uci = "e2e4", hash = after("e2e4"))))
-        ok(client.append(gameId, created.seatSecret, Append(seq = 2, ply = 2, kind = "move", uci = "e7e5", hash = after("e2e4", "e7e5"))))
+        ok(client.append(gameId, white.seatSecret, Append(v = "1.0", seq = 1, ply = 1, kind = "move", uci = "e2e4", hash = after("e2e4"))))
+        ok(client.append(gameId, created.seatSecret, Append(v = "1.0", seq = 2, ply = 2, kind = "move", uci = "e7e5", hash = after("e2e4", "e7e5"))))
         assertEquals(listOf(2L), ok(client.events(gameId, white.seatSecret, 1)).entries.map { it.seq })
         val missing = "f".repeat(64)
         val results = ok(client.sync(listOf(SyncItem(gameId, white.seatSecret, 0), SyncItem(missing, white.seatSecret, 0), SyncItem(gameId, created.seatSecret, 2))))
@@ -111,8 +111,8 @@ class RelayClientTest {
     @Test
     fun `a claim before the deadline is refused with the deadline`() = runBlocking<Unit> {
         val (created, white, gameId) = started()
-        ok(client.append(gameId, white.seatSecret, Append(seq = 1, ply = 1, kind = "move", uci = "e2e4", hash = after("e2e4"))))
-        val claim = Append(seq = 2, ply = 1, kind = "claim", hash = after("e2e4"))
+        ok(client.append(gameId, white.seatSecret, Append(v = "1.0", seq = 1, ply = 1, kind = "move", uci = "e2e4", hash = after("e2e4"))))
+        val claim = Append(v = "1.0", seq = 2, ply = 1, kind = "claim", hash = after("e2e4"))
         val error = refused(client.append(gameId, white.seatSecret, claim), ErrorCode.CLAIM_TOO_EARLY)
         assertEquals(relay.now + 3 * Protocol.DAY_MS, error.detail.deadline)
         refused(client.append(gameId, created.seatSecret, claim), ErrorCode.NOT_YOUR_TURN)
@@ -131,7 +131,7 @@ class RelayClientTest {
             client.join(gameId, "x".repeat(43)),
             client.cancelInvite(gameId, created.seatSecret),
             client.events(gameId, white.seatSecret, 0),
-            client.append(gameId, white.seatSecret, Append(seq = 1, ply = 1, kind = "move", uci = "e2e4", hash = after("e2e4"))),
+            client.append(gameId, white.seatSecret, Append(v = "1.0", seq = 1, ply = 1, kind = "move", uci = "e2e4", hash = after("e2e4"))),
             client.sync(listOf(SyncItem(gameId, white.seatSecret, 0))),
         )
         for (reply in replies) {
@@ -144,11 +144,11 @@ class RelayClientTest {
     @Test
     fun `an append to a Game pinned to another major gets version_mismatch`() = runBlocking<Unit> {
         relay.majors = listOf(1, 2)
-        val raw = relay.handle(RelayRequest("POST", "/v2/games", body = """{"v":"2.0","side":"white","daysPerMove":3}"""))
+        val raw = relay.handle(RelayRequest("POST", "/v2/games", body = """{"v":"2.0","side":"white","timeControl":{"kind":"correspondence","days":3}}"""))
         val created = Protocol.json.decodeFromString(Created.serializer(), raw.body)
         val redeemed = relay.handle(RelayRequest("POST", "/v2/invites/${created.inviteCode}/redeem", body = """{"v":"2.0","seatSecret":"${"S".repeat(43)}"}"""))
         assertEquals(200, redeemed.status)
-        val error = refused(client.append(created.gameId, created.seatSecret, Append(seq = 1, ply = 1, kind = "move", uci = "e2e4", hash = after("e2e4"))), ErrorCode.VERSION_MISMATCH)
+        val error = refused(client.append(created.gameId, created.seatSecret, Append(v = "1.0", seq = 1, ply = 1, kind = "move", uci = "e2e4", hash = after("e2e4"))), ErrorCode.VERSION_MISMATCH)
         assertEquals("2.0", error.detail.gameV)
         assertTrue(error.needsUpdate)
     }
@@ -157,10 +157,10 @@ class RelayClientTest {
     fun `no response, a restart and a garbled body are all unreachable`() = runBlocking<Unit> {
         val down = RelayClient { throw IOException("offline") }
         assertIs<RelayReply.Unreachable>(down.health())
-        val restarting = RelayClient(FlakyTransport(relay, Random(1), Weather(restart = 1.0)))
+        val restarting = V1(RelayClient(FlakyTransport(relay, Random(1), Weather(restart = 1.0))))
         assertIs<RelayReply.Unreachable>(restarting.create(Side.WHITE, 3, InviteKind.CODE))
         assertEquals(0, relay.gameIds().size, "a 503 means the Relay didn't act")
-        val garbled = RelayClient { RelayResponse(201, """{"v":"1.0","gameId":"not-an-id","side":"white","daysPerMove":3,"seatSecret":"s","inviteCode":"ABCD-EFGH","inviteExpiresAt":1,"serverTime":1}""") }
+        val garbled = V1(RelayClient { RelayResponse(201, """{"v":"1.0","gameId":"not-an-id","side":"white","daysPerMove":3,"seatSecret":"s","inviteCode":"ABCD-EFGH","inviteExpiresAt":1,"serverTime":1}""") })
         assertIs<RelayReply.Unreachable>(garbled.create(Side.WHITE, 3, InviteKind.CODE))
     }
 
@@ -176,7 +176,7 @@ class RelayClientTest {
     @Test
     fun `the requests carry the seat secret only as the bearer`() = runBlocking<Unit> {
         val seen = mutableListOf<RelayRequest>()
-        val spy = RelayClient { request -> seen += request; relay.handle(request) }
+        val spy = V1(RelayClient { request -> seen += request; relay.handle(request) })
         val created = ok(spy.create(Side.WHITE, 3, InviteKind.CODE))
         spy.events(created.gameId, created.seatSecret, 0)
         val read = seen.last()
@@ -184,4 +184,16 @@ class RelayClientTest {
         assertTrue(created.seatSecret !in read.toString())
         assertTrue(created.seatSecret !in read.path)
     }
+}
+
+/** [RelayClient] on v1, with the signatures of the 0.6.x client this test was written for: every Game here is a v1 Game. */
+private class V1(val c: RelayClient) {
+    suspend fun health() = c.health()
+    suspend fun create(side: Side, days: Int, invite: InviteKind) = c.create(side, TimeControl.Correspondence(days), invite, Major.V1)
+    suspend fun redeem(code: String, seatSecret: String = SeatSecrets.fresh()) = c.redeem(code, seatSecret, Major.V1)
+    suspend fun join(gameId: String, joinToken: String, seatSecret: String = SeatSecrets.fresh()) = c.join(gameId, joinToken, seatSecret, Major.V1)
+    suspend fun cancelInvite(gameId: String, seatSecret: String) = c.cancelInvite(gameId, seatSecret, Major.V1)
+    suspend fun events(gameId: String, seatSecret: String, since: Long) = c.events(gameId, seatSecret, since, Major.V1)
+    suspend fun append(gameId: String, seatSecret: String, append: Append) = c.append(gameId, seatSecret, append)
+    suspend fun sync(items: List<SyncItem>) = c.sync(items, Major.V1)
 }

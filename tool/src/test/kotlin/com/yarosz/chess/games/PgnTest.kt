@@ -6,6 +6,7 @@ import com.yarosz.chess.rules.DrawReason
 import com.yarosz.chess.rules.DrawRefusal
 import com.yarosz.chess.rules.Game
 import com.yarosz.chess.rules.GameEvent
+import com.yarosz.chess.rules.LostOnTime
 import com.yarosz.chess.rules.Position
 import com.yarosz.chess.rules.RandomGames
 import com.yarosz.chess.rules.Resignation
@@ -156,6 +157,18 @@ class PgnTest {
         assertEquals("White wins on time", tags(won)["Termination"])
         val drawn = assertRoundTrip(GameRecord(game("e8d8", fen = "4k3/8/8/8/8/8/8/Q3K3 b - - 0 1") + TimeoutClaim(Side.BLACK)))
         assertEquals("Draw by insufficient material", tags(drawn)["Termination"])
+    }
+
+    @Test
+    fun `a v2 loss on time is a timeout command, and reads back beside draw and claim commands`() {
+        val lost = assertRoundTrip(GameRecord(game("e2e4") + LostOnTime(Side.BLACK)))
+        assertEquals("1. e4 {[%timeout black]} 1-0", movetext(lost))
+        assertEquals("White wins on time", tags(lost)["Termination"])
+        val lone = assertRoundTrip(GameRecord(game("e8d8", fen = "4k3/8/8/8/8/8/8/Q3K3 b - - 0 1") + LostOnTime(Side.WHITE)))
+        assertEquals("Black wins on time", tags(lone)["Termination"])
+        val offered = game("e2e4") + DrawOffer(Side.BLACK) + DrawRefusal(Side.WHITE)
+        val claimed = assertRoundTrip(GameRecord(offered + checkNotNull(offered.position.moveFromUci("e7e5")) + TimeoutClaim(Side.BLACK)))
+        assertEquals("1. e4 {[%draw offer black]} {[%draw refuse white]} 1... e5 {[%claim black]} 0-1", movetext(claimed))
     }
 
     @Test

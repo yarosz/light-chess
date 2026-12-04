@@ -10,8 +10,8 @@ LEFT always leaves (toward Home), RIGHT always opens this board's Menu, and a fi
 places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and Pieces".
 
 - Home (`HomeScreen`, the `@InitialScreen`): LightOS's top bar titled "Chess" with no back arrow, then
-  the five rows `HomeRows` gives (N11): "Puzzles", "Play the computer", "Play a friend" or
-  "Play a friend" ("Play a friend*" while a Game waits on your Move, LD1; only with the Relay URL set), "Games", "About". Home shows no
+  the five rows `HomeRows` gives (N11): "Puzzles", "Play the computer", "Play online"
+  ("Play online*" while a Game waits on your Move, LD1; only with the Relay URL set), "Games", "About". Home shows no
   Player Rating (Q1): the Puzzles page does. System back from Home closes Chess.
 - The Puzzles page (`MenuPage.PUZZLES`, rows from `PuzzlesRows`, N12): the top bar with the back
   arrow and the title "Puzzles", then a first row that says what it does, "Missed · 3", "Past
@@ -40,9 +40,9 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
 - Launch (`Navigation.launch`, N16): the place last used (`mode.txt`) is pushed over Home on the
   activity's first show, before Home is drawn: for Puzzles the Puzzles page and the board over it
   (so Chess opens on the board and back walks down the levels), else the computer's board or the Play
-  a friend list (the Puzzle when the Relay URL is empty). The launch doesn't write `mode.txt`; opening
-  the Puzzles page, the board, the computer's board or Play a friend does.
-- Depth (N16): Home; a place (the Puzzles page, the computer's board, Play a friend, Games, About); a
+  online page (the Puzzle when the Relay URL is empty). The launch doesn't write `mode.txt`; opening
+  the Puzzles page, the board, the computer's board or Play online does.
+- Depth (N16): Home; a place (the Puzzles page, the computer's board, Play online, Games, About); a
   page or board over it (the Puzzle board, Missed, Past Puzzles, Player Rating, a Correspondence
   Game's board or an invite, Games Review); a detail over that (a board's Menu and its pages).
   Play the computer with no Game in progress opens the new-game page, and Start replaces it with the
@@ -225,9 +225,11 @@ Game's board and in the middle of the row on the Puzzle board (E13, E14).
 
 The pages without a board put their text buttons in LightOS's bottom bar (`ActionBar`, LD2, LD3):
 light-sdk `LightBottomBar`'s geometry (4 grid units tall, one button centred, two at its ends inside
-2 units of padding) and its `Button` text, all caps: the Play a friend list's "NEW GAME" and "JOIN
-GAME", the computer's new-game page's "START GAME", the friend New game page's "CREATE CODE"
-("SENDING" while it is sent), and the invite page's "CANCEL" or "RETRY". A button that can't act now
+2 units of padding) and its `Button` text, all caps: Play online's one-time notice's "OK", Find an
+opponent's "FIND OPPONENT" ("SENDING" while it is sent) or, while its Ticket waits, "CANCEL" (with
+"RETRY" while it is not sent), the computer's new-game page's "START GAME", the New game page's
+"CREATE CODE" ("SENDING" while it is sent), and the invite page's "CANCEL" or "RETRY". The Play
+online page itself has no bottom bar: Find an opponent and Share or enter a code are its first rows. A button that can't act now
 is lightened, which the SDK's bar can't show. Join game's "JOIN" is the SDK text editor's own bar,
 given the caps label. Menu rows (Resign, Offer draw, Reset rating, ...) are list items and stay
 `Copy`.
@@ -239,7 +241,7 @@ in the page, centred under the code's note, and wraps rather than being cut shor
 
 Superseded: D's strip (N3 and N4 on the boards, before layout E) had the back arrow at its left (ink
 at pixels 48 to 82, a 48 dp target, the status from 112 px) and the Captured Pieces in its top band;
-E1 and E2 replaced it. The invite page and the Play a friend list kept it at their foot, a status
+E1 and E2 replaced it. The invite page and the Play a friend list (now the Play online page) kept it at their foot, a status
 beside up to three `Copy` buttons and the mark, until LD2 and LD3 moved their buttons into the bottom
 bar; no strip is drawn now.
 
@@ -355,8 +357,8 @@ copy for the object on screen, while code names the chess state a Position.
 - The seed screen (D4): "How well do you play chess?", then "I'm new to chess" (800), "I play now and
   then" (1200), "I play often and study the game" (1600), "I play in a club or in tournaments" (2000),
   and "Skip" (1500).
-- Home (N11, Q1): the title "Chess", then "Puzzles", "Play the computer", "Play a friend" (or
-  "Play a friend*"), "Games", "About". The rows are LightOS `Heading` size (LD1), each on one line (`ActionBarFitTest`); "Play a
+- Home (N11, Q1): the title "Chess", then "Puzzles", "Play the computer", "Play online" (or
+  "Play online*"), "Games", "About". The rows are LightOS `Heading` size (LD1), each on one line (`ActionBarFitTest`); "Play a
   friend*" carries LightOS's notification asterisk while a Game waits on your Move. Each page is its own
   screen, so Back, the arrow or the system's, goes from a page one level down (N16); Reset rating
   and a Missed replay go straight to the Puzzle board, over the Puzzles page.
@@ -523,17 +525,36 @@ and `FinishedGames` (the Games page's merge), each checked by StripFitTest or Fr
 `FriendOwner` is the process-wide owner over the sync engine; it exists only once the Relay URL is
 set (`RelayConfig`, W8).
 
-- Home's row: "Play a friend", or "Play a friend*" while a Game waits on your Move (LD1; TalkBack
-  reads "Play a friend · Your move: 2"). It sets the friend mode: the Tool
-  then opens on the Play a friend page, over Home (mode.txt `FRIEND`, N2).
-- The Play a friend page (`FriendListScreen`, N7): LightOS's top bar with the back arrow (to Home) and
-  the title "Play a friend", and no Menu (Home has everything it offered); the rows in E7's order ("ABCD · Your
-  move · 2d", "ABCD · Their move · 2d", "ABCD-EFGH · Expires in 47h", "ABCD · Rematch sent", "ABCD ·
-  Won", "ABCD · Out of sync", a Seat being taken as "ABCD-EFGH · Not sent"), and "No games yet.
-  Create a code for a friend, or join theirs." when empty. At the cap both buttons are lightened
-  above "Finish a game first". A row opens the Game's board, or its invite; an "ABCD · Game deleted"
-  row opens the Game's Menu, which starts "This game was deleted. Forget it to free its place." and
-  has "Forget game" (W13).
+- Home's row: "Play online", or "Play online*" while a Game waits on your Move (LD1; TalkBack
+  reads "Play online · Your move: 2"). It sets the friend mode: the Tool
+  then opens on the Play online page, over Home (mode.txt `FRIEND`, N2).
+- The first time Play online opens, it shows the one-time notice instead of the page: the About
+  line "Online games are public. ..." (PV1) and "OK" alone in the bottom bar. OK stores that it was
+  shown (`correspondence.json` `noticeShown`), and the page follows.
+- The Play online page (`FriendListScreen`, N7; owner 2026-12-04, one path): LightOS's top bar with the
+  back arrow (to Home) and the title "Play online", and no Menu; then "Find an opponent" ("Find an
+  opponent · Waiting" while its Ticket waits, "Find an opponent · Not sent" before the Relay has
+  answered), "Share or enter a code", then the Games in E7's order ("ABCD · Your move · 2d", "ABCD ·
+  Their move · 2d", "ABCD-EFGH · Expires in 47h", "ABCD · Rematch sent", "ABCD · Won", "ABCD · Out of
+  sync", a Seat being taken as "ABCD-EFGH · Not sent"). At the cap of five (an open Ticket counts)
+  both rows are lightened, with "Finish a game first" under them. A row opens the Game's board, or its
+  invite; an "ABCD · Game deleted" row opens the Game's Menu, which starts "This game was deleted.
+  Forget it to free its place." and has "Forget game" (W13).
+- Find an opponent (v2, `/v2/match`): "Days per move" (1, 3, 7), the note "You play whoever else
+  asks for the same days per move.", and "FIND OPPONENT" alone in the bottom bar ("SENDING" while it
+  is sent). While the Ticket waits: "Waiting for an opponent", then "Days per move · 3" and "Expires
+  in 7d" (the Ticket's expiry, in the invite's one unit, days from 48 hours), lightened, with "CANCEL"
+  in the bar; "Not sent" adds "RETRY". The page reads the Ticket every 15 seconds while it is on
+  screen and the screen is awake (5 minutes after the last touch, contradiction 4), and stops on
+  pause; otherwise the hourly job reads it (PV28). The read never opens a Ticket, and while a cancel
+  waits to send it sends the cancel. A pairing opens the Game's board only if this page showed the
+  Ticket waiting; a Ticket paired while the page was closed just becomes the Game's row. A Ticket
+  that expired shows "No opponent found" under the choices.
+  A Game Find an opponent paired is named by the first four characters of its id, in capitals.
+- Share or enter a code: two rows, "Create code" (the New game page below) and "Join game".
+- A v2 Game has no claim: once its Deadline passes the board reads "Time is up" with no button, or
+  "No connection" when the Relay can't be reached, and the next read ends it "You lost on time" or
+  "You won on time" for both phones. A v1 Game (created by Chess 0.6.x) keeps "CLAIM WIN".
 - Time Left and an invite's expiry show one unit: hours to the nearest while under 48 are left, days
   to the nearest above (from 47h 30m), the last hour in minutes rounded up. A fresh 1-day Game reads
   "24h" and a fresh 3-day Game "3d" on both phones, a fresh invite "Expires in 48h", and "0m" comes
@@ -546,7 +567,7 @@ set (`RelayConfig`, W8).
   and the Menu mark; "Expires in 48h" with "CANCEL" in the bottom bar; the first Cancel shows "Tap
   again to cancel", the mark gone; an unconfirmed cancel shows "Not sent" with "RETRY" and the mark;
   a notice shows no button. The invite's Menu: the halt line, "Rename", "Forget game" when stopped.
-- Join game (opened by JOIN GAME, LD2): LightOS's text editor with the LP3 keyboard, "JOIN" in its
+- Join game (opened from Share or enter a code, LD2): LightOS's text editor with the LP3 keyboard, "JOIN" in its
   bottom bar to submit (LD3); the title reads "Join game", then "Sending", then the answer: "Not a code", "No such code", "Code already used", "Try
   again in a minute", "No connection".
 - The board: the user's Side at the bottom, no flip. The top bar's title and the action row's
@@ -596,4 +617,4 @@ set (`RelayConfig`, W8).
   opens one, pings every 5 s, and reads the Game when the Relay pushes an entry. It closes at once
   on pause, and 10 s after another screen (the board's Menu) covers the board, unless the board
   shows again first. While the socket is down and the Game waits on the opponent, the board syncs
-  once a minute (Y12). Home, Puzzles, the Play a friend list and an invite open no socket.
+  once a minute (Y12). Home, Puzzles, the Play online page and an invite open no socket.
