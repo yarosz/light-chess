@@ -2,6 +2,7 @@ package com.yarosz.chess
 
 import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.correspondence.HaltReason
+import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.games.Confirm
 import com.yarosz.chess.games.GameChoices
 import com.yarosz.chess.games.GameData
@@ -18,6 +19,8 @@ import com.yarosz.chess.puzzles.TestPacks
 import com.yarosz.chess.rules.Game
 import com.yarosz.chess.rules.Resignation
 import com.yarosz.chess.rules.Side
+import com.yarosz.chess.relay.Major
+import java.io.File
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -196,6 +199,48 @@ class MenuTest {
         assertEquals(listOf("Puzzle r1500", "lichess.org/training/r1500"), PuzzleMenu.of(rated.attempt, null, null).map { it.text })
         assertEquals(1, PuzzleMenu.of(null, PieceSet.GEOMETRIC, null).size)
         noPlaces(menu.filter { it.entry != null }.map { it.text })
+    }
+
+    private val codes = checkNotNull(LogCodes.parse(File("src/main/assets/${LogCodes.ASSET}").readBytes()))
+
+    /**
+     * PV39: a finished v2 Game with a Move shows its Log code as the Menu's last line, grey and text
+     * only, after Pieces as the Puzzle board's id lines are (N18). A v1 Game (PV5), one with no Move
+     * (PV6) and one still being played have none.
+     */
+    @Test
+    fun `a finished v2 Game's Menu ends with its Log code, a grey line that does nothing (PV39)`() {
+        val finished = scenes.finished()
+        val line = MenuItem<FriendMenuEntry>(UiCopy.logCode(codes.of(finished.gameId)), lighten = true)
+        assertTrue(Regex("""Log code: [a-z-]+\u00A0[a-z-]+\u00A0[a-z-]+""").matches(line.text), line.text)
+        val state = FriendState(games = listOf(finished))
+        val overBoard = FriendMenu.of(finished, state, null, PieceSet.GEOMETRIC, codes)
+        assertEquals(line, overBoard.last())
+        piecesLast(overBoard.dropLast(1), FriendMenuEntry.PIECES, PieceSet.GEOMETRIC)
+        assertEquals(line, FriendMenu.of(finished, state, null, null, codes).last(), "without the board too")
+        assertEquals(FriendMenu.of(finished, state, null, PieceSet.GEOMETRIC), overBoard.dropLast(1), "no word list, no line")
+
+        for (game in listOf(scenes.finished(Major.V1), scenes.over(), scenes.yourMove(), scenes.theirMove(), scenes.waiting())) {
+            val menu = FriendMenu.of(game, FriendState(games = listOf(game)), null, PieceSet.GEOMETRIC, codes)
+            assertTrue(menu.none { it.text.startsWith("Log code") }, "$game")
+        }
+    }
+
+    @Test
+    fun `Games Review's Menu ends with a finished v2 Game's Log code (PV39)`() {
+        val finished = scenes.finished()
+        fun rowCode(game: com.yarosz.chess.correspondence.CorrespondenceGame) =
+            FinishedGames.merge(emptyList(), listOf(game), java.time.ZoneOffset.UTC, codes).single().logCode
+        assertEquals(codes.of(finished.gameId), rowCode(finished))
+        assertEquals(null, rowCode(scenes.finished(Major.V1)), "v1 (PV5)")
+        assertEquals(null, rowCode(scenes.over()), "no Move (PV6)")
+        assertEquals(null, FinishedGames.merge(emptyList(), listOf(finished), java.time.ZoneOffset.UTC).single().logCode, "no word list")
+        val code = codes.of(finished.gameId)
+        assertEquals(
+            listOf(MenuItem(UiCopy.piecesRow(PieceSet.ROUNDED), PiecesMenuEntry.PIECES, pieces = PieceSet.ROUNDED), MenuItem(UiCopy.logCode(code), lighten = true)),
+            GameReviewMenu.of(PieceSet.ROUNDED, code),
+        )
+        assertEquals(listOf(MenuItem<PiecesMenuEntry>(UiCopy.logCode(code), lighten = true)), GameReviewMenu.of(null, code))
     }
 
     @Test

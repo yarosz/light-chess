@@ -2243,3 +2243,18 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   entry shows. Why: the log is a technical display of the Relay's activity, not a record with
   removal terms, and the edge case does not need its own sentence. The in-Tool line
   (UiCopy.PRIVACY_FRIENDS) already said neither and is unchanged.
+
+## Log codes (owner, 2026-12-04)
+- PV39 RULING (owner, 2026-12-04; AMENDS N17, N21): log codes ship in 0.7.0. A finished v2 Game with
+  at least one Move (PV5, PV6) shows a Log code, three words that find its entry in the Public Log,
+  on the phone and on the public page (relay/public, its own PR). The words are the EFF short word
+  list 1, verbatim, pinned by its SHA-256; the code is 3 words from the first 40 bits of the entry's
+  `game` (docs/protocol.md "Log code", with the vectors). A presentation of `game`, not a wire
+  field: no protocol version change. A label, not a secret (never called a key, password or secret),
+  and never presented as a backup of the Game (PV38). Phone placement, decided in the PR (owner to
+  confirm): the last line of the finished Game's Menu, grey and text only, after Pieces, as the
+  Puzzle board's id lines (N18); and the same line in Games Review's Menu, since the Game leaves
+  Play online 48 hours after it ends (V10), before its entry may appear. "Log code: ebay paper
+  spout" fits one Menu line for nearly every code; the code's spaces are no-break spaces, so the
+  rare code too wide breaks after "Log code:" and keeps its three words together. About and NOTICE
+  credit the word list (EFF, CC BY 4.0).

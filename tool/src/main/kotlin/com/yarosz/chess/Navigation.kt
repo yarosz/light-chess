@@ -3,6 +3,7 @@ package com.yarosz.chess
 import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.HaltReason
+import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.games.Confirm
 import com.yarosz.chess.games.DrawResponse
@@ -268,9 +269,13 @@ object PuzzleMenu {
     }
 }
 
-/** Games Review's Menu (N17): Pieces alone. */
+/** A finished online Game's Log code as a Menu's last line (PV39): grey and text only, as the Puzzle board's id lines (N18). */
+fun <A> logCodeItem(code: String) = MenuItem<A>(UiCopy.logCode(code), lighten = true)
+
+/** Games Review's Menu (N17): Pieces, then a finished v2 online Game's [logCode] (PV39). */
 object GameReviewMenu {
-    fun of(pieceSet: PieceSet?): List<MenuItem<PiecesMenuEntry>> = listOfNotNull(pieceSet?.let { piecesItem(it, PiecesMenuEntry.PIECES) })
+    fun of(pieceSet: PieceSet?, logCode: String? = null): List<MenuItem<PiecesMenuEntry>> =
+        listOfNotNull(pieceSet?.let { piecesItem(it, PiecesMenuEntry.PIECES) }, logCode?.let { logCodeItem(it) })
 }
 
 /** The computer's Menu rows (N5, N17). */
@@ -318,7 +323,8 @@ enum class FriendMenuEntry { SEND_AND_OFFER_DRAW, OFFER_DRAW, RESIGN, MOVES, REN
  * Game's actions (Send and offer draw, or Offer draw, Resign), Moves, Rename, and Forget game once it
  * is over or stopped, then Pieces last and set apart, only over the Game's board ([pieceSet] non-null:
  * the invite page and the Play a friend list draw no board). No Game Hint, no Takeback, no flip (W10,
- * G3), and no place (N5). [confirming] is the second tap the page waits for.
+ * G3), and no place (N5). [confirming] is the second tap the page waits for. A finished v2 Game with a
+ * Move ends with its Log code ([codes], PV39), after Pieces.
  */
 object FriendMenu {
     fun of(
@@ -326,6 +332,7 @@ object FriendMenu {
         state: FriendState,
         confirming: FriendConfirm?,
         pieceSet: PieceSet? = null,
+        codes: LogCodes? = null,
     ): List<MenuItem<FriendMenuEntry>> = buildList {
         val id = game.gameId
         val log = game.log
@@ -351,5 +358,6 @@ object FriendMenu {
             add(MenuItem(if (confirming == FriendConfirm.FORGET) UiCopy.FORGET_CONFIRM else UiCopy.FORGET_GAME, FriendMenuEntry.FORGET))
         }
         if (pieceSet != null) add(piecesItem(pieceSet, FriendMenuEntry.PIECES, gap = true))
+        codes?.of(game)?.let { add(logCodeItem(it)) }
     }
 }

@@ -32,6 +32,7 @@ import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.board.Wheel
+import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.engine.ThinkTime
 import com.yarosz.chess.games.GameChoices
 import com.yarosz.chess.games.GameState
@@ -222,6 +223,8 @@ class MenuScreen(
     sealedActivity: SealedLightActivity,
     private val page: MenuPage,
     private val overGame: Boolean,
+    /** Games Review's Menu: the reviewed Game's Log code, for a finished v2 online Game (PV39). */
+    private val logCode: String? = null,
 ) : LightScreen<Unit, MenuViewModel>(sealedActivity) {
 
     override val viewModelClass: Class<MenuViewModel>
@@ -231,6 +234,9 @@ class MenuScreen(
     private val game: GameOwner by lazy { GameOwner.of(lightContext.filesDir, lightContext::readAsset) }
     private val modes: ModeOwner by lazy { ModeOwner.of(lightContext.filesDir) }
     private val friends: FriendOwner? get() = FriendOwner.of(lightContext)
+
+    /** The Log codes of finished online Games (PV39), from the Tool's word list. */
+    private val logCodes: LogCodes? by lazy { LogCodes.shared(lightContext::readAsset) }
 
     override fun createViewModel() = MenuViewModel(owner, game, modes, page, overGame)
 
@@ -282,7 +288,7 @@ class MenuScreen(
                                 PuzzleMenuEntry.PIECES -> vm.nextPieceSet()
                             }
                         }
-                        MenuPage.GAME_REVIEW_MENU -> MenuItems(GameReviewMenu.of(pieceSet)) { vm.nextPieceSet() }
+                        MenuPage.GAME_REVIEW_MENU -> MenuItems(GameReviewMenu.of(pieceSet, logCode)) { vm.nextPieceSet() }
                         MenuPage.PUZZLES -> for (row in PuzzlesRows.of(session, gone)) {
                             if (row.tappable) MenuRow(row.text) { tapPuzzles(row.entry) } else MenuLine(row.text, lighten = true)
                         }
@@ -303,12 +309,12 @@ class MenuScreen(
                         MenuPage.NEW_GAME -> NewGame(gameState)
                         MenuPage.GAMES -> {
                             // W5: Games against the computer and finished Correspondence Games, newest first.
-                            val rows = FinishedGames.merge(history, friendState?.games.orEmpty())
+                            val rows = FinishedGames.merge(history, friendState?.games.orEmpty(), codes = logCodes)
                             if (rows.isEmpty()) MenuLine(UiCopy.NO_GAMES, lighten = true)
                             for (row in rows) {
                                 MenuRow(row.text) {
                                     game.touched()
-                                    navigateTo({ GameReviewScreen(it, row.record) })
+                                    navigateTo({ GameReviewScreen(it, row.record, row.logCode) })
                                 }
                             }
                         }

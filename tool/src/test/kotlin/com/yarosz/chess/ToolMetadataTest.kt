@@ -79,6 +79,14 @@ class ToolMetadataTest {
         assertTrue("cburnett" !in about.joinToString("\n").lowercase() && "Burnett" !in notices)
     }
 
+    /** PV39: the Log code's word list is EFF's (CC BY 4.0, eff.org/copyright): About and NOTICE credit it. */
+    @Test
+    fun `About and NOTICE credit the EFF word list the Log code uses (PV39)`() {
+        for ((name, text) in listOf("About" to UiCopy.about(null, notices).joinToString("\n"), "NOTICE" to words(File("../NOTICE").readText()))) {
+            for (fact in listOf("Log codes", "EFF short word list 1", "Electronic Frontier Foundation", "CC BY 4.0")) assertTrue(fact in text, "$name: $fact")
+        }
+    }
+
     @Test
     fun `About, NOTICE and the README credit the engine and the Book (D7, book ruling 1)`() {
         val texts = mapOf(

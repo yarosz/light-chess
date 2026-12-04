@@ -341,6 +341,12 @@ The daily check, run on GitHub, that verifies the Public Log's chain and writes 
 Fingerprint to a branch of the public repo, outside the Relay's control.
 _Avoid_: audit, backup, mirror
 
+**Log code**:
+Three words that find a finished Game's Log Entry in the Public Log ("ebay paper spout"), from the
+first 40 bits of the entry's hash of the Game id, in the EFF short word list 1 (decision log PV39).
+A label shown on the finished Game, not a secret and not a backup; several Games can share one.
+_Avoid_: key, password, passphrase, secret, game code (an Invite Code is the code that joins a Game)
+
 **Redaction**:
 The operator's removal of a Log Entry's Moves, keeping its Entry Hash so the chain still verifies,
 for a Game published by mistake or under a legal order. Players have no removal.

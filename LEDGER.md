@@ -87,7 +87,9 @@ PARKED FOR THE OWNER (outside tonight's authority; exact steps)
    Worker's own per-address limits and the Matchmaker's caps are live.
 4. Light: 0.6.2 was submitted to Light on 2026-12-04 as Version 11, built from fda93c1, and is
    pending Light's approval. 0.7.0 (Play online, protocol v2) follows it and is what the public sees
-   first. Before 0.7.0: release notes, an LP3 check of Play online, the README's Home screenshot
+   first. 0.7.0 now also waits for log codes (PV39: the phone side is PR "Log codes: three words
+   that find a finished Game in the Public Log (PV39)"; the page side is its own PR on relay/public,
+   with the same algorithm and vectors) and for the page redesign. Before 0.7.0: release notes, an LP3 check of Play online, the README's Home screenshot
    retaken (it still shows "Play a friend"), then RELEASING.md (its new step: the Relay must list
    major 2, which it now does).
 5. Optional, from before: Always Use HTTPS/HSTS on the zone. Today plain HTTP reaches the Worker and

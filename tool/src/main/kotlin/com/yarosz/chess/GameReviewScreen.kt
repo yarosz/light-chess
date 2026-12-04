@@ -53,6 +53,8 @@ class GameReviewViewModel(private val game: GameOwner, val record: GameRecord) :
 class GameReviewScreen(
     sealedActivity: SealedLightActivity,
     private val record: GameRecord,
+    /** A finished v2 online Game's Log code, for its Menu (PV39); null for any other Game. */
+    private val logCode: String? = null,
 ) : LightScreen<Unit, GameReviewViewModel>(sealedActivity) {
 
     override val viewModelClass: Class<GameReviewViewModel>
@@ -91,7 +93,7 @@ class GameReviewScreen(
                     // N17, N21: Pieces, in Review too: Games Review's Menu acts on no Game.
                     StripButton(UiCopy.MENU_DESCRIPTION) {
                         game.touched()
-                        navigateTo({ MenuScreen(it, MenuPage.GAME_REVIEW_MENU, overGame = false) })
+                        navigateTo({ MenuScreen(it, MenuPage.GAME_REVIEW_MENU, overGame = false, logCode = logCode) })
                     }.takeIf { strip.menu },
                 )
                 PositionView(
