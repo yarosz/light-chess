@@ -92,16 +92,16 @@ A plain `assembleDebug` builds for LightOS on a Light Phone III. For the emulato
 
 ## Privacy
 
-Online Games are public. Chess will publish every finished online Game in a public log the day after
-it ends: its moves, its result, its time control and which day of the Game each move was made, never
-names or times of day. Chess has no accounts and doesn't ask for your name, email or phone number.
-Online Games pass through its Relay (`https://chess-relay.yarosz.com`), which deletes its own copy of
-each Game 30 days after the last move or other action in it. Puzzles and Games against the computer
-never leave this phone: the Puzzles and the opening Book ship inside the Tool, the computer thinks on
-the phone itself, and your rating, Games and history stay in the Tool's own storage. The Android
-permissions its package lists come from Light's SDK; Chess itself declares only INTERNET, for online
-Games (ADR 0004). The full statement is [docs/privacy.md](docs/privacy.md); see also
-[SECURITY.md](SECURITY.md).
+Online Games are public. Chess will publish every finished online Game in a public log, as early as
+the day after it ends: its moves, its result, its time control and which day of the Game each move
+was made, never names or times of day. Chess has no accounts and doesn't ask for your name, email or
+phone number. Online Games pass through its Relay (`https://chess-relay.yarosz.com`), which deletes
+its own copy of each Game 30 days after the last move or other action in it. Puzzles and Games
+against the computer never leave this phone: the Puzzles and the opening Book ship inside the Tool,
+the computer thinks on the phone itself, and your rating, Games and history stay in the Tool's own
+storage. The Android permissions its package lists come from Light's SDK; Chess itself declares only
+INTERNET, for online Games (ADR 0004). The full statement is [docs/privacy.md](docs/privacy.md); see
+also [SECURITY.md](SECURITY.md).
 
 ## Credits
 

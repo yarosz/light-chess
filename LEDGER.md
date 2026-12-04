@@ -4,7 +4,7 @@
 
 Built, merged and deployed on the night of 2026-12-04 under the owner's instruction to finish without
 waiting. Every choice the owner had not made is in the decision log as "decided overnight, owner to
-confirm" (PV5-PV35); the list to confirm is below.
+confirm" (PV5-PV35; PV36 and PV38 are owner rulings, PV37 is confirmed); the list to confirm is below.
 
 LIVE NOW
 - Update (owner OK, 2026-12-04, later that day): production runs main 7363292 (PR 55's `timeResult`
@@ -35,8 +35,8 @@ LIVE NOW
 - After this PR merges, main is ahead of production: its page fix (the state before the first
   heartbeat, which production has already passed) goes live with the next deploy: a `relay-v*` tag
   once parked step 2 has set the CI secrets, or a deploy by hand (parked step 1 gives the commands).
-  /health shows 05fee8d until then. The same deploy brings PR 55's Relay change (the `timeResult`
-  kind and the Public Log's 3-day wait for it), which is merged but not deployed yet.
+  That deploy happened later on 2026-12-04 (the Update bullet above): production runs 7363292, with
+  PR 55's Relay change (the `timeResult` kind and the Public Log's 3-day wait for it).
 - Main also holds the phone side (#53): Play online with Find an opponent and Share or enter a code,
   typed Time Control, losing on time, the one-time notice. It is not released and not submitted to
   Light.
@@ -107,8 +107,9 @@ including the protocol details PV16-PV22, PV24-PV26, PV28 and PV31.
 - PV37 (the 3-day wait for a `timeResult`) is confirmed by the owner (2026-12-04).
 - PV38 the privacy text (owner, 2026-12-04): docs/privacy.md says a Game appears "as early as the day
   after it ends", no longer promises that published Games are kept indefinitely, and no longer points
-  to the Security tab for requests about a published Game. The public page keeps its old wording
-  until the page redesign below replaces it.
+  to the Security tab for requests about a published Game (the Security tab stays, for security
+  problems). The live public page drops its sentence about removing a published Game's Moves, and
+  says a Game enters the log "after it ends"; the redesign below replaces the rest.
 - PV29 the Deadline alarm and close-on-read, a departure from "no timer", so abandoned Games end and
   enter the log. PV9 the stale-heartbeat fail-safe. PV27 retention counted from the close by time.
 - PV10 Contacts: protocol and Relay only; the phone screens wait for a design review. PV11-PV13 and

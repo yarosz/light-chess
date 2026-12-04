@@ -8,18 +8,19 @@ Chess has no accounts. It doesn't ask for your name, email or phone number.
 **Puzzles and Games against the computer** happen entirely on your phone. Chess never sends anything
 about them anywhere.
 
-**Online Games are public.** Chess publishes every finished online Game, as early as the day after
-it ends, in a public log that is also copied to GitHub. Games started with Chess 0.6.2 or older
-(protocol 1) are never published, even if you finish them on a newer version. A log entry shows:
+**Online Games are public.** Chess will publish every finished online Game that has at least one
+move, as early as the day after it ends, in a public log that is also copied to GitHub. Games
+started with Chess 0.6.2 or older (protocol 1) are never published, even if you finish them on a
+newer version. A log entry shows:
 
 - the moves and the result;
 - the time control;
 - which day of the Game each move was made (day 1, day 4, and so on);
 - a scrambled form of the Game's ID, so either player can find their Game.
 
-It never shows names, times of day, or which phones played. Because a Game appears soon after it
-ends, the log shows roughly when it was played. Your opponent knows the moves and can find your Game
-in the log, and so can anyone they tell. If you want a Game no one else can see, play a Puzzle, the
+It never shows names, times of day, or which phones played. Because a Game appears after it ends,
+the log shows roughly when it was played. Your opponent knows the moves and can find your Game in
+the log, and so can anyone they tell. If you want a Game no one else can see, play a Puzzle, the
 computer, or a real board.
 
 **How online Games work.** Online Games pass through a server, the relay, that the developer runs on
@@ -50,5 +51,5 @@ While a Game waits on your opponent, it checks about once an hour, even when Che
 
 Nothing is sold or used for ads or tracking. The relay's code is open source in this repository.
 
-Questions: open an issue at https://github.com/yarosz/light-chess/issues. For anything private, use
-the private reporting form on the repository's Security tab.
+Questions: open an issue at https://github.com/yarosz/light-chess/issues. To report a security
+problem, use the private reporting form on the repository's Security tab.

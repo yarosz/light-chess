@@ -2081,7 +2081,9 @@ does, in 0.6.2. AMENDS W1 and ADR 0004's privacy line ("nothing shared"); the de
 - PV3 No cut-off, RULING (owner, 2026-12-04): Games played from 0.6.2 on may be published once the log
   exists; no version cut-off is stated.
 - PV4 Private contact, RULING (owner, 2026-12-04): GitHub private vulnerability reporting is on, and
-  docs/privacy.md points requests about a published Game there, not to public issues.
+  docs/privacy.md points requests about a published Game there, not to public issues. AMENDED by
+  PV38: privacy.md and the public page no longer name a channel for requests about a published
+  Game; the Security tab is the place to report a security problem.
 
 ## Protocol v2 (overnight, 2026-12-04)
 The choices behind docs/protocol.md v2.0, ADR 0005 (Play online and the Public Log) and ADR 0006
@@ -2231,11 +2233,12 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   comes later is still accepted and sets `ended.result`, but the entry already sent never changes.
   `endDay` is the close's day number and the Log Day follows PV17 (the close's UTC date, or the
   earliest unsealed day if that date is sealed), so a 3-day wait often lands the entry on a later
-  Log Day. Decided by the orchestrator from the owner's "a few days"; confirmed by the owner, 2026-12-04. Why: long
-  enough for a phone that is off for a weekend to read the close and report; short enough that the
-  log is not held open for long.
+  Log Day. Decided by the orchestrator from the owner's "a few days"; confirmed by the owner,
+  2026-12-04. Why: long enough for a phone that is off for a weekend to read the close and report;
+  short enough that the log is not held open for long.
 - PV38 RULING (owner, 2026-12-04): docs/privacy.md stops promising that published Games are kept
-  indefinitely and stops pointing to a channel for requests about a published Game; a Game appears
+  indefinitely and stops pointing to a channel for requests about a published Game (AMENDS PV4;
+  the Security tab stays, for security problems); a Game appears
   "as early as the day after it ends" (true for PV37's wait without naming it). It still says online
   Games are public and what a log entry shows. Why: the log is a technical display of the Relay's
   activity, not a record with removal terms, and the edge case does not need its own sentence. The
