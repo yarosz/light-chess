@@ -96,14 +96,15 @@ and backups (light-sdk docs/backups: Tool Manager `canBeBackedUp` for the save f
   is not needed; abuse protection is layered instead: a WAF rate-limit rule per IP, Workers rate-
   limit bindings per IP and per Seat (a ticket weighted above a sync), hard caps in a Matchmaker
   Durable Object (one open ticket per Seat), Cloudflare spending limits with email alerts on Workers
-  and Durable Objects, and losing on time to clear abandoned Games. Proposed (label set still open):
-  counts of rejections go to Workers Analytics Engine with coarse labels only (event and route, no
-  address, Seat or Game; 3-month retention), which needs a note against C6. Findings behind it
-  (2026-12-03): Android key attestation works on one LP3 (Google RKP chain, app id = package +
-  signing cert) but a second retail LP3 is refused by Google ("Device not registered", RKP 444), so
-  it can't gate every owner; the LightOS service token is a local random id (light-sdk
-  `LightSdkService`), not verifiable off the phone. The owner asked Light whether it can issue a
-  token a server can verify; LP3-only stays optional on that answer.
+  and Durable Objects, and losing on time to clear abandoned Games. Analytics (owner, 2026-12-04):
+  counts per event and route in Workers Analytics Engine (no address, Seat or Game; 3-month
+  retention), plus one daily summary the Matchmaker computes inside the Relay (distinct sources,
+  top-source share); per-source counters never leave the Relay and are keyed so the IP is never
+  stored. Needs a note against C6. Findings behind it (2026-12-03): Android key attestation works on
+  one LP3 (Google RKP chain, app id = package + signing cert) but a second retail LP3 is refused by
+  Google ("Device not registered", RKP 444), so it can't gate every owner; the LightOS service token
+  is a local random id (light-sdk `LightSdkService`), not verifiable off the phone. The owner asked
+  Light whether it can issue a token a server can verify; LP3-only stays optional on that answer.
   Who sees a Game (owner, 2026-12-04; revised the same day, superseding "Play a friend stays
   private"): Puzzles and Play the computer never leave the phone; every Correspondence Game, however
   its players met, goes into a public log the next day. "Friend" and "stranger" name how players
@@ -121,8 +122,11 @@ and backups (light-sdk docs/backups: Tool Manager `canBeBackedUp` for the save f
   The phone checks the next day's log for its Game (a signed inclusion receipt is proposed). Before
   Play online ships: new privacy wording (About, README, docs/privacy.md: draft copy "Online games
   appear in a public log the next day, without names or times"; "never stores" the IP stays) and an
-  ADR. No user-facing removal (owner, 2026-12-04). Open: whether the Relay keeps an operator-only
-  redaction (delete the moves, keep the hash) for a Game published by mistake or a legal order.
+  ADR. No user-facing removal (owner, 2026-12-04). Redaction (owner, 2026-12-04): the log is
+  promised permanent; architecturally, each entry chains a hash of the Game and the moves are stored
+  beside it, so the operator alone could delete the moves and keep the hash (the chain still
+  verifies) for a Game published by mistake or a legal order. Privacy wording (owner, 2026-12-04):
+  drafted with the ADR, approved there, shipped with Play online.
   Open design, pairwise contacts (owner asked for it, 2026-12-04): any two players can play again
   after any gap with no global identity. A contact is a random secret held only by the two phones,
   stored with the Seat secrets outside every backup path. It is created when a code is entered
