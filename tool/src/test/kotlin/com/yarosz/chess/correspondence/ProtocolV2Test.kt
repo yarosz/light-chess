@@ -1,5 +1,6 @@
 package com.yarosz.chess.correspondence
 
+import com.yarosz.chess.FriendButton
 import com.yarosz.chess.FriendStrip
 import com.yarosz.chess.UiCopy
 import com.yarosz.chess.relay.Ended
@@ -352,7 +353,7 @@ class ProtocolV2Test {
     }
 
     @Test
-    fun `the phone sends one timeResult, kept through a lost answer and retried`() = runBlocking<Unit> {
+    fun `the phone sends one timeResult, kept until the Relay has it through a lost answer`() = runBlocking<Unit> {
         val faults = AppendFaults()
         val w = Phone(relay, 5, "w", wrap = faults::wrap)
         try {
@@ -374,7 +375,8 @@ class ProtocolV2Test {
             assertNull(w.game(id).pending)
             assertEquals(1, timeResults(id).size)
             assertEquals("1-0", relay.timeResult(id))
-            assertEquals(3, faults.appends, "the Move, the timeResult whose answer was lost, and its retry, answered from the log")
+            // The closed Game is still read (the 48 hours run from the close), and the read finds it stored.
+            assertEquals(2, faults.appends, "the Move and the timeResult whose answer was lost, with no retry")
             b.c.syncAll()
             assertNull(b.game(id).halt)
             assertNull(b.game(id).pending)
@@ -404,6 +406,102 @@ class ProtocolV2Test {
             assertNull(w.game(id).halt)
             assertEquals(1, timeResults(id).size)
             assertEquals(Result.Win(Side.WHITE, WinReason.TIME), w.log(id).game.result)
+        } finally {
+            w.clean()
+        }
+    }
+
+    @Test
+    fun `a Game closed by time is read for 48 hours from the close, so a rematch offer then is seen`() = runBlocking<Unit> {
+        val id = started(days = 1)
+        a.plays(id, "e2e4")
+        relay.now += day + 1
+        a.c.syncAll()
+        assertEquals("1-0", relay.timeResult(id))
+        // Past 48 hours from the last Move, within 48 hours of the close.
+        relay.now += 30 * 3_600_000L
+        b.c.syncAll()
+        done(b.c.offerRematch(id))
+        a.c.syncAll()
+        assertEquals(Side.BLACK, a.log(id).rematch?.offeredBy)
+        assertEquals(UiCopy.REMATCH_OFFERED, FriendStrip.of(a.game(id), relay.now).status)
+    }
+
+    @Test
+    fun `a phone that reads the close by time and can't send its report reads the other's within 48 hours of the close`() = runBlocking<Unit> {
+        val faults = AppendFaults()
+        val w = Phone(relay, 5, "w", wrap = faults::wrap)
+        try {
+            val id = started(white = w, days = 1)
+            w.plays(id, "e2e4")
+            relay.now += day + 1
+            faults.offline = Int.MAX_VALUE
+            w.c.syncAll()
+            assertEquals("timeResult", w.game(id).pending?.kind)
+            relay.now += 30 * 3_600_000L
+            b.c.syncAll()
+            assertEquals(listOf(Side.BLACK), timeResults(id).map { it.side })
+            w.c.syncAll()
+            assertNull(w.game(id).pending)
+            assertNull(w.game(id).halt)
+            assertEquals("1-0", w.log(id).timeResult)
+            assertEquals(Result.Win(Side.WHITE, WinReason.TIME), w.log(id).game.result)
+        } finally {
+            w.clean()
+        }
+    }
+
+    @Test
+    fun `Rematch sends the phone's pending report of a time loss first, and says Offline only while it can't`() = runBlocking<Unit> {
+        val faults = AppendFaults()
+        val w = Phone(relay, 5, "w", wrap = faults::wrap)
+        try {
+            val id = started(white = w)
+            w.plays(id, "e2e4")
+            relay.now += 3 * day + 1
+            faults.offline = Int.MAX_VALUE
+            w.c.syncAll()
+            assertEquals("timeResult", w.game(id).pending?.kind)
+            assertTrue(FriendButton.REMATCH in FriendStrip.of(w.game(id), relay.now).buttons)
+            refused(w.c.offerRematch(id), Refusal.OFFLINE)
+            assertEquals("timeResult", w.game(id).pending?.kind)
+            assertEquals(listOf("move"), relay.entries(id).map { it.kind })
+            faults.offline = 0
+            done(w.c.offerRematch(id))
+            assertEquals(listOf("move", "timeResult", "rematchOffer"), relay.entries(id).map { it.kind })
+            assertEquals("1-0", relay.timeResult(id))
+        } finally {
+            w.clean()
+        }
+    }
+
+    @Test
+    fun `Accept sends the phone's pending report of a time loss first, and says Offline only while it can't`() = runBlocking<Unit> {
+        val faults = AppendFaults()
+        val w = Phone(relay, 5, "w", wrap = faults::wrap)
+        try {
+            val id = started(white = w)
+            w.plays(id, "e2e4")
+            relay.now += 3 * day + 1
+            faults.offline = Int.MAX_VALUE
+            w.c.syncAll()
+            // Black offers a rematch before either report is stored.
+            val client = RelayClient(relay)
+            val fresh = (client.create(Side.WHITE, TimeControl.Correspondence(3), com.yarosz.chess.relay.InviteKind.TOKEN) as com.yarosz.chess.relay.RelayReply.Ok).value
+            val offer = com.yarosz.chess.relay.Append(
+                "2.0", seq = 2, ply = 1, kind = "rematchOffer", hash = w.log(id).game.position.digest,
+                rematch = com.yarosz.chess.relay.RematchRef(fresh.gameId, assertNotNull(fresh.joinToken)),
+            )
+            assertTrue(client.append(id, b.game(id).seat.secret, offer) is com.yarosz.chess.relay.RelayReply.Ok)
+            w.c.syncAll()
+            assertEquals(Side.BLACK, w.log(id).rematch?.offeredBy)
+            assertEquals("timeResult", w.game(id).pending?.kind)
+            refused(w.c.acceptRematch(id), Refusal.OFFLINE)
+            assertEquals("timeResult", w.game(id).pending?.kind)
+            faults.offline = 0
+            done(w.c.acceptRematch(id))
+            assertEquals(listOf("move", "rematchOffer", "timeResult", "rematchAccept"), relay.entries(id).map { it.kind })
+            assertEquals("1-0", relay.timeResult(id))
         } finally {
             w.clean()
         }

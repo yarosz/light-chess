@@ -260,9 +260,11 @@ class Correspondence(
      * Game is cancelled and the offer rolled back.
      */
     suspend fun offerRematch(gameId: String): Delivery = locked {
+        sendTimeResult(gameId)
         val old = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
         val log = old.log
         if (old.halt != null) return@locked Delivery.Refused(Refusal.HALTED, old)
+        if (old.pending?.entryKind == EntryKind.TIME_RESULT) return@locked Delivery.Refused(Refusal.OFFLINE, old)
         if (old.pending != null || log == null || !log.closed || log.rematch != null) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, old)
         if (slotsFull()) return@locked Delivery.Refused(Refusal.CAP_REACHED, old)
         val side = old.seat.side.opponent
@@ -291,8 +293,10 @@ class Correspondence(
 
     /** Accepts the other Seat's rematch offer: takes the new Game's Seat, then answers in the old log. Needs the Relay. */
     suspend fun acceptRematch(gameId: String): Delivery = locked {
+        sendTimeResult(gameId)
         val old = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
         if (old.halt != null) return@locked Delivery.Refused(Refusal.HALTED, old)
+        if (old.pending?.entryKind == EntryKind.TIME_RESULT) return@locked Delivery.Refused(Refusal.OFFLINE, old)
         val log = old.log ?: return@locked Delivery.Refused(Refusal.NOT_ALLOWED, old)
         val rematch = log.rematch
         if (old.pending != null || rematch == null || rematch.offeredBy == old.seat.side || rematch.accepted != null) {
@@ -762,7 +766,10 @@ class Correspondence(
         return log.draft(game.seat.side, EntryKind.TIME_RESULT)?.let { game.copy(pending = it) } ?: game
     }
 
-    /** Sends [gameId]'s pending `timeResult`, if a read just drafted one ([reportTime]). */
+    /**
+     * Sends [gameId]'s pending `timeResult`, if a read drafted one ([reportTime]). A rematch sends it
+     * first: the user never made it, so it can't make their offer or answer "Not allowed now".
+     */
     private suspend fun sendTimeResult(gameId: String) {
         if (data.game(gameId)?.pending?.entryKind == EntryKind.TIME_RESULT) flush(gameId)
     }
@@ -859,8 +866,14 @@ class Correspondence(
         return game.copy(drawOfferHeld = false, rolledBack = notSent)
     }
 
+    /**
+     * When [log] closed, in the Relay's time: the closing entry's. A Game closed by time has no such
+     * entry, so the rematch window ([needsRead]) starts at the read that brought the close, or at the
+     * Deadline if that is later: never before the close.
+     */
     private fun CorrespondenceGame.withClosedAt(log: GameLog): CorrespondenceGame {
         if (closedAt != null || !log.closed) return this
+        if (log.game.events.lastOrNull() is LostOnTime) return copy(closedAt = maxOf(serverTime, relayDeadline?.at ?: 0))
         val closing = log.entries.lastOrNull { entry -> entry.entryKind.let { it == null || !it.isRematch && it != EntryKind.CONTACT_OFFER && it != EntryKind.TIME_RESULT } }
         return copy(closedAt = closing?.serverTime ?: serverTime)
     }

@@ -27,7 +27,8 @@ LIVE NOW
 - After this PR merges, main is ahead of production: its page fix (the state before the first
   heartbeat, which production has already passed) goes live with the next deploy: a `relay-v*` tag
   once parked step 2 has set the CI secrets, or a deploy by hand (parked step 1 gives the commands).
-  /health shows 05fee8d until then.
+  /health shows 05fee8d until then. The same deploy brings PR 55's Relay change (the `timeResult`
+  kind and the Public Log's 3-day wait for it), which is merged but not deployed yet.
 - Main also holds the phone side (#53): Play online with Find an opponent and Share or enter a code,
   typed Time Control, losing on time, the one-time notice. It is not released and not submitted to
   Light.
@@ -94,12 +95,15 @@ including the protocol details PV16-PV22, PV24-PV26, PV28 and PV31.
   of time against a lone king draws. The phone that first reads the close reports the Result in a
   new `timeResult` entry; PV15 is superseded and PV8 amended for time. Spec and phone: PR
   "V4 for v2: the phone supplies the Result of a Game lost on time (spec, phone)"; the Relay side is
-  PR 55. To confirm: PV37, the Public Log waits up to 3 days after a close by time for the
-  `timeResult` (chosen by the orchestrator from the owner's "a few days"). docs/privacy.md says a
-  Game is published "the day after it ends"; with that wait a Game lost on time can appear up to 3
-  days later than that, and the owner may want the sentence changed. PV29 the Deadline alarm and close-on-read, a departure from "no timer", so abandoned
-  Games end and enter the log. PV9 the stale-heartbeat fail-safe. PV27 retention counted from the
-  close by time.
+  PR 55.
+- PV37 the Public Log waits up to 3 days after a close by time for the `timeResult` (chosen by the
+  orchestrator from the owner's "a few days").
+- The privacy wording after PV37: docs/privacy.md and the public page say a Game appears "the day
+  after it ends". A Game lost on time with no report from either phone now appears up to three days
+  later. Proposed wording for the owner to approve: "the day after it ends (a Game lost on time: up
+  to three days later)". Neither file is changed until the owner approves.
+- PV29 the Deadline alarm and close-on-read, a departure from "no timer", so abandoned Games end and
+  enter the log. PV9 the stale-heartbeat fail-safe. PV27 retention counted from the close by time.
 - PV10 Contacts: protocol and Relay only; the phone screens wait for a design review. PV11-PV13 and
   PV23 matchmaking rules. PV32 a rematch of a v1 Game stays v1. PV33 the matched Game's label.
   PV34 the witness branch. PV14 no third-party loads on the page.
@@ -131,7 +135,7 @@ OPEN, NOT BLOCKING
   or citing a builder report had no second check. Row times are when the row was written, a few
   minutes after the event.
 
-STATUS: released v0.6.1 (#44, Version 10 pending Light's approval) and before it v0.1.0 (Puzzles), v0.2.0 (the computer), v0.3.0 (Play a friend), v0.3.1 (the v3
+STATUS: 0.6.2 submitted to Light as Version 11 from fda93c1 (2026-12-04, pending Light's approval); released v0.6.1 (#44, Version 10 pending Light's approval) and before it v0.1.0 (Puzzles), v0.2.0 (the computer), v0.3.0 (Play a friend), v0.3.1 (the v3
 review follow-ups, L1-L5, W12/W13), v0.4.0 (#29: Navigation D and layout E, N1-N23 and E1-E15;
 the Puzzles page; Captured Pieces from each edge; no coordinate on a marked square, K1; the
 computer's Move slides in once), v0.4.1 (#32: ML Kit and its Google dependencies left out of the

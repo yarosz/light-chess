@@ -617,9 +617,10 @@ The order of checks on a v2 append [PV16]:
    time). For `timeResult` [PV36]: an open log at or past its Deadline closes by time first; then a
    log closed by `resign`, `drawAccept` or a `move` with `end: true`, or closed by time with a
    `timeResult` already stored, answers `409 game_closed`, and an open log answers
-   `409 game_not_over`.
+   `409 game_not_over`; then a `result` that is neither the win of the side that did not run out
+   nor `"1/2-1/2"` answers `400 bad_request`.
 6. `seq_conflict`, then `ply`, `not_your_turn` and the rules for each kind (the closed-log rules
-   for the rematch kinds, `contact_already_offered`, `log_full`, a `timeResult`'s `result`).
+   for the rematch kinds, `contact_already_offered`, `log_full`).
 
 So a late Move on a Game the other side has resigned gets `game_closed`, not `time_up`, and a
 `timeResult` from the second phone gets `game_closed`, not `seq_conflict`, even at the `seq` the
