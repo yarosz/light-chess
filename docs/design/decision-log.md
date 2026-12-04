@@ -2100,7 +2100,8 @@ time).
   overnight, owner to confirm.
 - PV8 The entry's `result` is projected from the ending: resignation, the other side wins; time, the
   other side wins; agreement, a draw; final-move, the closing Move's `result`. Decided overnight,
-  owner to confirm.
+  owner to confirm. AMENDED by PV36 for time: the stored `timeResult`'s `result`, and the projection
+  only when none was stored within the wait (PV37).
 - PV9 Fail-safe: if the latest Heartbeat is more than 15 minutes old (or the `Heartbeat` Durable
   Object, named so in code because "clock" is an Avoid word, can't be reached) when a time decision
   is due, the Deadline counts as not passed and the alarm is set again 15 minutes later. Decided
@@ -2123,7 +2124,8 @@ time).
   brief said this matched today's claim; V4 says otherwise. Why keep it: the Relay can't see material,
   so the Public Log's projected `result` (PV8) would disagree with the phones' Result for those
   Games. The alternative is to keep V4 on the phones and have the log record `ending: "time"` with
-  the phones' Result sent on a later entry.
+  the phones' Result sent on a later entry. SUPERSEDED by PV36 (owner, 2026-12-04): that alternative
+  is the ruling.
 - PV16 Order of checks on a v2 append: the seat secret, `game_not_started`, `v` and the body's
   format, idempotent re-append, then, for every kind except the rematch kinds and `contactOffer`,
   `game_closed` on a log closed by resignation, agreement or a final Move and `time_up` on a log
@@ -2206,3 +2208,29 @@ time).
   on the Cloudflare account (an account setting); the code writes nothing without it, and
   re-enabling is one `analytics_engine_datasets` entry per environment in `relay/wrangler.jsonc`.
   Decided overnight.
+
+## V4 for v2: the Result of a Game lost on time (owner, 2026-12-04)
+Protocol 2.0 is amended in place: no v2 phone has shipped and production's Public Log holds no Game.
+- PV36 RULING (owner, 2026-12-04): restore V4 for v2. SUPERSEDES PV15; AMENDS PV8 for time and
+  ADR 0006. The Relay still decides that time ran out; a phone supplies the Result, as ADR 0002
+  intends. Rule (rules core, `LostOnTime`): if the side that did not run out has only its king, the
+  Game is drawn (`DrawReason.INSUFFICIENT_MATERIAL`), else it wins on time; V4's exact case, no
+  helpmate search, the same as a v1 Timeout Claim. Wire: a new kind `timeResult` (`result` and the
+  current Position's `hash`), accepted only on a v2 Game closed by time, from either Seat, once per
+  Game; the Game's state is checked before `result` (another `timeResult` gets `409 game_closed`
+  whatever its `result`); `result` must be the win of the side that did not run out or a draw
+  (`400 bad_request` otherwise); exempt from `time_up` and the 2,000-entry cap; no new error code.
+  `ended` for time carries `result` once one is stored. The phone that first reads the close appends
+  it through the pending entry (saved first, sent with retry); the other phone, or one whose own
+  `timeResult` gets `game_closed`, compares the stored `result` with its own, and a mismatch is "Out
+  of sync" (C5). Only `ended.result` and the log entry are compared, never the Public Log's entry.
+  A draw on time shows the copy a v1 claimant with a lone king already gets ("Draw: dead position").
+- PV37 A Game closed by time sends its Public Log entry when a `timeResult` is stored, or 3 days
+  (`TIME_RESULT_WAIT_MS`, counted from the close by time) after the close if none is, whichever
+  comes first; without a report the entry's `result` is the plain projection. A `timeResult` that
+  comes later is still accepted and sets `ended.result`, but the entry already sent never changes.
+  `endDay` is the close's day number and the Log Day follows PV17 (the close's UTC date, or the
+  earliest unsealed day if that date is sealed), so a 3-day wait often lands the entry on a later
+  Log Day. Decided by the orchestrator from the owner's "a few days", owner to confirm. Why: long
+  enough for a phone that is off for a weekend to read the close and report; short enough that the
+  log is not held open for long.

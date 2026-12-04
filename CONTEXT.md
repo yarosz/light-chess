@@ -122,7 +122,8 @@ _Avoid_: action, message
 How a Game ended and why: a win for one side, or a draw, by checkmate, resignation, stalemate,
 agreement, repetition, the 50-move rule, insufficient material or time. In a Correspondence Game each
 phone derives it from the Game Events and, when a v2 Game is Lost on time, from the Relay's report
-that the Deadline passed; the Relay never states one.
+that the Deadline passed; the Relay never derives one. For a v2 Game Lost on time, the first phone
+to read the close reports its Result to the Relay, and the other phone checks it against its own.
 _Avoid_: outcome, score
 
 **Level**:
@@ -253,8 +254,9 @@ _Avoid_: clock, flag
 
 **Lost on time**:
 How a v2 Correspondence Game ends when the side to move's Deadline passes: the Relay refuses any
-further Move (`time_up`) and closes the Game, and each phone derives that the side that ran out
-lost. No one claims it.
+further Move (`time_up`) and closes the Game. No one claims it. The other side wins on time, unless
+it has only its king left: then the Game is drawn, as with a Timeout Claim. The Relay decides only
+that time ran out; a phone works out the Result and reports it (`timeResult`).
 _Avoid_: flag, flagged, timeout (alone)
 
 **Heartbeat**:

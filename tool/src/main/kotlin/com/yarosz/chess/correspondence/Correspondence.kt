@@ -18,6 +18,7 @@ import com.yarosz.chess.relay.SeatSecrets
 import com.yarosz.chess.relay.SyncItem
 import com.yarosz.chess.relay.Ticket
 import com.yarosz.chess.relay.TimeControl
+import com.yarosz.chess.rules.LostOnTime
 import com.yarosz.chess.rules.Move
 import com.yarosz.chess.rules.Side
 import java.io.IOException
@@ -259,9 +260,11 @@ class Correspondence(
      * Game is cancelled and the offer rolled back.
      */
     suspend fun offerRematch(gameId: String): Delivery = locked {
+        sendTimeResult(gameId)
         val old = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
         val log = old.log
         if (old.halt != null) return@locked Delivery.Refused(Refusal.HALTED, old)
+        if (old.pending?.entryKind == EntryKind.TIME_RESULT) return@locked Delivery.Refused(Refusal.OFFLINE, old)
         if (old.pending != null || log == null || !log.closed || log.rematch != null) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, old)
         if (slotsFull()) return@locked Delivery.Refused(Refusal.CAP_REACHED, old)
         val side = old.seat.side.opponent
@@ -290,8 +293,10 @@ class Correspondence(
 
     /** Accepts the other Seat's rematch offer: takes the new Game's Seat, then answers in the old log. Needs the Relay. */
     suspend fun acceptRematch(gameId: String): Delivery = locked {
+        sendTimeResult(gameId)
         val old = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
         if (old.halt != null) return@locked Delivery.Refused(Refusal.HALTED, old)
+        if (old.pending?.entryKind == EntryKind.TIME_RESULT) return@locked Delivery.Refused(Refusal.OFFLINE, old)
         val log = old.log ?: return@locked Delivery.Refused(Refusal.NOT_ALLOWED, old)
         val rematch = log.rematch
         if (old.pending != null || rematch == null || rematch.offeredBy == old.seat.side || rematch.accepted != null) {
@@ -366,6 +371,7 @@ class Correspondence(
         val sent = flush(gameId)
         if (sent is Delivery.Queued) return@locked sent
         val read = refresh(gameId)
+        sendTimeResult(gameId)
         val game = data.game(gameId) ?: return@locked Delivery.Done(null)
         when {
             !read -> Delivery.Queued(game)
@@ -585,6 +591,7 @@ class Correspondence(
                             // the log here when it can.
                             save(data.with(game.copy(pending = null, drawOfferHeld = false)))
                             if (!refresh(gameId)) data.game(gameId)?.let { save(data.with(timedOut(it, error.detail.side))) }
+                            sendTimeResult(gameId)
                             return Delivery.Refused(Refusal.TIME_UP, data.game(gameId))
                         }
                     }
@@ -744,7 +751,27 @@ class Correspondence(
     private fun timedOut(game: CorrespondenceGame, side: com.yarosz.chess.rules.Side?): CorrespondenceGame {
         val log = game.log ?: return game
         val verdict = side?.let(log::timeUp) as? Verdict.Accepted ?: return game
-        return game.copy(ranOut = side).withClosedAt(verdict.log)
+        return reportTime(game.copy(ranOut = side).withClosedAt(verdict.log))
+    }
+
+    /**
+     * PV36: a v2 Game the Relay closed by time with no `timeResult` stored gets this phone's Result as
+     * its pending entry, saved before it is sent and sent with retry like any other (C8). If the other
+     * phone's report is stored first, [reconcile] drops this one and [GameLog.check] compares the two.
+     */
+    private fun reportTime(game: CorrespondenceGame): CorrespondenceGame {
+        if (game.halt != null || game.pending != null || game.ranOut == null) return game
+        val log = game.log ?: return game
+        if (log.timeResult != null) return game
+        return log.draft(game.seat.side, EntryKind.TIME_RESULT)?.let { game.copy(pending = it) } ?: game
+    }
+
+    /**
+     * Sends [gameId]'s pending `timeResult`, if a read drafted one ([reportTime]). A rematch sends it
+     * first: the user never made it, so it can't make their offer or answer "Not allowed now".
+     */
+    private suspend fun sendTimeResult(gameId: String) {
+        if (data.game(gameId)?.pending?.entryKind == EntryKind.TIME_RESULT) flush(gameId)
     }
 
     private fun needsRead(game: CorrespondenceGame): Boolean {
@@ -821,7 +848,7 @@ class Correspondence(
             }
         }
         onTime(null)?.let { return stop(HaltReason.OUT_OF_SYNC, it, ranOut = null) }
-        return heldOffer(reconcile(game.copy(entries = log.entries).withClosedAt(log)))
+        return reportTime(heldOffer(reconcile(game.copy(entries = log.entries).withClosedAt(log))))
     }
 
     /**
@@ -839,9 +866,15 @@ class Correspondence(
         return game.copy(drawOfferHeld = false, rolledBack = notSent)
     }
 
+    /**
+     * When [log] closed, in the Relay's time: the closing entry's. A Game closed by time has no such
+     * entry, so the rematch window ([needsRead]) starts at the read that brought the close, or at the
+     * Deadline if that is later: never before the close.
+     */
     private fun CorrespondenceGame.withClosedAt(log: GameLog): CorrespondenceGame {
         if (closedAt != null || !log.closed) return this
-        val closing = log.entries.lastOrNull { entry -> entry.entryKind.let { it == null || !it.isRematch && it != EntryKind.CONTACT_OFFER } }
+        if (log.game.events.lastOrNull() is LostOnTime) return copy(closedAt = maxOf(serverTime, relayDeadline?.at ?: 0))
+        val closing = log.entries.lastOrNull { entry -> entry.entryKind.let { it == null || !it.isRematch && it != EntryKind.CONTACT_OFFER && it != EntryKind.TIME_RESULT } }
         return copy(closedAt = closing?.serverTime ?: serverTime)
     }
 
@@ -854,6 +887,8 @@ class Correspondence(
         val log = game.log ?: return game
         if (pending.seq > log.latestSeq) return game
         if (log.entries[(pending.seq - 1).toInt()].matches(pending, game.seat.side)) return game.copy(pending = null)
+        // The other phone reported the time loss first (PV36): its report was compared with this phone's Result.
+        if (pending.entryKind == EntryKind.TIME_RESULT && log.timeResult != null) return game.copy(pending = null)
         val kind = pending.entryKind ?: return game.copy(pending = null, rolledBack = pending)
         val displacing = log.entries.drop((pending.seq - 1).toInt())
         val offerArrived = kind == EntryKind.MOVE && displacing.any { it.side != game.seat.side && it.entryKind == EntryKind.DRAW_OFFER }
@@ -878,7 +913,8 @@ class Correspondence(
             // v1's deadline is the phone's to compute; on v2 Outage Grace can move it, so the Relay's is taken as reported.
             game.major == Major.V1 && !closed && view.deadline != log.deadline -> "the deadline differs"
             game.major != Major.V1 && !closed && view.deadline != null && view.deadline < (log.deadline ?: 0) -> "the Relay's Deadline is before this phone's"
-            view.ended?.ranOut != null && (log.game.result as? com.yarosz.chess.rules.Result.Win)?.by != com.yarosz.chess.rules.WinReason.TIME -> "the Relay ended the Game on time, this phone didn't"
+            view.ended?.ranOut != null && log.game.events.lastOrNull() !is LostOnTime -> "the Relay ended the Game on time, this phone didn't"
+            view.ended?.ranOut != null && view.ended.result != log.timeResult -> "the Relay's Result for the time loss is ${view.ended.result}, this phone's log has ${log.timeResult}"
             view.rematch?.offeredBy != log.rematch?.offeredBy || view.rematch?.gameId != log.rematch?.ref?.gameId -> "the rematch offer differs"
             view.rematch != null && view.rematch.answer != when (log.rematch?.accepted) { true -> "accept"; false -> "decline"; null -> null } -> "the rematch answer differs"
             else -> null

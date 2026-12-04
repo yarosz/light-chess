@@ -24,8 +24,8 @@ data class TimeoutClaim(val side: Side) : GameEvent
 
 /**
  * [side], to move, ran out of time, and the Relay ended the Game by itself (protocol v2: the Relay
- * decides time, the phones derive the Result). The other side wins on time, with no exception for a
- * lone king: the Relay's public log records the same Result for every Game lost on time.
+ * decides time, a phone supplies the Result, PV36). The other side wins on time, unless it has only
+ * its king left, which can never give checkmate: then the Game is drawn, as for a [TimeoutClaim] (V4).
  */
 data class LostOnTime(val side: Side) : GameEvent
 
@@ -105,15 +105,19 @@ class Game private constructor(
             }
             is TimeoutClaim -> {
                 if (event.side == toMove) invalid("only the side not to move can claim on time")
-                val loneKing = position.pieces.all { (_, piece) -> piece.side != event.side || piece.type == PieceType.KING }
-                val result = if (loneKing) Result.Draw(DrawReason.INSUFFICIENT_MATERIAL) else Result.Win(event.side, WinReason.TIME)
-                copy(event, openDrawOffer = null, result = result)
+                copy(event, openDrawOffer = null, result = onTime(winner = event.side))
             }
             is LostOnTime -> {
                 if (event.side != toMove) invalid("only the side to move can run out of time")
-                copy(event, openDrawOffer = null, result = Result.Win(event.side.opponent, WinReason.TIME))
+                copy(event, openDrawOffer = null, result = onTime(winner = event.side.opponent))
             }
         }
+    }
+
+    /** [winner]'s win on time, or a draw when [winner] has only its king left (V4, FIDE 6.9: exact case, no helpmate search). */
+    private fun onTime(winner: Side): Result {
+        val loneKing = position.pieces.all { (_, piece) -> piece.side != winner || piece.type == PieceType.KING }
+        return if (loneKing) Result.Draw(DrawReason.INSUFFICIENT_MATERIAL) else Result.Win(winner, WinReason.TIME)
     }
 
     private fun copy(event: GameEvent, openDrawOffer: Side?, result: Result?) =

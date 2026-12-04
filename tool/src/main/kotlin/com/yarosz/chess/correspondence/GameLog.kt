@@ -41,7 +41,8 @@ sealed interface Verdict {
  *
  * [major] is the protocol the Game is pinned to (E9). On v1 a late Move is accepted and only a claim
  * ends the Game on time (R3). On v2 there is no claim: the Relay ends the Game when the Deadline has
- * passed and says which side ran out ([timeUp]); a `contactOffer` changes nothing in the Game.
+ * passed and says which side ran out ([timeUp]), and a phone reports the Result in a `timeResult`
+ * ([timeResult], compared like a final Move's); a `contactOffer` changes nothing in the Game.
  *
  * The same check runs on the phone's own entries before they are sent ([draft]) and on every entry
  * that arrives, so the two phones, running the same core over the same log, end with the same Game.
@@ -63,6 +64,9 @@ class GameLog private constructor(
     /** The log takes only the rematch kinds once the Game has a Result (docs/protocol.md "After the end"). */
     val closed: Boolean get() = game.isOver
 
+    /** v2: the Result a `timeResult` entry reported for a Game lost on time (PV36), or null while none is stored. */
+    val timeResult: String? get() = entries.firstOrNull { it.entryKind == EntryKind.TIME_RESULT }?.result
+
     /**
      * When the side to move's time runs out, in the Relay's time, or null once closed (C2, H3). On v2
      * the Relay may extend it after an outage (Outage Grace), so this is the earliest it can be.
@@ -77,12 +81,21 @@ class GameLog private constructor(
         val kind = entry.entryKind ?: return Verdict.UnknownKind(entry.kind)
         if (Major.of(entry.v) != major) return invalid("protocol ${entry.v} in a Game of major ${major.number}")
         if (kind == EntryKind.CLAIM && major != Major.V1) return invalid("a v${major.number} Game has no claim")
-        if (kind == EntryKind.CONTACT_OFFER && major == Major.V1) return Verdict.UnknownKind(entry.kind)
+        if ((kind == EntryKind.CONTACT_OFFER || kind == EntryKind.TIME_RESULT) && major == Major.V1) return Verdict.UnknownKind(entry.kind)
         if (!Protocol.isDigest(entry.hash)) return invalid("the hash isn't a digest")
-        if (kind != EntryKind.MOVE && (entry.uci != null || entry.end != null || entry.result != null)) return invalid("only a move carries uci, end or result")
+        if (kind != EntryKind.MOVE && (entry.uci != null || entry.end != null)) return invalid("only a move carries uci or end")
+        if (kind != EntryKind.MOVE && kind != EntryKind.TIME_RESULT && entry.result != null) return invalid("only a move or a timeResult carries result")
         if (kind != EntryKind.REMATCH_OFFER && entry.rematch != null) return invalid("only a rematchOffer carries rematch")
         if (kind == EntryKind.MOVE && entry.end == false) return invalid("end is true or absent")
         if (kind == EntryKind.CONTACT_OFFER) return noChange(entry, ::invalid)
+        if (kind == EntryKind.TIME_RESULT) {
+            // PV36: once per Game, only after the Relay closed it by time, and the Result this phone derives (C5).
+            if (game.events.lastOrNull() !is LostOnTime) return invalid("the Game wasn't lost on time")
+            if (timeResult != null) return invalid("a Game gets one timeResult")
+            val own = Protocol.resultText(game.result)
+            if (entry.result != own) return invalid("result ${entry.result}, this phone derives $own")
+            return noChange(entry, ::invalid)
+        }
         if (closed != kind.isRematch) return invalid(if (closed) "the Game is over (${game.result})" else "the Game isn't over")
 
         val side = entry.side
@@ -132,7 +145,8 @@ class GameLog private constructor(
 
     /**
      * The Relay ended this v2 Game because [side], to move, let the Deadline pass (`ended.reason` time,
-     * or `time_up`): [side] loses on time. The Relay decides time; the Result is still this phone's.
+     * or `time_up`): [side] loses on time, or draws against a lone king (V4). The Relay decides time;
+     * the Result is still this phone's.
      */
     fun timeUp(side: Side): Verdict {
         if (major == Major.V1) return Verdict.Rejected("a v1 Game ends on time only by a Timeout Claim")
@@ -143,12 +157,12 @@ class GameLog private constructor(
 
     /**
      * The time loss of [ranOut], if the Relay reported one, when it falls before [next]: a log closed on
-     * time takes no more Game Events, so it closed before the first rematch entry, or after the last
-     * entry ([next] null). Null when nothing is due here.
+     * time takes no more Game Events, so it closed before the first rematch or `timeResult` entry, or
+     * after the last entry ([next] null). Null when nothing is due here.
      */
     fun closeOnTime(ranOut: Side?, next: LogEntry?): Verdict? {
         if (ranOut == null || closed) return null
-        if (next != null && next.entryKind?.isRematch != true) return null
+        if (next != null && next.entryKind.let { it == null || !it.isRematch && it != EntryKind.TIME_RESULT }) return null
         return timeUp(ranOut)
     }
 
@@ -203,7 +217,7 @@ class GameLog private constructor(
             end = if (end) true else null,
             hash = after.position.digest,
             rematch = rematch,
-            result = if (end && major != Major.V1) Protocol.resultText(after.result) else null,
+            result = if ((end || kind == EntryKind.TIME_RESULT) && major != Major.V1) Protocol.resultText(after.result) else null,
         )
         val entry = LogEntry(append.v, gameId, append.seq, append.ply, side, append.kind, append.uci, append.end, append.hash, append.rematch, serverNow, append.result)
         return append.takeIf { check(entry) is Verdict.Accepted }

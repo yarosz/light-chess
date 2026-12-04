@@ -1,6 +1,7 @@
 package com.yarosz.chess.correspondence
 
 import com.yarosz.chess.relay.Append
+import com.yarosz.chess.relay.EntryKind
 import com.yarosz.chess.relay.LogEntry
 import com.yarosz.chess.relay.Major
 import com.yarosz.chess.relay.WireSide
@@ -121,6 +122,12 @@ data class CorrespondenceGame(
             log?.closed == true -> Stage.OVER
             else -> Stage.ACTIVE
         }
+
+    /**
+     * Whether an entry of the user's waits to send ("Not sent"). The phone's own report of a time loss
+     * (PV36), which the user never made, doesn't count: the screen shows the Result while it waits.
+     */
+    val unsent: Boolean get() = pending != null && pending.entryKind != EntryKind.TIME_RESULT
 
     /** Whether the user is to move: the Game is played, nothing is waiting to send, and nothing stopped it. */
     val yourMove: Boolean

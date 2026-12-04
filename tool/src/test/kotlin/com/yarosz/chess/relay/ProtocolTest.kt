@@ -144,10 +144,13 @@ class ProtocolTest {
     }
 
     @Test
-    fun `every kind in the doc's table is known`() {
-        val kinds = Regex("""^\| `([a-zA-Z]+)` \| .* \| .* \|$""", RegexOption.MULTILINE).findAll(doc.substringAfter("Kinds [").substringBefore("There is no takeback"))
+    fun `every kind in the doc's tables is known, and nothing else is`() {
+        fun table(section: String) = Regex("""^\| `([a-zA-Z]+)` \| .* \| .* \|$""", RegexOption.MULTILINE).findAll(section)
             .map { it.groupValues[1] }.filter { it != "kind" }.toList() // the header row
-        assertEquals(EntryKind.entries.map { it.wire } - "contactOffer", kinds - "contactOffer")
+        val v1 = table(doc.substringAfter("Kinds [").substringBefore("There is no takeback"))
+        val v2 = table(doc.substringAfter("Kinds: v1's kinds without `claim`").substringBefore("On a `move`, the Relay checks only"))
+        assertEquals(listOf("contactOffer", "timeResult"), v2)
+        assertEquals(EntryKind.entries.map { it.wire }, v1 + v2)
     }
 
     @Test

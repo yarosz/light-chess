@@ -178,14 +178,18 @@ class GameTest {
     }
 
     @Test
-    fun `a v2 loss on time loses for the side to move, with no lone-king exception (PV15)`() {
+    fun `a v2 loss on time loses for the side to move, or draws against a lone king (PV36, V4)`() {
         val g = game(Position.START, "e2e4")
         assertEquals(Result.Win(Side.WHITE, WinReason.TIME), (g + LostOnTime(Side.BLACK)).result)
         assertFailsWith<InvalidGameEventException>("only the side to move runs out") { g + LostOnTime(Side.WHITE) }
         assertNull((g + DrawOffer(Side.WHITE) + LostOnTime(Side.BLACK)).openDrawOffer)
-        // Black has only its king; White, to move, runs out: Black wins, where a Timeout Claim would draw.
+        // Black has only its king; White, to move, runs out: drawn, as a Timeout Claim by Black would be.
         val lone = game(fen("4k3/8/8/8/8/8/8/Q3K3 b - - 0 1"), "e8d8")
-        assertEquals(Result.Win(Side.BLACK, WinReason.TIME), (lone + LostOnTime(Side.WHITE)).result)
+        assertEquals(Result.Draw(DrawReason.INSUFFICIENT_MATERIAL), (lone + LostOnTime(Side.WHITE)).result)
+        assertEquals((lone + LostOnTime(Side.WHITE)).result, (lone + TimeoutClaim(Side.BLACK)).result)
+        // Black still has a knight (no helpmate search): White running out loses.
+        val knight = game(fen("4k3/8/8/8/8/8/n7/Q3K3 b - - 0 1"), "e8d8")
+        assertEquals(Result.Win(Side.BLACK, WinReason.TIME), (knight + LostOnTime(Side.WHITE)).result)
         assertFailsWith<InvalidGameEventException>("over already") { (g + LostOnTime(Side.BLACK)) + LostOnTime(Side.BLACK) }
         val mated = game(Position.START, "f2f3", "e7e5", "g2g4", "d8h4")
         assertFailsWith<InvalidGameEventException>("a mated Game can't run out") { mated + LostOnTime(Side.WHITE) }
