@@ -133,7 +133,7 @@ class ProtocolTest {
     @Test
     fun `every error code in the doc's table is known, with its status, and nothing else is`() {
         val rows = Regex("""^\| (\d{3}) \| `([a-z_]+)` \|""", RegexOption.MULTILINE).findAll(doc).map { it.groupValues[2] to it.groupValues[1].toInt() }.toList()
-        assertEquals(25, rows.size)
+        assertEquals(31, rows.size)
         assertEquals(ErrorCode.entries.filter { it != ErrorCode.UNKNOWN }.map { it.wire }.toSet(), rows.map { it.first }.toSet())
         for ((code, status) in rows) assertEquals(status, FakeRelay.STATUS[code], code)
         // The two version codes, and only they, mean "Update Chess to continue this game" (R6).

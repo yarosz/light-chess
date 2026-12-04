@@ -576,6 +576,8 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             "seq_conflict" to 409, "game_closed" to 409, "rematch_already_offered" to 409, "no_rematch_offer" to 409,
             "rematch_answered" to 409, "claim_too_early" to 409, "draw_already_offered" to 409, "no_draw_offer" to 409,
             "game_not_over" to 409, "log_full" to 409, "body_too_large" to 413, "upgrade_required" to 426, "rate_limited" to 429,
+            "unsupported_time_control" to 400, "ticket_not_found" to 404, "time_up" to 409, "ticket_matched" to 409,
+            "contact_already_offered" to 409, "matchmaker_full" to 429,
         )
     }
 }
