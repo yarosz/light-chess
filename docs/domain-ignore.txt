@@ -387,7 +387,7 @@ How online Games work
 # Implementation: the steps of the Join game flow (LD5).
 JoinStep
 
-# Protocol v2 (decision log PV5-PV28, 2026-12-04): the spec's own vocabulary, defined where it is
+# Protocol v2 (decision log PV5-PV31, 2026-12-04): the spec's own vocabulary, defined where it is
 # used in docs/protocol.md and the ADRs. Wire and verifier detail, not words a player meets.
 Closed by time
 contact secret

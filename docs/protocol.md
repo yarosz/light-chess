@@ -12,7 +12,7 @@ Log (ADR 0005). The "Conventions", "Versions", "Errors" and "Endpoints" sections
 "v1.0" section is unchanged from the v1.0 spec. The "v2.0" section says what v2.0 changes and adds.
 
 The implementation is `relay/` (a Cloudflare Worker with one SQLite-backed Durable Object per
-Game, and in v2.0 three singleton Durable Objects: `Clock`, `Matchmaker` and `PublicLog`). The
+Game, and in v2.0 three singleton Durable Objects: `Heartbeat`, `Matchmaker` and `PublicLog`). The
 Kotlin client implements this document. Decision-log ids are cited in brackets.
 
 ## Conventions
@@ -78,8 +78,8 @@ Every error has one shape:
 |---|---|---|
 | 400 | `bad_request` | The body, query or path is malformed. |
 | 400 | `unsupported_version` | The Relay doesn't serve this major, or `v` disagrees with the path. Adds `majors`. |
-| 401 | `bad_seat_secret` | No bearer seat secret, or it belongs to neither Seat of this Game. |
 | 400 | `unsupported_time_control` | v2: a `timeControl` whose `kind` the Relay doesn't play (`live`, or any unknown kind). |
+| 401 | `bad_seat_secret` | No bearer seat secret, or it belongs to neither Seat of this Game. On `GET` and `DELETE /v2/match`, a missing or malformed bearer. |
 | 403 | `not_your_turn` | The ply parity says the other side moves (or claims, or offers a draw, or answers a rematch). |
 | 404 | `not_found` | No such endpoint, or (v2) no such sealed log day. |
 | 404 | `game_not_found` | No such Game: never created, cancelled, expired or deleted. |
@@ -101,7 +101,7 @@ Every error has one shape:
 | 409 | `game_not_over` | A `rematchOffer` on an open log. |
 | 409 | `log_full` | The Game already holds 2,000 entries (only `move`, `drawOffer` and `drawDecline`). |
 | 409 | `time_up` | v2: the side to move's Deadline has passed, so the Game is lost on time. Adds `deadline` and `side` (the side that ran out). |
-| 409 | `ticket_matched` | v2: cancel came too late, the Ticket is already matched. Adds the match (see `POST /v2/match`). |
+| 409 | `ticket_matched` | v2: cancel came too late, the Ticket is already matched. Adds, inside `error`, the matched answer's `status`, `gameId`, `side`, `timeControl`, `startedAt` and `serverTime`. |
 | 409 | `contact_already_offered` | v2: this Seat has already sent its `contactOffer` in this Game. |
 | 413 | `body_too_large` | The request body is over 4,096 bytes. |
 | 426 | `upgrade_required` | The request came over plain HTTP (use HTTPS), or the live endpoint needs a WebSocket upgrade. Sends `Upgrade`. |
@@ -573,10 +573,23 @@ clock), gets:
 ```
 
 `deadline` is the Deadline that passed, extension included. `side` is the side that ran out: the
-side to move. The order of checks on an append [PV16]: the seat secret and `v`, the body's format,
-then idempotent re-append (an existing entry at `seq` with the same content answers `200`, even
-after the Deadline, so a retry of a Move stored in time is never refused), then `time_up`, then
-`seq_conflict`, then the rules for each kind.
+side to move.
+
+The order of checks on a v2 append [PV16]:
+
+1. The seat secret: `401 bad_seat_secret`.
+2. A Game that hasn't started: `409 game_not_started`.
+3. `v` (`400 unsupported_version`, `409 version_mismatch`), then the body's format
+   (`400 bad_request`).
+4. Idempotent re-append: an existing entry at `seq` with the same content answers `200`, even after
+   the Deadline or on a closed log, so a retry of an entry stored in time is never refused.
+5. For every kind except the rematch kinds and `contactOffer`: a log closed by `resign`,
+   `drawAccept` or a `move` with `end: true` answers `409 game_closed`; a log closed by time, or an
+   open log at or past its Deadline, answers `409 time_up` (and an open log closes by time).
+6. `seq_conflict`, then `ply`, `not_your_turn` and the rules for each kind (the closed-log rules
+   for the rematch kinds, `contact_already_offered`, `log_full`).
+
+So a late Move on a Game the other side has resigned gets `game_closed`, not `time_up`.
 
 **Closed by time.** When the Relay finds the Deadline has passed, it closes the Game's log and
 records `ended: { "reason": "time", "side": "<side that ran out>" }`. It adds no entry: `latestSeq`
@@ -585,7 +598,7 @@ doesn't change. It finds this:
 - on an append, at the moment it answers `time_up`;
 - on any read of the Game (`GET events`, `/sync`, opening `/live`) after the Deadline;
 - from the Game Durable Object's alarm, set at the Deadline, so an abandoned Game ends without any
-  request.
+  request [PV29].
 
 From then on a read returns `status: "closed"` and `ended`, and every append of a kind that would get
 `time_up` keeps getting `time_up` with the same `deadline` and `side`, so a retry sees the same
@@ -596,8 +609,8 @@ The Relay writes no Result. Each phone derives it from `ended`: the side that ra
 exception for the winner's material [PV15].
 
 **Heartbeat.** A Cron Trigger every 5 minutes (`*/5 * * * *`) records a beat, the Relay's time, in
-the singleton `Clock` Durable Object (a SQLite table of beat times, kept 60 days). A **gap** is two
-consecutive beats more than 15 minutes (900,000 ms) apart. Its length is the time between them.
+the singleton `Heartbeat` Durable Object (a SQLite table of beat times, kept 60 days). A **gap** is
+two consecutive beats more than 15 minutes (900,000 ms) apart. Its length is the time between them.
 
 **Outage Grace.** `extension` is the sum of the lengths of every gap that overlaps
 `[turnStart, Deadline + 6 h)`. A gap between beats `a` and `b` overlaps it when
@@ -614,16 +627,16 @@ repeat:
 Deadline = D0 + E
 ```
 
-The loop ends: `E` only grows, and the Clock holds finitely many gaps.
+The loop ends: `E` only grows, and `Heartbeat` holds finitely many gaps.
 
-The Relay asks the Clock only when `now` is at or past `D0`. Before that it uses `D0` and answers
+The Relay reads `Heartbeat` only when `now` is at or past `D0`. Before that it uses `D0` and answers
 no `time_up`.
 
-**Fail-safe** [PV9]. When a time decision is due (`now` at or past `D0`) and the Clock's latest beat
-is more than 15 minutes old, or the Clock can't be reached, the Relay treats the Deadline as not
-passed: the append is accepted, the read doesn't close the Game, and the alarm is set again 15
-minutes later. The scheduler itself may be down, so an outage never loses a Game. Once beats resume,
-the outage is a gap and extends the Deadline.
+**Fail-safe** [PV9]. When a time decision is due (`now` at or past `D0`) and the latest beat in
+`Heartbeat` is more than 15 minutes old, or `Heartbeat` can't be reached, the Relay treats the
+Deadline as not passed: the append is accepted, the read doesn't close the Game, and the alarm is
+set again 15 minutes later. The scheduler itself may be down, so an outage never loses a Game. Once
+beats resume, the outage is a gap and extends the Deadline.
 
 **`deadline` on reads** [PV18]: `GET events` and `/sync` return the side to move's Deadline. Before
 `now` reaches `D0` this is `D0`. From then on it is the extended Deadline as of the latest beat. It
@@ -702,8 +715,14 @@ Seat has received (see "Forgetting").
 
 #### `POST /v2/sync` and `GET /v2/games/{gameId}/live`
 
-As v1, for v2 Games. A `/v2/sync` result for a v1 Game is `409 version_mismatch`, and a `/v1/sync`
-result for a v2 Game too.
+As v1, for v2 Games. Each `/v2/sync` result's `game` is the object `GET /v2/games/{gameId}/events`
+returns: `timeControl` in place of `daysPerMove`, plus `ended`, with the same `deadline`. A read
+through `/sync` after the Deadline closes the Game too. A `/v2/sync` result for a v1 Game is
+`409 version_mismatch`, and a `/v1/sync` result for a v2 Game too.
+
+The live socket's messages are v1's: `ping`, `presence`, `entry` and `error`, with the close codes
+`4001` and `4004`. An `entry` push carries the v2 entry, with `result`, `contact` or
+`contactForgotten` where they apply. A close by time sends no message [PV18].
 
 ### Find an opponent
 
@@ -747,17 +766,19 @@ Answers, both `200`:
 #### `GET /v2/match`
 
 With `Authorization: Bearer <seatSecret>`. Answers as `POST`, or `404 ticket_not_found` when there is
-no Ticket for this secret (never opened, expired, or cancelled). Not rate-limited: the secret carries
+no Ticket for this secret (never opened, expired, or cancelled). A missing bearer, or one that isn't
+43 base64url characters, gets `401 bad_seat_secret` [PV23]. Not rate-limited: the secret carries
 256 bits.
 
 #### `DELETE /v2/match`
 
-With the bearer seat secret. Cancelling and pairing are serialised by the Matchmaker, so exactly one
-wins:
+With the bearer seat secret (`401 bad_seat_secret` if it is missing or malformed, as for `GET`).
+Cancelling and pairing are serialised by the Matchmaker, so exactly one wins:
 
 - Still waiting: `200 { "cancelled": true }`, and the Ticket is gone.
-- Already matched: `409 ticket_matched`, with the matched answer's fields next to `code`. The phone
-  turns the Ticket into the Game.
+- Already matched: `409 ticket_matched`. Inside `error`, next to `code` and `message`, it carries
+  the matched answer's fields: `status` (`"matched"`), `gameId`, `side`, `timeControl`, `startedAt`
+  and `serverTime`. The phone turns the Ticket into the Game.
 - No Ticket: `404 ticket_not_found`.
 
 #### Pairing
@@ -794,6 +815,11 @@ at or past a `contactOffer`, the Relay blanks that entry's `contact` in storage.
 that returns the entry without `contact` and with `contactForgotten: true`. A `contact` never
 enters the Public Log.
 
+Until then the Relay holds both halves, at most until the Game is deleted (see "Retention (v2)"),
+and could compute the contact secret and link later Contact Invites to this Game. Once it has
+forgotten them it can't: to the Relay a Contact Invite is an ordinary invite at an id it can't
+trace.
+
 #### Contact Invite ids [PV21]
 
 A **Contact Invite** is an invite at an id both phones derive from the contact secret:
@@ -817,8 +843,8 @@ characters and nothing more.
 - `side` is the creator's side. `seatSecret` is the creator's, chosen by the phone (unlike a code
   create, where the Relay makes it) and written to its file first [W9].
 - Rate-limited as `POST /v2/games` (the create limits).
-- The Game lives in the Durable Object named `contact:<id>`, so opening, redeeming and cancelling one
-  id are serialised [H6].
+- The Game is stored in the Durable Object named `contact:<id>`, so opening, redeeming and
+  cancelling one id are serialised [H6].
 - `201`, then `200` with the same body for a retry with the same `seatSecret`, however far the Game
   has gone on since [PV22]:
 
@@ -910,10 +936,12 @@ players met (code, Contact or Find an opponent), the rematch link, a `contact`, 
 - The Game Durable Object sends its entry to the `PublicLog` when its log closes. It retries, from its
   alarm, until the `PublicLog` acknowledges. The `PublicLog` stores one entry per `game`; a repeat is
   acknowledged and ignored [PV24].
-- An entry's **Log Day** is the UTC date of the Game's end time [PV7]. If that day is already sealed
-  when the entry arrives, it goes in the earliest unsealed day [PV17].
-- The first Log Day is the UTC date on which the `PublicLog` first runs (a `log_meta` row written on
-  first use).
+- An entry's **Log Day** is the UTC date of the Game's end time [PV7]. If that day is already
+  sealed, or is before `first`, when the entry arrives, it goes in the earliest unsealed day [PV17].
+- The first Log Day, `first`, is written by the first heartbeat after the first v2 deploy: each run
+  of the 5-minute Cron Trigger, after recording its beat, asks the `PublicLog` to write its
+  `log_meta` row if it has none, with that beat's UTC date [PV31]. Until the row exists the
+  `PublicLog` acknowledges no entry, and the Game retries from its alarm [PV24].
 - A Cron Trigger at 00:05 UTC (`5 0 * * *`) seals every unsealed day up to yesterday, in date order,
   never skipping a day, empty days included. If the trigger missed days, the next run seals them all.
 - A day's entries are served only once it is sealed.
@@ -955,8 +983,9 @@ There is no user-facing removal (ADR 0005).
 }
 ```
 
-Sealed days only, ascending. `first` is the first Log Day. `latest` is the latest sealed day, or
-`null` before the first seal (then `days` is empty). `count` counts redacted entries too.
+Sealed days only, ascending. `first` is the first Log Day, or `null` until the first heartbeat has
+written it [PV31]. `latest` is the latest sealed day, or `null` before the first seal (then `days`
+is empty). `count` counts redacted entries too.
 
 #### `GET /v2/log/{YYYY-MM-DD}`
 
@@ -979,7 +1008,8 @@ For a sealed day:
 unsealed or future day, a day before `first`, a malformed date) gets `404 not_found` [PV25].
 
 Both log endpoints are `GET` only, need no auth, and send `Cache-Control: public, max-age=300` on a
-`200`. They send no CORS headers: the page is served from the same origin.
+`200`. They send no CORS headers, deliberately: the page is served from the same origin, and a
+verifier runs outside a browser [PV25].
 
 #### Verifying
 
@@ -1033,6 +1063,7 @@ never fails a request. Workers observability stays off [H8].
   `game_created`, `invite_redeemed`, `match_waiting`, `match_paired`, `game_ended:<reason>` (the
   `ended.reason`), `log_day_sealed`.
 - No address, Seat, seat secret, Game id, Ticket or contact id is ever written.
+- No endpoint or page reads Analytics Engine; its data and timestamps stay with the operator.
 
 **Daily Matchmaker summary.** The Matchmaker counts the Tickets it opens per source, keyed by
 `HMAC-SHA256(salt, clientKey)`, where `salt` is 32 random bytes made at the start of each UTC day
@@ -1049,7 +1080,7 @@ the salt. Neither the salt nor any key leaves the Durable Object.
 - An unredeemed invite (Invite Code or Contact Invite) is deleted after 48 hours, as in v1.
 - A Ticket is forgotten 7 days after it was opened if it is still waiting, and 7 days after it was
   matched otherwise.
-- The Clock keeps beats 60 days. The Matchmaker's per-source counters and salt last one UTC day.
+- `Heartbeat` keeps beats 60 days. The Matchmaker's per-source counters and salt last one UTC day.
 
 ### What the phone does with this (v2)
 

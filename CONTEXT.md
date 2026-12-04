@@ -1,8 +1,8 @@
 # Chess
 
 The language of the Chess tool: a Light Phone III Tool for solving chess puzzles, playing the
-computer, and playing other people online by correspondence, built for any LP3 owner who wants a quiet,
-serious game.
+computer, and playing other people online by correspondence, built for any LP3 owner who wants a
+quiet, serious game.
 
 ## Platform
 
@@ -197,13 +197,14 @@ The phone holds a Ticket until the Matchmaker pairs it, it expires, or the user 
 _Avoid_: matchmaking (in copy), quick game, lobby
 
 **Ticket**:
-One phone's request to be paired by Find an opponent, for one Time Control, keyed by the secret of
-the Seat it will take. It waits, is matched into a Game, expires after 7 days, or is cancelled.
+One phone's request to be paired by Find an opponent, for one Time Control, keyed by the SHA-256 of
+the secret of the Seat it will take. It waits, is matched into a Game, expires after 7 days, or is
+cancelled.
 _Avoid_: request, queue entry, seek
 
 **Matchmaker**:
-The part of the Relay that holds the waiting Tickets and pairs the oldest Ticket on a Time Control
-with the next one on the same Time Control.
+The part of the Relay that holds the waiting Tickets and pairs a new Ticket with the oldest waiting
+one on the same Time Control.
 _Avoid_: lobby, matcher, queue
 
 **Invite Code**:
@@ -214,8 +215,10 @@ _Avoid_: game code, link, token
 
 **Contact**:
 Two players who have played once and can play again: a secret only their two phones hold, built from
-two halves passed through a Game. The Relay forgets the halves, and no one else can tell that the two
-phones know each other. Its screens are parked (decision log PV10).
+two halves passed through a Game. The Relay holds the halves until both phones have read them (at
+most until the Game is deleted), then forgets them. From then on no one else, the Relay included,
+can link a Contact Invite to that Game or tell that the two phones know each other. Its screens are
+parked (decision log PV10).
 _Avoid_: friend list, buddy, follower
 
 **Contact Invite**:
@@ -255,14 +258,14 @@ lost. No one claims it.
 _Avoid_: flag, flagged, timeout (alone)
 
 **Heartbeat**:
-A beat the Relay records every 5 minutes from a scheduled trigger. Two beats more than 15 minutes
-apart show a gap, when the Relay or its scheduler was down.
+A beat the Relay records every 5 minutes from a scheduled trigger, in its `Heartbeat` Durable
+Object. Two beats more than 15 minutes apart show a gap, when the Relay or its scheduler was down.
 _Avoid_: ping (a ping is the live socket's message), tick
 
 **Outage Grace**:
 The time added to a Deadline for every Heartbeat gap during the turn or soon after it, so that an
 outage of the Relay never makes a player lose on time.
-_Avoid_: extension (alone), grace period
+_Avoid_: extension (alone, in prose; docs/protocol.md's `extension` is its variable), grace period
 
 **Timeout Claim**:
 In a v1 Correspondence Game, the Game Event by which the side not to move, once the Deadline has
@@ -311,8 +314,9 @@ published one Log Day at a time and chained by day (ADR 0005).
 _Avoid_: ledger (LEDGER.md is the repo's ledger), history, archive
 
 **Log Day**:
-The UTC date a Game in the Public Log ended. A day's Log Entries are published once the day is
-sealed, the next day.
+The UTC date a Game in the Public Log ended, or a later day if that date was already sealed when its
+Log Entry arrived (decision log PV17). A day's Log Entries are published once the day is sealed,
+the next day.
 _Avoid_: batch, date (alone)
 
 **Log Entry**:

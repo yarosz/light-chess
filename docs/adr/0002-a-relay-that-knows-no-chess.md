@@ -1,5 +1,8 @@
 # A Relay that knows no chess
 
+Amended by ADR 0006 (protocol v2): in a v2 Game the Relay decides that a Deadline has passed, and
+each phone derives the Result from that fact. The Relay still knows no chess and writes no Result.
+
 Playing a friend uses Correspondence Games through a Relay: a Cloudflare Worker with one Durable
 Object per Game. The Relay keeps each Game's Game Events in order (append only, with
 compare-and-swap on the Ply) and stamps each one with its own time, and that is all it does. It has

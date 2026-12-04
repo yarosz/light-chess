@@ -32,7 +32,8 @@ Move counted from the first Move's day, the end's day number, how it ended, and 
 ending implies. An entry never holds a time of day, a Seat, which phone played which side, how the
 players met, a rematch link, a Contact, or draw offers. Nothing finer than a whole UTC day leaves the
 Relay publicly. The Relay's own copy of a Game, with its Seats and times, is still deleted 30 days
-after the last thing either phone sent it.
+after the last thing either phone sent it, or 30 days after the Relay closed it on time if that is
+later, so both phones can read a loss on time (PV27, which amends that 30-day rule for v2 Games).
 
 Games created with protocol v1 never enter the log, even those played on 0.6.2, whose About line
 already says online Games are public (PV3, PV5). A permanent log can't unpublish, and v1 carries no
@@ -41,7 +42,8 @@ already says online Games are public (PV3, PV5). A permanent log can't unpublish
 The Relay counts what it serves in Workers Analytics Engine: one data point per request (major,
 route, status class) and one per event (a Game created, an invite redeemed, a Ticket waiting or
 paired, a Game ended by reason, a day sealed). No address, Seat, Game, Ticket or Contact id is
-written, and Analytics Engine keeps data 3 months. Once a day the Matchmaker writes a summary of
+written, and Analytics Engine keeps data 3 months. No endpoint or page reads Analytics Engine; its
+data and timestamps stay with the operator. Once a day the Matchmaker writes a summary of
 the day's Tickets: how many, from how many distinct sources, and the largest source's share. It
 counts sources under an HMAC of the client key with a salt made fresh each day, and deletes both
 the counters and the salt once the summary is written. The IP address is never stored. This is the
@@ -49,8 +51,10 @@ note against C6 that the Strangers ruling asked for.
 
 Two players who met once can play again through a **Contact**: a secret only their two phones hold,
 built from two halves passed through a finished Game, which the Relay forgets once both phones have
-read them. Later invites open at an id derived from that secret. The Relay sees an ordinary invite
-and can't link it to the Game the Contact came from. This is open design: the protocol ships with
+read them. Later invites open at an id derived from that secret, and the Relay sees an ordinary
+invite. Until both phones have read the halves (at most until that Game is deleted) the Relay holds
+them and could link the Contact's invites to the Game. Once it has forgotten them it can't. This is
+open design: the protocol ships with
 v2.0, and the phone's screens wait for the owner's review (PV10).
 
 ## Considered Options

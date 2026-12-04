@@ -1,5 +1,10 @@
 # The Relay is Chess's only network, and only for Correspondence Games
 
+Partly superseded by ADR 0005 (protocol v2): the title's "only for Correspondence Games" as a
+statement of who plays, rule 2's list of when the phone sends a request, and rule 3's 30-day
+deletion as the whole retention story. One host, HTTPS only, and no names, accounts or telemetry
+from the phone stand.
+
 Supersedes ADR 0003's sentence "v1 declares no INTERNET permission" and its privacy sentence ("Nothing
 leaves the phone" is the whole privacy story), from v3 on. The rest of ADR 0003, the committed Pack
 and why, stands.
