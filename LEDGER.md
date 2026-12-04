@@ -4,9 +4,17 @@
 
 Built, merged and deployed on the night of 2026-12-04 under the owner's instruction to finish without
 waiting. Every choice the owner had not made is in the decision log as "decided overnight, owner to
-confirm" (PV5-PV35); the list to confirm is below.
+confirm" (PV5-PV35; PV36 and PV38 are owner rulings, PV37 is confirmed); the list to confirm is below.
 
 LIVE NOW
+- Update (owner OK, 2026-12-04, later that day): production runs main 7363292 (PR 55's `timeResult`
+  and the 3-day wait, PR 54's page fix), deployed with wrangler from this Mac after staging; the smoke
+  checks passed on both and https://chess-relay.yarosz.com/health shows the commit. The items below
+  that say production runs 05fee8d describe the morning state.
+- Next for the page (owner, 2026-12-04): show more than it says. Every explanation moves behind a
+  "What is this?" panel; the page says nothing about permanence or removal. Local mock-ups of several
+  combinations (calendar and replay, activity figures, the day chain, who holds what, finding a Game
+  by its moves) come first, for the owner to choose from; nothing is deployed until then.
 - https://chess-relay.yarosz.com serves protocol 1.0 and 2.0 from main 05fee8d (signed tag
   `relay-v2.0.0`), deployed with wrangler from this Mac; Cloudflare records production Worker
   version 13e1ca9b as created at 14:34:57 UTC on 2026-12-04; the version before it, 23b28619 (protocol 1.0, 2026-09-29), is the
@@ -27,8 +35,8 @@ LIVE NOW
 - After this PR merges, main is ahead of production: its page fix (the state before the first
   heartbeat, which production has already passed) goes live with the next deploy: a `relay-v*` tag
   once parked step 2 has set the CI secrets, or a deploy by hand (parked step 1 gives the commands).
-  /health shows 05fee8d until then. The same deploy brings PR 55's Relay change (the `timeResult`
-  kind and the Public Log's 3-day wait for it), which is merged but not deployed yet.
+  That deploy happened later on 2026-12-04 (the Update bullet above): production runs 7363292, with
+  PR 55's Relay change (the `timeResult` kind and the Public Log's 3-day wait for it).
 - Main also holds the phone side (#53): Play online with Find an opponent and Share or enter a code,
   typed Time Control, losing on time, the one-time notice. It is not released and not submitted to
   Light.
@@ -96,12 +104,12 @@ including the protocol details PV16-PV22, PV24-PV26, PV28 and PV31.
   new `timeResult` entry; PV15 is superseded and PV8 amended for time. Spec and phone: PR
   "V4 for v2: the phone supplies the Result of a Game lost on time (spec, phone)"; the Relay side is
   PR 55.
-- PV37 the Public Log waits up to 3 days after a close by time for the `timeResult` (chosen by the
-  orchestrator from the owner's "a few days").
-- The privacy wording after PV37: docs/privacy.md and the public page say a Game appears "the day
-  after it ends". A Game lost on time with no report from either phone now appears up to three days
-  later. Proposed wording for the owner to approve: "the day after it ends (a Game lost on time: up
-  to three days later)". Neither file is changed until the owner approves.
+- PV37 (the 3-day wait for a `timeResult`) is confirmed by the owner (2026-12-04).
+- PV38 the privacy text (owner, 2026-12-04): docs/privacy.md says a Game appears "as early as the day
+  after it ends", no longer promises that published Games are kept indefinitely, and no longer points
+  to the Security tab for requests about a published Game (the Security tab stays, for security
+  problems). The live public page drops its sentence about removing a published Game's Moves, and
+  says a Game enters the log "after it ends"; the redesign below replaces the rest.
 - PV29 the Deadline alarm and close-on-read, a departure from "no timer", so abandoned Games end and
   enter the log. PV9 the stale-heartbeat fail-safe. PV27 retention counted from the close by time.
 - PV10 Contacts: protocol and Relay only; the phone screens wait for a design review. PV11-PV13 and

@@ -25,7 +25,8 @@ players met. The log is published one UTC day at a time:
   branch of the public repo. That witness is outside the Relay's control.
 - The Relay stores each entry's moves beside its hash. The operator alone can redact an entry (for a
   Game published by mistake, or under a legal order): the moves go, the hash stays, and the chain
-  still verifies. Players have no removal: the log is promised permanent.
+  still verifies. Players have no removal. (PV38: docs/privacy.md and the public page make no
+  promise about how long the log is kept.)
 
 An entry holds a hash of the Game's id, its Time Control, its Moves in UCI, a day number for each
 Move counted from the first Move's day, the end's day number, how it ended, and the Result that
