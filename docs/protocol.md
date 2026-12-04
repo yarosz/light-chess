@@ -809,8 +809,10 @@ phone's Contact screens are parked [PV10]; the protocol below ships with v2.0.
 
 #### Forgetting [PV20]
 
-The Relay tracks, per Seat, the highest `seq` it has returned to that Seat in a `GET events` or
-`/sync` answer. An append's own answer and a live push don't count. Once both Seats' highest `seq` is
+The Relay tracks, per Seat, the highest `seq` that Seat has received: the highest `seq` returned to
+it in a `GET events` or `/sync` answer, or the `since` of such a read when that is higher (capped at
+`latestSeq`), since a read with `since = s` says the phone already holds every entry up to `s`, its
+own appends included. An append's own answer and a live push don't count. Once both Seats' highest `seq` is
 at or past a `contactOffer`, the Relay blanks that entry's `contact` in storage. Every read after
 that returns the entry without `contact` and with `contactForgotten: true`. A `contact` never
 enters the Public Log.
@@ -1054,7 +1056,7 @@ never fails a request. Workers observability stays off [H8].
 
 - One data point per request: `blobs = [major, route, status class]`, `doubles = [1]`,
   `indexes = [route]`. `major` is `"v1"`, `"v2"` or `"-"` (for `/health`, the page and unknown
-  paths). The status class is `"2xx"`, `"3xx"`, `"4xx"` or `"5xx"`.
+  paths). The status class is `"1xx"` (a `/live` upgrade), `"2xx"`, `"3xx"`, `"4xx"` or `"5xx"`.
 - Route names: `health`, `page`, `games_create`, `invite_redeem`, `game_join`, `invite_cancel`,
   `events_read`, `events_append`, `sync`, `live`, `match_open`, `match_read`, `match_cancel`,
   `contact_invite_open`, `contact_invite_read`, `contact_invite_redeem`, `contact_invite_cancel`,

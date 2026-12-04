@@ -2144,8 +2144,11 @@ time).
   rematch answer, exempt from `time_up` and the 2,000-entry cap, and compared on idempotent
   re-append. Decided overnight, owner to confirm.
 - PV20 The Relay counts a Seat as having received an entry once a `GET events` or `/sync` answer to
-  that Seat included it. An append's answer and a live push don't count. Decided overnight, owner to
-  confirm. Why: only a read proves the phone stored what it got.
+  that Seat included it, or once that Seat reads with `since` at or past it (a read with `since = s`
+  says the phone holds every entry up to `s`, its own appends included). An append's answer and a
+  live push don't count. Decided overnight, owner to confirm. Why: only a read proves the phone
+  stored what it got; the `since` rule was added after code review found that a phone never reads
+  its own `contactOffer` back, so without it the halves would stay until the Game is deleted.
 - PV21 Contact secret and invite ids: the secret is SHA-256 of the two halves sorted as ASCII and
   joined with `"."`; `id(n)` is the lowercase hex HMAC-SHA256 keyed by the secret over the ASCII
   decimal of `n`, from 1. `n` goes up only when a Game starts through `id(n)`, so an expired or
