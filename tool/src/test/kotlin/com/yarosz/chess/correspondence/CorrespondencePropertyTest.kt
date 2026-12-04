@@ -117,15 +117,21 @@ class CorrespondencePropertyTest {
             val ranOut = phones[0].game(id).ranOut
             assertEquals(ranOut, phones[1].game(id).ranOut)
             // v2 keeps every v1 invariant; the one difference is a Game the Relay really ended on time.
+            val reports = entries.filter { it.entryKind == EntryKind.TIME_RESULT }
             if (ranOut == null) {
                 assertEquals(replayed.result, a.game.result, "seed $seed")
                 assertNull(relay.ranOut(id), "seed $seed: the Relay ended it on time, the phones didn't")
+                assertTrue(reports.isEmpty(), "seed $seed: a timeResult only after a close by time")
             } else {
                 assertEquals(Major.V2, major, "seed $seed: a v1 Game ends on time only by a Timeout Claim")
                 assertEquals(ranOut, relay.ranOut(id), "seed $seed: the side that ran out is the Relay's")
                 assertFalse(replayed.isOver, "seed $seed: a Game already over can't be lost on time")
                 assertEquals(replayed.position.sideToMove, ranOut, "seed $seed: only the side to move runs out")
+                // PV36: the rules core's Result (a win, or a draw against a lone king), reported exactly once.
                 assertEquals((replayed + LostOnTime(ranOut)).result, a.game.result, "seed $seed")
+                val reported = Protocol.resultText(a.game.result)
+                assertEquals(listOf(reported), reports.map { it.result }, "seed $seed: one timeResult, with the phones' Result")
+                assertEquals(reported, relay.timeResult(id), "seed $seed: ended.result")
             }
             if (major == Major.V2) {
                 assertTrue(entries.none { it.entryKind == EntryKind.CLAIM }, "seed $seed: no claim on v2")

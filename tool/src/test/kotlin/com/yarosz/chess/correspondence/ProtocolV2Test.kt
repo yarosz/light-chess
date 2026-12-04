@@ -257,6 +257,10 @@ class ProtocolV2Test {
         assertNull(b.game(id).halt)
         assertEquals("You lost on time", FriendStrip.of(b.game(id), relay.now).status)
         assertEquals(Stage.OVER, a.game(id).stage)
+        // PV36: the first phone to read the close reports the Result; the other reads it and agrees.
+        assertEquals(listOf(Side.WHITE), timeResults(id).map { it.side })
+        assertEquals("1-0", relay.timeResult(id))
+        assertNull(b.game(id).pending)
         // A rematch offer after a close by time replays with the time loss before it.
         done(a.c.offerRematch(id))
         b.c.syncAll()
@@ -274,7 +278,157 @@ class ProtocolV2Test {
         refused(b.c.play(id, b.move(id, "e7e5")), Refusal.TIME_UP)
         assertNull(b.game(id).pending)
         assertEquals(Result.Win(Side.WHITE, WinReason.TIME), b.log(id).game.result)
-        assertEquals(1, relay.entries(id).size)
+        // The late Move was never stored; the phone's report of the time loss was, right after.
+        assertEquals(listOf("move", "timeResult"), relay.entries(id).map { it.kind })
+        assertEquals("1-0", relay.timeResult(id))
+    }
+
+    private fun timeResults(id: String) = relay.entries(id).filter { it.kind == "timeResult" }
+
+    /** A transport that drops the next [offline] appends unsent and loses the next [lost] appends' answers. */
+    private class AppendFaults(var offline: Int = 0, var lost: Int = 0) {
+        var appends = 0
+            private set
+
+        fun wrap(inner: RelayTransport) = RelayTransport { request ->
+            val append = request.method == "POST" && request.path.endsWith("/events")
+            if (append && offline > 0) {
+                offline--
+                throw java.io.IOException("offline")
+            }
+            val response = inner.exchange(request)
+            if (append) appends++
+            if (append && lost > 0) {
+                lost--
+                throw java.io.IOException("the response was lost")
+            }
+            response
+        }
+    }
+
+    /**
+     * UCI Moves from the start after which Black has only its king and White, with more, is to move:
+     * found by a seeded search (White captures when it can, Black avoids capturing), so no line is
+     * typed by hand.
+     */
+    private fun loneBlackKing(): List<String> {
+        for (seed in 1..500) {
+            val random = kotlin.random.Random(seed)
+            var game = com.yarosz.chess.rules.Game.of()
+            while (!game.isOver && game.ply < 600) {
+                val position = game.position
+                val bare = position.pieces.all { (_, piece) -> piece.side == Side.WHITE || piece.type == com.yarosz.chess.rules.PieceType.KING }
+                if (bare && position.sideToMove == Side.WHITE) return game.moves.map { it.uci }
+                val legal = position.legalMoves
+                val captures = legal.filter { position.pieceAt(it.to) != null }
+                val pick = if (position.sideToMove == Side.WHITE) captures.ifEmpty { legal } else (legal - captures.toSet()).ifEmpty { legal }
+                game += pick.random(random)
+            }
+        }
+        error("no seed reached a lone Black king")
+    }
+
+    @Test
+    fun `White running out against Black's lone king is a draw, reported and shown as one (PV36, V4)`() = runBlocking<Unit> {
+        val id = started(days = 1)
+        for ((i, uci) in loneBlackKing().withIndex()) {
+            val phone = if (i % 2 == 0) a else b
+            phone.c.syncAll()
+            done(phone.c.play(id, phone.move(id, uci)))
+        }
+        b.c.syncAll()
+        relay.now += day + 1
+        b.c.syncAll()
+        a.c.syncAll()
+        val drawn = Result.Draw(com.yarosz.chess.rules.DrawReason.INSUFFICIENT_MATERIAL)
+        assertEquals(drawn, a.log(id).game.result)
+        assertEquals(drawn, b.log(id).game.result)
+        assertEquals("1/2-1/2", relay.timeResult(id))
+        assertEquals(listOf(Side.BLACK), timeResults(id).map { it.side })
+        assertNull(a.game(id).halt)
+        // The copy a v1 Timeout Claim with a lone king already shows.
+        assertEquals(UiCopy.friendResult(drawn, Side.WHITE), FriendStrip.of(a.game(id), relay.now).status)
+        assertEquals("Draw: dead position", FriendStrip.of(b.game(id), relay.now).status)
+    }
+
+    @Test
+    fun `the phone sends one timeResult, kept through a lost answer and retried`() = runBlocking<Unit> {
+        val faults = AppendFaults()
+        val w = Phone(relay, 5, "w", wrap = faults::wrap)
+        try {
+            val id = started(white = w)
+            w.plays(id, "e2e4")
+            faults.offline = 1
+            faults.lost = 1
+            relay.now += 3 * day + 1
+            assertTrue(w.c.syncAll().retry)
+            val waiting = assertNotNull(w.game(id).pending)
+            assertEquals("timeResult", waiting.kind)
+            assertEquals("1-0", waiting.result)
+            // The user never made it: the screen shows the Result, not "Not sent".
+            assertEquals("You won on time", FriendStrip.of(w.game(id), relay.now).status)
+            w.restart()
+            assertEquals(waiting, w.game(id).pending, "saved before it was sent")
+            w.c.syncAll()
+            w.c.syncAll()
+            assertNull(w.game(id).pending)
+            assertEquals(1, timeResults(id).size)
+            assertEquals("1-0", relay.timeResult(id))
+            assertEquals(3, faults.appends, "the Move, the timeResult whose answer was lost, and its retry, answered from the log")
+            b.c.syncAll()
+            assertNull(b.game(id).halt)
+            assertNull(b.game(id).pending)
+            assertEquals(1, timeResults(id).size)
+        } finally {
+            w.clean()
+        }
+    }
+
+    @Test
+    fun `a phone whose timeResult comes second gets game_closed, reads the other's and agrees`() = runBlocking<Unit> {
+        val faults = AppendFaults()
+        val w = Phone(relay, 5, "w", wrap = faults::wrap)
+        try {
+            val id = started(white = w)
+            w.plays(id, "e2e4")
+            relay.now += 3 * day + 1
+            faults.offline = 1
+            w.c.syncAll()
+            assertEquals("timeResult", w.game(id).pending?.kind)
+            b.c.syncAll()
+            assertEquals(listOf(Side.BLACK), timeResults(id).map { it.side })
+            w.c.syncAll()
+            assertEquals(1, relay.refusals["game_closed"])
+            assertNull(w.game(id).pending)
+            assertNull(w.game(id).rolledBack)
+            assertNull(w.game(id).halt)
+            assertEquals(1, timeResults(id).size)
+            assertEquals(Result.Win(Side.WHITE, WinReason.TIME), w.log(id).game.result)
+        } finally {
+            w.clean()
+        }
+    }
+
+    @Test
+    fun `a reported Result that differs from the phone's own stops the Game as Out of sync`() = runBlocking<Unit> {
+        val faults = AppendFaults()
+        val w = Phone(relay, 5, "w", wrap = faults::wrap)
+        try {
+            val id = started(white = w)
+            w.plays(id, "e2e4")
+            relay.now += 3 * day + 1
+            faults.offline = 2
+            w.c.syncAll()
+            val digest = w.log(id).game.position.digest
+            relay.tamper(id) { seq, gameId, now -> com.yarosz.chess.relay.LogEntry("2.0", gameId, seq, 1, Side.BLACK, "timeResult", hash = digest, serverTime = now, result = "1/2-1/2") }
+            w.c.syncAll()
+            b.c.syncAll()
+            assertEquals(HaltReason.OUT_OF_SYNC, w.game(id).halt?.reason)
+            assertEquals(HaltReason.OUT_OF_SYNC, b.game(id).halt?.reason)
+            assertEquals(UiCopy.OUT_OF_SYNC, FriendStrip.of(b.game(id), relay.now).status)
+        } finally {
+            w.clean()
+        }
     }
 
     @Test

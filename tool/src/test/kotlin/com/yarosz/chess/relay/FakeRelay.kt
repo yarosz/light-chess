@@ -72,6 +72,10 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         ?.let { (it["side"] as? kotlinx.serialization.json.JsonPrimitive)?.content }
         ?.let { if (it == "white") Side.WHITE else Side.BLACK }
 
+    /** The `result` of [gameId]'s `ended` once a `timeResult` is stored (PV36), or null. */
+    fun timeResult(gameId: String): String? = games.getValue(gameId).ended
+        ?.takeIf { it.string("reason") == "time" }?.string("result")
+
     /** Appends [entry] (its gameId, seq and serverTime filled in) with no check at all, and closes the log if [closes]. */
     fun tamper(gameId: String, closes: Boolean = false, entry: (seq: Long, gameId: String, now: Long) -> LogEntry) {
         val game = games.getValue(gameId)
@@ -308,13 +312,14 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         val seq = o.count("seq")?.takeIf { it >= 1 } ?: fail("bad_request")
         val ply = o.count("ply")?.toInt() ?: fail("bad_request")
         val kind = o.string("kind")?.takeIf { EntryKind.of(it) != null } ?: fail("bad_request")
-        if (major == 1 && kind == "contactOffer") fail("bad_request")
+        if (major == 1 && kind in setOf("contactOffer", "timeResult")) fail("bad_request")
         if (major >= 2 && kind == "claim") fail("bad_request")
         var result: String? = null
         if ("result" in o) {
-            if (major == 1 || kind != "move" || (o["end"] as? JsonPrimitive)?.booleanOrNull != true) fail("bad_request")
+            val finalMove = kind == "move" && (o["end"] as? JsonPrimitive)?.booleanOrNull == true
+            if (major == 1 || !finalMove && kind != "timeResult") fail("bad_request")
             result = o.string("result")?.takeIf { it in setOf("1-0", "0-1", "1/2-1/2") } ?: fail("bad_request")
-        } else if (major >= 2 && kind == "move" && (o["end"] as? JsonPrimitive)?.booleanOrNull == true) fail("bad_request")
+        } else if (major >= 2 && (kind == "timeResult" || kind == "move" && (o["end"] as? JsonPrimitive)?.booleanOrNull == true)) fail("bad_request")
         val hash = o.string("hash")?.takeIf { Regex("[0-9a-f]{64}").matches(it) } ?: fail("bad_request")
         var uci: String? = null
         var end: Boolean? = null
@@ -507,7 +512,12 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
                 stored.uci == e.uci && stored.end == e.end && stored.rematch == e.rematch && stored.result == e.result
             if (same) return ok(buildJsonObject { put("entry", Protocol.json.encodeToJsonElement(LogEntry.serializer(), stored)) })
         }
-        if (game.major >= 2 && !EntryKind.of(e.kind)!!.isRematch && e.kind != "contactOffer") {
+        if (e.kind == "timeResult") {
+            // PV36: an open Game past its Deadline closes by time first; then only a Game closed by time takes one, once.
+            closeIfTimeUp(game)
+            if (game.ended?.string("reason") != "time") fail(if (game.closed) "game_closed" else "game_not_over")
+            if ("result" in game.ended!!) fail("game_closed")
+        } else if (game.major >= 2 && !EntryKind.of(e.kind)!!.isRematch && e.kind != "contactOffer") {
             val wasOpen = !game.closed
             closeIfTimeUp(game)
             if (game.ended?.string("reason") == "time" && (wasOpen || game.closed)) {
@@ -520,12 +530,15 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         val expectedPly = if (e.kind == "move") game.latestPly + 1 else game.latestPly
         if (e.ply != expectedPly) fail("bad_request")
         refusal(game, side, e)?.let { fail(it.first, extra = it.second) }
-        if (e.result != null && e.result != "1/2-1/2" && e.result != (if (side == Side.WHITE) "1-0" else "0-1")) fail("bad_request")
+        // A final Move's result is a win for the mover or a draw; a timeResult's, a win for the side that didn't run out or a draw.
+        val winner = if (e.kind == "timeResult") ranOut(gameId)!!.opponent else side
+        if (e.result != null && e.result != "1/2-1/2" && e.result != (if (winner == Side.WHITE) "1-0" else "0-1")) fail("bad_request")
 
         val entry = LogEntry(e.v, gameId, e.seq, e.ply, side, e.kind, e.uci, e.end, e.hash, e.rematch, now, e.result)
         game.entries += entry
         game.latestPly = e.ply
         if (e.kind == "move") game.lastMoveAt = now
+        if (e.kind == "timeResult") game.ended = JsonObject(game.ended!! + ("result" to JsonPrimitive(e.result)))
         if (e.kind == "drawOffer") game.openDrawBy = side
         if (e.kind == "move" || e.kind == "drawDecline") game.openDrawBy = null
         if (e.kind in setOf("resign", "drawAccept", "claim") || e.end == true) {
@@ -564,7 +577,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
                 game.rematch!!.offeredBy == side -> no("not_your_turn")
                 else -> null
             }
-            "contactOffer" -> null
+            "contactOffer", "timeResult" -> null
             else -> {
                 if (game.closed) return no("game_closed")
                 val toMove = if ((game.latestPly + 1) % 2 == 1) Side.WHITE else Side.BLACK

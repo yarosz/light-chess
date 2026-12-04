@@ -279,6 +279,7 @@ the Relay describes another Game or Seat
 the Relay has ${view.latestSeq} entries, this phone ${log.latestSeq}
 the Relay is at ply ${view.latestPly}, this phone at ${log.game.ply}
 the Relay stored another entry ${entry.seq}
+the Relay's Result for the time loss is ${view.ended.result}, this phone's log has ${log.timeResult}
 the rematch answer differs
 the rematch offer differs
 the saved log doesn't replay

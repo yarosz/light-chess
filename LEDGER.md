@@ -76,9 +76,11 @@ PARKED FOR THE OWNER (outside tonight's authority; exact steps)
    spending cap may not exist, alerts do), and a WAF rate-limiting rule on chess-relay.yarosz.com (Security,
    WAF, Rate limiting rules: per IP, for example 60 requests per 10 seconds, action Block). The
    Worker's own per-address limits and the Matchmaker's caps are live.
-4. Light: no submission tonight. Before 0.7.0: release notes, an LP3 check of Play online, the
-   README's Home screenshot retaken (it still shows "Play a friend"), then RELEASING.md (its new step:
-   the Relay must list major 2, which it now does).
+4. Light: 0.6.2 was submitted to Light on 2026-12-04 as Version 11, built from fda93c1, and is
+   pending Light's approval. 0.7.0 (Play online, protocol v2) follows it and is what the public sees
+   first. Before 0.7.0: release notes, an LP3 check of Play online, the README's Home screenshot
+   retaken (it still shows "Play a friend"), then RELEASING.md (its new step: the Relay must list
+   major 2, which it now does).
 5. Optional, from before: Always Use HTTPS/HSTS on the zone. Today plain HTTP reaches the Worker and
    gets 426, which `relay-smoke.mjs` checks; turning HTTPS redirects on would make that check fail
    and need a change.
@@ -88,10 +90,14 @@ part with product weight; every one of PV5-PV35 is marked "owner to confirm" in 
 including the protocol details PV16-PV22, PV24-PV26, PV28 and PV31.
 - PV5 v1 Games are never published (narrows PV3; PV30 says so in docs/privacy.md). PV6 at least one
   Move to enter the log. PV7 Log Day = UTC end date. PV8 the log's result projected from the ending.
-- PV15 a v2 loss on time has no lone-king exception (amends V4 for v2; the ledger's "lost by whoever
-  ran out"). Consequence: a player who runs out of time against a lone king loses instead of drawing,
-  and the permanent log records it so. The Relay can't see material, so keeping V4 would mean the
-  phones send the time Result; decide before real v2 Games pile up. PV29 the Deadline alarm and close-on-read, a departure from "no timer", so abandoned
+- PV36 is now an owner ruling (2026-12-04), not an item to confirm: V4 holds for v2, so running out
+  of time against a lone king draws. The phone that first reads the close reports the Result in a
+  new `timeResult` entry; PV15 is superseded and PV8 amended for time. Spec and phone: PR
+  "V4 for v2: the phone supplies the Result of a Game lost on time (spec, phone)"; the Relay side is
+  PR 55. To confirm: PV37, the Public Log waits up to 3 days after a close by time for the
+  `timeResult` (chosen by the orchestrator from the owner's "a few days"). docs/privacy.md says a
+  Game is published "the day after it ends"; with that wait a Game lost on time can appear up to 3
+  days later than that, and the owner may want the sentence changed. PV29 the Deadline alarm and close-on-read, a departure from "no timer", so abandoned
   Games end and enter the log. PV9 the stale-heartbeat fail-safe. PV27 retention counted from the
   close by time.
 - PV10 Contacts: protocol and Relay only; the phone screens wait for a design review. PV11-PV13 and

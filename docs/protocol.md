@@ -2,8 +2,9 @@
 
 The contract between the Chess Tool and the Relay (ADR 0002). The Relay keeps each Correspondence
 Game's Game Events in order, stamps them with its own time, and passes them between the two Seats.
-It has no chess logic: it never checks a Move, never reads a Position and never records a Result.
-Each phone checks every Game Event with its own rules core and derives the Result itself.
+It has no chess logic: it never checks a Move, never reads a Position and never derives a Result.
+Each phone checks every Game Event with its own rules core and derives the Result itself; in v2 the
+Relay keeps the Result a phone sends (on a final Move or a `timeResult`) without judging it.
 
 The Relay serves two majors. v1.0 is the protocol of Chess 0.6.x and earlier, and every Game created
 with it keeps speaking it. v2.0 is the protocol of new Games from the Play online release: a typed
@@ -98,7 +99,7 @@ Every error has one shape:
 | 409 | `claim_too_early` | The time for the Move has not run out. Adds `deadline`. |
 | 409 | `draw_already_offered` | The sender's own draw offer is still open. |
 | 409 | `no_draw_offer` | No open draw offer from the other Seat to accept or decline. |
-| 409 | `game_not_over` | A `rematchOffer` on an open log. |
+| 409 | `game_not_over` | A `rematchOffer` on an open log, or (v2) a `timeResult` on a log open before its Deadline. |
 | 409 | `log_full` | The Game already holds 2,000 entries (only `move`, `drawOffer` and `drawDecline`). |
 | 409 | `time_up` | v2: the side to move's Deadline has passed, so the Game is lost on time. Adds `deadline` and `side` (the side that ran out). |
 | 409 | `ticket_matched` | v2: cancel came too late, the Ticket is already matched. Adds, inside `error`, the matched answer's `status`, `gameId`, `side`, `timeControl`, `startedAt` and `serverTime`. |
@@ -492,7 +493,8 @@ rules. The differences:
 - `timeControl` replaces `daysPerMove` in every body and response (see "Time Control").
 - There is no `claim` kind. The Relay decides when a Deadline has passed, and a Game whose side to
   move runs out of time is lost on time with no claim (ADR 0006, see "Losing on time"). R3's
-  late-Move acceptance does not apply to v2 Games.
+  late-Move acceptance does not apply to v2 Games. A new kind, `timeResult`, carries a phone's
+  Result for a Game lost on time [PV36].
 - A `move` with `end: true` carries `result`, and a v2 read carries `ended` (see "The end of a
   Game").
 - A new kind, `contactOffer`, and Contact Invites (see "Contacts").
@@ -523,22 +525,24 @@ A v2 entry has every v1 field, with `v: "2.0"`, plus:
 
 | Field | Set by | Meaning |
 |---|---|---|
-| `result` | phone | Only on a `move` with `end: true`, and required there: `"1-0"`, `"0-1"` or `"1/2-1/2"`, the Result the mover's rules core derived. |
+| `result` | phone | Only on a `move` with `end: true` and on `timeResult`, and required on both: `"1-0"`, `"0-1"` or `"1/2-1/2"`, the Result the sender's rules core derived. |
 | `contact` | phone | Only on `contactOffer`: the sender's half of a Contact, 43 base64url characters. Absent once the Relay has forgotten it. |
 | `contactForgotten` | Relay | Only on a `contactOffer` whose `contact` the Relay has forgotten: `true`. |
 
-Kinds: v1's kinds without `claim`, plus `contactOffer`. A `claim` on a v2 Game gets
-`400 bad_request`.
+Kinds: v1's kinds without `claim`, plus `contactOffer` and `timeResult`. A `claim` on a v2 Game gets
+`400 bad_request`, and so does a `contactOffer` or a `timeResult` on a v1 Game.
 
 | `kind` | Meaning | Who may append |
 |---|---|---|
 | `contactOffer` | The sender's half of a Contact. Neither closes nor reopens the log. | Either Seat, once per Game, at any time after the Game has started, the log open or closed. |
+| `timeResult` | The Result of a Game the Relay closed by time, as the sender's rules core derives it. Neither closes nor reopens the log. | Either Seat, once per Game, only once the Game is closed by time. |
 
-The Relay checks only that `result` is a win for the mover or a draw: White's `move` may carry
-`"1-0"` or `"1/2-1/2"`, Black's `"0-1"` or `"1/2-1/2"`. Anything else, `result` on any other entry,
-or a `move` with `end: true` and no `result`, gets `400 bad_request`. The other phone compares
-`result` with the Result its own rules core derives; a mismatch freezes the Game as "Out of sync"
-[C5]. `resign` and `drawAccept` carry no `result`.
+On a `move`, the Relay checks only that `result` is a win for the mover or a draw: White's `move`
+may carry `"1-0"` or `"1/2-1/2"`, Black's `"0-1"` or `"1/2-1/2"`. Anything else, `result` on any
+kind but `move` and `timeResult`, a `move` with `end: true` and no `result`, or a `timeResult` with
+no `result`, gets `400 bad_request`. The other phone compares `result` with the Result its own rules
+core derives; a mismatch freezes the Game as "Out of sync" [C5]. `resign` and `drawAccept` carry no
+`result`. A `timeResult`'s `result` has its own rule (below).
 
 `contactOffer` rules [PV19]:
 
@@ -548,9 +552,33 @@ or a `move` with `end: true` and no `result`, gets `400 bad_request`. The other 
 - A second `contactOffer` from the same Seat gets `409 contact_already_offered`. On a Game that
   hasn't started it gets `409 game_not_started`, as every append does.
 - It is accepted on a closed log, after the rematch answer included. The rest of v1's "After the
-  end" holds: any kind other than `contactOffer` and the rematch kinds gets `game_closed` on a
-  closed log.
+  end" holds: any kind other than `contactOffer`, `timeResult` and the rematch kinds gets
+  `game_closed` on a closed log.
 - Idempotent re-append compares `contact` and `result` too, with v1's fields.
+
+`timeResult` rules [PV36]:
+
+```json
+{ "v": "2.0", "seq": 41, "ply": 38, "kind": "timeResult", "result": "1/2-1/2", "hash": "9c1b…" }
+```
+
+- It repeats the previous entry's `ply`, takes the next `seq`, and its `hash` is the digest of the
+  current Position, as for every kind but `move`. It is exempt from `time_up` and from the
+  2,000-entry cap. It doesn't move the Deadline or reopen the log.
+- It is accepted only on a Game closed by time (`ended.reason` is `"time"`), from either Seat, once
+  per Game. An append that arrives at or past the Deadline of an open Game first closes it by time
+  (see "Closed by time"), then is judged as on a Game closed by time.
+- The Game's state is checked before `result`. On an open log before its Deadline it gets
+  `409 game_not_over`. On a log closed by `resign`, `drawAccept` or a `move` with `end: true` it gets
+  `409 game_closed`. On a Game that already holds a `timeResult`, another one (any `seq`, from either
+  Seat) gets `409 game_closed`, whatever its `result`. An identical re-append at the same `seq` is
+  answered from the log (`200`), as for every kind.
+- Then `result` must be the win of the side that did not run out (`"1-0"` when Black ran out,
+  `"0-1"` when White did) or `"1/2-1/2"`. Anything else gets `400 bad_request`. The Relay can't tell
+  which of the two is right: the phones can.
+- Once stored, its `result` is copied into `ended.result` (see "The end of a Game").
+- The rematch kinds and `contactOffer` are accepted before it and after it.
+- No error code is new.
 
 ### Losing on time [ADR 0006]
 
@@ -564,8 +592,8 @@ Deadline = turnStart + days × 86,400,000 + extension
 Move. Draw offers, their answers and `contactOffer` don't move it. `extension` is the Outage Grace
 below. A Game that hasn't started has no Deadline.
 
-**time_up.** A v2 append of any kind except `rematchOffer`, `rematchAccept`, `rematchDecline` and
-`contactOffer`, arriving at or after the Deadline (checked when the request arrives, by the Relay's
+**time_up.** A v2 append of any kind except `rematchOffer`, `rematchAccept`, `rematchDecline`,
+`contactOffer` and `timeResult`, arriving at or after the Deadline (checked when the request arrives, by the Relay's
 clock), gets:
 
 ```json
@@ -583,13 +611,19 @@ The order of checks on a v2 append [PV16]:
    (`400 bad_request`).
 4. Idempotent re-append: an existing entry at `seq` with the same content answers `200`, even after
    the Deadline or on a closed log, so a retry of an entry stored in time is never refused.
-5. For every kind except the rematch kinds and `contactOffer`: a log closed by `resign`,
-   `drawAccept` or a `move` with `end: true` answers `409 game_closed`; a log closed by time, or an
-   open log at or past its Deadline, answers `409 time_up` (and an open log closes by time).
+5. For every kind except the rematch kinds, `contactOffer` and `timeResult`: a log closed by
+   `resign`, `drawAccept` or a `move` with `end: true` answers `409 game_closed`; a log closed by
+   time, or an open log at or past its Deadline, answers `409 time_up` (and an open log closes by
+   time). For `timeResult` [PV36]: an open log at or past its Deadline closes by time first; then a
+   log closed by `resign`, `drawAccept` or a `move` with `end: true`, or closed by time with a
+   `timeResult` already stored, answers `409 game_closed`, and an open log answers
+   `409 game_not_over`.
 6. `seq_conflict`, then `ply`, `not_your_turn` and the rules for each kind (the closed-log rules
-   for the rematch kinds, `contact_already_offered`, `log_full`).
+   for the rematch kinds, `contact_already_offered`, `log_full`, a `timeResult`'s `result`).
 
-So a late Move on a Game the other side has resigned gets `game_closed`, not `time_up`.
+So a late Move on a Game the other side has resigned gets `game_closed`, not `time_up`, and a
+`timeResult` from the second phone gets `game_closed`, not `seq_conflict`, even at the `seq` the
+first phone's took.
 
 **Closed by time.** When the Relay finds the Deadline has passed, it closes the Game's log and
 records `ended: { "reason": "time", "side": "<side that ran out>" }`. It adds no entry: `latestSeq`
@@ -602,11 +636,16 @@ doesn't change. It finds this:
 
 From then on a read returns `status: "closed"` and `ended`, and every append of a kind that would get
 `time_up` keeps getting `time_up` with the same `deadline` and `side`, so a retry sees the same
-answer [PV16]. The rematch kinds and `contactOffer` follow the closed-log rules. The live socket sends
-no message for a close by time; a phone reads `GET events` when the Deadline it shows has passed.
+answer [PV16]. The rematch kinds and `contactOffer` follow the closed-log rules, and `timeResult`
+its own. The live socket sends no message for a close by time; a phone reads `GET events` when the
+Deadline it shows has passed.
 
-The Relay writes no Result. Each phone derives it from `ended`: the side that ran out loses, with no
-exception for the winner's material [PV15].
+The Relay decides only that time ran out; a phone supplies the Result [PV36]. Each phone derives it
+with its rules core: the side that did not run out wins on time, unless it has only its king left,
+which can never give checkmate: then the Game is drawn (V4, FIDE 6.9, the exact case only; the same
+rule as a v1 Timeout Claim). The first phone to read the close appends it as a `timeResult`; the
+other compares the stored `result` with its own, and a mismatch freezes the Game as "Out of sync"
+[C5].
 
 **Heartbeat.** A Cron Trigger every 5 minutes (`*/5 * * * *`) records a beat, the Relay's time, in
 the singleton `Heartbeat` Durable Object (a SQLite table of beat times, kept 60 days). A **gap** is
@@ -652,6 +691,7 @@ A v2 read carries `ended`: `null` while the log is open, and once it closes one 
 { "reason": "resignation", "side": "black" }
 { "reason": "agreement" }
 { "reason": "time", "side": "white" }
+{ "reason": "time", "side": "white", "result": "1/2-1/2" }
 ```
 
 | `reason` | Closed by | `side` | `result` |
@@ -659,10 +699,11 @@ A v2 read carries `ended`: `null` while the log is open, and once it closes one 
 | `final-move` | a `move` with `end: true` | absent | copied from that entry |
 | `resignation` | `resign` | the side that resigned | absent |
 | `agreement` | `drawAccept` | absent | absent |
-| `time` | the Deadline passing | the side that ran out | absent |
+| `time` | the Deadline passing | the side that ran out | copied from the `timeResult` once one is stored; absent before [PV36] |
 
 The Game's **end time** is the `serverTime` of the closing entry, or, for `time`, the moment the
-Relay closed the log [PV17]. It is not returned; the Public Log uses it.
+Relay closed the log [PV17]; a `timeResult` doesn't change it. It is not returned; the Public Log
+uses it.
 
 ### Endpoints (v2)
 
@@ -889,8 +930,9 @@ With the creator's bearer seat secret. As v1's cancel: `200 { "cancelled": true,
 ### The Public Log [ADR 0005]
 
 Every v2 Game with at least one Move enters the Public Log when its log closes, whatever the reason
-[PV6]. A v2 Game that ends before White's first Move (resigned, or White ran out of time) does not.
-The singleton `PublicLog` Durable Object (SQLite) holds it. v1 Games never enter it [PV5].
+[PV6]; a Game closed by time enters it once its Result is known or the wait for it is over (see
+"Log Day and sealing"). A v2 Game that ends before White's first Move (resigned, or White ran out of
+time) does not. The singleton `PublicLog` Durable Object (SQLite) holds it. v1 Games never enter it [PV5].
 
 #### Canonical JSON
 
@@ -924,8 +966,9 @@ Log entries and day records are hashed as canonical JSON:
 A **day number** is (the UTC date of the time − the UTC date of the first Move's `serverTime`) + 1,
 counted in whole calendar days. The first Move is on day 1.
 
-`result` [PV8]: `resignation` → the side that didn't resign wins; `time` → the side that didn't run
-out wins; `agreement` → `"1/2-1/2"`; `final-move` → the closing Move's `result`.
+`result` [PV8, amended by PV36]: `resignation` → the side that didn't resign wins; `time` → the
+stored `timeResult`'s `result`, or, if none was stored when the entry is sent, the side that didn't
+run out wins; `agreement` → `"1/2-1/2"`; `final-move` → the closing Move's `result`.
 
 An entry never holds a time of day, a Seat or seat secret, which phone played which side, how the
 players met (code, Contact or Find an opponent), the rematch link, a `contact`, or draw offers.
@@ -938,8 +981,17 @@ players met (code, Contact or Find an opponent), the rematch link, a `contact`, 
 - The Game Durable Object sends its entry to the `PublicLog` when its log closes. It retries, from its
   alarm, until the `PublicLog` acknowledges. The `PublicLog` stores one entry per `game`; a repeat is
   acknowledged and ignored [PV24].
-- An entry's **Log Day** is the UTC date of the Game's end time [PV7]. If that day is already
-  sealed, or is before `first`, when the entry arrives, it goes in the earliest unsealed day [PV17].
+- A Game closed by time sends its entry when a `timeResult` is stored, or `TIME_RESULT_WAIT_MS`
+  (3 × 86,400,000 ms, counted from the close by time) after the close if none has been stored by
+  then, whichever comes first [PV37]. `ending` stays `"time"` and `endDay` is still the day number of
+  the close by time. A `timeResult` that arrives after the entry was sent is still accepted, once,
+  and sets `ended.result`, but the entry already sent never changes: the log is permanent. The Game
+  is never deleted before its entry is acknowledged [PV24].
+- An entry's **Log Day** is the UTC date of the Game's end time [PV7] (for a Game closed by time,
+  the date of the close, not of the send). If that day is already sealed, or is before `first`,
+  when the entry arrives, it goes in the earliest unsealed day [PV17]. A Game closed by time can wait
+  up to 3 days for its `timeResult`, so its entry often lands in a later Log Day than its end date;
+  the entry itself carries only day numbers.
 - The first Log Day, `first`, is written by the first heartbeat after the first v2 deploy: each run
   of the 5-minute Cron Trigger, after recording its beat, asks the `PublicLog` to write its
   `log_meta` row if it has none, with that beat's UTC date [PV31]. Until the row exists the
@@ -1089,8 +1141,14 @@ the salt. Neither the salt nor any key leaves the Durable Object.
 v1's list holds, with these changes:
 
 - Create every new Game as v2. A Game created as v1 keeps speaking v1 [E9].
-- Never offer a timeout claim on a v2 Game. Derive a loss on time from `ended`, and read
+- Never offer a timeout claim on a v2 Game. Learn a close by time from `ended`, and read
   `GET events` when the shown Deadline passes.
+- Derive the Result of a Game closed by time with the rules core, the lone-king draw included
+  [PV36]. If `ended` has no `result`, append it as a `timeResult` through the pending entry: saved
+  first, sent with retry like any other [C8]. If `ended` has a `result` (the other phone's), or the
+  phone's own `timeResult` gets `409 game_closed` (the other phone's came first), read the Game and
+  compare the stored `result` with its own; a mismatch freezes the Game as "Out of sync" [C5]. The
+  Public Log's entry is not compared: it may have been sent before any `timeResult` arrived.
 - Treat `time_up` on a pending entry as the Game's end: drop the pending entry and read the Game.
 - Set `result` on the Move that ends the Game. Compare a received `result` with the rules core's own
   Result; a mismatch freezes the Game as "Out of sync" [C5].

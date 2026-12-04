@@ -68,7 +68,7 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
                 return FriendStrip(status, emptyList())
             }
             if (sending) return FriendStrip(UiCopy.SENDING, emptyList())
-            if (game.pending != null) return FriendStrip(UiCopy.NOT_SENT, listOf(FriendButton.RETRY))
+            if (game.unsent) return FriendStrip(UiCopy.NOT_SENT, listOf(FriendButton.RETRY))
             if (notice != null) return FriendStrip(notice, emptyList())
             if (log == null) return invite(game, now)
             val position = log.game.position
@@ -168,7 +168,7 @@ object FriendRows {
         val log = game.log ?: return ""
         val left = (game.deadline ?: now) - now
         return when {
-            game.pending != null -> UiCopy.NOT_SENT
+            game.unsent -> UiCopy.NOT_SENT
             game.major != Major.V1 && left <= 0 -> UiCopy.TIME_IS_UP
             log.game.position.sideToMove == game.seat.side ->
                 if (log.game.openDrawOffer == game.seat.side.opponent) UiCopy.DRAW_OFFERED else UiCopy.yourMoveLeft(left)
@@ -191,7 +191,7 @@ object FriendRows {
         val log = game.log ?: return ""
         val rematch = log.rematch
         return when {
-            game.pending != null -> UiCopy.NOT_SENT
+            game.unsent -> UiCopy.NOT_SENT
             rematch != null && rematch.accepted == null ->
                 if (rematch.offeredBy == game.seat.side) UiCopy.REMATCH_SENT else UiCopy.REMATCH_OFFERED
             else -> UiCopy.resultWord(log.game.result, game.seat.side)

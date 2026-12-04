@@ -160,7 +160,8 @@ object TimeControlSerializer : KSerializer<TimeControl> {
 
 /**
  * How a v2 Game's log closed, on a read (`ended`): `final-move`, `resignation`, `agreement` or `time`.
- * [side] is the resigning side or the side that ran out; [result] the final Move's.
+ * [side] is the resigning side or the side that ran out; [result] the final Move's, or, for `time`,
+ * the stored `timeResult`'s (absent until one is stored).
  */
 @Serializable
 data class Ended(
@@ -195,6 +196,12 @@ enum class EntryKind(val wire: String) {
      * design review) but reads one: it changes nothing in the Game.
      */
     CONTACT_OFFER("contactOffer"),
+
+    /**
+     * v2 only: the Result of a Game the Relay closed by time, as one phone's rules core derives it
+     * (PV36). It changes nothing in the Game; the other phone compares it with its own.
+     */
+    TIME_RESULT("timeResult"),
     ;
 
     val isRematch: Boolean get() = this == REMATCH_OFFER || this == REMATCH_ACCEPT || this == REMATCH_DECLINE
@@ -212,7 +219,8 @@ data class RematchRef(val gameId: String, val joinToken: String)
 /**
  * One entry of a Game's log, as the Relay returns it: one Game Event, or a rematch entry once the
  * log is closed. [kind] stays text so that a kind from a later minor still reads; [entryKind] is
- * null for one. [end] is `true` or absent (R2); on v2 the final Move also carries its [result].
+ * null for one. [end] is `true` or absent (R2); on v2 the final Move also carries its [result], and
+ * so does a `timeResult`.
  */
 @Serializable
 data class LogEntry(
