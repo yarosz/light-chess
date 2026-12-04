@@ -61,33 +61,51 @@ async function getJson(url) {
   return response.json();
 }
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 async function verify(base, witnessDir) {
   const index = await getJson(`${base}/v2/log`);
+  let failed = false;
+  const fail = (day, problem) => {
+    console.log(`FAIL ${day}: ${problem}`);
+    failed = true;
+  };
+  if (index.first !== null && !DATE.test(index.first ?? "")) {
+    fail("index", `first is ${JSON.stringify(index.first)}, not a date`);
+    return false;
+  }
   let prev = ZERO;
   let expectedDay = index.first;
-  let failed = false;
   for (const summary of index.days) {
-    if (summary.day !== expectedDay) {
-      console.log(`FAIL ${summary.day}: expected the next sealed day to be ${expectedDay}`);
-      failed = true;
+    if (!DATE.test(summary.day ?? "")) {
+      fail("index", `a listed day is ${JSON.stringify(summary.day)}, not a date`);
+      return false;
     }
+    if (summary.day !== expectedDay) fail(summary.day, `expected the next sealed day to be ${expectedDay}`);
     const served = await getJson(`${base}/v2/log/${summary.day}`);
-    const problems = checkDay(served, prev);
+    let problems;
+    try {
+      problems = checkDay(served, prev);
+    } catch (e) {
+      problems = [`the day could not be checked: ${e.message}`];
+    }
+    if (served.day !== summary.day) problems.push(`the day served is ${served.day}`);
     if (served.fingerprint !== summary.fingerprint) problems.push("the index and the day disagree on the fingerprint");
-    if (served.entries.length !== summary.count) problems.push("the index and the day disagree on the count");
+    if (served.entries?.length !== summary.count) problems.push("the index and the day disagree on the count");
     if (problems.length) {
-      failed = true;
-      for (const p of problems) console.log(`FAIL ${summary.day}: ${p}`);
+      for (const p of problems) fail(summary.day, p);
     } else {
       console.log(`ok ${summary.day} ${served.entries.length} entries ${served.fingerprint}`);
-    }
-    if (witnessDir) {
-      mkdirSync(witnessDir, { recursive: true });
-      writeFileSync(join(witnessDir, `${summary.day}.txt`), `${served.fingerprint}\n`);
+      if (witnessDir) {
+        mkdirSync(witnessDir, { recursive: true });
+        writeFileSync(join(witnessDir, `${summary.day}.txt`), `${served.fingerprint}\n`);
+      }
     }
     prev = served.fingerprint;
     expectedDay = nextDay(summary.day);
   }
+  const last = index.days.at(-1)?.day ?? null;
+  if ((index.latest ?? null) !== last) fail("index", `latest is ${index.latest}, the last listed day is ${last}`);
   console.log(`${index.days.length} sealed days from ${index.first}, latest ${index.latest ?? "none"}`);
   return !failed;
 }
@@ -141,6 +159,10 @@ if (args[0] === "--self-test") {
 } else if (args[0]) {
   const base = args[0].replace(/\/+$/, "");
   const w = args.indexOf("--witness-dir");
+  if (w >= 0 && !args[w + 1]) {
+    console.error("--witness-dir needs a directory");
+    process.exit(2);
+  }
   const ok = await verify(base, w >= 0 ? args[w + 1] : null);
   process.exit(ok ? 0 : 1);
 } else {

@@ -50,9 +50,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency: relay-deploy
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,6 +58,9 @@ jobs:
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - name: Credentials are present
         id: creds
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::warning::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set; nothing deployed (LEDGER.md, parked for the owner)"
@@ -74,13 +74,21 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: relay/package-lock.json
+      - name: Install the Relay's dependencies (no credentials in this step)
+        if: steps.creds.outputs.ready == 'true'
+        working-directory: relay
+        run: npm ci
       - name: Deploy staging
         if: steps.creds.outputs.ready == 'true'
         working-directory: relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          npm ci
+          set -euo pipefail
           npx wrangler deploy --env staging --var "RELAY_COMMIT:$GITHUB_SHA" | tee ../staging-deploy.txt
-          url=$(grep -oE 'https://chess-relay-staging\.[a-z0-9-]+\.workers\.dev' ../staging-deploy.txt | head -n1)
+          url=$(grep -oE 'https://chess-relay-staging\.[a-z0-9-]+\.workers\.dev' ../staging-deploy.txt | head -n1 || true)
+          [ -n "$url" ] || { echo "::error::no staging URL in wrangler's output"; exit 1; }
           echo "STAGING_URL=$url" >> "$GITHUB_ENV"
       - name: Check staging (a full v1 Game, the commit, the log)
         if: steps.creds.outputs.ready == 'true'
@@ -90,6 +98,9 @@ jobs:
       - name: Deploy production
         if: steps.creds.outputs.ready == 'true'
         working-directory: relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler deploy --var "RELAY_COMMIT:$GITHUB_SHA"
       - name: Check production (the commit, v1 create and cancel, the log)
         if: steps.creds.outputs.ready == 'true'
