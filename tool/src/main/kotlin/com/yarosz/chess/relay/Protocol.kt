@@ -399,13 +399,13 @@ data class Health(val status: String, val protocol: String, val majors: List<Int
 
 /** `POST /v2/match` (Find an opponent): a Ticket for [timeControl], with the Seat's secret this phone chose (W9). */
 @Serializable
-data class MatchRequest(val v: String, val timeControl: TimeControl, val seatSecret: String) {
-    override fun toString() = "MatchRequest($v, $timeControl)"
+data class TicketRequest(val v: String, val timeControl: TimeControl, val seatSecret: String) {
+    override fun toString() = "TicketRequest($v, $timeControl)"
 }
 
 /** A Ticket's state as the Relay answers it (`POST`, `GET /v2/match`), before [RelayClient] reads it as a [Ticket]. */
 @Serializable
-data class MatchBody(
+data class TicketBody(
     val status: String,
     val ticketExpiresAt: Long? = null,
     val v: String? = null,
@@ -426,7 +426,7 @@ sealed interface Ticket {
 
 /** `200` from `DELETE /v2/match`. */
 @Serializable
-data class MatchCancelled(val cancelled: Boolean)
+data class TicketCancelled(val cancelled: Boolean)
 
 /** The one error shape; the fields after [message] come with some codes only. */
 @Serializable

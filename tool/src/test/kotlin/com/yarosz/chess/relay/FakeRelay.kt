@@ -247,7 +247,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             return when (request.method) {
                 "POST" -> match(body(request), major)
                 "GET" -> ok(ticketBody(tickets[bearer(request)] ?: fail("ticket_not_found")))
-                else -> cancelMatch(bearer(request))
+                else -> cancelTicket(bearer(request))
             }
         }
         fail("not_found")
@@ -641,7 +641,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         return ok(ticketBody(ticket))
     }
 
-    private fun cancelMatch(secret: String): RelayResponse {
+    private fun cancelTicket(secret: String): RelayResponse {
         val ticket = tickets[secret]?.takeIf { it.gameId != null || now < it.expiresAt } ?: fail("ticket_not_found")
         if (ticket.gameId != null) fail("ticket_matched", extra = ticketBody(ticket).filterKeys { it != "status" })
         tickets.remove(secret)

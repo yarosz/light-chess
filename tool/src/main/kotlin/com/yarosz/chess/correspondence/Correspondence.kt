@@ -654,7 +654,7 @@ class Correspondence(
      */
     private suspend fun sendTicket(): Delivery {
         val ticket = data.ticket?.takeIf { it.open } ?: return Delivery.Done(null)
-        val reply = if (ticket.expiresAt == null) relay.match(TimeControl.Correspondence(ticket.daysPerMove), ticket.secret)
+        val reply = if (ticket.expiresAt == null) relay.openTicket(TimeControl.Correspondence(ticket.daysPerMove), ticket.secret)
         else relay.ticket(ticket.secret)
         return when (reply) {
             is RelayReply.Ok -> when (val state = reply.value) {
@@ -685,7 +685,7 @@ class Correspondence(
     /** Withdraws the Ticket; a match that came first is read and becomes the Game. */
     private suspend fun sendTicketCancel(): Delivery {
         val ticket = data.ticket?.takeIf { it.open } ?: return Delivery.Done(null)
-        return when (val reply = relay.cancelMatch(ticket.secret)) {
+        return when (val reply = relay.cancelTicket(ticket.secret)) {
             is RelayReply.Ok -> Delivery.Done(null).also { save(data.copy(ticket = null)) }
             is RelayReply.Refused -> when (reply.error.code) {
                 ErrorCode.TICKET_NOT_FOUND -> Delivery.Done(null).also { save(data.copy(ticket = null)) }

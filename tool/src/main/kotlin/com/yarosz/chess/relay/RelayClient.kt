@@ -90,19 +90,19 @@ class RelayClient(private val transport: RelayTransport) {
      * Asks the Matchmaker for an opponent with the same [timeControl], as [seatSecret]'s Ticket (W9:
      * the phone chose it and saved it first). The same secret again answers the Ticket as it is now.
      */
-    suspend fun match(timeControl: TimeControl.Correspondence, seatSecret: String): RelayReply<Ticket> =
-        post("${Major.V2.path}/match", null, MatchRequest(Major.V2.version, timeControl, secret(seatSecret)), MatchRequest.serializer(), MatchBody.serializer()).ticket()
+    suspend fun openTicket(timeControl: TimeControl.Correspondence, seatSecret: String): RelayReply<Ticket> =
+        post("${Major.V2.path}/match", null, TicketRequest(Major.V2.version, timeControl, secret(seatSecret)), TicketRequest.serializer(), TicketBody.serializer()).ticket()
 
     /** [seatSecret]'s Ticket as it is now: `404 ticket_not_found` once it expired, was cancelled or never arrived. */
     suspend fun ticket(seatSecret: String): RelayReply<Ticket> =
-        call(RelayRequest("GET", "${Major.V2.path}/match", secret(seatSecret)), MatchBody.serializer()).ticket()
+        call(RelayRequest("GET", "${Major.V2.path}/match", secret(seatSecret)), TicketBody.serializer()).ticket()
 
     /** Withdraws [seatSecret]'s Ticket; `409 ticket_matched` when the Matchmaker paired it first. */
-    suspend fun cancelMatch(seatSecret: String): RelayReply<MatchCancelled> =
-        call(RelayRequest("DELETE", "${Major.V2.path}/match", secret(seatSecret)), MatchCancelled.serializer())
+    suspend fun cancelTicket(seatSecret: String): RelayReply<TicketCancelled> =
+        call(RelayRequest("DELETE", "${Major.V2.path}/match", secret(seatSecret)), TicketCancelled.serializer())
 
     /** A Ticket body as a [Ticket], or no answer the phone can use when it is neither. */
-    private fun RelayReply<MatchBody>.ticket(): RelayReply<Ticket> {
+    private fun RelayReply<TicketBody>.ticket(): RelayReply<Ticket> {
         val b = when (this) {
             is RelayReply.Ok -> value
             is RelayReply.Refused -> return this
