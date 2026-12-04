@@ -1,31 +1,54 @@
 # Chess privacy
 
-Approved by the maintainer, 2026-09-28. It covers Chess from v3 on, once Games with a friend are
-switched on; until then Chess never uses the network, and nothing leaves the phone.
+Approved by the maintainer, 2026-12-04. It covers Chess from 0.6.2 on and replaces the statement of
+2026-09-28, which said nothing was shared.
 
-Chess has no accounts and asks for no name, email or phone number.
+Chess has no accounts. It doesn't ask for your name, email or phone number.
 
-**Puzzles and Games against the computer** happen entirely on your phone. Nothing about them is
-ever sent anywhere.
+**Puzzles and Games against the computer** happen entirely on your phone. Chess never sends anything
+about them anywhere.
 
-**Games with a friend** pass through a small relay server that the developer runs on Cloudflare
-(`relay/` in this repository).
+**Online Games are public.** Chess will publish every online Game the day after it ends, in a public
+log that is also copied to GitHub. A log entry shows:
 
-- For each Game, the relay stores the Moves, its own timestamps, and which side each phone plays.
-- Each phone proves its seat with a secret that only the phone holds. The relay keeps only a scrambled
-  (hashed) copy of that secret.
-- You can give your opponent a name in Chess, like "Dad". That name is saved only on your phone and
-  is never sent to the relay or to your friend.
+- the moves and the result;
+- the time control;
+- which day of the Game each move was made (day 1, day 4, and so on);
+- a scrambled form of the Game's ID, so either player can find their Game.
+
+It never shows names, times of day, or which phones played. Because a Game appears the day after it
+ends, the log shows roughly which days it was played. Your opponent knows the moves and can find your
+Game in the log, and so can anyone they tell. Published Games are kept indefinitely, and you can't
+remove one yourself. The developer may remove a Game's moves if it was published by mistake or the
+law requires it. If you want a Game no one else can see, play a Puzzle, the computer, or a real board.
+
+**How online Games work.** Online Games pass through a server, the relay, that the developer runs on
+Cloudflare (`relay/` in this repository).
+
+- For each Game, the relay stores the moves and other actions (draw offers, resigning, claims), the
+  time control, the time it received each one, which side each phone plays, and, after a rematch, a
+  link to the next Game. It sends those times to both phones to run the clock, so your opponent's
+  phone receives the time of each of your moves. The relay never publishes them.
+- Each phone proves which side it plays with a secret only that phone holds. The relay keeps only a
+  scrambled (hashed) copy. A rematch offer's one-time join code is kept unscrambled in the old Game
+  until that Game is deleted.
+- You can give your opponent a name in Chess, like "Dad". It is saved only on your phone and is never
+  sent to the relay or to your opponent.
 - Invite codes work once and expire after 48 hours.
-- The relay deletes each Game within 30 days of the last thing either phone sent it.
+- The relay deletes each Game 30 days after the last move or other action in it, and an unused invite
+  48 hours after it was made. A published Game stays in the log.
 - While both phones have the same Game open, the relay tells each phone that the other has it open.
-  The relay keeps no record of when either phone had a Game open.
-- The relay keeps no request logs. It reads your IP address for a moment, to limit how fast invite
-  codes can be tried, and never stores it. As with any internet service, Cloudflare carries the
-  traffic and handles IP addresses under its own privacy policy.
+  It keeps no record of this.
+- The relay keeps no request logs. When you create a Game or enter a code, it uses your IP address as
+  the key of a one-minute counter that limits how often that can be done, and writes it nowhere else.
+  Cloudflare carries the traffic and handles IP addresses under its own privacy policy.
+- The relay may count totals, such as how many Games finished each day, to check that it works. A
+  total never includes an IP address, a Game or a side, and totals are kept for 3 months.
 
-Nothing is sold, shared, or used for ads, analytics or tracking. Chess contacts the relay only when
-you have a Game with a friend, or when you create or enter a code. The relay's code is open source in
-this repository.
+Chess contacts the relay only while you have an online Game, or when you create or enter a code.
+While a Game waits on your opponent, it checks about once an hour, even when Chess is closed.
 
-Questions: open an issue at https://github.com/yarosz/light-chess/issues.
+Nothing is sold or used for ads or tracking. The relay's code is open source in this repository.
+
+Questions: open an issue at https://github.com/yarosz/light-chess/issues. For anything private, such
+as a request about a published Game, use the private reporting form on the repository's Security tab.

@@ -5,9 +5,10 @@ Chess Puzzles, games against the computer, and Games with a friend, for the Ligh
 Solve real positions from the Lichess puzzle database, 46,971 of them, chosen for your level.
 Your Player Rating moves with every rated Puzzle, and the ones you missed wait for another try.
 Or play the computer at one of eight Levels, on the phone itself, or a friend by correspondence, a
-few days per Move. No account and nothing tracked; only Games with a friend use the network.
+few days per Move. No account and nothing tracked. Online Games are public; Puzzles and Games against the computer never
+leave the phone.
 
-> **Status: 0.6.1. Puzzles (v1), playing the computer (v2) and playing a friend by correspondence
+> **Status: 0.6.2. Puzzles (v1), playing the computer (v2) and playing a friend by correspondence
 > (v3) are done. Light has reviewed and accepted Chess. It is not listed by Light yet.** A Light
 > Phone III Tool built on [Light's SDK](https://github.com/lightphone/light-sdk).
 
@@ -87,15 +88,16 @@ A plain `assembleDebug` builds for LightOS on a Light Phone III. For the emulato
 
 ## Privacy
 
-Chess uses the network only for Games with a friend: it sends their Moves to its Relay
-(`https://chess-relay.yarosz.com`), with no name or account, and the Relay deletes each Game within
-30 days of the last thing either phone sent it. While both phones have the same Game open, the Relay
-tells each phone that the other has it open. The Relay keeps no record of when either phone had a
-Game open. Puzzles and Games against the computer never leave this phone: the Puzzles and the
-opening Book ship inside the Tool, the computer thinks on the phone itself, and your rating, Games
-and history stay in the Tool's own storage. The Android permissions its package lists come from
-Light's SDK; Chess itself declares only INTERNET, for playing a friend (ADR 0004). The full
-statement is `docs/privacy.md`; see also `SECURITY.md`.
+Online Games are public. Chess will publish every finished online Game in a public log the day after
+it ends: its moves, its result, its time control and which day of the Game each move was made, never
+names or times of day. Chess has no accounts and doesn't ask for your name, email or phone number.
+Online Games pass through its Relay (`https://chess-relay.yarosz.com`), which deletes its own copy of
+each Game 30 days after the last move or other action in it. Puzzles and Games against the computer
+never leave this phone: the Puzzles and the opening Book ship inside the Tool, the computer thinks on
+the phone itself, and your rating, Games and history stay in the Tool's own storage. The Android
+permissions its package lists come from Light's SDK; Chess itself declares only INTERNET, for online
+Games (ADR 0004). The full statement is [docs/privacy.md](docs/privacy.md); see also
+[SECURITY.md](SECURITY.md).
 
 ## Credits
 

@@ -116,7 +116,7 @@ object UiCopy {
     const val REPLACE_NOTE = "Your current Game will be saved to Games as unfinished."
 
     /** The Tool's version; `ToolMetadataTest` holds it equal to `versionName` in `tool/lighttool.toml`. */
-    const val VERSION = "0.6.1"
+    const val VERSION = "0.6.2"
     const val SOURCE = "github.com/yarosz/light-chess"
 
     /**
@@ -159,12 +159,10 @@ object UiCopy {
 
     // Playing a friend (v3 PR 2: W1, W2, W4, W6, W10). Shown only once the Relay URL is set (W8).
 
-    /** The privacy line once the Relay URL is set (W1, ADR 0004; approved 2026-09-28, U4's presence sentences 2026-10-03, docs/privacy.md). */
-    const val PRIVACY_FRIENDS = "Chess uses the network only for Games with a friend: it sends their Moves to its Relay, " +
-        "with no name or account, and the Relay deletes each Game within 30 days of the last thing either phone sent it. " +
-        "While both phones have the same Game open, the Relay tells each phone that the other has it open. " +
-        "The Relay keeps no record of when either phone had a Game open. " +
-        "Puzzles and Games against the computer never leave this phone."
+    /** The privacy line once the Relay URL is set (W1, ADR 0004; replaced 2026-12-04 by the public-Games stance, docs/privacy.md). */
+    const val PRIVACY_FRIENDS = "Online games are public. Chess will publish each finished game's moves and result, " +
+        "without names or the time of day. Chess has no accounts and doesn't ask for your name, email or phone number. " +
+        "Puzzles and games against the computer are never sent anywhere."
     const val PLAY_FRIEND = "Play a friend"
     /** The Play a friend list's bar button and the page it opens, where a friend's code is typed (LD2). */
     const val JOIN_GAME = "Join game"
