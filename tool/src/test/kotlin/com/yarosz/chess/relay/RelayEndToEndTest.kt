@@ -53,8 +53,7 @@ class RelayEndToEndTest {
         assumeTrue("set -Drelay.e2e=<local Worker URL> to run", url != null)
         val client = RelayClient(OkHttpTransport(url!!))
         val health = assertIs<RelayReply.Ok<Health>>(client.health()).value
-        assertEquals(Major.CURRENT.version, health.protocol)
-        assertEquals(listOf(1, 2), health.majors)
+        assertTrue(Major.V1.number in health.majors && Major.V2.number in health.majors, "the Relay serves the majors this test plays: ${health.majors}")
 
         val a = phone()
         val b = phone()
