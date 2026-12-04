@@ -87,39 +87,68 @@ and backups (light-sdk docs/backups: Tool Manager `canBeBackedUp` for the save f
   gets its own switches, at least one and possibly one per group of events, since LightOS has no
   per-Tool notification settings ("attention is a precious commodity"). Open: which groups start
   off, and the reminder times.
-  Time running out (owner, 2026-12-03): the owner wants a Game to end for both players when the
-  Deadline passes, lost by whoever ran out, with no claim. Today a late Move is accepted and only a
-  tapped claim ends the Game (R3). Recommended: the Relay refuses a Move after the Deadline and both
-  phones derive the loss, so the Relay still writes no Result (ADR 0002 holds). Needs protocol v2
-  for new Games and an ADR; awaiting the owner's pick.
+  Time running out (owner, 2026-12-03; option B chosen 2026-12-04): a Game ends for both players
+  when the Deadline passes, lost by whoever ran out, with no claim. Today a late Move is accepted
+  and only a tapped claim ends the Game (R3). Decided: the Relay refuses a Move after the Deadline
+  with `time_up` (a check when the request arrives, no timer) and both phones derive the loss, so
+  the Relay still writes no Result (ADR 0002 holds). Outage grace: the Relay records a heartbeat
+  every few minutes from a scheduled trigger and extends any Deadline that falls in or near a gap by
+  the gap's length, so an outage never loses a Game; a phone that can't reach the Relay shows that,
+  never a loss. Needs protocol v2 for new Games, a spot check that the heartbeat sees real gaps, and
+  an ADR.
+  Live-ready (owner, 2026-12-04; live play itself is not planned): protocol v2 replaces Days per
+  Move with a typed time control, `{kind: "correspondence", days}` now and room for `{kind: "live",
+  base, increment}`, on Games, matchmaking tickets and log entries; a phone refuses a Game whose
+  kind it doesn't know. The time ADR states the Relay is the authority on time, never on Results (a
+  live flag would be a `time_up` fact from the Game's alarm; phones derive the Result, ADR 0002
+  holds). The log carries no per-move timing for any kind: an entry names its time control and day
+  numbers, and clock times stay on the Relay under RETENTION_MS.
   Strangers (matchmaking, still parked behind C6; owner, 2026-12-03): the owner ruled LP3-only proof
   is not needed; abuse protection is layered instead: a WAF rate-limit rule per IP, Workers rate-
   limit bindings per IP and per Seat (a ticket weighted above a sync), hard caps in a Matchmaker
   Durable Object (one open ticket per Seat), Cloudflare spending limits with email alerts on Workers
-  and Durable Objects, and losing on time to clear abandoned Games. Proposed (label set still open):
-  counts of rejections go to Workers Analytics Engine with coarse labels only (event and route, no
-  address, Seat or Game; 3-month retention), which needs a note against C6. Findings behind it
-  (2026-12-03): Android key attestation works on one LP3 (Google RKP chain, app id = package +
-  signing cert) but a second retail LP3 is refused by Google ("Device not registered", RKP 444), so
-  it can't gate every owner; the LightOS service token is a local random id (light-sdk
-  `LightSdkService`), not verifiable off the phone. The owner asked Light whether it can issue a
-  token a server can verify; LP3-only stays optional on that answer.
-  Who sees a Game (owner, locked 2026-12-04): Puzzles and Play the computer never leave the phone;
-  Play a friend (an Invite Code, one use, 48 hours) stays private on the Relay and is deleted within
-  30 days of the last thing either phone sent it (RETENTION_MS, reset by every stored entry); Play a
-  stranger goes into a public log the next day. No per-Game choice: privacy comes from choosing a
-  friend Game, a Puzzle or the computer. The log: one batch per day, chained by day (each
+  and Durable Objects, and losing on time to clear abandoned Games. Analytics (owner, 2026-12-04):
+  counts per event and route in Workers Analytics Engine (no address, Seat or Game; 3-month
+  retention), plus one daily summary the Matchmaker computes inside the Relay (distinct sources,
+  top-source share); per-source counters never leave the Relay and are keyed so the IP is never
+  stored. Needs a note against C6. Findings behind it (2026-12-03): Android key attestation works on
+  one LP3 (Google RKP chain, app id = package + signing cert) but a second retail LP3 is refused by
+  Google ("Device not registered", RKP 444), so it can't gate every owner; the LightOS service token
+  is a local random id (light-sdk `LightSdkService`), not verifiable off the phone. The owner asked
+  Light whether it can issue a token a server can verify; LP3-only stays optional on that answer.
+  Who sees a Game (owner, 2026-12-04; revised the same day, superseding "Play a friend stays
+  private"): Puzzles and Play the computer never leave the phone; every Correspondence Game, however
+  its players met, goes into a public log the next day. "Friend" and "stranger" name how players
+  met, not a policy. Online play becomes one path (owner, locked 2026-12-04): Play online, then Find
+  an opponent (the Relay pairs two waiting phones) or Share or enter a code (an Invite Code, one
+  use, 48 hours). No per-Game choice: privacy comes from a Puzzle, the computer or a real board.
+  Games already on the Relay were played under "nothing shared" and are never published; only Games
+  started after the new rule ships enter the log. The log: one batch per day, chained by day (each
   fingerprint covers the day before) and witnessed daily on GitHub; entries ordered by hash within a
   day; an entry holds the moves, the result, day numbers counted from the first move and a hash of
   the Game ID, never a time of day, the pairing, Seats or a rematch link; entries are never deleted.
-  The Relay's own copy of a stranger Game (Seats, times, rematch link) is deleted on the same rule.
-  A one-time notice when matchmaking first opens. Rule: nothing finer than a whole day and never a
-  time of day, in the log or on the public page. The phone checks the next day's log for its Game (a
-  signed inclusion receipt is proposed). Before matchmaking ships: new privacy wording (About,
-  README, docs/privacy.md; "analytics", "shared" and "only for Games with a friend" and "contacts
-  the relay only when" change, "never stores" the IP stays) and an ADR. No user-facing removal
-  (owner, 2026-12-04). Open: whether the Relay keeps an operator-only redaction (delete the moves,
-  keep the hash) for a Game published by mistake or a legal order.
+  The Relay's own copy of a Game (Seats, times, rematch link) is still deleted within 30 days of the
+  last thing either phone sent it (RETENTION_MS). A one-time notice when Play online first opens.
+  Rule: nothing finer than a whole day and never a time of day, in the log or on the public page.
+  The phone checks the next day's log for its Game (a signed inclusion receipt is proposed). Before
+  Play online ships: new privacy wording (About, README, docs/privacy.md: draft copy "Online games
+  appear in a public log the next day, without names or times"; "never stores" the IP stays) and an
+  ADR. No user-facing removal (owner, 2026-12-04). Redaction (owner, 2026-12-04): the log is
+  promised permanent; architecturally, each entry chains a hash of the Game and the moves are stored
+  beside it, so the operator alone could delete the moves and keep the hash (the chain still
+  verifies) for a Game published by mistake or a legal order. Privacy wording (owner, 2026-12-04):
+  drafted with the ADR, approved there, shipped with Play online.
+  Open design, pairwise contacts (owner asked for it, 2026-12-04): any two players can play again
+  after any gap with no global identity. A contact is a random secret held only by the two phones,
+  stored with the Seat secrets outside every backup path. It is created when a code is entered
+  (automatic) or after a matched Game when both phones tap "Play again sometime" (mutual only; the
+  Relay passes the secret through the finished Game and forgets it). Later invites open at an id
+  each phone derives from the secret (an HMAC with a counter), which looks to the Relay like any
+  invite with a 48-hour expiry; the other phone checks its contacts' next ids on each sync. One open
+  invite per contact; deleting a contact forgets the secret and the other side is never told. The
+  contact's name stays on the phone, like the Opponent Label. Pairwise pseudonymous: the two can
+  recognise each other, no one else can, the Relay included. Needs a protocol v2 endpoint (invite at
+  a derived id), with the Time running out change above.
   0.6.1 on an LP3 (LightOS 606, 2026-12-03): Join game reopens on a refused code with the text kept,
   back leaves, Rename opens prefilled with SAVE; LightOS 606 has no keyboard app, so the SDK's
   embedded keyboard shows, as designed.
@@ -184,7 +213,8 @@ LAST SESSION: 2026-12-04 (the visibility ruling and log design, 2026-12-04; befo
   back (via adb reverse), with no user action, and a second phone on the JVM saw it.
 - For the maintainer: the privacy wording is approved (UiCopy.PRIVACY_FRIENDS, docs/privacy.md,
   ADR 0004), with v3 PR 3's presence sentences (U4) approved on 2026-10-03; still ask Light whether
-  a privacy statement is needed.
+  a privacy statement is needed. That wording is due to be replaced before Play online ships (see
+  "Who sees a Game" above).
 - Deferred from PR 4: "Play from here" (F7) from a Puzzle's start (R4.15: its own entry on the
   puzzle screen, a decided-Position test, "Ends your current game"); a draw offer while the computer
   thinks (R4.5: on the user's Move only); exact replay at Level 8 (clock-bound). Not measured: the
@@ -195,12 +225,12 @@ LAST SESSION: 2026-12-04 (the visibility ruling and log design, 2026-12-04; befo
   would add a small reproducible book with a published checksum, but its builder compiles the rules
   core and Book reader, so publishing it means relicensing those to MIT. Revisit only if asked.
 - Slated for a follow-up, not scheduled (maintainer, 2026-09-28):
-  - "Play a stranger", v3.x after friend play ships. It is anonymous matchmaking with no accounts
-    and no visible lobby: the Relay's matchmaker hands a waiting ticket to the next phone that asks,
-    and both get seats as if a code were redeemed. It reopens C6 ("friends only"), so it gets an
-    ADR. Open: ticket expiry (about 7 days), matching on Days per Move only, an optional coarse
-    strength band, one ticket per phone, and the brief IP rate limit. No chat keeps harassment out;
-    timeouts handle stalling.
+  - "Play a stranger" (now Find an opponent, under Play online), v3.x after friend play ships. It is
+    anonymous matchmaking with no accounts and no visible lobby: the Relay's matchmaker hands a
+    waiting ticket to the next phone that asks, and both get seats as if a code were redeemed. It
+    reopens C6 ("friends only"), so it gets an ADR. Open: ticket expiry (about 7 days), matching on
+    Days per Move only, an optional coarse strength band, one ticket per phone, and the brief IP
+    rate limit. No chat keeps harassment out; timeouts handle stalling.
   - LP3-only play can only be an honour rule, because the Relay can't tell an LP3 from a sideloaded
     APK.
 - Working rules learned:
