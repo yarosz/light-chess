@@ -2237,9 +2237,9 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   2026-12-04. Why: long enough for a phone that is off for a weekend to read the close and report;
   short enough that the log is not held open for long.
 - PV38 RULING (owner, 2026-12-04): docs/privacy.md stops promising that published Games are kept
-  indefinitely and stops pointing to a channel for requests about a published Game (AMENDS PV4;
-  the Security tab stays, for security problems); a Game appears
-  "as early as the day after it ends" (true for PV37's wait without naming it). It still says online
-  Games are public and what a log entry shows. Why: the log is a technical display of the Relay's
-  activity, not a record with removal terms, and the edge case does not need its own sentence. The
-  in-Tool line (UiCopy.PRIVACY_FRIENDS) already said neither and is unchanged.
+  indefinitely and stops pointing to a channel for requests about a published Game (AMENDS PV4; the
+  Security tab stays, for security problems); a Game appears "as early as the day after it ends"
+  (true for PV37's wait without naming it). It still says online Games are public and what a log
+  entry shows. Why: the log is a technical display of the Relay's activity, not a record with
+  removal terms, and the edge case does not need its own sentence. The in-Tool line
+  (UiCopy.PRIVACY_FRIENDS) already said neither and is unchanged.
