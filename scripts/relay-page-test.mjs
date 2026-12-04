@@ -57,6 +57,7 @@ const ones = (n) => Array.from({ length: n }, (_, i) => 1 + Math.floor(i / 4));
 const fools = entry({ id: "game-fools", moves: FOOLS, dayOf: [1, 1, 2, 2], endDay: 2, ending: "final-move", result: "0-1" });
 const castles = entry({ id: "game-castles", days: 1, moves: CASTLES, dayOf: ones(CASTLES.length), endDay: 6, ending: "resignation", result: "1-0" });
 const scandi = entry({ id: "game-scandi", days: 7, moves: SCANDI, dayOf: [1, 1, 2, 3, 3, 4], endDay: 12, ending: "time", result: "0-1" });
+const loneKing = entry({ id: "game-lone-king", moves: SCHOLAR.slice(0, 6), dayOf: [1, 1, 2, 2, 3, 3], endDay: 6, ending: "time", result: "1/2-1/2" });
 const agreed = entry({ id: "game-agreed", moves: ["d2d4", "d7d5"], dayOf: [1, 1], endDay: 1, ending: "agreement", result: "1/2-1/2" });
 const removed = { h: entry({ id: "game-removed", moves: SCHOLAR, dayOf: ones(7), endDay: 2, ending: "final-move", result: "1-0" }).h, redacted: true };
 
@@ -73,7 +74,7 @@ const FIXTURES = {
   busy: () => {
     const pool = [
       [FOOLS, "final-move", "0-1"], [SCHOLAR, "final-move", "1-0"], [CASTLES, "resignation", "1-0"],
-      [SCANDI, "time", "0-1"], [["d2d4", "d7d5", "c2c4", "e7e6"], "agreement", "1/2-1/2"],
+      [SCANDI, "time", "0-1"], [SCHOLAR.slice(0, 6), "time", "1/2-1/2"], [["d2d4", "d7d5", "c2c4", "e7e6"], "agreement", "1/2-1/2"],
       [["e2e4", "c7c5", "g1f3", "d7d6", "d2d4", "c5d4", "f3d4"], "resignation", "0-1"],
     ];
     const days = [];
@@ -277,6 +278,17 @@ async function test() {
     assert.equal(f.games, 3);
     assert.equal(f.covered, 2);
     assert.deepEqual(f.endings.map((r) => r[0]).sort(), ["Draw agreed", "Lost on time"]);
+  });
+
+  await check("a draw on time reads as a draw and counts under its own label", async () => {
+    const e = readEntry(loneKing);
+    assert.equal(e.endingText, "Draw: time ran out against a lone king");
+    assert.equal(e.result, "½-½");
+    assert.equal(readEntry(scandi).endingText, "Lost on time");
+    const f = dayFigures([loneKing, scandi, agreed].map(readEntry));
+    assert.deepEqual(f.endings, [["Draw agreed", 1], ["Draw: time ran out against a lone king", 1], ["Lost on time", 1]]);
+    const { record, listed } = served("2026-12-01", ZERO, [loneKing]);
+    assert.deepEqual((await verifyDay(record, listed, ZERO)).entries, ["verified"]);
   });
 
   await check("a log before the Relay's first heartbeat (first: null) reads well", () => {
