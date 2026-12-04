@@ -7,10 +7,10 @@ name: relay
 
 on:
   pull_request:
-    paths: ["relay/**", "scripts/verify-log.mjs", "scripts/relay-smoke.mjs", ".github/workflows/relay.yml"]
+    paths: ["relay/**", "art/pieces/**", "scripts/verify-log.mjs", "scripts/relay-smoke.mjs", "scripts/relay-page-test.mjs", "scripts/export-piece-svgs.py", ".github/workflows/relay.yml"]
   push:
     branches: [main]
-    paths: ["relay/**", "scripts/verify-log.mjs", "scripts/relay-smoke.mjs", ".github/workflows/relay.yml"]
+    paths: ["relay/**", "art/pieces/**", "scripts/verify-log.mjs", "scripts/relay-smoke.mjs", "scripts/relay-page-test.mjs", "scripts/export-piece-svgs.py", ".github/workflows/relay.yml"]
     tags: ["relay-v*"]
   workflow_dispatch:
 
@@ -38,6 +38,11 @@ jobs:
           npx wrangler deploy --dry-run --env staging --outdir .wrangler/dry-run-staging
       - name: The Public Log verifier's self-test
         run: node ../scripts/verify-log.mjs --self-test
+      - name: The public page's tests, and its pieces match the Tool's
+        working-directory: .
+        run: |
+          node scripts/relay-page-test.mjs
+          python3 scripts/export-piece-svgs.py --check
 
   deploy:
     if: startsWith(github.ref, 'refs/tags/relay-v')
