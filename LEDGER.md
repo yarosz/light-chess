@@ -1,5 +1,105 @@
 # Ledger
 
+## MORNING, 2026-12-05: protocol v2 is live (read first)
+
+Built, merged and deployed on the night of 2026-12-04 under the owner's instruction to finish without
+waiting. Every choice the owner had not made is in the decision log as "decided overnight, owner to
+confirm" (PV5-PV35); the list to confirm is below.
+
+LIVE NOW
+- https://chess-relay.yarosz.com serves protocol 1.0 and 2.0 from main 05fee8d (signed tag
+  `relay-v2.0.0`), deployed with wrangler from this Mac at 14:33 UTC on 2026-12-04. Production
+  Worker version 13e1ca9b; the version before it, 23b28619 (protocol 1.0, 2026-09-29), is the
+  rollback target (`npx wrangler rollback 23b28619-af19-4b48-9334-ea688457f5a0`, untested, and it
+  may be refused because the v2 Durable Object classes were added by migration `v2`).
+- https://chess-relay.yarosz.com/ is the public page (the Public Log: calendar, a day's Games,
+  replay on the Tool's board, Fingerprint checks in the browser). The deployed commit shows at the top
+  and in https://chess-relay.yarosz.com/health. Production's log is empty on purpose: its first day
+  is 2026-12-04, sealed at 00:05 UTC on 2026-12-05 with no Games, and only real v2 Games will enter it.
+- Staging: the Worker `chess-relay-staging` on the account's workers.dev subdomain (its URL is in
+  the Cloudflare dashboard, Workers and Pages; it is not written here because the subdomain carries
+  the account name). It runs the same commit and holds 10 v2 Games played by
+  `relay/scripts/play-games.mjs` (checkmates, a resignation, draws by agreement; half by code, half by
+  Find an opponent), sealed into its 2026-12-04 day at 00:05 UTC: the page to review with data.
+- Main also holds the phone side (#53): Play online with Find an opponent and Share or enter a code,
+  typed Time Control, losing on time, the one-time notice. It is not released and not submitted to
+  Light.
+
+MERGED TONIGHT: #51 ADRs 0005 and 0006, the v2 spec, glossary (ca1c4f7); #52 Relay v2 (6d4f2fa);
+#50 the page with the Tool's board (35ba735); #53 the phone side (72cae9d); #48 the deploy and
+witness workflows and `scripts/verify-log.mjs`, `scripts/relay-smoke.mjs` (05fee8d). Each passed
+`mise run ci`, the GitHub build check and a reviewer agent on a different model from its builder,
+after one or two fix rounds; the review trail is in each PR's comments.
+
+HOW IT WAS VERIFIED
+- Production before the change (baseline): `node scripts/relay-smoke.mjs https://chess-relay.yarosz.com`,
+  7 of 7 v1 checks. After the deploy: the same 9 checks (the commit included), plain HTTP refused
+  with 426, the page served with its Content-Security-Policy, `verify-log.mjs` on an empty log.
+- v1 for installed 0.6.x phones: the 123 v1 Relay tests unchanged (two assertions about /health and
+  an unserved major changed on purpose); `relay-smoke.mjs --full` (a whole v1 Game) on a local Relay
+  and on staging; the 0.6.x Kotlin client's `RelayEndToEndTest` (sync and live sockets) against the
+  v2 Relay locally and on staging over HTTPS. Its one assertion on the /health protocol string was
+  relaxed for that run only; the app never calls /health, and #53 changed the assertion.
+- The Public Log: a second implementation of the hashing (`scripts/verify-log.mjs`, written apart
+  from the Relay) matched every Entry Hash and Fingerprint of 6 Games played and sealed on a local
+  Relay, and the spec's test vector; a v1 Game played beside them stayed out of the log.
+- Relay tests: 225 (v1 123, v2 102). Phone tests: 619. Page tests: 19. Light-builder simulation OK
+  on every PR.
+- Staging was upgraded in place over live state twice before production, and its real cron fired the
+  first heartbeat.
+
+PARKED FOR THE OWNER (outside tonight's authority; exact steps)
+1. Analytics Engine (PV35): Cloudflare dashboard, the account, Workers and Pages, Analytics Engine,
+   enable it. Then a PR adding `"analytics_engine_datasets": [{ "binding": "ANALYTICS", "dataset":
+   "chess_relay" }]` at the top level of `relay/wrangler.jsonc` and the same with `chess_relay_staging`
+   under `env.staging`, and a deploy (step 2). Until then no counts and no Matchmaker summary are kept.
+2. Deploys from CI: create a Cloudflare API token (dashboard, My Profile, API Tokens, template "Edit
+   Cloudflare Workers", scoped to this one account), then `gh secret set CLOUDFLARE_API_TOKEN` and
+   `gh secret set CLOUDFLARE_ACCOUNT_ID` in this repo. A signed tag `relay-v*` on main then deploys
+   staging, checks it, deploys production and checks it (`.github/workflows/relay.yml`). Without the
+   secrets the tag's deploy job warns and deploys nothing (seen on `relay-v2.0.0`).
+3. Abuse protection from "Strangers": a spending limit with email alerts on Workers and Durable
+   Objects (dashboard, Billing), and a WAF rate-limiting rule on chess-relay.yarosz.com (Security,
+   WAF, Rate limiting rules: per IP, for example 60 requests per 10 seconds, action Block). The
+   Worker's own per-address limits and the Matchmaker's caps are live.
+4. Light: no submission tonight. Before 0.7.0: release notes, an LP3 check of Play online, the
+   README's Home screenshot retaken (it still shows "Play a friend"), then RELEASING.md (its new step:
+   the Relay must list major 2, which it now does).
+5. Optional, from before: Always Use HTTPS/HSTS on the zone. Today plain HTTP reaches the Worker and
+   gets 426, which `relay-smoke.mjs` checks; turning HTTPS redirects on would make that check fail
+   and need a change.
+
+TO CONFIRM (decided overnight; each with its reason in the decision log)
+- PV5 v1 Games are never published (narrows PV3; PV30 says so in docs/privacy.md). PV6 at least one
+  Move to enter the log. PV7 Log Day = UTC end date. PV8 the log's result projected from the ending.
+- PV15 a v2 loss on time has no lone-king exception (amends V4 for v2; the ledger's "lost by whoever
+  ran out"). PV29 the Deadline alarm and close-on-read, a departure from "no timer", so abandoned
+  Games end and enter the log. PV9 the stale-heartbeat fail-safe. PV27 retention counted from the
+  close by time.
+- PV10 Contacts: protocol and Relay only; the phone screens wait for a design review. PV11-PV13 and
+  PV23 matchmaking rules. PV32 a rematch of a v1 Game stays v1. PV33 the matched Game's label.
+  PV34 the witness branch. PV14 no third-party loads on the page.
+- New phone copy (UiCopy, #53): "Play online", "Find an opponent", "Share or enter a code", "FIND
+  OPPONENT", "You play whoever else asks for the same days per move.", "Waiting for an opponent",
+  "Expires in 7d", "No opponent found", "Opponent found", "OK" on the one-time notice (PV1's text).
+- The page's copy (relay/public/index.html), reviewed against PV1-PV4 but not by the owner.
+
+OPEN, NOT BLOCKING
+- Heartbeat spot check (ADR 0006): an abandoned 1-day v2 Game on staging has its Deadline at
+  13:36 UTC on 2026-12-05. It should close by time from its alarm and appear in staging's
+  2026-12-05 day (sealed 00:05 UTC on 2026-12-06) with ending "time".
+- The first request after about a minute idle can fail on the phone (OkHttp
+  `retryOnConnectionFailure(false)`, the same in 0.6.x); one retry for idempotent requests would fix
+  it. #53 clears the stale "No connection" on the next answered read.
+- The milestone's domain pass (AGENTS.md): domain-drift reports 0 unresolved after #53, but the
+  grilling and domain-modeling pass and the `domain-pass/protocol-v2` tag were not done.
+- `PuzzleOwnerMissedTest` ("it slides home") failed once and passed on rerun (FOLLOW-UPS #21).
+- DESIGN.md still has the heading "Play a friend (v3 PR 2)" (history; rename if wanted).
+- The decision trail of the night: docs/design/overnight-2026-12-04.tsv (one row per decision); the
+  brief the builders worked from: docs/design/protocol-v2-brief.md ("BRIEF.md" in the trail). Trail
+  evidence named shots/, ci-*.log, staging-*.txt, EMULATOR.lock, tv.mjs or lc-wt-* is on the build
+  Mac only, not in the repo; everything else points at a PR, a commit or a file here.
+
 STATUS: released v0.6.1 (#44, Version 10 pending Light's approval) and before it v0.1.0 (Puzzles), v0.2.0 (the computer), v0.3.0 (Play a friend), v0.3.1 (the v3
 review follow-ups, L1-L5, W12/W13), v0.4.0 (#29: Navigation D and layout E, N1-N23 and E1-E15;
 the Puzzles page; Captured Pieces from each edge; no coordinate on a marked square, K1; the
@@ -198,7 +298,7 @@ parentheses, Home's row plain "Puzzles", About "Chess 0.5.0".
 DONE (details in the PRs and the decision log): the v1 stack and 0.1.0 (LP3-checked 2026-09-29),
 the v2 forward merge (M1-M7) and 0.2.0, the Relay deploy and v3 (#3, #10 P3) and 0.3.0, 0.3.1, then
 #16-#26 above.
-LAST SESSION: 2026-12-04 (the visibility ruling and log design, 2026-12-04; before that, 2026-12-03: 0.6.1: Light's system keyboard through editText, SDK v0.2.15, LD5; then the
+LAST SESSION: 2026-12-04, night (protocol v2 built, merged and deployed; MORNING above). Before it, 2026-12-04 (the visibility ruling and log design, 2026-12-04; before that, 2026-12-03: 0.6.1: Light's system keyboard through editText, SDK v0.2.15, LD5; then the
 "Your move" notification design, in progress)
 
 ## HANDOFF (read first when resuming)
