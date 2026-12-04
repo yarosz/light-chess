@@ -320,6 +320,7 @@ async function main() {
   }
   $("note").hidden = true;
   wireFinders();
+  $("finders").hidden = false;
   ui.cal = calendar($("cal"), log.days, { onPick: (d) => showDay(d) });
   $("chainrow").hidden = false;
   ui.chain = chainRow($("mini"), log.days);
