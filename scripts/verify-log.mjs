@@ -49,8 +49,7 @@ export function checkDay(served, expectedPrev) {
     if (h !== e.h) problems.push(`entry ${e.h} hashes to ${h}`);
     if (e.moves.length !== e.days.length) problems.push(`entry ${e.h} has ${e.moves.length} moves and ${e.days.length} day numbers`);
   }
-  const sorted = [...hashes].sort();
-  if (hashes.some((h, i) => h !== sorted[i])) problems.push("entries are not in ascending order of hash");
+  if (hashes.some((h, i) => i > 0 && h <= hashes[i - 1])) problems.push("entries are not in strictly ascending order of hash");
   const fp = fingerprint(served.day, served.prev, hashes);
   if (fp !== served.fingerprint) problems.push(`fingerprint is ${served.fingerprint}, recomputed ${fp}`);
   return problems;
@@ -117,7 +116,23 @@ function selfTest() {
   if (problems.length) throw new Error(problems.join("\n"));
   const tampered = { ...day2, entries: [{ h, ...entry, result: "1-0" }, day2.entries[1]] };
   if (!checkDay(tampered, day1.fingerprint).some((p) => p.includes("hashes to"))) throw new Error("a changed result went unnoticed");
-  console.log(`self-test ok: empty day ${day1.fingerprint}, entry ${h}`);
+  const vector = {
+    game: sha256("a".repeat(64)),
+    timeControl: { kind: "correspondence", days: 3 },
+    moves: ["e2e4", "e7e5", "d1h5"],
+    days: [1, 1, 2],
+    endDay: 3,
+    ending: "resignation",
+    result: "1-0",
+  };
+  const vh = entryHash(vector);
+  if (vh !== "f7b3d7728729b22f8d8fa2ec956a5a47292e9bfd868a2c6dc449b8073841df14") throw new Error(`spec test vector: h ${vh}`);
+  const vfp = fingerprint("2026-12-05", ZERO, [vh]);
+  if (vfp !== "dc7696ad4439fdef27da087225cf1d75edd0e3996db986ff05ae687f59669ad6") throw new Error(`spec test vector: fingerprint ${vfp}`);
+  const repeated = { ...day2, entries: [day2.entries[0], day2.entries[0]] };
+  repeated.fingerprint = fingerprint(repeated.day, repeated.prev, [h, h]);
+  if (!checkDay(repeated, day1.fingerprint).some((p) => p.includes("ascending"))) throw new Error("a repeated entry went unnoticed");
+  console.log(`self-test ok: empty day ${day1.fingerprint}, entry ${h}, the spec's test vector matches`);
 }
 
 const args = process.argv.slice(2);
