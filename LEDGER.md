@@ -87,11 +87,15 @@ and backups (light-sdk docs/backups: Tool Manager `canBeBackedUp` for the save f
   gets its own switches, at least one and possibly one per group of events, since LightOS has no
   per-Tool notification settings ("attention is a precious commodity"). Open: which groups start
   off, and the reminder times.
-  Time running out (owner, 2026-12-03): the owner wants a Game to end for both players when the
-  Deadline passes, lost by whoever ran out, with no claim. Today a late Move is accepted and only a
-  tapped claim ends the Game (R3). Recommended: the Relay refuses a Move after the Deadline and both
-  phones derive the loss, so the Relay still writes no Result (ADR 0002 holds). Needs protocol v2
-  for new Games and an ADR; awaiting the owner's pick.
+  Time running out (owner, 2026-12-03; option B chosen 2026-12-04): a Game ends for both players
+  when the Deadline passes, lost by whoever ran out, with no claim. Today a late Move is accepted
+  and only a tapped claim ends the Game (R3). Decided: the Relay refuses a Move after the Deadline
+  with `time_up` (a check when the request arrives, no timer) and both phones derive the loss, so
+  the Relay still writes no Result (ADR 0002 holds). Outage grace: the Relay records a heartbeat
+  every few minutes from a scheduled trigger and extends any Deadline that falls in or near a gap by
+  the gap's length, so an outage never loses a Game; a phone that can't reach the Relay shows that,
+  never a loss. Needs protocol v2 for new Games, a spot check that the heartbeat sees real gaps, and
+  an ADR.
   Strangers (matchmaking, still parked behind C6; owner, 2026-12-03): the owner ruled LP3-only proof
   is not needed; abuse protection is layered instead: a WAF rate-limit rule per IP, Workers rate-
   limit bindings per IP and per Seat (a ticket weighted above a sync), hard caps in a Matchmaker
