@@ -7,14 +7,16 @@ waiting. Every choice the owner had not made is in the decision log as "decided 
 confirm" (PV5-PV35; PV36 and PV38 are owner rulings, PV37 is confirmed); the list to confirm is below.
 
 LIVE NOW
-- Update (owner OK, 2026-12-04, later that day): production runs main 7363292 (PR 55's `timeResult`
-  and the 3-day wait, PR 54's page fix), deployed with wrangler from this Mac after staging; the smoke
-  checks passed on both and https://chess-relay.yarosz.com/health shows the commit. The items below
-  that say production runs 05fee8d describe the morning state.
-- Next for the page (owner, 2026-12-04): show more than it says. Every explanation moves behind a
-  "What is this?" panel; the page says nothing about permanence or removal. Local mock-ups of several
-  combinations (calendar and replay, activity figures, the day chain, who holds what, finding a Game
-  by its moves) come first, for the owner to choose from; nothing is deployed until then.
+- Update (owner OK, 2026-12-04, later that day): production runs main 591d2a2 (PR 57's privacy
+  wording on the page, over 7363292's PR 55 `timeResult` and the 3-day wait and PR 54's page fix),
+  deployed with wrangler from this Mac after staging; the smoke checks passed on both and
+  https://chess-relay.yarosz.com/health shows the commit. The items below that say production runs
+  05fee8d or 7363292 describe earlier states.
+- The page redesign is an open PR, "Relay page: show more than it says; find a Game by its moves or
+  its Log code": variant F of the mock-ups (strip of figures, calendar and a day's Games, replay,
+  find by first moves, find by Log code, Fingerprints row with Check), all explanation in the "What
+  is this?" panel. Deployed to staging only; production waits for the owner's review and merge.
+  Days per Game counts correspondence Games only (owner); a live Game is counted, never timed.
 - https://chess-relay.yarosz.com serves protocol 1.0 and 2.0 from main 05fee8d (signed tag
   `relay-v2.0.0`), deployed with wrangler from this Mac; Cloudflare records production Worker
   version 13e1ca9b as created at 14:34:57 UTC on 2026-12-04; the version before it, 23b28619 (protocol 1.0, 2026-09-29), is the
@@ -35,7 +37,7 @@ LIVE NOW
 - After this PR merges, main is ahead of production: its page fix (the state before the first
   heartbeat, which production has already passed) goes live with the next deploy: a `relay-v*` tag
   once parked step 2 has set the CI secrets, or a deploy by hand (parked step 1 gives the commands).
-  That deploy happened later on 2026-12-04 (the Update bullet above): production runs 7363292, with
+  That deploy happened later on 2026-12-04 (the Update bullet above): production runs 591d2a2, with
   PR 55's Relay change (the `timeResult` kind and the Public Log's 3-day wait for it).
 - Main also holds the phone side (#53): Play online with Find an opponent and Share or enter a code,
   typed Time Control, losing on time, the one-time notice. It is not released and not submitted to
@@ -60,7 +62,8 @@ HOW IT WAS VERIFIED
 - The Public Log: a second implementation of the hashing (`scripts/verify-log.mjs`, written apart
   from the Relay) matched every Entry Hash and Fingerprint of 6 Games played and sealed on a local
   Relay, and the spec's test vector; a v1 Game played beside them stayed out of the log.
-- Relay tests: 225 (v1 123, v2 102). Phone tests: 619. Page tests: 19. The Light-builder simulation passed
+- Relay tests: 225 (v1 123, v2 102). Phone tests: 619. Page tests: 19 then (30 with the redesign PR,
+  5 of them in headless Chrome). The Light-builder simulation passed
   in `mise run ci` on every merged PR (the signoff/emulator status on each).
 - Staging took the Relay code three times over the same live state (the first build, the review
   fixes, then the tagged commit), and its real heartbeat cron fired.

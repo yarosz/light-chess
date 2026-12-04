@@ -3,7 +3,11 @@
 //
 //   node scripts/relay-page-test.mjs                       run the assertions
 //   node scripts/relay-page-test.mjs --serve <name> [port]  serve relay/public with the fixture <name>
-//                                                          (unpublished, empty, three-days, busy) on 127.0.0.1
+//                                                          (unpublished, empty, three-days, mixed, busy) on 127.0.0.1
+//
+// The checks marked "(browser)" load the page in headless Chrome (CHROME, or the usual install paths)
+// with --dump-dom and read what it drew. Without Chrome they are skipped, except under CI, where
+// they fail.
 //
 // The fixtures' Entry Hashes and Fingerprints are computed here with node:crypto from hand-written
 // canonical JSON (brief section 4), not with the page's own code, so the page's verification is checked
@@ -13,6 +17,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { tmpdir } from "node:os";
 import { join, extname, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,17 +27,20 @@ const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "relay", "pub
 const { replay, startPosition, legalMoves, playMove } = await import(join(PUBLIC, "chess.js"));
 const { verifyDay, expectedDay, readEntry, dayFigures, ZERO, openingOf } = await import(join(PUBLIC, "log.js"));
 const { boardSvg } = await import(join(PUBLIC, "board.js"));
-const { latestHeading, figureList, readHash, logFailure } = await import(join(PUBLIC, "page.js"));
+const { latestHeading, figureList, readHash, logFailure, parseSan, findByMoves, findByCode } = await import(join(PUBLIC, "page.js"));
+const { WORDLIST_FILE, WORDLIST_SHA256, parseWordList, logCode, codeNumber, digits, readCode, suggest, SPACE } = await import(join(PUBLIC, "logcode.js"));
 
 const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 
-function entry({ id, days = 3, moves, dayOf, endDay, ending, result }) {
+function entry({ id, days = 3, live = null, moves, dayOf, endDay, ending, result }) {
   const game = sha(id);
+  const tc = live ? `{"kind":"live","base":${live.base},"increment":${live.increment}}` : `{"kind":"correspondence","days":${days}}`;
   const json =
-    `{"game":"${game}","timeControl":{"kind":"correspondence","days":${days}},` +
+    `{"game":"${game}","timeControl":${tc},` +
     `"moves":[${moves.map((m) => `"${m}"`).join(",")}],"days":[${dayOf.join(",")}],` +
     `"endDay":${endDay},"ending":"${ending}","result":"${result}"}`;
-  return { h: sha(json), game, timeControl: { kind: "correspondence", days }, moves, days: dayOf, endDay, ending, result };
+  const timeControl = live ? { kind: "live", ...live } : { kind: "correspondence", days };
+  return { h: sha(json), game, timeControl, moves, days: dayOf, endDay, ending, result };
 }
 
 /** Seals [days] ({day, entries}) into a served log: the listing and each day record, chained. */
@@ -59,6 +69,8 @@ const castles = entry({ id: "game-castles", days: 1, moves: CASTLES, dayOf: ones
 const scandi = entry({ id: "game-scandi", days: 7, moves: SCANDI, dayOf: [1, 1, 2, 3, 3, 4], endDay: 12, ending: "time", result: "0-1" });
 const loneKing = entry({ id: "game-lone-king", moves: SCHOLAR.slice(0, 6), dayOf: [1, 1, 2, 2, 3, 3], endDay: 6, ending: "time", result: "1/2-1/2" });
 const agreed = entry({ id: "game-agreed", moves: ["d2d4", "d7d5"], dayOf: [1, 1], endDay: 1, ending: "agreement", result: "1/2-1/2" });
+// A live Game (protocol: reserved kind): counted, never timed. Its day numbers are all 1.
+const live = entry({ id: "game-live", live: { base: 300, increment: 3 }, moves: SCANDI, dayOf: [1, 1, 1, 1, 1, 1], endDay: 1, ending: "resignation", result: "1-0" });
 const removed = { h: entry({ id: "game-removed", moves: SCHOLAR, dayOf: ones(7), endDay: 2, ending: "final-move", result: "1-0" }).h, redacted: true };
 
 const FIXTURES = {
@@ -70,6 +82,11 @@ const FIXTURES = {
       { day: "2026-12-01", entries: [fools, castles] },
       { day: "2026-12-02", entries: [] },
       { day: "2026-12-03", entries: [scandi, agreed, removed] },
+    ]),
+  mixed: () =>
+    seal("2026-12-02", [
+      { day: "2026-12-02", entries: [castles] },
+      { day: "2026-12-03", entries: [fools, live] },
     ]),
   busy: () => {
     const pool = [
@@ -146,7 +163,7 @@ async function test() {
     assert.deepEqual(f.captured.black, ["n"]);
     assert.equal(f.games, 2);
     assert.equal(f.moves, 22);
-    assert.equal(f.medianDays, 4);
+    assert.equal(f.daysPerGame, 4);
     assert.equal(f.mateShare, 50);
   });
 
@@ -160,7 +177,7 @@ async function test() {
     }
     assert.deepEqual(log.days.map((d) => d.count), [2, 0, 3]);
     const last = await verifyDay(records["2026-12-03"], log.days[2], log.days[1].fingerprint);
-    assert.deepEqual([...last.entries].sort(), ["moves removed", "verified", "verified"]);
+    assert.deepEqual([...last.entries].sort(), ["moves not shown", "verified", "verified"]);
   });
 
   await check("a sealed day missing from the listing does not match", async () => {
@@ -214,7 +231,7 @@ async function test() {
     assert.deepEqual(v.entries, ["verified", "does not match"]);
     assert.equal(v.ok, false);
     const redacted = served("2026-12-01", ZERO, [removed, removed]);
-    assert.deepEqual((await verifyDay(redacted.record, redacted.listed, ZERO)).entries, ["moves removed", "does not match"]);
+    assert.deepEqual((await verifyDay(redacted.record, redacted.listed, ZERO)).entries, ["moves not shown", "does not match"]);
   });
 
   await check("an entry with more Moves than day numbers does not match", async () => {
@@ -271,7 +288,7 @@ async function test() {
     assert.equal(logFailure(Object.assign(new Error("/v2/log answered 500"), { status: 500 })), "The log could not be read: /v2/log answered 500.");
   });
 
-  await check("a redacted entry reads as moves removed", async () => {
+  await check("a redacted entry reads as moves not shown", async () => {
     const e = readEntry(removed);
     assert.equal(e.redacted, true);
     const f = dayFigures(FIXTURES["three-days"]().records["2026-12-03"].entries.map(readEntry));
@@ -304,12 +321,13 @@ async function test() {
     assert.equal(head.title, "Yesterday");
     assert.match(head.note, /^No day has been sealed yet\. The log starts on 4 Dec 2026\./);
     const f = dayFigures([]);
-    assert.deepEqual(figureList(f), [
-      ["0", "Games entered the log"],
-      ["0", "Moves played in them"],
-      ["none", "median Game length"],
-      ["none", "ended in checkmate"],
+    assert.deepEqual(figureList(f).map(([value, label]) => [value, label]), [
+      ["0", "Games yesterday"],
+      ["0", "Moves yesterday"],
+      ["none", "days per Game"],
+      ["none", "by checkmate"],
     ]);
+    assert.equal(figureList(dayFigures([readEntry(fools)]), "on 3 Dec")[0][1], "Game on 3 Dec");
     const three = FIXTURES["three-days"]().log;
     assert.equal(latestHeading(three, new Date("2026-12-04T00:10:00Z")).title, "Yesterday, 3 Dec 2026");
     assert.equal(latestHeading(three, new Date("2026-12-09T00:10:00Z")).title, "Latest sealed day, 3 Dec 2026");
@@ -327,7 +345,171 @@ async function test() {
     assert.equal((svg.match(/<use /g) ?? []).length, 32);
   });
 
+  const words = parseWordList(await readFile(join(PUBLIC, WORDLIST_FILE), "utf8"));
+
+  await check("the word list is the EFF short list 1, byte for byte", async () => {
+    const bytes = await readFile(join(PUBLIC, WORDLIST_FILE));
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), WORDLIST_SHA256);
+    assert.equal(WORDLIST_SHA256, "8f5ca830b8bffb6fe39c9736c024a00a6a6411adb3f83a9be8bfeeb6e067ae69");
+    assert.equal(words.length, 1296);
+    assert.deepEqual([words[0], words[364], words[1295]], ["acid", "ebay", "zoom"]);
+  });
+
+  await check("Log codes pass the brief's vectors", () => {
+    const a = sha("Vq3kR8wLx2NfT6yHc0PzaJ");
+    assert.equal(a, "3aef130f1bc12b823d883aea278bcd4561e0aff4cfa062f3d14f150da672a43b");
+    assert.equal(parseInt(a.slice(0, 10), 16), 253119106843);
+    assert.equal(codeNumber(a), 612355867);
+    assert.deepEqual(digits(codeNumber(a)), [364, 752, 1051]);
+    assert.equal(logCode(a, words), "ebay paper spout");
+    const b = sha("Vq3kR8wLx2NfT6yHc0PzaK");
+    assert.equal(b, "e6c07409a91eae9529c85d1961a3d90880d9f084369ea892d132b5f977595d72");
+    assert.deepEqual(digits(codeNumber(b)), [378, 347, 761]);
+    assert.equal(logCode(b, words), "elves duct penny");
+    assert.equal(logCode(hexOf(0), words), "acid acid acid");
+    assert.equal(logCode(hexOf(SPACE - 1), words), "zoom zoom zoom");
+    assert.equal(logCode(hexOf(SPACE), words), "acid acid acid", "1296^3 wraps to the first");
+    assert.equal(codeNumber("f".repeat(64)), (2 ** 40 - 1) % SPACE);
+  });
+
+  await check("a typed Log code is normalised, and suggestions come from the list", () => {
+    assert.equal(readCode("  EBAY, paper—spout! ", words).n, 612355867);
+    assert.equal(readCode("ebay.paper/spout", words).n, 612355867);
+    assert.equal(readCode("ebay paper", words).n, null);
+    assert.equal(readCode("ebay paper spout acid", words).n, null);
+    assert.deepEqual(readCode("ebay papr spout", words).unknown, ["papr"]);
+    const yoyo = words.indexOf("yo-yo");
+    assert.ok(yoyo > 0);
+    assert.equal(readCode("yo-yo acid acid", words).n, yoyo * 1296 ** 2);
+    assert.equal(readCode("yo yo acid acid", words).n, yoyo * 1296 ** 2, "yo-yo survives the separator rule");
+    assert.equal(logCode(hexOf(yoyo * 1296 ** 2), words), "yo-yo acid acid");
+    assert.ok(suggest("eb", words).includes("ebay"));
+    assert.ok(suggest("pa", words).length && suggest("pa", words).every((w) => w.startsWith("pa")));
+    assert.deepEqual(suggest("", words), []);
+    const { records } = FIXTURES.busy();
+    const all = Object.values(records).flatMap((r) => r.entries.map((e) => ({ entry: readEntry(e), day: r.day })));
+    const target = all[all.length - 1];
+    const n = readCode(logCode(target.entry.gameHash, words), words).n;
+    const found = findByCode(all, n);
+    assert.ok(found.some((it) => it.entry.h === target.entry.h), "the entry is found by its code");
+    assert.ok(found.every((it) => codeNumber(it.entry.gameHash) === n), "and only entries with that code");
+  });
+
+  await check("find by first Moves, in the page's own reading of SAN", () => {
+    assert.deepEqual(parseSan("1. e4 e5 2. Nf3+ Nc6!?"), ["e4", "e5", "Nf3", "Nc6"]);
+    assert.deepEqual(parseSan("1...e5"), ["e5"]);
+    const { records } = FIXTURES["three-days"]();
+    const all = Object.values(records).flatMap((r) => r.entries.map((e) => ({ entry: readEntry(e), day: r.day })));
+    assert.deepEqual(findByMoves(all, ["f3", "e5", "g4", "Qh4"]).map((it) => it.entry.h), [fools.h], "no check mark needed");
+    assert.deepEqual(findByMoves(all, ["e4", "d5"]).map((it) => it.entry.h), [scandi.h]);
+    assert.equal(findByMoves(all, []).length, 4, "no Moves: every entry with Moves shown");
+    assert.equal(findByMoves(all, ["a3"]).length, 0);
+  });
+
+  await check("a live Game is counted, never timed", () => {
+    const e = readEntry(live);
+    assert.equal(e.kind, "live");
+    assert.equal(e.timeControl, "Live, 5 min + 3 s per move");
+    const f = dayFigures([castles, fools, live].map(readEntry));
+    assert.equal(f.games, 3);
+    assert.deepEqual(f.kinds, { correspondence: 2, live: 1 });
+    assert.equal(f.daysPerGame, 4, "the mean of 6 and 2: the live Game is left out");
+    assert.deepEqual(figureList(f).at(-1).slice(0, 2), ["1", "live Game"]);
+    assert.equal(dayFigures([readEntry(live)]).daysPerGame, null);
+  });
+
+  const browser = await chrome();
+  if (!browser) {
+    if (process.env.CI) throw new Error("the browser checks need Chrome: set CHROME");
+    console.log("skip - the browser checks: no Chrome found (set CHROME)");
+    return results;
+  }
+  const page = async (fixture, query = "") => {
+    const server = await serve(fixture, 0, true);
+    try {
+      return await browser(`http://127.0.0.1:${server.address().port}/${query}`);
+    } finally {
+      server.close();
+    }
+  };
+  const text = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/g, " ");
+  const attrs = (html) => [...html.matchAll(/(?:data-tip|aria-label|title|placeholder)="([^"]*)"/g)].map((m) => m[1]).join(" ");
+  const count = (html, re) => (html.match(re) ?? []).length;
+
+  await check("(browser) the panel opens and holds the explanation", async () => {
+    const closed = await page("busy");
+    assert.match(closed, /<aside [^>]*id="about"[^>]*inert/);
+    assert.ok(!/<body class="open"/.test(closed));
+    const html = await page("busy", "?about=1");
+    assert.match(html, /<body class="open"/);
+    assert.ok(!/<aside [^>]*id="about"[^>]*inert/.test(html), "the open panel is not inert");
+    assert.match(html, /id="what" aria-expanded="true"/);
+    for (const label of ["The phones and the Relay", "on the phone only", "The Relay's record", "The log entry", "sample values"]) assert.ok(html.includes(label), label);
+    assert.match(html, /<dd id="sCode">ebay paper spout<\/dd>/, "the sample's Log code, from the word list");
+  });
+
+  await check("(browser) no banned words in the page's copy", async () => {
+    const banned = /\b(permanent\w*|forever|remov\w*|delet\w*|request\w*|the day after)\b/i;
+    const states = [["busy", "?about=1"], ["three-days", "?about=1#2026-12-03"], ["unpublished", ""], ["empty", ""], ["before-heartbeat", ""], ["busy", "?code=ebay%20paper%20spout"], ["busy", "?q=e4"]];
+    for (const [fixture, query] of states) {
+      const html = await page(fixture, query);
+      const copy = text(html) + " " + attrs(html);
+      assert.ok(!banned.test(copy), `${fixture}${query}: "${copy.match(banned)?.[0]}"`);
+    }
+    assert.match(await page("three-days", "#2026-12-03"), /Moves not shown/, "a redacted entry still shows as such");
+  });
+
+  await check("(browser) Check turns every day green on the busy fixture", async () => {
+    const html = await page("busy", "?check=1");
+    assert.equal(count(html, /<div data-day="[^"]+"[^>]*class="ok"/g), 70, "every Fingerprint");
+    assert.equal(count(html, /<button type="button" data-day="[^"]+"[^>]*class="ok"/g), 70, "every day of the calendar");
+    assert.equal(count(html, /class="bad"/g), 0);
+    assert.match(html, /70\/70 days match/);
+  });
+
+  await check("(browser) find by first Moves and by Log code", async () => {
+    const q = await page("busy", "?q=1.%20f3%20e5");
+    assert.match(q, /<b id="dayName">f3 e5<\/b><span id="dayCount">\d+ Games?<\/span>/);
+    assert.ok(count(q, /Barnes Opening/g) > 1);
+    const target = readEntry(FIXTURES.busy().records["2026-12-03"].entries[0]);
+    const code = logCode(target.gameHash, words);
+    const c = await page("busy", `?code=${encodeURIComponent(code.toUpperCase().replace(/ /g, ", "))}`);
+    assert.ok(c.includes(`<b id="dayName">${code}</b>`), "the typed code, normalised");
+    assert.ok(c.includes(`Log code: ${code}`), "the matching entry, listed with its code");
+  });
+
+  await check("(browser) a live Game replays without day labels", async () => {
+    const html = await page("mixed", `#2026-12-03/${live.h.slice(0, 12)}`);
+    const moves = html.slice(html.indexOf('id="moves"'), html.indexOf('id="chainrow"'));
+    assert.ok(moves.includes("exd5"), "the live Game is the one shown");
+    assert.ok(!/<small>day \d+<\/small>/.test(moves), "no day labels");
+    assert.match(html, /Live, 5 min \+ 3 s per move/);
+    assert.match(html, /<b>1<\/b><span>live Game<\/span>/, "counted");
+    assert.match(html, /<b>2<\/b><span>days per Game<\/span>/, "not timed: Fool's mate alone, 2 days");
+  });
+
   return results;
+}
+
+/** The 64-hex `game` whose first 40 bits are [n]. */
+const hexOf = (n) => n.toString(16).padStart(10, "0") + "0".repeat(54);
+
+/** A function that loads a URL in headless Chrome and returns the DOM it drew, or null without Chrome. */
+async function chrome() {
+  const paths = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"];
+  const bin = paths.find((p) => p && existsSync(p));
+  if (!bin) return null;
+  return (url) =>
+    new Promise((resolve, reject) => {
+      const profile = mkdtempSync(join(tmpdir(), "relay-page-"));
+      const args = ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`, "--virtual-time-budget=10000", "--dump-dom", url];
+      if (process.platform === "linux") args.unshift("--no-sandbox");
+      execFile(bin, args, { maxBuffer: 32 << 20, timeout: 90000 }, (err, stdout) => {
+        rmSync(profile, { recursive: true, force: true });
+        if (err) reject(err);
+        else resolve(stdout);
+      });
+    });
 }
 
 // A Position from FEN for perft: only the fields replay() keeps.
@@ -344,15 +526,15 @@ function kiwipete() {
   return { board, white: side === "w", castling, ep: ep === "-" ? -1 : 0, halfmove: 0 };
 }
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8" };
 
-async function serve(name, port) {
+async function serve(name, port, quiet = false) {
   const { log, records } = FIXTURES[name]();
   const json = (res, status, body) => {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body));
   };
-  createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     const path = new URL(req.url, "http://x").pathname;
     if (path === "/health") return json(res, 200, { status: "ok", protocol: "2.0", majors: [1, 2], commit: "fda93c1e0c2d4b6a8e0f1a2b3c4d5e6f7a8b9c0d" });
     if (path === "/v2/log") return log ? json(res, 200, log) : json(res, 404, { error: "not_found" });
@@ -367,7 +549,10 @@ async function serve(name, port) {
     } catch {
       json(res, 404, { error: "not_found" });
     }
-  }).listen(port, "127.0.0.1", () => console.log(`serving ${name} on http://127.0.0.1:${port}/`));
+  });
+  await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));
+  if (!quiet) console.log(`serving ${name} on http://127.0.0.1:${server.address().port}/`);
+  return server;
 }
 
 const args = process.argv.slice(2);
