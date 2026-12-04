@@ -1,9 +1,9 @@
 [tool]
 id = "com.yarosz.chess"
 label = "Chess"
-versionCode = 10
-versionName = "0.6.1"
-# INTERNET for the Relay only, and only for Games with a friend (ADR 0004, decision log W1). Puzzles and
+versionCode = 11
+versionName = "0.6.2"
+# INTERNET for the Relay only, and only for online Games (ADR 0004, decision log W1). Puzzles and
 # Games against the computer never use the network. scripts/release-check.sh relay refuses a release that
 # declares it while RelayConfig.URL is empty (W8).
 permissions = ["android.permission.INTERNET"]

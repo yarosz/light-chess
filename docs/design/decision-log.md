@@ -2065,3 +2065,20 @@ otherwise. `LightTextInputEditor` used directly never opens the keyboard app. In
     inside `onResult` was popped at once. Worth reporting to Light (the maintainer's to post).
   - Tests: `FriendOwnerTest` (Join game's steps against the fake Relay: not a code, no such code, a
     joined Game, back).
+
+## Online Games are public (owner, 2026-12-04)
+Chess will publish every finished online Game in a public log, so the stance ships before the log
+does, in 0.6.2. AMENDS W1 and ADR 0004's privacy line ("nothing shared"); the design is in LEDGER.md
+("Who sees a Game") and gets its own ADR with protocol v2.
+- PV1 About line (`UiCopy.PRIVACY_FRIENDS`), RULING (owner, 2026-12-04): "Online games are public.
+  Chess will publish each finished game's moves and result, without names or the time of day. Chess
+  has no accounts and doesn't ask for your name, email or phone number. Puzzles and games against the
+  computer are never sent anywhere." Why: the stance first; "never asks" only for what Chess never
+  collects; "never publishes" only for what the Relay holds but keeps private.
+- PV2 Dates, RULING (owner, 2026-12-04): the log shows no times of day but, because a Game appears
+  the day after it ends, roughly which days it was played; docs/privacy.md says so rather than "never
+  when you played" (three wording reviews found that claim false in effect).
+- PV3 No cut-off, RULING (owner, 2026-12-04): Games played from 0.6.2 on may be published once the log
+  exists; no version cut-off is stated.
+- PV4 Private contact, RULING (owner, 2026-12-04): GitHub private vulnerability reporting is on, and
+  docs/privacy.md points requests about a published Game there, not to public issues.

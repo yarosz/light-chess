@@ -121,23 +121,25 @@ and backups (light-sdk docs/backups: Tool Manager `canBeBackedUp` for the save f
   its players met, goes into a public log the next day. "Friend" and "stranger" name how players
   met, not a policy. Online play becomes one path (owner, locked 2026-12-04): Play online, then Find
   an opponent (the Relay pairs two waiting phones) or Share or enter a code (an Invite Code, one
-  use, 48 hours). No per-Game choice: privacy comes from a Puzzle, the computer or a real board.
-  Games already on the Relay were played under "nothing shared" and are never published; only Games
-  started after the new rule ships enter the log. The log: one batch per day, chained by day (each
-  fingerprint covers the day before) and witnessed daily on GitHub; entries ordered by hash within a
-  day; an entry holds the moves, the result, day numbers counted from the first move and a hash of
-  the Game ID, never a time of day, the pairing, Seats or a rematch link; entries are never deleted.
-  The Relay's own copy of a Game (Seats, times, rematch link) is still deleted within 30 days of the
-  last thing either phone sent it (RETENTION_MS). A one-time notice when Play online first opens.
-  Rule: nothing finer than a whole day and never a time of day, in the log or on the public page.
-  The phone checks the next day's log for its Game (a signed inclusion receipt is proposed). Before
-  Play online ships: new privacy wording (About, README, docs/privacy.md: draft copy "Online games
-  appear in a public log the next day, without names or times"; "never stores" the IP stays) and an
-  ADR. No user-facing removal (owner, 2026-12-04). Redaction (owner, 2026-12-04): the log is
-  promised permanent; architecturally, each entry chains a hash of the Game and the moves are stored
-  beside it, so the operator alone could delete the moves and keep the hash (the chain still
-  verifies) for a Game published by mistake or a legal order. Privacy wording (owner, 2026-12-04):
-  drafted with the ADR, approved there, shipped with Play online.
+  use, 48 hours). No per-Game choice: privacy comes from a Puzzle, the computer or a real board. The
+  stance ships first, in 0.6.2 (owner, 2026-12-04): its About line and docs/privacy.md say online
+  Games are public and will be published (moves and result, never names or times of day; the log
+  shows roughly which days a Game was played), so every Game from 0.6.2 on may enter the log; no
+  cut-off is stated. The log: one batch per day, chained by day (each fingerprint covers the day
+  before) and witnessed daily on GitHub; entries ordered by hash within a day; an entry holds the
+  moves, the result, day numbers counted from the first move and a hash of the Game ID, never a time
+  of day, the pairing, Seats or a rematch link; entries are never deleted. The Relay's own copy of a
+  Game (Seats, times, rematch link) is still deleted within 30 days of the last thing either phone
+  sent it (RETENTION_MS). A one-time notice when Play online first opens. Rule: nothing finer than a
+  whole day and never a time of day, in the log or on the public page. The phone checks the next
+  day's log for its Game (a signed inclusion receipt is proposed). Before Play online ships: new
+  privacy wording (About, README, docs/privacy.md: draft copy "Online games appear in a public log
+  the next day, without names or times"; "never stores" the IP stays) and an ADR. No user-facing
+  removal (owner, 2026-12-04). Redaction (owner, 2026-12-04): the log is promised permanent;
+  architecturally, each entry chains a hash of the Game and the moves are stored beside it, so the
+  operator alone could delete the moves and keep the hash (the chain still verifies) for a Game
+  published by mistake or a legal order. Privacy wording (owner, 2026-12-04): drafted with the ADR,
+  approved there, shipped with Play online.
   Open design, pairwise contacts (owner asked for it, 2026-12-04): any two players can play again
   after any gap with no global identity. A contact is a random secret held only by the two phones,
   stored with the Seat secrets outside every backup path. It is created when a code is entered
