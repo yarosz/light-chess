@@ -62,6 +62,7 @@ const removed = { h: entry({ id: "game-removed", moves: SCHOLAR, dayOf: ones(7),
 
 const FIXTURES = {
   unpublished: () => ({ log: null, records: {} }),
+  "before-heartbeat": () => ({ log: { first: null, latest: null, days: [] }, records: {} }),
   empty: () => seal("2026-12-04", []),
   "three-days": () =>
     seal("2026-12-01", [
@@ -276,6 +277,13 @@ async function test() {
     assert.equal(f.games, 3);
     assert.equal(f.covered, 2);
     assert.deepEqual(f.endings.map((r) => r[0]).sort(), ["Draw agreed", "Lost on time"]);
+  });
+
+  await check("a log before the Relay's first heartbeat (first: null) reads well", () => {
+    const { log } = FIXTURES["before-heartbeat"]();
+    const head = latestHeading(log, new Date("2026-12-04T12:00:00Z"));
+    assert.equal(head.title, "Yesterday");
+    assert.match(head.note, /^No day has been sealed yet\. The log starts with the Relay's first heartbeat/);
   });
 
   await check("the empty log and an empty day read well", () => {

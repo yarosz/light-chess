@@ -2193,3 +2193,16 @@ time).
   overnight, owner to confirm.
 - Kept: the term Correspondence Game, though a Live Time Control is reserved. If live play is ever
   built, the term needs a pass. Decided overnight, owner to confirm.
+- PV32 A rematch of a v1 Game is created on v1, so an opponent still on 0.6.x can accept it; like
+  every v1 Game it is never published (PV5). A rematch of a v2 Game stays v2. Decided overnight
+  (orchestrator, PR 53 review), owner to confirm.
+- PV33 A Game from Find an opponent has no Invite Code, so its Opponent Label is the first four
+  characters of its gameId in upper case (`Correspondence.matchedLabel`). Decided overnight, owner to
+  confirm or rename.
+- PV34 The Witness is the orphan branch `log-witness`, written only by
+  `.github/workflows/log-witness.yml` through GitHub's contents API, outside the PR flow (it is data,
+  not code). Decided overnight, owner to confirm.
+- PV35 The Relay runs without its Analytics Engine binding until the owner enables Analytics Engine
+  on the Cloudflare account (an account setting); the code writes nothing without it, and
+  re-enabling is one `analytics_engine_datasets` entry per environment in `relay/wrangler.jsonc`.
+  Decided overnight.
