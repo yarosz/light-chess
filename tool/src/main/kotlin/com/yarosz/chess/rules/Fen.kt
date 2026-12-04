@@ -113,8 +113,9 @@ internal fun writeFen(position: Position, canonical: Boolean): String = buildStr
     append(' ').append(position.fullmoveNumber)
 }
 
-internal fun sha256Hex(text: String): String =
-    MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+internal fun sha256Hex(text: String): String = sha256Hex(text.toByteArray(Charsets.UTF_8))
+
+internal fun sha256Hex(bytes: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
 private fun fail(fen: String, why: String): Nothing = throw FenException("bad FEN \"$fen\": $why")

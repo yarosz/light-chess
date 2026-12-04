@@ -88,6 +88,14 @@ class FriendScenes {
         p.a.game(p.id)
     }
 
+    /** White played e4, then resigned: a finished Game with a Move, in the Public Log on v2 (PV6), with a Log code (PV39). */
+    fun finished(major: Major = Major.CURRENT): CorrespondenceGame = runBlocking {
+        val p = started(major = major)
+        p.a.c.play(p.id, p.a.move(p.id, "e2e4"))
+        p.a.c.resign(p.id)
+        p.a.game(p.id)
+    }
+
     /** White offered a rematch ("Rematch sent"), and Black's view of it ("Rematch?"). */
     fun rematch(): kotlin.Pair<CorrespondenceGame, CorrespondenceGame> = runBlocking {
         val p = started()

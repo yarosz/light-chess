@@ -7,6 +7,7 @@ import com.yarosz.chess.board.POSITION_VIEW_SIZE
 import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.board.StripLayout
 import com.yarosz.chess.correspondence.HaltReason
+import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.games.GameChoices
 import com.yarosz.chess.games.GameData
@@ -431,6 +432,23 @@ class StripFitTest {
     }
 
     /**
+     * PV39: a finished Game's Menu line, "Log code: ebay paper spout". Nearly every code fits one Menu
+     * line; the widest (the widest word three times) breaks only after "Log code:", its words kept
+     * together on the second line by no-break spaces.
+     */
+    @Test
+    fun theLogCodeLineFitsAndNeverSplitsTheCode() {
+        val room = MENU_WIDTH_DP - 2 * MENU_PADDING_DP
+        val words = File("src/main/assets/${LogCodes.ASSET}").readLines().map { it.substringAfter('\t') }
+        assertEquals(LogCodes.SIZE, words.size)
+        assertEquals("Log code: ebay paper spout", UiCopy.logCode("ebay paper spout").replace('\u00A0', ' '))
+        assertEquals(listOf(UiCopy.logCode("ebay paper spout")), wrap(UiCopy.logCode("ebay paper spout"), room))
+        val widest = words.maxBy { AkkuratProxy.width(it) }
+        val code = "$widest $widest $widest"
+        assertEquals(listOf("Log code:", code.replace(' ', '\u00A0')), wrap(UiCopy.logCode(code), room))
+    }
+
+    /**
      * A stopped Correspondence Game's Menu opens with why it stopped (W4, W13): each sentence fits in
      * two Menu lines, the room the out-of-sync line takes.
      */
@@ -796,7 +814,7 @@ object AkkuratProxy {
         for (d in '0'..'9') put(d, 556)
         put(' ', 278); put(',', 278); put('.', 278); put(':', 278); put('\'', 191); put('’', 222); put('?', 556)
         put('·', 278); put('+', 584); put('−', 584); put('-', 333); put('…', 1000); put('=', 584); put('#', 556); put('*', 389)
-        put('/', 278); put('(', 333); put(')', 333)
+        put('/', 278); put('(', 333); put(')', 333); put('\u00A0', 278)
         putAll(NARROW)
     }
 

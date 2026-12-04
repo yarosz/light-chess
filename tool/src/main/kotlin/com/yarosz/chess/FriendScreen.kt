@@ -38,6 +38,7 @@ import com.yarosz.chess.board.Wheel
 import com.yarosz.chess.board.menuMark
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.Delivery
+import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.games.SideChoice
@@ -288,6 +289,9 @@ class FriendScreen(
     /** For the Piece Set only: it is kept in `puzzles.json` and every board draws it (P2, M1, N17). */
     private val puzzles: PuzzleOwner by lazy { PuzzleOwner.of(lightContext.filesDir, lightContext::readAsset) }
 
+    /** A finished Game's Log code (PV39), from the Tool's word list. */
+    private val logCodes: LogCodes? by lazy { LogCodes.shared(lightContext::readAsset) }
+
     override fun createViewModel() = FriendViewModel(friends, startPage, startGame)
 
     /** Opens [page] for this page's Game over this one; an exit it hands back leaves this page too. */
@@ -517,7 +521,7 @@ class FriendScreen(
     private fun GameMenu(game: CorrespondenceGame, state: FriendState, pieceSet: PieceSet?) {
         val vm = viewModel
         val id = game.gameId
-        MenuItems(FriendMenu.of(game, state, vm.confirming, pieceSet)) { entry ->
+        MenuItems(FriendMenu.of(game, state, vm.confirming, pieceSet, logCodes)) { entry ->
             when (entry) {
                 FriendMenuEntry.SEND_AND_OFFER_DRAW -> {
                     friends.send(id, offerDraw = true)

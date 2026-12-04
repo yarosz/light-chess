@@ -433,6 +433,13 @@ object UiCopy {
     fun puzzleLines(id: String) = listOf("Puzzle $id", "lichess.org/training/$id")
 
     /**
+     * A finished online Game's Menu line (PV39), "Log code: ebay paper spout": a label that finds the
+     * Game in the Public Log, never a key or password. The code's spaces don't break, so in the rare
+     * code too wide for one Menu line the three words go to the second line together.
+     */
+    fun logCode(code: String) = "Log code: " + code.replace(' ', '\u00A0')
+
+    /**
      * The captured-pieces row's accessibility label (P3), the Side at the [bottom] first (J1: the
      * row's right end, the user's captures as a rule): "Captured by White: two pawns, a queen.
      * Captured by Black: a knight. White is ahead by 7." A Side that has taken nothing is left out;

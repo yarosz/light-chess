@@ -1093,6 +1093,49 @@ day record  = {"day":"2026-12-05","prev":"00000000000000000000000000000000000000
 fingerprint = dc7696ad4439fdef27da087225cf1d75edd0e3996db986ff05ae687f59669ad6
 ```
 
+#### Log code [PV39]
+
+A **Log code** is three words that find a Log Entry: a presentation of the entry's `game`, computed
+by the phone and by the public page. It is not a wire field: no request or response carries it, and
+it changes no protocol version. It is a label, not a secret, and not a backup of the Game [PV38].
+
+- Input: `game`, the entry's `sha256hex` of the `gameId` (lowercase hex, as in the entry).
+- `n40` = the first 10 hex characters of `game` read as an unsigned integer (40 bits).
+- `n` = `n40 mod 1296^3` (1296^3 = 2,176,782,336).
+- Write `n` in base 1296 as three digits `a, b, c` (`a = n div 1296^2`, `b = (n div 1296) mod 1296`,
+  `c = n mod 1296`), and take words `a`, `b`, `c` (0-based) of the word list.
+- The code is the three words, lowercase, separated by single spaces: `ebay paper spout`.
+- Word list: the EFF short word list 1 (eff.org, 2016), unchanged: 1,296 lines `dddd<TAB>word`, LF
+  line endings, final LF; word i is line i+1's second field. Its SHA-256 is
+  `8f5ca830b8bffb6fe39c9736c024a00a6a6411adb3f83a9be8bfeeb6e067ae69`. The list never changes once a
+  phone ships; English only. The phone ships it as `tool/src/main/assets/logcode/eff_short_wordlist_1.txt`
+  and shows no code if the bytes it reads have another SHA-256.
+- Matching (the page): normalise the input (trim, lowercase, any run of whitespace or punctuation is
+  one separator), require 3 words in the list, compute `n`, and list every entry whose `game` gives
+  the same `n`. Several matches are possible; show all.
+- The phone shows a code only for a finished v2 Game with at least one Move, the Games that enter the
+  log [PV5, PV6].
+
+Test vectors (the phone and the page both pass them):
+
+```
+gameId Vq3kR8wLx2NfT6yHc0PzaJ
+game   3aef130f1bc12b823d883aea278bcd4561e0aff4cfa062f3d14f150da672a43b
+n40    253119106843
+n      612355867
+words  [364, 752, 1051]
+code   ebay paper spout
+
+gameId Vq3kR8wLx2NfT6yHc0PzaK
+game   e6c07409a91eae9529c85d1961a3d90880d9f084369ea892d132b5f977595d72
+words  [378, 347, 761]
+code   elves duct penny
+
+n40 = 0             -> [0, 0, 0]          -> acid acid acid
+n40 = 1296^3 - 1    -> [1295, 1295, 1295] -> zoom zoom zoom
+n40 = 1296^3        -> n = 0, [0, 0, 0]   -> acid acid acid
+```
+
 #### Witness
 
 A GitHub Actions workflow runs daily at 01:00 UTC. It runs the verifier against `/v2/log`, then

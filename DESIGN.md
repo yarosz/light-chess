@@ -268,7 +268,8 @@ The Puzzle board's buttons by context (`PuzzleStrip`), in the action row, and th
 top bar in every state but the end of the Pack, which draws no board (N17, E1). Its Menu:
 "Difficulty · Easier" (PD2; a tap moves to the next value), "Pieces · Geometric", then "Puzzle
 00sHx" over "lichess.org/training/00sHx" in grey, for the Puzzle on screen, a Missed replay's own
-(N18). Games Review's top bar has the mark, in Review too, and its Menu is Pieces alone (N21). A
+(N18). Games Review's top bar has the mark, in Review too, and its Menu is Pieces alone (N21), then a
+finished online Game's Log code line (PV39). A
 Missed replay started before the seed shows first; the seed screen follows it (N22).
 
 | When | Buttons |
@@ -601,6 +602,11 @@ set (`RelayConfig`, W8).
   (a Move chosen), "Offer draw" (after one's own Move) or "Offer draw after your move", "Resign" /
   "Tap again to resign", "Moves", "Rename", "Forget game" / "Tap again to forget" (over or stopped).
   Moves and Rename are screens of their own over the Menu (N6), so system back returns to it.
+  A finished v2 Game with at least one Move ends its Menu, after Pieces, with "Log code: ebay paper
+  spout" in grey, text only, as the Puzzle board's id lines (PV39; never "key", "password" or
+  "secret"). The code's spaces don't break: in the rare code too wide for one line, the three words
+  go to the second line together. Games Review's Menu ends with the same line for that Game, which
+  stays in Games after it leaves Play online (V10).
 - Button labels: "Send" ("Send this Move"), "Undo" ("Take this Move back before it is sent"),
   "Retry" ("Send it again"), "Accept" ("Accept the draw", "Accept the rematch"), "Decline" ("Decline
   the draw", "Decline the rematch"), "Rematch" ("Offer a rematch, Sides swapped"), "Cancel" ("Cancel

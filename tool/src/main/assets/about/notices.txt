@@ -1,5 +1,8 @@
 Pieces: original drawings made for Chess (two sets), released under CC0 1.0 (no rights reserved).
 
+Log codes: the EFF short word list 1 (eff.org/dice), by the Electronic Frontier Foundation, under
+CC BY 4.0.
+
 Built on Light's SDK (MIT licence, Copyright (c) 2026 The Light Phone), with these libraries under
 the Apache License 2.0: the Kotlin standard library, kotlinx.coroutines, kotlinx.serialization,
 kotlinx-io, Jetpack Compose and AndroidX (including Room, DataStore, WorkManager and Media3),
