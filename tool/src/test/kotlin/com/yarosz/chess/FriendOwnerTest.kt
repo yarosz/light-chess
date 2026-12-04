@@ -433,6 +433,21 @@ class FriendOwnerTest {
     }
 
     @Test
+    fun `a Ticket sent with no answer shows No connection until a read the Relay answers`() {
+        val owner = owner()
+        val page = FriendViewModel(owner, FriendPage.FIND, null)
+        page.shown()
+        transport.offline = true
+        page.find()
+        assertEquals(UiCopy.refusal(Refusal.OFFLINE), page.findError)
+        assertTrue(owner.state.value.ticket!!.unsent)
+        transport.offline = false
+        page.pollOnce()
+        assertNull(page.findError)
+        assertFalse(owner.state.value.ticket!!.unsent, "the read sent the Ticket again")
+    }
+
+    @Test
     fun `the process owner's transport tells a Relay that can't be reached, and past the Deadline it shows No connection, never a loss`() {
         val days = 1
         val invite = assertNotNull(runBlocking { (friend.c.createInvite(Side.BLACK, days) as Delivery.Done).game })

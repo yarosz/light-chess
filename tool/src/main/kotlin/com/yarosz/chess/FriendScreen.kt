@@ -112,8 +112,13 @@ class FriendViewModel(
     suspend fun pollTicket() {
         while (true) {
             delay(FriendOwner.TICKET_POLL_MS)
-            if (pollsTicket) friends.readTicket()
+            pollOnce()
         }
+    }
+
+    /** One read of the poll. One the Relay answered clears an error the Ticket has moved past ("No connection" on a send the read repeated). */
+    fun pollOnce() {
+        if (pollsTicket) friends.readTicket { if (it is Delivery.Done) findError = null }
     }
 
     /** The secret of the Ticket this page showed waiting: once a Game holds it as its seat secret, the page opens that Game. */

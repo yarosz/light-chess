@@ -270,12 +270,14 @@ class FriendOwner(
     /**
      * Reads the open Ticket now: Find an opponent on screen does, every [TICKET_POLL_MS] (PV28). It
      * never opens a Ticket, and while a cancel waits it sends the cancel ([Correspondence.readTicket]).
+     * [done] gets what the Relay answered.
      */
-    fun readTicket() {
+    fun readTicket(done: (Delivery) -> Unit = {}) {
         if (correspondence.ticket?.open != true) return
         scope.launch {
-            correspondence.readTicket()
+            val delivery = correspondence.readTicket()
             publish()
+            withContext(ui) { done(delivery) }
         }
     }
 
