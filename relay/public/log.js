@@ -15,7 +15,7 @@ export async function sha256hex(text) {
 function canonicalTimeControl(tc) {
   if (tc.kind === "correspondence") return { kind: tc.kind, days: tc.days };
   if (tc.kind === "live") return { kind: tc.kind, base: tc.base, increment: tc.increment };
-  return tc;
+  throw new Error(`unknown Time Control kind ${JSON.stringify(tc.kind)}`);
 }
 
 /** The canonical JSON of a served Log Entry, the text its Entry Hash covers. */
@@ -31,24 +31,46 @@ export function canonicalEntry(e) {
   });
 }
 
-/** The canonical JSON of a day record, the text its Fingerprint covers. Entry Hashes sort ascending. */
+/** The canonical JSON of a day record, the text its Fingerprint covers: the Entry Hashes in served order. */
 export function canonicalDay(day, prev, hashes) {
-  return JSON.stringify({ day, prev, entries: [...hashes].sort() });
+  return JSON.stringify({ day, prev, entries: hashes });
+}
+
+async function entryMatches(e) {
+  try {
+    return e.moves.length === e.days.length && (await sha256hex(canonicalEntry(e))) === e.h;
+  } catch {
+    return false;
+  }
 }
 
 /**
- * Checks one served day. [listed] is the Fingerprint `/v2/log` lists for it, [before] the Fingerprint
- * of the day before (ZERO for the first day). Each entry is "verified", "does not match" or
- * "moves removed" (a Redaction keeps only the Entry Hash, which the Fingerprint still covers).
+ * Checks one served day as scripts/verify-log.mjs does. [listed] is the day's row in `/v2/log`
+ * ({day, count, fingerprint}), [before] the Fingerprint of the day before (ZERO for the first day).
+ * Each entry is "verified", "does not match" or "moves removed" (a Redaction keeps only the Entry
+ * Hash, which the Fingerprint still covers). An entry whose hash is not above the one before it, a
+ * repeat included, does not match.
  */
 export async function verifyDay(record, listed, before) {
+  const hashes = record.entries.map((e) => e.h);
+  const inOrder = hashes.map((h, i) => i === 0 || h > hashes[i - 1]);
   const entries = await Promise.all(
-    record.entries.map(async (e) => (e.redacted ? "moves removed" : (await sha256hex(canonicalEntry(e))) === e.h ? "verified" : "does not match")),
+    record.entries.map(async (e, i) =>
+      !inOrder[i] ? "does not match" : e.redacted ? "moves removed" : (await entryMatches(e)) ? "verified" : "does not match",
+    ),
   );
-  const computed = await sha256hex(canonicalDay(record.day, record.prev, record.entries.map((e) => e.h)));
-  const fingerprint = computed === record.fingerprint && computed === listed;
-  const prev = record.prev === before;
-  return { entries, computed, fingerprint, prev, ok: fingerprint && prev && !entries.includes("does not match") };
+  const computed = await sha256hex(canonicalDay(record.day, record.prev, hashes));
+  const check = {
+    entries,
+    computed,
+    fingerprint: computed === record.fingerprint,
+    listed: record.day === listed.day && record.fingerprint === listed.fingerprint,
+    count: record.entries.length === listed.count,
+    order: inOrder.every(Boolean),
+    prev: record.prev === before,
+  };
+  check.ok = check.fingerprint && check.listed && check.count && check.order && check.prev && !entries.includes("does not match");
+  return check;
 }
 
 const RESULTS = { "1-0": "1-0", "0-1": "0-1", "1/2-1/2": "½-½" };

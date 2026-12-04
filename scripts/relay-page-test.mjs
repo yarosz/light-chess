@@ -3,7 +3,7 @@
 //
 //   node scripts/relay-page-test.mjs                       run the assertions
 //   node scripts/relay-page-test.mjs --serve <name> [port]  serve relay/public with the fixture <name>
-//                                                          (empty, three-days, busy) on 127.0.0.1
+//                                                          (unpublished, empty, three-days, busy) on 127.0.0.1
 //
 // The fixtures' Entry Hashes and Fingerprints are computed here with node:crypto from hand-written
 // canonical JSON (brief section 4), not with the page's own code, so the page's verification is checked
@@ -20,7 +20,7 @@ const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "relay", "pub
 const { replay, startPosition, legalMoves, playMove } = await import(join(PUBLIC, "chess.js"));
 const { verifyDay, readEntry, dayFigures, ZERO, openingOf } = await import(join(PUBLIC, "log.js"));
 const { boardSvg } = await import(join(PUBLIC, "board.js"));
-const { latestHeading, figureList } = await import(join(PUBLIC, "page.js"));
+const { latestHeading, figureList, readHash, logFailure } = await import(join(PUBLIC, "page.js"));
 
 const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 
@@ -61,6 +61,7 @@ const agreed = entry({ id: "game-agreed", moves: ["d2d4", "d7d5"], dayOf: [1, 1]
 const removed = { h: entry({ id: "game-removed", moves: SCHOLAR, dayOf: ones(7), endDay: 2, ending: "final-move", result: "1-0" }).h, redacted: true };
 
 const FIXTURES = {
+  unpublished: () => ({ log: null, records: {} }),
   empty: () => seal("2026-12-04", []),
   "three-days": () =>
     seal("2026-12-01", [
@@ -151,12 +152,12 @@ async function test() {
     const { log, records } = FIXTURES["three-days"]();
     let before = ZERO;
     for (const d of log.days) {
-      const v = await verifyDay(records[d.day], d.fingerprint, before);
+      const v = await verifyDay(records[d.day], d, before);
       assert.ok(v.ok, `${d.day} verifies`);
       before = d.fingerprint;
     }
     assert.deepEqual(log.days.map((d) => d.count), [2, 0, 3]);
-    const last = await verifyDay(records["2026-12-03"], log.days[2].fingerprint, log.days[1].fingerprint);
+    const last = await verifyDay(records["2026-12-03"], log.days[2], log.days[1].fingerprint);
     assert.deepEqual([...last.entries].sort(), ["moves removed", "verified", "verified"]);
   });
 
@@ -165,14 +166,96 @@ async function test() {
     const day = structuredClone(records["2026-12-01"]);
     const j = day.entries.findIndex((e) => e.moves?.length === 4);
     day.entries[j].moves = ["f2f4", "e7e5", "g2g4", "d8h4"];
-    const v = await verifyDay(day, log.days[0].fingerprint, ZERO);
+    const v = await verifyDay(day, log.days[0], ZERO);
     assert.equal(v.entries[j], "does not match");
     assert.equal(v.ok, false);
     assert.equal(v.fingerprint, true, "the Fingerprint covers hashes, not Moves");
-    const w = await verifyDay(records["2026-12-02"], log.days[1].fingerprint, ZERO);
+    const w = await verifyDay(records["2026-12-02"], log.days[1], ZERO);
     assert.equal(w.prev, false);
     const swapped = { ...records["2026-12-02"], fingerprint: log.days[2].fingerprint };
-    assert.equal((await verifyDay(swapped, log.days[1].fingerprint, log.days[0].fingerprint)).fingerprint, false);
+    assert.equal((await verifyDay(swapped, log.days[1], log.days[0].fingerprint)).fingerprint, false);
+  });
+
+  // A day served with [entries] in the given order, its Fingerprint taken over that order, and its listing row.
+  const served = (day, prev, entries) => {
+    const fingerprint = sha(`{"day":"${day}","prev":"${prev}","entries":[${entries.map((e) => `"${e.h}"`).join(",")}]}`);
+    return { record: { day, prev, fingerprint, entries }, listed: { day, count: entries.length, fingerprint } };
+  };
+
+  await check("entries out of ascending order of hash do not match", async () => {
+    const [low, high] = [fools, castles].sort((a, b) => (a.h < b.h ? -1 : 1));
+    const ok = served("2026-12-01", ZERO, [low, high]);
+    assert.ok((await verifyDay(ok.record, ok.listed, ZERO)).ok);
+    const { record, listed } = served("2026-12-01", ZERO, [high, low]);
+    const v = await verifyDay(record, listed, ZERO);
+    assert.equal(v.fingerprint, true, "the Fingerprint covers the served order");
+    assert.equal(v.order, false);
+    assert.deepEqual(v.entries, ["verified", "does not match"]);
+    assert.equal(v.ok, false);
+  });
+
+  await check("a repeated entry does not match", async () => {
+    const { record, listed } = served("2026-12-01", ZERO, [fools, fools]);
+    const v = await verifyDay(record, listed, ZERO);
+    assert.equal(v.fingerprint, true);
+    assert.deepEqual(v.entries, ["verified", "does not match"]);
+    assert.equal(v.ok, false);
+    const redacted = served("2026-12-01", ZERO, [removed, removed]);
+    assert.deepEqual((await verifyDay(redacted.record, redacted.listed, ZERO)).entries, ["moves removed", "does not match"]);
+  });
+
+  await check("an entry with more Moves than day numbers does not match", async () => {
+    const short = entry({ id: "game-short", moves: FOOLS, dayOf: [1, 1, 2], endDay: 2, ending: "final-move", result: "0-1" });
+    const { record, listed } = served("2026-12-01", ZERO, [short]);
+    const v = await verifyDay(record, listed, ZERO);
+    assert.deepEqual(v.entries, ["does not match"], "its hash is right, its lengths are not");
+    assert.equal(v.ok, false);
+  });
+
+  await check("a count or Fingerprint the listing disagrees on does not match", async () => {
+    const { log, records } = FIXTURES["three-days"]();
+    const v = await verifyDay(records["2026-12-03"], { ...log.days[2], count: 2 }, log.days[1].fingerprint);
+    assert.equal(v.count, false);
+    assert.equal(v.ok, false);
+    const w = await verifyDay(records["2026-12-03"], { ...log.days[2], fingerprint: log.days[1].fingerprint }, log.days[1].fingerprint);
+    assert.equal(w.fingerprint, true);
+    assert.equal(w.listed, false);
+    assert.equal(w.ok, false);
+  });
+
+  await check("the spec's test vector verifies", async () => {
+    const game = sha("a".repeat(64));
+    assert.equal(game, "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb");
+    const e = {
+      h: "f7b3d7728729b22f8d8fa2ec956a5a47292e9bfd868a2c6dc449b8073841df14",
+      game,
+      timeControl: { kind: "correspondence", days: 3 },
+      moves: ["e2e4", "e7e5", "d1h5"],
+      days: [1, 1, 2],
+      endDay: 3,
+      ending: "resignation",
+      result: "1-0",
+    };
+    const fingerprint = "dc7696ad4439fdef27da087225cf1d75edd0e3996db986ff05ae687f59669ad6";
+    const record = { day: "2026-12-05", prev: ZERO, fingerprint, entries: [e] };
+    const v = await verifyDay(record, { day: "2026-12-05", count: 1, fingerprint }, ZERO);
+    assert.deepEqual(v.entries, ["verified"]);
+    assert.equal(v.computed, fingerprint);
+    assert.ok(v.ok);
+  });
+
+  await check("a bad URL hash does not throw and falls back", () => {
+    assert.deepEqual(readHash("#%E0%A4%A"), { day: null, game: null });
+    assert.deepEqual(readHash("#%"), { day: null, game: null });
+    assert.deepEqual(readHash(""), { day: null, game: null });
+    assert.deepEqual(readHash("#not-a-day/zz"), { day: null, game: null });
+    assert.deepEqual(readHash("#2026-12-03/f7b3d7728729"), { day: "2026-12-03", game: "f7b3d7728729" });
+  });
+
+  await check("the page says why the log could not be read", () => {
+    assert.equal(logFailure(Object.assign(new Error("/v2/log answered 404"), { status: 404 })), "The log is not published yet.");
+    assert.equal(logFailure(new TypeError("Failed to fetch")), "The log could not be reached.");
+    assert.equal(logFailure(Object.assign(new Error("/v2/log answered 500"), { status: 500 })), "The log could not be read: /v2/log answered 500.");
   });
 
   await check("a redacted entry reads as moves removed", async () => {
@@ -241,7 +324,7 @@ async function serve(name, port) {
   createServer(async (req, res) => {
     const path = new URL(req.url, "http://x").pathname;
     if (path === "/health") return json(res, 200, { status: "ok", protocol: "2.0", majors: [1, 2], commit: "fda93c1e0c2d4b6a8e0f1a2b3c4d5e6f7a8b9c0d" });
-    if (path === "/v2/log") return json(res, 200, log);
+    if (path === "/v2/log") return log ? json(res, 200, log) : json(res, 404, { error: "not_found" });
     const day = path.match(/^\/v2\/log\/(\d{4}-\d{2}-\d{2})$/);
     if (day) return records[day[1]] ? json(res, 200, records[day[1]]) : json(res, 404, { error: "not_found" });
     const file = path === "/" ? "index.html" : path.slice(1);

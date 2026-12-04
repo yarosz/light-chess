@@ -47,9 +47,30 @@ export function figureList(f) {
 
 async function getJson(path) {
   const r = await fetch(path, { headers: { accept: "application/json" } });
-  if (!r.ok) throw new Error(`${path} answered ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(`${path} answered ${r.status}`), { status: r.status });
   return r.json();
 }
+
+/** The day and Game a link like #2026-12-05/f7b3d7728729 names, or nulls for any other hash. */
+export function readHash(hash) {
+  let text;
+  try {
+    text = decodeURIComponent(hash.slice(1));
+  } catch {
+    return { day: null, game: null };
+  }
+  const [day, game] = text.split("/");
+  return { day: isDay(day) ? day : null, game: /^[0-9a-f]{4,64}$/.test(game ?? "") ? game : null };
+}
+
+/** What the page says when `/v2/log` cannot be read. A fetch that never answers throws a TypeError. */
+export function logFailure(err) {
+  if (err.status === 404) return "The log is not published yet.";
+  if (err instanceof TypeError) return "The log could not be reached.";
+  return `The log could not be read: ${err.message}.`;
+}
+
+const canVerify = () => Boolean(globalThis.crypto?.subtle);
 
 /** The captured pieces of one side, fanned as the Tool's captured-pieces row: same kind overlaps, kinds apart. */
 function capturedSvg(pieces, black) {
@@ -80,7 +101,7 @@ async function loadDay(day) {
   const listing = state.log.days;
   const i = listing.findIndex((d) => d.day === day);
   const record = await getJson(`/v2/log/${day}`);
-  const check = await verifyDay(record, listing[i].fingerprint, i === 0 ? ZERO : listing[i - 1].fingerprint);
+  const check = canVerify() ? await verifyDay(record, listing[i], i === 0 ? ZERO : listing[i - 1].fingerprint) : null;
   const loaded = { record, check, entries: record.entries.map(readEntry) };
   state.days.set(day, loaded);
   return loaded;
@@ -135,7 +156,7 @@ function showCalendar() {
   const cells = Array.from({ length: lead }, () => `<span></span>`);
   for (let d = firstShown; d <= lastDay; d = addDays(d, 1)) {
     const n = counts.get(d) ?? 0;
-    cells.push(`<button type="button" data-day="${d}" aria-pressed="false" title="${dayLabel(d)}: ${plural(n, "Game")}" aria-label="${dayLabel(d)}: ${plural(n, "Game")}"></button>`);
+    cells.push(`<button type="button" data-day="${d}" tabindex="-1" aria-pressed="false" title="${dayLabel(d)}: ${plural(n, "Game")}" aria-label="${dayLabel(d)}: ${plural(n, "Game")}"></button>`);
   }
   cal.innerHTML = cells.join("");
   cal.hidden = false;
@@ -144,7 +165,7 @@ function showCalendar() {
     if (s) b.style.background = s;
   });
   const total = log.days.reduce((s, d) => s + d.count, 0);
-  $("calNote").textContent = `The log starts on ${dayLabel(log.first)}. ${plural(log.days.length, "day")} sealed, ${plural(total, "Game")} in all. Weeks run Monday to Sunday, top to bottom.`;
+  $("calNote").textContent = `The log starts on ${dayLabel(log.first)}. ${plural(log.days.length, "day")} sealed, ${plural(total, "Game")} in all. Weeks run Monday to Sunday, top to bottom. Arrow keys move between days, and Enter opens one.`;
   $("key").hidden = false;
   const ramp = $("ramp");
   ramp.textContent = "Fewer";
@@ -158,7 +179,12 @@ function showCalendar() {
 
 async function showDay(day, gameHash = null) {
   state.day = day;
-  $("cal").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.day === day)));
+  $("cal").querySelectorAll("button").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.day === day));
+    b.tabIndex = b.dataset.day === day ? 0 : -1;
+  });
+  const shown = $("cal").querySelectorAll("button");
+  if (shown.length && ![...shown].some((b) => b.tabIndex === 0)) shown[shown.length - 1].tabIndex = 0;
   $("dayTitle").textContent = dayLabel(day);
   $("chain").innerHTML = "<span>Fingerprint</span><span>checking</span>";
   $("games").innerHTML = "";
@@ -172,20 +198,36 @@ async function showDay(day, gameHash = null) {
   if (state.day !== day) return;
   const { record, check, entries } = loaded;
   $("dayTitle").textContent = `${dayLabel(day)}, ${plural(entries.length, "Game")}`;
-  const verdict = (ok, yes, no) => `<span class="${ok ? "ok" : "bad"}">${ok ? yes : no}</span>`;
-  $("chain").innerHTML =
-    `<span>Fingerprint</span><code>${esc(record.fingerprint)}</code>` +
-    `<span></span>${verdict(check.fingerprint, "verified in this browser", `does not match: this browser computes ${esc(check.computed)}`)}` +
-    `<span>Day before</span><code>${esc(record.prev)}</code>` +
-    `<span></span>${verdict(check.prev, record.prev === ZERO ? "none: this is the first day of the log" : "matches the day before", "does not match the day before")}`;
+  $("chain").innerHTML = chainRows(record, check);
   $("games").innerHTML = entries.length
-    ? entries.map((e, j) => entryButton(e, j, check.entries[j])).join("")
+    ? entries.map((e, j) => entryButton(e, j, check ? check.entries[j] : e.redacted ? "moves removed" : "not checked")).join("")
     : `<p class="note">No Games entered the log this day.</p>`;
   const pick = gameHash ? entries.findIndex((e) => e.h.startsWith(gameHash)) : -1;
   const first = entries.findIndex((e) => !e.redacted);
   if (pick >= 0 && !entries[pick].redacted) showGame(pick);
   else if (first >= 0) showGame(first);
   else clearReplay();
+}
+
+/** The day's Fingerprint and the day before's, with what this browser found; [check] is null when it cannot hash. */
+function chainRows(record, check) {
+  const verdict = (ok, yes, no) => `<span class="${ok ? "ok" : "bad"}">${ok ? yes : no}</span>`;
+  const row = (label, value) => `<span>${label}</span>${value}`;
+  if (!check) {
+    const note = `<span class="bad">not checked: verification needs HTTPS</span>`;
+    return row("Fingerprint", `<code>${esc(record.fingerprint)}</code>`) + row("", note) + row("Day before", `<code>${esc(record.prev)}</code>`);
+  }
+  const fingerprint = !check.fingerprint
+    ? `does not match: this browser computes ${esc(check.computed)}`
+    : "does not match the Fingerprint the log lists for this day";
+  let rows =
+    row("Fingerprint", `<code>${esc(record.fingerprint)}</code>`) +
+    row("", verdict(check.fingerprint && check.listed, "verified in this browser", fingerprint)) +
+    row("Day before", `<code>${esc(record.prev)}</code>`) +
+    row("", verdict(check.prev, record.prev === ZERO ? "none: this is the first day of the log" : "matches the day before", "does not match the day before"));
+  if (!check.order) rows += row("Entries", verdict(false, "", "not in strictly ascending order of hash"));
+  if (!check.count) rows += row("Count", verdict(false, "", `the log lists ${state.log.days.find((d) => d.day === state.day).count}, the day holds ${record.entries.length}`));
+  return rows;
 }
 
 function entryButton(e, j, status) {
@@ -243,6 +285,7 @@ function setPly(k) {
   const check = inCheck(ply.pos) ? ply.pos.board.indexOf(ply.pos.white ? "K" : "k") : -1;
   $("board").innerHTML = boardSvg({ board: ply.pos.board, lastMove: k ? ply : null, check, label: `Position after ${plural(k, "Move")}` });
   $("slider").value = String(k);
+  $("slider").setAttribute("aria-valuetext", k === 0 ? "Start" : `Move ${Math.ceil(k / 2)}, ${k % 2 ? "White" : "Black"}: ${ply.san}`);
   const tail = e.game.error ? ` The replay stops at Move ${e.game.error.ply}: ${e.game.error.move} is not legal here.` : "";
   $("status").textContent =
     k === 0
@@ -267,6 +310,18 @@ function wire() {
   $("cal").addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
     if (b) showDay(b.dataset.day);
+  });
+  // One tab stop for the calendar: arrows move a day (up, down) or a week (left, right), Home and End to the ends.
+  $("cal").addEventListener("keydown", (ev) => {
+    const days = [...$("cal").querySelectorAll("button")];
+    const i = days.indexOf(ev.target);
+    const step = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }[ev.key];
+    const to = ev.key === "Home" ? 0 : ev.key === "End" ? days.length - 1 : step === undefined ? -1 : i + step;
+    if (i < 0 || to < 0 || to >= days.length) return;
+    ev.preventDefault();
+    days[i].tabIndex = -1;
+    days[to].tabIndex = 0;
+    days[to].focus();
   });
   $("games").addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
@@ -301,8 +356,10 @@ async function main() {
   try {
     state.log = await getJson("/v2/log");
   } catch (err) {
-    $("yNote").textContent = `The log could not be read: ${err.message}.`;
-    $("calNote").textContent = "The log could not be read.";
+    $("yTitle").textContent = "The latest day";
+    $("yNote").textContent = logFailure(err);
+    $("calNote").textContent = logFailure(err);
+    $("dayTitle").textContent = "No day to show";
     return;
   }
   const head = latestHeading(state.log);
@@ -315,14 +372,14 @@ async function main() {
     return;
   }
   const latest = state.log.days[state.log.days.length - 1].day;
-  const [hashDay, hashGame] = decodeURIComponent(location.hash.slice(1)).split("/");
-  const day = isDay(hashDay) && state.log.days.some((d) => d.day === hashDay) ? hashDay : latest;
+  const link = readHash(location.hash);
+  const day = state.log.days.some((d) => d.day === link.day) ? link.day : latest;
   try {
     showLatest(await loadDay(latest));
   } catch (err) {
     $("yNote").textContent = `The latest day could not be read: ${err.message}.`;
   }
-  showDay(day, /^[0-9a-f]{4,64}$/.test(hashGame ?? "") ? hashGame : null);
+  showDay(day, link.game);
 }
 
 if (typeof document !== "undefined") main();
