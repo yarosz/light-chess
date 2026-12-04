@@ -96,6 +96,13 @@ and backups (light-sdk docs/backups: Tool Manager `canBeBackedUp` for the save f
   the gap's length, so an outage never loses a Game; a phone that can't reach the Relay shows that,
   never a loss. Needs protocol v2 for new Games, a spot check that the heartbeat sees real gaps, and
   an ADR.
+  Live-ready (owner, 2026-12-04; live play itself is not planned): protocol v2 replaces Days per
+  Move with a typed time control, `{kind: "correspondence", days}` now and room for `{kind: "live",
+  base, increment}`, on Games, matchmaking tickets and log entries; a phone refuses a Game whose
+  kind it doesn't know. The time ADR states the Relay is the authority on time, never on Results (a
+  live flag would be a `time_up` fact from the Game's alarm; phones derive the Result, ADR 0002
+  holds). The log carries no per-move timing for any kind: an entry names its time control and day
+  numbers, and clock times stay on the Relay under RETENTION_MS.
   Strangers (matchmaking, still parked behind C6; owner, 2026-12-03): the owner ruled LP3-only proof
   is not needed; abuse protection is layered instead: a WAF rate-limit rule per IP, Workers rate-
   limit bindings per IP and per Seat (a ticket weighted above a sync), hard caps in a Matchmaker
