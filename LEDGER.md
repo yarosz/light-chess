@@ -102,8 +102,9 @@ PARKED FOR THE OWNER (outside tonight's authority; exact steps)
    changes for it. Before 0.7.0: release notes, an LP3 check of Play online, the README's Home screenshot
    retaken (it still shows "Play a friend"), then RELEASING.md (its new step: the Relay must list
    major 2, which it now does).
-5. Optional, from before: Always Use HTTPS/HSTS on the zone. Today plain HTTP reaches the Worker and
-   gets 426, which `relay-smoke.mjs` checks; turning HTTPS redirects on would make that check fail
+5. Optional, from before: Always Use HTTPS/HSTS on the zone. Today plain HTTP to an API path reaches
+   the Worker and gets 426 (a page file is served by the assets, without the Worker), which
+   `relay-smoke.mjs` checks; turning HTTPS redirects on would make that check fail
    and need a change.
 
 TO CONFIRM (decided overnight; each with its reason in the decision log). The list below is the

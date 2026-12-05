@@ -18,12 +18,14 @@ Kotlin client implements this document. Decision-log ids are cited in brackets.
 
 ## Conventions
 
-- HTTPS only. A request over plain HTTP, to any endpoint, gets `426 upgrade_required` (with
+- HTTPS only. A request over plain HTTP, to any endpoint (`/health`, every `/v<n>/` path, and any
+  path with no file of the public page), gets `426 upgrade_required` (with
   `Upgrade: TLS/1.0, HTTP/1.1` and `Connection: Upgrade`, as RFC 9110 requires of a 426) before
   any other check or rate limit. It is never redirected: a redirected POST can arrive as a GET, and a
   secret sent in the clear has already been sent [L3]. The one exception is a local `wrangler dev`
   reached as `localhost`, `127.0.0.1`, `[::1]` or `10.0.2.2` (the Android emulator's alias for the
-  host); the deployed Relay answers at none of those [W11].
+  host); the deployed Relay answers at none of those [W11]. The public page's files are not
+  endpoints: they are served over plain HTTP too ("`GET /`: the public page" below).
   Request and response bodies are JSON (`Content-Type: application/json`).
 - A request body is at most 4,096 bytes. A larger one gets `413 body_too_large`. The Relay checks
   `Content-Length` and also counts the bytes it reads, so a chunked body is capped too [R5].
@@ -155,8 +157,13 @@ unset. A 0.6.x phone ignores the keys it doesn't know.
 
 ### `GET /`: the public page
 
-The Relay serves a static page from Workers static assets (`relay/public/`). The plain-HTTP refusal
-still runs first (`assets.run_worker_first: true`). The page reads `/health` (for `commit`) and
+The Relay serves a static page from Workers static assets (`relay/public/`). Its files are served
+without running the Worker (`assets.run_worker_first: ["/health", "/v*"]`), so a file needs no
+Worker request, and over plain HTTP it is served rather than refused: it carries no secret, and the
+page's own requests to `/health` and `/v2/log` still need HTTPS. Every file has the page's
+`Content-Security-Policy`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`
+(`relay/public/_headers`). `/health` and every `/v<n>/` path always run the Worker first, so no file
+can shadow the API. The page reads `/health` (for `commit`) and
 `/v2/log`. It loads nothing from any other host: no fonts, scripts or images from a third party, so
 a visitor's address reaches only the Relay [PV14].
 
