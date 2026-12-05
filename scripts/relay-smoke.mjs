@@ -55,8 +55,28 @@ if (expectedCommit) {
   check(health.json.commit === expectedCommit, `/health commit is ${expectedCommit} (got ${health.json.commit})`);
 }
 
-const plain = await fetch(`${base.replace(/^https:/, "http:")}/health`, { redirect: "manual" }).catch(() => null);
-if (base.startsWith("https:")) check(plain?.status === 426, `plain HTTP is refused with 426 (got ${plain?.status})`);
+// Plain HTTP is refused on every path that runs the Worker. The page's files are served by the
+// assets without the Worker (wrangler.jsonc run_worker_first), so they are not checked here.
+if (base.startsWith("https:")) {
+  for (const path of ["/health", "/v2/log"]) {
+    const plain = await fetch(`${base.replace(/^https:/, "http:")}${path}`, { redirect: "manual" }).catch(() => null);
+    check(plain?.status === 426, `plain HTTP to ${path} is refused with 426 (got ${plain?.status})`);
+  }
+}
+
+// The page's files carry its headers (public/_headers, src/page.ts).
+const PAGE_HEADERS = {
+  "content-security-policy":
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer",
+};
+for (const path of ["/", "/page.js"]) {
+  const res = await fetch(`${base}${path}`).catch(() => null);
+  await res?.arrayBuffer();
+  const wrong = Object.entries(PAGE_HEADERS).filter(([name, value]) => res?.headers.get(name) !== value).map(([name]) => name);
+  check(res?.status === 200 && wrong.length === 0, `${path} answers 200 with the page's headers${wrong.length ? ` (wrong: ${wrong.join(", ")})` : ""}`);
+}
 
 const created = await call("POST", "/v1/games", { v: "1.0", side: "white", daysPerMove: 3, invite: "code" });
 check(created.status === 201 && /^[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(created.json.inviteCode ?? ""), `v1 create answers 201 with an Invite Code`);
