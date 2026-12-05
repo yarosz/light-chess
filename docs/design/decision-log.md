@@ -2213,6 +2213,8 @@ time).
 
 ## V4 for v2: the Result of a Game lost on time (owner, 2026-12-04)
 Protocol 2.0 is amended in place: no v2 phone has shipped and production's Public Log holds no Game.
+  AMENDED 2026-12-05 (owner): Analytics Engine is enabled on the account and both datasets are bound;
+  the code still tolerates an absent binding.
 - PV36 RULING (owner, 2026-12-04): restore V4 for v2. SUPERSEDES PV15; AMENDS PV8 for time and
   ADR 0006. The Relay still decides that time ran out; a phone supplies the Result, as ADR 0002
   intends. Rule (rules core, `LostOnTime`): if the side that did not run out has only its king, the
