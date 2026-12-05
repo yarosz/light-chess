@@ -2285,3 +2285,27 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   repository keep their names. Staging was moved first, as a rehearsal, on 2026-12-05 (every
   namespace id, the Public Log and its Fingerprints unchanged); production moves by the runbook in
   relay/README.md "Renaming the Worker", never by a `relay-v*` tag.
+
+## Outage wording (owner, 2026-12-05)
+- PV41 RULING (owner, 2026-12-05; AMENDS W9, W10): during a ChessFax outage (a 5xx, Cloudflare's own
+  429 for its daily limit, 1027, a timeout while the phone is online) nothing reads as the player's
+  fault or as a loss. A Pending Entry (a Move, a draw offer, a resignation, a rematch answer, an
+  invite cancel, a Ticket, a Seat) shows "Saved · sends when online" when the phone has no network,
+  "Saved · sends when ChessFax answers" when the phone is online and ChessFax answered with something
+  that isn't the protocol or didn't answer in time, and "Saved · will send" when the phone can't
+  tell; Retry stays beside it, and sending is automatic either way. "Not sent" goes: no Pending
+  Entry is left unsent without a retry (a Stopped Game shows its stop; a Seat refused for an update
+  shows "Update Chess"); "Offer not sent", a draw offer the Game rolled back, stays. On a board the
+  status is one title line (StripFitTest): "Saved · sends when ChessFax answers" doesn't fit, so the
+  board shows "Saved · will send" for it, and the list, Find an opponent and the invite page show it
+  whole. A request that needs an answer now (Find an opponent, Create code, Join game, an action on a
+  Game) shows "No connection" with no network, "ChessFax can't be reached" when the phone is online,
+  and "Couldn't reach ChessFax" when it can't tell (a request was tried; no cause named); a passed
+  v2 Deadline the phone couldn't confirm shows the same words, never a loss. The phone tells the
+  cases apart by whether a response arrived (`RelayClient.answered`: a 2xx JSON body or a 4xx in the
+  error shape is an answer) and, with none, by light-sdk's `LightConnectivity` (Light's plugin
+  blocks `getSystemService` and `Context`, but the SDK exposes the network state, and
+  ACCESS_NETWORK_STATE is already merged into the APK by Light's SDK libraries: Chess declares no
+  permission for it, and `ToolMetadataTest` still pins one, INTERNET). The network state only
+  chooses words and is never sent. The public page's errors for a log it can't read add "Games in
+  progress are safe; they continue when ChessFax is back." (not to "The log is not published yet.").

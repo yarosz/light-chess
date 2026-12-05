@@ -110,11 +110,11 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
  */
 @Composable
 fun FriendList(state: FriendState, now: Long, onBack: () -> Unit, onRow: (FriendRow) -> Unit, onFind: () -> Unit, onCode: () -> Unit) {
-    val rows = FriendRows.of(state.games, state.seats, now)
+    val rows = FriendRows.of(state.games, state.seats, now, state.reach)
     Column(Modifier.fillMaxSize()) {
         OnlineTopBar(onBack)
         LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
-            MenuRow(findRow(state.ticket), lighten = state.full && state.ticket?.open != true, onClick = onFind)
+            MenuRow(findRow(state.ticket, state.reach), lighten = state.full && state.ticket?.open != true, onClick = onFind)
             MenuRow(UiCopy.SHARE_OR_ENTER_CODE, lighten = state.full, onClick = onCode)
             if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
             for (row in rows) MenuRow(row.text) { onRow(row) }

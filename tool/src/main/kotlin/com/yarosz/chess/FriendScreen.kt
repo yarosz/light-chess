@@ -117,7 +117,7 @@ class FriendViewModel(
         }
     }
 
-    /** One read of the poll. One the Relay answered clears an error the Ticket has moved past ("No connection" on a send the read repeated). */
+    /** One read of the poll. One the Relay answered clears an error the Ticket has moved past ("ChessFax can't be reached" on a send the read repeated). */
     fun pollOnce() {
         if (pollsTicket) friends.readTicket { if (it is Delivery.Done) findError = null }
     }
@@ -134,6 +134,10 @@ class FriendViewModel(
         val secret = waitingFor ?: return null
         return state.games.firstOrNull { it.seat.secret == secret }?.gameId
     }
+
+    /** A refused request's words, an unanswered one's by what the last request came to (PV41). */
+    private fun refused(delivery: Delivery): String? =
+        (delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason, friends.state.value.reach) }
 
     var creating by mutableStateOf(false)
         private set
@@ -182,7 +186,7 @@ class FriendViewModel(
                 confirming = null
                 page = FriendPage.INVITE
             } else {
-                createError = (delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason) }
+                createError = refused(delivery)
             }
         }
     }
@@ -201,14 +205,14 @@ class FriendViewModel(
         findError = null
         friends.findOpponent(days) { delivery ->
             finding = false
-            findError = (delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason) }
+            findError = refused(delivery)
         }
     }
 
     fun cancelFind() {
         touched()
         findError = null
-        friends.cancelFind { delivery -> findError = (delivery as? Delivery.Refused)?.takeIf { it.reason != Refusal.ALREADY_MATCHED }?.let { UiCopy.refusal(it.reason) } }
+        friends.cancelFind { delivery -> findError = refused(delivery)?.takeIf { (delivery as Delivery.Refused).reason != Refusal.ALREADY_MATCHED } }
     }
 
     var join by mutableStateOf<JoinStep>(JoinStep.Editing(UiCopy.JOIN_GAME, ""))
@@ -234,7 +238,7 @@ class FriendViewModel(
             join = if (game != null) {
                 JoinStep.Done(FriendExit(game.gameId))
             } else {
-                JoinStep.Editing((delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason) } ?: UiCopy.JOIN_GAME, typed)
+                JoinStep.Editing(refused(delivery) ?: UiCopy.JOIN_GAME, typed)
             }
         }
     }
@@ -355,7 +359,7 @@ class FriendScreen(
 
     /**
      * Find an opponent (v2): Days per move and the note, then FIND OPPONENT in the bar; while the
-     * Ticket waits, "Waiting for an opponent" (or "Not sent"), its days per move and "Expires in 7d",
+     * Ticket waits, "Waiting for an opponent" (or "Saved · will send", PV41), its days per move and "Expires in 7d",
      * with CANCEL. The Ticket is read every 15 s while the page shows and the screen is awake (PV28);
      * a pairing of the Ticket this page showed waiting opens the Game's board.
      */
@@ -373,7 +377,7 @@ class FriendScreen(
             }
         }
         if (ticket != null && ticket.open) {
-            MenuLine(if (ticket.unsent) UiCopy.NOT_SENT else UiCopy.WAITING_FOR_OPPONENT)
+            MenuLine(if (ticket.unsent) UiCopy.saved(state.reach) else UiCopy.WAITING_FOR_OPPONENT)
             MenuLine(UiCopy.daysRow(ticket.daysPerMove), lighten = true)
             ticket.expiresAt?.let { MenuLine(UiCopy.ticketExpiresIn(it - now), lighten = true) }
             vm.findError?.let { MenuLine(it, lighten = true) }
@@ -443,7 +447,7 @@ class FriendScreen(
         }
         LaunchedEffect(game.stage) { if (game.stage != Stage.WAITING) goBack(FriendExit(game.gameId)) }
         val code = game.invite?.code
-        val strip = FriendStrip.invite(game, now, vm.confirming == FriendConfirm.CANCEL, state.notices[game.gameId]?.text)
+        val strip = FriendStrip.invite(game, now, vm.confirming == FriendConfirm.CANCEL, state.notices[game.gameId]?.text, state.reach)
         Column(Modifier.fillMaxSize()) {
             PageTopBar(FriendPage.INVITE, StripButton(UiCopy.MENU_DESCRIPTION) { open(FriendPage.MENU) }.takeIf { strip.menu })
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 24.dp)) {

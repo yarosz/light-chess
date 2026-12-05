@@ -431,3 +431,13 @@ the Relay ended on time a Game that is over here (${game.result})
 the Relay ended the Game on time, this phone didn't
 the Relay says $side ran out, but ${game.position.sideToMove} is to move
 the Relay's Deadline is before this phone's
+# Outage wording (decision log PV41): a Pending Entry's status and an unanswered request's notice.
+# UI copy: ChessFax is the service's name, spelt right (the drift script's Avoid match is case-blind);
+# "online" is the phone's network, not Live; "answers" is ChessFax replying, not a Solution. Reach is
+# what the last request to the Relay came to, an implementation detail that only chooses these words.
+Saved · will send
+Saved · sends when online
+Saved · sends when ChessFax answers
+ChessFax can't be reached
+Couldn't reach ChessFax
+Reach

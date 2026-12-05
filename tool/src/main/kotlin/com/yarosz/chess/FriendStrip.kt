@@ -7,7 +7,6 @@ import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.PendingSeat
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.correspondence.OpenTicket
-import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.relay.InviteCodes
 import com.yarosz.chess.relay.Major
 import com.yarosz.chess.rules.Move
@@ -53,7 +52,7 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
             notice: String? = null,
             reviewPly: Int? = null,
             live: Boolean = false,
-            offline: Boolean = false,
+            reach: Reach = Reach.ANSWERED,
         ): FriendStrip {
             val log = game.log
             // Review hides the Menu mark (N21): the Menu's actions (Resign, Offer draw) act on the live Game.
@@ -68,7 +67,7 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
                 return FriendStrip(status, emptyList())
             }
             if (sending) return FriendStrip(UiCopy.SENDING, emptyList())
-            if (game.unsent) return FriendStrip(UiCopy.NOT_SENT, listOf(FriendButton.RETRY))
+            if (game.unsent) return FriendStrip(UiCopy.savedOnBoard(reach), listOf(FriendButton.RETRY))
             if (notice != null) return FriendStrip(notice, emptyList())
             if (log == null) return invite(game, now)
             val position = log.game.position
@@ -88,7 +87,7 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
             val left = (game.deadline ?: now) - now
             // v2: the Relay ends the Game once the Deadline has passed, so no claim; a phone that can't
             // reach the Relay says so, never a loss of its own making.
-            if (game.major != Major.V1 && left <= 0) return FriendStrip(if (offline) UiCopy.refusal(Refusal.OFFLINE) else UiCopy.TIME_IS_UP, emptyList())
+            if (game.major != Major.V1 && left <= 0) return FriendStrip(if (reach != Reach.ANSWERED) UiCopy.unreachable(reach) else UiCopy.TIME_IS_UP, emptyList())
             return when {
                 // N9: "Draw? · Accept · Decline", and the Menu mark.
                 position.sideToMove == game.seat.side && log.game.openDrawOffer == game.seat.side.opponent ->
@@ -102,13 +101,14 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
         /**
          * The invite page's status and buttons (W4, G2, LD3): "Expires in 48h" with Cancel and the Menu
          * mark; after one tap on Cancel ([confirming]), "Tap again to cancel" with Cancel and no mark; a
-         * cancel the Relay hasn't confirmed, "Not sent" with Retry. The status is a line in the page,
-         * the mark in its top bar and the button in LightOS's bottom bar.
+         * cancel the Relay hasn't confirmed, "Saved · will send" (by [reach], PV41) with Retry. The
+         * status is a line in the page, the mark in its top bar and the button in LightOS's bottom bar.
          */
-        fun invite(game: CorrespondenceGame, now: Long, confirming: Boolean = false, notice: String? = null): FriendStrip {
+        fun invite(game: CorrespondenceGame, now: Long, confirming: Boolean = false, notice: String? = null, reach: Reach = Reach.ANSWERED): FriendStrip {
             val invite = game.invite
             return when {
-                invite?.cancelling == true -> FriendStrip(UiCopy.NOT_SENT, listOf(FriendButton.RETRY))
+                // A line of the page, not a title: ChessFax's form takes its second line.
+                invite?.cancelling == true -> FriendStrip(UiCopy.saved(reach), listOf(FriendButton.RETRY), StripLayout.STATUS_MAX_LINES)
                 notice != null -> FriendStrip(notice, emptyList())
                 confirming -> FriendStrip(UiCopy.CANCEL_CONFIRM, listOf(FriendButton.CANCEL), menu = false)
                 else -> FriendStrip(UiCopy.expiresIn((invite?.expiresAt ?: now) - now), listOf(FriendButton.CANCEL))
@@ -118,9 +118,9 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
 }
 
 /** Find an opponent's row on Play online: "Find an opponent", or with its Ticket's state while one waits. */
-fun findRow(ticket: OpenTicket?): String = when {
+fun findRow(ticket: OpenTicket?, reach: Reach = Reach.ANSWERED): String = when {
     ticket == null || !ticket.open -> UiCopy.FIND_OPPONENT
-    ticket.unsent -> UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.NOT_SENT)
+    ticket.unsent -> UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.saved(reach))
     else -> UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.WAITING)
 }
 
@@ -137,7 +137,8 @@ data class FriendRow(val text: String, val gameId: String? = null, val seat: Pen
  * rematch window; then Stopped Games.
  */
 object FriendRows {
-    fun of(games: List<CorrespondenceGame>, seats: List<PendingSeat>, now: Long): List<FriendRow> {
+    fun of(games: List<CorrespondenceGame>, seats: List<PendingSeat>, now: Long, reach: Reach = Reach.ANSWERED): List<FriendRow> {
+        val saved = UiCopy.saved(reach)
         fun left(game: CorrespondenceGame) = (game.deadline ?: now) - now
         val stopped = games.filter { it.stopped }
         val live = games - stopped.toSet()
@@ -147,10 +148,10 @@ object FriendRows {
         val invites = live.filter { it.stage == Stage.WAITING }
         val over = live.filter { it.stage == Stage.OVER && inRematchWindow(it, now) }.sortedByDescending { it.closedAt ?: 0 }
         return buildList {
-            for (g in yours + theirs) add(FriendRow(UiCopy.friendRow(g.label, playingState(g, now)), g.gameId))
-            for (g in invites) add(FriendRow(inviteText(g, now), g.gameId, invite = g.invite?.code != null))
-            for (s in seats) add(FriendRow(UiCopy.friendRow(s.code?.let(InviteCodes::display) ?: s.label, if (s.needsUpdate) UiCopy.UPDATE_CHESS else UiCopy.NOT_SENT), seat = s))
-            for (g in over) add(FriendRow(UiCopy.friendRow(g.label, overState(g)), g.gameId))
+            for (g in yours + theirs) add(FriendRow(UiCopy.friendRow(g.label, playingState(g, now, saved)), g.gameId))
+            for (g in invites) add(FriendRow(inviteText(g, now, saved), g.gameId, invite = g.invite?.code != null))
+            for (s in seats) add(FriendRow(UiCopy.friendRow(s.code?.let(InviteCodes::display) ?: s.label, if (s.needsUpdate) UiCopy.UPDATE_CHESS else saved), seat = s))
+            for (g in over) add(FriendRow(UiCopy.friendRow(g.label, overState(g, saved)), g.gameId))
             for (g in stopped) add(FriendRow(UiCopy.friendRow(g.label, FriendStrip.of(g, now).status), g.gameId, menu = g.halt?.reason == HaltReason.GONE))
         }
     }
@@ -164,11 +165,11 @@ object FriendRows {
         }
     }
 
-    private fun playingState(game: CorrespondenceGame, now: Long): String {
+    private fun playingState(game: CorrespondenceGame, now: Long, saved: String): String {
         val log = game.log ?: return ""
         val left = (game.deadline ?: now) - now
         return when {
-            game.unsent -> UiCopy.NOT_SENT
+            game.unsent -> saved
             game.major != Major.V1 && left <= 0 -> UiCopy.TIME_IS_UP
             log.game.position.sideToMove == game.seat.side ->
                 if (log.game.openDrawOffer == game.seat.side.opponent) UiCopy.DRAW_OFFERED else UiCopy.yourMoveLeft(left)
@@ -177,21 +178,21 @@ object FriendRows {
         }
     }
 
-    private fun inviteText(game: CorrespondenceGame, now: Long): String {
+    private fun inviteText(game: CorrespondenceGame, now: Long, saved: String): String {
         val invite = game.invite
         val code = invite?.code
         return when {
             code == null -> UiCopy.friendRow(game.label, UiCopy.REMATCH_SENT)
-            invite.cancelling -> UiCopy.friendRow(InviteCodes.display(code), UiCopy.NOT_SENT)
+            invite.cancelling -> UiCopy.friendRow(InviteCodes.display(code), saved)
             else -> UiCopy.friendRow(InviteCodes.display(code), UiCopy.expiresIn(invite.expiresAt - now))
         }
     }
 
-    private fun overState(game: CorrespondenceGame): String {
+    private fun overState(game: CorrespondenceGame, saved: String): String {
         val log = game.log ?: return ""
         val rematch = log.rematch
         return when {
-            game.unsent -> UiCopy.NOT_SENT
+            game.unsent -> saved
             rematch != null && rematch.accepted == null ->
                 if (rematch.offeredBy == game.seat.side) UiCopy.REMATCH_SENT else UiCopy.REMATCH_OFFERED
             else -> UiCopy.resultWord(log.game.result, game.seat.side)

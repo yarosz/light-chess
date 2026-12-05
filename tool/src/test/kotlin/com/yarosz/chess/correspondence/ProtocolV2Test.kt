@@ -2,6 +2,7 @@ package com.yarosz.chess.correspondence
 
 import com.yarosz.chess.FriendButton
 import com.yarosz.chess.FriendStrip
+import com.yarosz.chess.Reach
 import com.yarosz.chess.UiCopy
 import com.yarosz.chess.relay.Ended
 import com.yarosz.chess.relay.ErrorBody
@@ -563,7 +564,8 @@ class ProtocolV2Test {
         b.c.syncAll()
         assertEquals(Stage.ACTIVE, b.game(id).stage)
         assertNull(b.log(id).game.result)
-        assertEquals(UiCopy.refusal(Refusal.OFFLINE), FriendStrip.of(b.game(id), relay.now, offline = true).status)
+        assertEquals("ChessFax can't be reached", FriendStrip.of(b.game(id), relay.now, reach = Reach.NOT_ANSWERING).status)
+        assertEquals("No connection", FriendStrip.of(b.game(id), relay.now, reach = Reach.NO_NETWORK).status)
     }
 
     // ---- Find an opponent ----------------------------------------------------------------------

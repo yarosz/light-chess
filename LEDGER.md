@@ -141,8 +141,9 @@ PARKED FOR THE OWNER (outside tonight's authority; exact steps)
 4. Light: 0.6.2 was submitted to Light on 2026-12-04 as Version 11, built from fda93c1, and is
    pending Light's approval. 0.7.0 (Play online, protocol v2) follows it and is what the public sees
    first. Log codes are merged (PV39, PR 58, e013e92), so 0.7.0's phone side is complete. 0.7.0
-   waits only for the page redesign PR (it finds a Game by its Log code, with the same algorithm and
-   vectors) to merge; page deploys are independent of the phone release, so nothing on the phone
+   waits for the page redesign PR (it finds a Game by its Log code, with the same algorithm and
+   vectors) and the outage wording PR (PV41: a waiting Move reads "Saved · sends when ChessFax
+   answers", never "Not sent") to merge; page deploys are independent of the phone release, so nothing on the phone
    changes for it. Before 0.7.0: release notes, an LP3 check of Play online, the README's Home screenshot
    retaken (it still shows "Play a friend"), then RELEASING.md (its new step: the Relay must list
    major 2, which it now does).

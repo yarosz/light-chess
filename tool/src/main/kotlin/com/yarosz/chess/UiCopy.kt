@@ -198,7 +198,35 @@ object UiCopy {
     const val UNDO = "Undo"
     const val UNDO_DESCRIPTION = "Take this Move back before it is sent"
     const val SENDING = "Sending"
-    const val NOT_SENT = "Not sent"
+
+    /**
+     * A Pending Entry's status (PV41): a Move, a draw offer, a resignation, a rematch answer, an invite
+     * cancel, a Ticket or a Seat saved on the phone and waiting for the Relay. Sending is automatic
+     * whatever the reason, and Retry stays beside it. [reach] names the reason where the phone knows it.
+     */
+    fun saved(reach: Reach): String = when (reach) {
+        Reach.NO_NETWORK -> SAVED_OFFLINE
+        Reach.NOT_ANSWERING -> "Saved · sends when ChessFax answers"
+        Reach.ANSWERED, Reach.UNKNOWN -> SAVED
+    }
+
+    /** [saved] in a board's one title line, where ChessFax's form doesn't fit: the neutral form for it (StripFitTest). */
+    fun savedOnBoard(reach: Reach): String = if (reach == Reach.NOT_ANSWERING) SAVED else saved(reach)
+
+    const val SAVED = "Saved · will send"
+    const val SAVED_OFFLINE = "Saved · sends when online"
+
+    /**
+     * A request that needed the Relay's answer now (Find an opponent, Create code, Join game, an action
+     * on a Game) and got none (PV41): "No connection" only when the phone has no network; a Relay that
+     * doesn't answer is named; and when the phone can't tell, the words name no cause.
+     */
+    fun unreachable(reach: Reach): String = when (reach) {
+        Reach.NO_NETWORK -> "No connection"
+        Reach.NOT_ANSWERING -> "ChessFax can't be reached"
+        Reach.ANSWERED, Reach.UNKNOWN -> "Couldn't reach ChessFax"
+    }
+
     const val RETRY = "Retry"
     const val RETRY_DESCRIPTION = "Send it again"
     /** A draw offer on the Play a friend list's row (W6). */
@@ -298,9 +326,9 @@ object UiCopy {
 
     /**
      * What each [com.yarosz.chess.correspondence.Refusal] says (W10), in the strip for 5 s or on the page
-     * that asked. Enter code's errors are W6's.
+     * that asked. Enter code's errors are W6's. [Refusal.OFFLINE] reads by [reach] ([unreachable]).
      */
-    fun refusal(reason: Refusal): String = when (reason) {
+    fun refusal(reason: Refusal, reach: Reach = Reach.UNKNOWN): String = when (reason) {
         Refusal.NOT_ALLOWED -> "Not allowed now"
         Refusal.CAP_REACHED -> "Finish a game first"
         Refusal.NO_SUCH_GAME -> GAME_DELETED
@@ -311,7 +339,7 @@ object UiCopy {
         Refusal.ALREADY_REDEEMED -> "Your friend joined"
         Refusal.RATE_LIMITED -> "Try again in a minute"
         Refusal.NEEDS_UPDATE -> UPDATE_CHESS
-        Refusal.OFFLINE -> "No connection"
+        Refusal.OFFLINE -> unreachable(reach)
         Refusal.ROLLED_BACK -> "The game moved on"
         Refusal.TOO_EARLY -> NOT_YET
         Refusal.NOT_SAVED -> "Couldn't save"

@@ -478,7 +478,7 @@ The Durable Object uses the WebSocket Hibernation API, so an idle socket costs n
 
 Not part of the wire format, but it is why the format looks the way it does [C2, C8]:
 
-- Write the pending entry to its file first, show "Not sent" until it is stored, and send it from a
+- Write the pending entry to its file first, show it as saved and waiting ("Saved · will send", PV41) until it is stored, and send it from a
   `LightWork` job with Retry. One pending entry per Game.
 - Write a redeem's or join's chosen seat secret to its file before sending, and send the same secret
   again until the Relay answers, so a lost response never loses the Seat [W9].

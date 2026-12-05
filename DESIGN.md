@@ -236,7 +236,7 @@ given the caps label. Menu rows (Resign, Offer draw, Reset rating, ...) are list
 
 The invite page (LD3) has the Menu mark at its top bar's right, the boards' painter (E1, N4): three
 solid squares, 8 by 7 px, 28 px apart centre to centre, ink ending 16 dp (48 px) from the right edge.
-Its status ("Expires in 48h", "Tap again to cancel", "Not sent", a notice) is a lightened `Copy` line
+Its status ("Expires in 48h", "Tap again to cancel", "Saved · will send", a notice) is a lightened `Copy` line
 in the page, centred under the code's note, and wraps rather than being cut short.
 
 Superseded: D's strip (N3 and N4 on the boards, before layout E) had the back arrow at its left (ink
@@ -534,10 +534,10 @@ set (`RelayConfig`, W8).
   shown (`correspondence.json` `noticeShown`), and the page follows.
 - The Play online page (`FriendListScreen`, N7; owner 2026-12-04, one path): LightOS's top bar with the
   back arrow (to Home) and the title "Play online", and no Menu; then "Find an opponent" ("Find an
-  opponent · Waiting" while its Ticket waits, "Find an opponent · Not sent" before the Relay has
+  opponent · Waiting" while its Ticket waits, "Find an opponent · Saved · will send" (PV41) before the Relay has
   answered), "Share or enter a code", then the Games in E7's order ("ABCD · Your move · 2d", "ABCD ·
   Their move · 2d", "ABCD-EFGH · Expires in 47h", "ABCD · Rematch sent", "ABCD · Won", "ABCD · Out of
-  sync", a Seat being taken as "ABCD-EFGH · Not sent"). At the cap of five (an open Ticket counts)
+  sync", a Seat being taken as "ABCD-EFGH · Saved · will send"). At the cap of five (an open Ticket counts)
   both rows are lightened, with "Finish a game first" under them. A row opens the Game's board, or its
   invite; an "ABCD · Game deleted" row opens the Game's Menu, which starts "This game was deleted.
   Forget it to free its place." and has "Forget game" (W13).
@@ -545,7 +545,7 @@ set (`RelayConfig`, W8).
   asks for the same days per move.", and "FIND OPPONENT" alone in the bottom bar ("SENDING" while it
   is sent). While the Ticket waits: "Waiting for an opponent", then "Days per move · 3" and "Expires
   in 7d" (the Ticket's expiry, in the invite's one unit, days from 48 hours), lightened, with "CANCEL"
-  in the bar; "Not sent" adds "RETRY". The page reads the Ticket every 15 seconds while it is on
+  in the bar; a Ticket not yet sent adds "RETRY". The page reads the Ticket every 15 seconds while it is on
   screen and the screen is awake (5 minutes after the last touch, contradiction 4), and stops on
   pause; otherwise the hourly job reads it (PV28). The read never opens a Ticket, and while a cancel
   waits to send it sends the cancel. A pairing opens the Game's board only if this page showed the
@@ -554,7 +554,8 @@ set (`RelayConfig`, W8).
   A Game Find an opponent paired is named by the first four characters of its id, in capitals.
 - Share or enter a code: two rows, "Create code" (the New game page below) and "Join game".
 - A v2 Game has no claim: once its Deadline passes the board reads "Time is up" with no button, or
-  "No connection" when the Relay can't be reached, and the next read ends it "You lost on time" or
+  the unanswered request's words (PV41: "No connection", "ChessFax can't be reached", "Couldn't
+  reach ChessFax") when the Relay can't be reached, and the next read ends it "You lost on time" or
   "You won on time" for both phones. A v1 Game (created by Chess 0.6.x) keeps "CLAIM WIN".
 - Time Left and an invite's expiry show one unit: hours to the nearest while under 48 are left, days
   to the nearest above (from 47h 30m), the last hour in minutes rounded up. A fresh 1-day Game reads
@@ -566,11 +567,11 @@ set (`RelayConfig`, W8).
   code. It works once, for 48 hours." and its status, lightened (LD3). Once the code is made the
   invite replaces New game, so back from it goes to the list (N6). Its top bar has the back arrow
   and the Menu mark; "Expires in 48h" with "CANCEL" in the bottom bar; the first Cancel shows "Tap
-  again to cancel", the mark gone; an unconfirmed cancel shows "Not sent" with "RETRY" and the mark;
+  again to cancel", the mark gone; an unconfirmed cancel shows "Saved · will send" (PV41) with "RETRY" and the mark;
   a notice shows no button. The invite's Menu: the halt line, "Rename", "Forget game" when stopped.
 - Join game (opened from Share or enter a code, LD2): LightOS's text editor with the LP3 keyboard, "JOIN" in its
   bottom bar to submit (LD3); the title reads "Join game", then "Sending", then the answer: "Not a code", "No such code", "Code already used", "Try
-  again in a minute", "No connection".
+  again in a minute", and an unanswered request's words (PV41).
 - The board: the user's Side at the bottom, no flip. The top bar's title and the action row's
   buttons (E1, E2); "the mark" is the Menu mark at the top bar's right (N4):
 
@@ -579,7 +580,7 @@ set (`RelayConfig`, W8).
 | The user's Move | "Your move · 2d" | the mark |
 | A Move chosen, not sent (F11) | its SAN, such as "Nf3" | Send, Undo, the mark |
 | Sending | "Sending" | the mark |
-| Saved, not sent | "Not sent" | Retry, the mark |
+| Saved, not sent | "Saved · will send" or "Saved · sends when online" (PV41) | Retry, the mark |
 | Their move | "Their move · 2d" | the mark |
 | Both Seats here, Live (G3, U2) | "Live · Your move", "Live · Their move" | the mark |
 | Their Deadline passed | "Time is up" | "Claim win" ("Claim win on time"), the mark |
@@ -596,7 +597,8 @@ set (`RelayConfig`, W8).
   offer keeps "Draw offered".
 - The Refusals' copy: "Not allowed now", "Finish a game first", "Game deleted", "This game stopped",
   "Not a code", "No such code", "Code already used", "Your friend joined", "Try again in a minute",
-  "Update Chess", "No connection", "The game moved on", "Not yet", "Couldn't save".
+  "Update Chess", "No connection" (or, by PV41, "ChessFax can't be reached", "Couldn't reach
+  ChessFax"), "The game moved on", "Not yet", "Couldn't save".
 - The game's Menu (`FriendMenu`, N5: this Game's actions only): "This game stopped: the two phones
   disagree." or "Update Chess to continue this game" first when stopped, then "Send and offer draw"
   (a Move chosen), "Offer draw" (after one's own Move) or "Offer draw after your move", "Resign" /
