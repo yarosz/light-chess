@@ -167,6 +167,15 @@ Sizes are fractions of a square (39 dp), in `Marks` next to the shades.
   as the check ring and as wide as a capture ring, drawn over the piece until the next Move.
 - Last Move: the last-move shade plus four L-shaped corner marks (0.28 long, 0.08 thick), chosen over
   an outline so it can't be mistaken for the selection border.
+- An unsent Move (PV43): on a Correspondence Game's board, the user's Move that the Relay hasn't
+  stored yet (chosen and not sent, "Sending", or saved and waiting to send) is drawn as played, the
+  Position after it and its capture in the Captured Pieces row, with the last Move's corner marks
+  alone: no last-move shade, so its squares keep their own. Nothing new is drawn: the same marks
+  and shades, one of them left out (`LastMoveMark.UNSENT`). Once the Relay stores it, the shade
+  comes in and it is the last Move like any other; when the Relay refuses it (rolled back,
+  "The game moved on", `time_up`), the board returns to the Relay's Position. A Stopped Game's
+  board shows the Relay's Position. Review steps through the Relay's log; the latest Position
+  shows the unsent Move again.
 - Drag: the square under the finger gets a thin outline (0.06, 2.3 dp).
 - Coordinates: inside the edge squares, rank numbers top-left of the left column, file letters
   bottom-right of the bottom row, 0.26 of a square high, drawn under the pieces. None on a square
@@ -580,7 +589,7 @@ set (`RelayConfig`, W8).
 | The user's Move | "Your move · 2d" | the mark |
 | A Move chosen, not sent (F11) | its SAN, such as "Nf3" | Send, Undo, the mark |
 | Sending | "Sending" | the mark |
-| Saved, not sent | "Saved · will send" or "Saved · sends when online" (PV41) | Retry, the mark |
+| Saved, not sent | "Saved · will send" or "Saved · sends when online" (PV41); the Move on the board, unsent (PV43) | Retry, the mark |
 | Their move | "Their move · 2d" | the mark |
 | Both Seats here, Live (G3, U2) | "Live · Your move", "Live · Their move" | the mark |
 | Their Deadline passed | "Time is up" | "Claim win" ("Claim win on time"), the mark |

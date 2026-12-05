@@ -2,9 +2,11 @@ package com.yarosz.chess
 
 import com.thelightphone.sdk.LightJobResult
 import com.thelightphone.sdk.textentry.LightTextEditResult
+import com.yarosz.chess.board.LastMoveMark
 import com.yarosz.chess.correspondence.Correspondence
 import com.yarosz.chess.correspondence.CorrespondenceStore
 import com.yarosz.chess.correspondence.Delivery
+import com.yarosz.chess.correspondence.Halt
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.LiveOwner
 import com.yarosz.chess.correspondence.Phone
@@ -500,6 +502,75 @@ class FriendOwnerTest {
         assertEquals(Reach.ANSWERED, owner.state.value.reach)
         assertNull(owner.state.value.game(id)?.pending)
         assertEquals(1, relay.entries(id).size)
+    }
+
+    @Test
+    fun `a waiting Move shows on the board, marked as not sent, and no second Move is taken (PV43)`() = runBlocking<Unit> {
+        val id = friendStarted()
+        val owner = reachOwner { true }
+        val vm = FriendGameViewModel(owner, id)
+        fun game() = owner.state.value.game(id)!!
+        fun board() = vm.board(game(), owner.state.value)
+        val start = game().log!!.game.position
+        val e4 = start.moveFromUci("e2e4")!!
+        assertEquals(LastMoveMark.PLAYED, board().mark)
+        assertNull(board().lastMove)
+
+        // Chosen, before Send: drawn as played and marked as not sent; Undo restores the Position.
+        owner.choose(id, e4)
+        assertEquals(start.play(e4).fen, board().position.fen)
+        assertEquals(LastMoveMark.UNSENT, board().mark)
+        assertNull(vm.input(game(), owner.state.value), "one Move at a time")
+        owner.undo(id)
+        assertEquals(start.fen, board().position.fen)
+        assertEquals(LastMoveMark.PLAYED, board().mark)
+
+        // ChessFax answers 503: the Move waits to send, and stays on the board.
+        transport.outage = RelayResponse(503, "Service Unavailable", null)
+        owner.choose(id, e4)
+        owner.send(id)
+        assertNotNull(game().pending)
+        assertTrue(owner.state.value.chosen.isEmpty())
+        assertEquals(start.play(e4).fen, board().position.fen)
+        assertEquals(e4, board().lastMove)
+        assertEquals(LastMoveMark.UNSENT, board().mark)
+        assertEquals(1, board().ply)
+        assertEquals("Saved · will send", FriendStrip.of(game(), relay.now, reach = owner.state.value.reach).status, "the title keeps PV41's words")
+        assertNull(vm.input(game(), owner.state.value), "no second Move while one waits to send")
+        // A Stopped Game sends nothing: its board is the Relay's Position.
+        assertEquals(start.fen, FriendBoard.of(game().copy(halt = Halt(HaltReason.OUT_OF_SYNC)), null).position.fen)
+
+        // ChessFax stores it: the same Position, with the normal last-move mark.
+        transport.outage = null
+        owner.retry(id)
+        assertNull(game().pending)
+        assertEquals(start.play(e4).fen, board().position.fen)
+        assertEquals(e4, board().lastMove)
+        assertEquals(LastMoveMark.PLAYED, board().mark)
+        assertEquals(listOf("e2e4"), relay.entries(id).map { it.uci })
+    }
+
+    @Test
+    fun `a waiting Move the Relay refuses leaves the board at the Relay's Position (PV43)`() = runBlocking<Unit> {
+        val id = friendStarted()
+        val owner = reachOwner { true }
+        val vm = FriendGameViewModel(owner, id)
+        fun game() = owner.state.value.game(id)!!
+        val start = game().log!!.game.position
+        transport.outage = RelayResponse(503, "Service Unavailable", null)
+        owner.choose(id, start.moveFromUci("e2e4")!!)
+        owner.send(id)
+        assertEquals(LastMoveMark.UNSENT, vm.board(game(), owner.state.value).mark)
+        // The Deadline passes while it waits: the Relay answers time_up, and the Move was never stored.
+        relay.now += (Protocol.DEFAULT_DAYS_PER_MOVE + 1) * 86_400_000L
+        transport.outage = null
+        owner.retry(id)
+        assertNull(game().pending)
+        val board = vm.board(game(), owner.state.value)
+        assertEquals(start.fen, board.position.fen)
+        assertNull(board.lastMove)
+        assertEquals(LastMoveMark.PLAYED, board.mark)
+        assertEquals(emptyList(), relay.entries(id).filter { it.kind == "move" }, "the Move was never stored")
     }
 
     @Test

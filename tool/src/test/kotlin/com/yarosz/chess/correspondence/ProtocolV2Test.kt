@@ -388,6 +388,28 @@ class ProtocolV2Test {
     }
 
     @Test
+    fun `a rematch tapped while the phone's timeResult waits sends it first, and with no answer says so (PV41)`() = runBlocking<Unit> {
+        val faults = AppendFaults()
+        val w = Phone(relay, 5, "w", wrap = faults::wrap)
+        try {
+            val id = started(white = w)
+            w.plays(id, "e2e4")
+            relay.now += 3 * day + 1
+            faults.offline = 2
+            w.c.syncAll()
+            assertEquals("timeResult", w.game(id).pending?.kind)
+            assertEquals(1, faults.offline, "one try in the sync")
+            val refused = w.c.offerRematch(id)
+            assertEquals(Delivery.Refused(Refusal.OFFLINE, w.game(id)), refused)
+            assertEquals(0, faults.offline, "the rematch sent the timeResult first: an unanswered request, not one never made")
+            assertTrue(w.c.offerRematch(id) is Delivery.Done)
+            assertEquals(listOf("move", "timeResult", "rematchOffer"), relay.entries(id).map { it.kind })
+        } finally {
+            w.clean()
+        }
+    }
+
+    @Test
     fun `a phone whose timeResult comes second gets game_closed, reads the other's and agrees`() = runBlocking<Unit> {
         val faults = AppendFaults()
         val w = Phone(relay, 5, "w", wrap = faults::wrap)

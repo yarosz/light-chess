@@ -321,16 +321,20 @@ class FriendOwner(
     ) {
         if (gameId != null) {
             if (gameId in states.value.sending) return
-            states.update { it.copy(sending = it.sending + gameId, chosen = if (clearChosen) it.chosen - gameId else it.chosen) }
+            states.update { it.copy(sending = it.sending + gameId) }
         }
+        // A chosen Move stays on the board while it is sent (PV43), and goes in the same update that
+        // publishes the answer: the Pending Entry or the log has it then, or the refusal took it back.
+        fun finish(s: FriendState) = if (gameId == null) s else s.copy(sending = s.sending - gameId, chosen = if (clearChosen) s.chosen - gameId else s.chosen)
         scope.launch {
             val delivery = try {
                 action()
-            } finally {
-                if (gameId != null) states.update { it.copy(sending = it.sending - gameId) }
+            } catch (e: Throwable) {
+                states.update(::finish)
+                throw e
             }
             if (notify && gameId != null && delivery is Delivery.Refused) refusalNotice(gameId, delivery.reason)
-            publish(afterUserAction = true)
+            publish(afterUserAction = true, finish = ::finish)
             withContext(ui) { done(delivery) }
         }
     }
@@ -354,8 +358,11 @@ class FriendOwner(
         }
     }
 
-    /** The engine's Games into [state], a notice for each new rollback of a claim or an offer (W2, W4), and the schedule. */
-    private fun publish(afterUserAction: Boolean = false, stopIdlePeriodic: Boolean = false) {
+    /**
+     * The engine's Games into [state], a notice for each new rollback of a claim or an offer (W2, W4), and
+     * the schedule. [finish] ends a user's request in the same update ([run]).
+     */
+    private fun publish(afterUserAction: Boolean = false, stopIdlePeriodic: Boolean = false, finish: (FriendState) -> FriendState = { it }) {
         val games = correspondence.games
         synchronized(shownRollbacks) {
             for (game in games) {
@@ -369,7 +376,8 @@ class FriendOwner(
                 }
             }
         }
-        states.update { s ->
+        states.update { state ->
+            val s = finish(state)
             s.copy(
                 games = games,
                 seats = correspondence.seats,

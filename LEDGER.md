@@ -143,7 +143,8 @@ PARKED FOR THE OWNER (outside tonight's authority; exact steps)
    first. Log codes are merged (PV39, PR 58, e013e92), so 0.7.0's phone side is complete. 0.7.0
    waits for the page redesign PR (it finds a Game by its Log code, with the same algorithm and
    vectors) and the outage wording PR (PV41: a waiting Move reads "Saved · sends when ChessFax
-   answers", never "Not sent") to merge; page deploys are independent of the phone release, so nothing on the phone
+   answers", never "Not sent") to merge, and the waiting-Move PR (PV43: a sent Move that waits stays
+   on the board, marked as not sent); page deploys are independent of the phone release, so nothing on the phone
    changes for it. Before 0.7.0: release notes, an LP3 check of Play online, the README's Home screenshot
    retaken (it still shows "Play a friend"), then RELEASING.md (its new step: the Relay must list
    major 2, which it now does).
