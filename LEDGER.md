@@ -73,25 +73,26 @@ HOW IT WAS VERIFIED
   fixes, then the tagged commit), and its real heartbeat cron fired.
 
 PARKED FOR THE OWNER (outside tonight's authority; exact steps)
-1. Analytics Engine (PV35): DONE 2026-12-05. The owner enabled it on the account; the datasets
-   `chess_relay` and `chess_relay_staging` are bound in `relay/wrangler.jsonc` (PR "Relay: count in
-   Analytics Engine"), deployed staging first. The account is on Workers Free: Analytics Engine is
-   free up to 100,000 data points a day.
+1. Analytics Engine (PV35): the owner enabled it on the account on 2026-12-05, and PR 60 binds the
+   datasets `chess_relay` and `chess_relay_staging` in `relay/wrangler.jsonc`. Staging runs with it
+   (counts seen arriving); production gets it with its next deploy after PR 60 merges. On Workers
+   Free, Analytics Engine is free up to 100,000 data points a day.
 2. Deploys from CI: create a Cloudflare API token (dashboard, My Profile, API Tokens, template "Edit
    Cloudflare Workers", scoped to this one account), then `gh secret set CLOUDFLARE_API_TOKEN` and
    `gh secret set CLOUDFLARE_ACCOUNT_ID` in this repo. A signed tag `relay-v*` on main then deploys
    staging, checks it, deploys production and checks it (`.github/workflows/relay.yml`). Without the
    secrets the tag's deploy job warns and deploys nothing (seen on `relay-v2.0.0`). Each deploy needs
    a new tag name.
-3. Abuse protection from "Strangers": DONE 2026-12-05 (owner OK, set through the Cloudflare API).
-   A WAF rate-limiting rule on the yarosz.com zone (Free plan): host `chess-relay.yarosz.com`, per IP
-   and data center, 60 requests per 10 seconds, Block for 10 seconds; checked with a burst of 90
+3. Abuse protection from "Strangers": DONE 2026-12-05 (owner OK, set through the Cloudflare API;
+   it lives in the dashboard, Security, WAF, Rate limiting rules, not in this repo). A WAF
+   rate-limiting rule on the yarosz.com zone (the zone's plan is Free): host
+   `chess-relay.yarosz.com`, per IP and data center, 60 requests per 10 seconds, Block for 10 seconds; checked with a burst of 90
    requests from one address (the excess got 429, normal requests passed 10 s later). The account
    already has Cloudflare's auto-created $10 budget alert by email. The account is on Workers Free,
    so it is never billed: past a daily limit (100,000 Worker requests, 100,000 Durable Object
    requests, 100,000 SQL rows written, 10 ms CPU per request) requests fail until 00:00 UTC, so the
    risk is an outage, not a bill. Watch: a very large Log Day could exceed 10 ms of CPU when sealed
-   (a per-day publish cap would bound it), and the account has 4 of its 5 Cron Triggers in use.
+   (a per-day publish cap would bound it), and the account's 5 Cron Triggers are all in use (4 by the Relay, 1 by another Worker).
 4. Light: 0.6.2 was submitted to Light on 2026-12-04 as Version 11, built from fda93c1, and is
    pending Light's approval. 0.7.0 (Play online, protocol v2) follows it and is what the public sees
    first. Log codes are merged (PV39, PR 58, e013e92), so 0.7.0's phone side is complete. 0.7.0
