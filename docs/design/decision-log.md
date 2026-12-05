@@ -2309,3 +2309,30 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   permission for it, and `ToolMetadataTest` still pins one, INTERNET). The network state only
   chooses words and is never sent. The public page's errors for a log it can't read add "Games in
   progress are safe; they continue when ChessFax is back." (not to "The log is not published yet.").
+  Known limit (PR 63's review): `LightConnectivity`'s `isConnected` checks
+  NET_CAPABILITY_INTERNET only, not that the network was validated, so on Wi-Fi without internet,
+  or behind a captive portal that never answers, a request that times out reads as "ChessFax can't
+  be reached" rather than "No connection". The words still promise nothing false (the Move is
+  saved and sends), so it stays.
+
+## A waiting Move on the board (owner, 2026-12-05)
+- PV43 RULING (owner, 2026-12-05; AMENDS F11, PV41): on a Correspondence Game's board the user's
+  Move that the Relay hasn't stored (chosen, "Sending", or a Pending Entry, "Saved · will send") is
+  drawn as played: the Position after it, its capture in the Captured Pieces row, and the last
+  Move's corner marks without the last-move shade (DESIGN.md "Marks"). Before it, a sent Move
+  vanished from the board until the Relay stored it, which during an outage looked like a lost
+  Move. The least-new mark was chosen over a dashed or lighter mark (new strokes or a new shade
+  for `ShadesTest`) and over the selection's border (it would read as a piece picked up): the
+  corners alone read as the last Move, not yet filled in, and every floor they need already holds
+  (MARKER on the light and dark squares). A chosen Move takes the same mark, so every Move not yet
+  stored looks one way; the strip's title tells them apart (its SAN with Send, "Sending", PV41's
+  "Saved" words). Once stored, the shade comes in; a refusal (rolled back, `time_up`) returns the
+  board to the Relay's Position, as before. The board takes no second Move while one waits (the
+  Game is not the user's Move until the Relay stores it). A Stopped Game's board shows the
+  Relay's Position, since it sends nothing. Undo is the chosen Move's only (F11); a Pending Entry
+  has Retry, as before. Two smaller findings from PR 63's review: a rematch tapped while the
+  phone's own `timeResult` (PV36) waits sends that entry first, and the refusal's words are that
+  request's (PV41), so the copy is honest as it is (a test holds it); and no Relay route
+  rate-limits an append (`rate_limited` comes from creating, redeeming and matching only; a WAF 429
+  is Cloudflare's page, read as no answer and kept pending), so `flush`'s roll-back of a refusal
+  the log doesn't explain has no retryable case to spare today.

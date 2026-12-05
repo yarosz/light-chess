@@ -35,7 +35,6 @@ import com.yarosz.chess.board.Touch
 import com.yarosz.chess.board.Wheel
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.Delivery
-import com.yarosz.chess.rules.Game
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -69,7 +68,22 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
         }
     }
 
-    /** The input for the user's Move, or null while the board is locked. */
+    /**
+     * What the board draws (PV43): the log, or with a Move the Relay hasn't stored yet (chosen, being
+     * sent, or the Pending Entry) the Position after it, marked as unsent; in Review, the Ply shown.
+     */
+    fun board(game: CorrespondenceGame, state: FriendState): FriendBoard {
+        val ply = reviewPly(game)
+        return FriendBoard.of(game, state.chosen[gameId].takeIf { ply == null }, ply)
+    }
+
+    /** The Ply Review shows, or null at the latest Position (a Review past the log's end counts as none). */
+    fun reviewPly(game: CorrespondenceGame): Int? = review.ply?.takeIf { it < (game.log?.game?.ply ?: 0) }
+
+    /**
+     * The input for the user's Move, or null while the board is locked: one Move at a time, so none
+     * while a Move is chosen, in flight or waiting to send (a Pending Entry is not the user's Move).
+     */
     fun input(game: CorrespondenceGame, state: FriendState): MoveInput? {
         val position = game.log?.game?.position ?: return null
         if (!game.yourMove || gameId in state.chosen || gameId in state.sending || review.active) return null
@@ -186,13 +200,10 @@ class FriendGameScreen(
         val vm = viewModel
         // As in game mode, the board waits for the Piece Set (read before any Band, M4, M7).
         val pieceSet = owner.pieceSet.collectAsState().value ?: return
-        val played = game.log?.game ?: Game.of()
-        val review = vm.review.takeIf { it.ply == null || it.ply < played.ply } ?: Review()
-        val chosen = state.chosen[gameId].takeIf { review.ply == null }
-        val shownGame = chosen?.let { runCatching { played + it }.getOrNull() }
-        val positions = played.positions
-        val shown = review.ply ?: positions.lastIndex
-        val strip = FriendStrip.of(game, now, chosen, gameId in state.sending, state.notices[gameId]?.text, review.ply, live = state.live == gameId, reach = state.reach)
+        val board = vm.board(game, state)
+        val reviewPly = vm.reviewPly(game)
+        val chosen = state.chosen[gameId].takeIf { reviewPly == null }
+        val strip = FriendStrip.of(game, now, chosen, gameId in state.sending, state.notices[gameId]?.text, reviewPly, live = state.live == gameId, reach = state.reach)
         val buttons = strip.buttons.map { button ->
             StripButton(button.label, button.description) {
                 vm.touched()
@@ -227,16 +238,17 @@ class FriendGameScreen(
         ) {
             BoardTopBar(strip.status, StripButton(UiCopy.BACK_DESCRIPTION) { goBack() }, menu.takeIf { strip.menu })
             PositionView(
-                position = shownGame?.position ?: positions[shown],
-                lastMove = chosen ?: played.moves.getOrNull(shown - 1),
-                input = if (review.ply == null) vm.input(game, state) else null,
+                position = board.position,
+                lastMove = board.lastMove,
+                input = if (reviewPly == null) vm.input(game, state) else null,
                 bottom = game.seat.side,
                 onTouch = { vm.touch(it, game, state) },
                 description = UiCopy.BOARD_DESCRIPTION,
+                lastMoveMark = board.mark,
                 pieceSet = pieceSet,
             )
-            // A chosen Move not yet sent counts as shown (F11): its capture is in the row at once.
-            val captured = rememberCapturedRow(shownGame ?: played, shownGame?.ply ?: shown, game.seat.side, pieceSet)
+            // A Move not yet stored counts as shown (F11, PV43): its capture is in the row at once.
+            val captured = rememberCapturedRow(board.game, board.ply, game.seat.side, pieceSet)
             ActionRow(buttons, Modifier.weight(1f), captured = captured)
         }
     }

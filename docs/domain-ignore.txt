@@ -441,3 +441,7 @@ Saved · sends when ChessFax answers
 ChessFax can't be reached
 Couldn't reach ChessFax
 Reach
+# A waiting Move on the board (decision log PV43): what a Correspondence Game's board view draws, and
+# how its last Move is marked. UI vocabulary: "board" names the view on screen, as BoardTopBar does.
+FriendBoard
+LastMoveMark

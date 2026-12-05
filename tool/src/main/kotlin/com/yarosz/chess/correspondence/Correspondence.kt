@@ -264,6 +264,8 @@ class Correspondence(
         val old = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
         val log = old.log
         if (old.halt != null) return@locked Delivery.Refused(Refusal.HALTED, old)
+        // sendTimeResult just sent the phone's Result of a Game closed on time (PV36): still pending, it got
+        // no answer, so the rematch waits for it, with that request's own words (PV41).
         if (old.pending?.entryKind == EntryKind.TIME_RESULT) return@locked Delivery.Refused(Refusal.OFFLINE, old)
         if (old.pending != null || log == null || !log.closed || log.rematch != null) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, old)
         if (slotsFull()) return@locked Delivery.Refused(Refusal.CAP_REACHED, old)
@@ -596,6 +598,8 @@ class Correspondence(
                         }
                     }
                     // seq_conflict, or a refusal a stale log explains: read what is new, then decide again.
+                    // (No Relay route rate-limits an append: `rate_limited` comes only from creating,
+                    // redeeming and matching, and a WAF 429 is Cloudflare's page, which is no answer.)
                     if (!refresh(gameId)) return Delivery.Queued(game)
                     val now = data.game(gameId) ?: return Delivery.Done(null)
                     if (error.code != ErrorCode.SEQ_CONFLICT && now.pending == pending) {

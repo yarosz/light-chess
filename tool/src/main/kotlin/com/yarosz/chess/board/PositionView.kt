@@ -59,11 +59,19 @@ data class Motion(val move: Move, val id: Int, val ms: Int = MS) {
 }
 
 /**
+ * How the last Move is marked (A5, PV43): [PLAYED], the last-move shade and four corner marks; [UNSENT],
+ * a Move of the user's in a Correspondence Game that the Relay hasn't stored yet (chosen, being sent,
+ * or a Pending Entry), the corner marks alone over the squares' own shades.
+ */
+enum class LastMoveMark { PLAYED, UNSENT }
+
+/**
  * Draws [position] in [pieceSet] (P1, P2), the promotion picker included, and reports touches as
  * [Touch]es (R1.6, R1.7).
  * [bottom] is the Side whose first rank is at the bottom. [input] carries the selection, targets,
  * drag and promotion picker; null draws the Position alone (Review, or while input is locked), and
- * touches still arrive as [Touch.Tap]s. [lastMove] gets the last-move shade and corner marks (A5).
+ * touches still arrive as [Touch.Tap]s. [lastMove] gets the last-move shade and corner marks (A5), or the
+ * corner marks alone when [lastMoveMark] is [LastMoveMark.UNSENT] (PV43).
  * [hint] gets a ring on the piece to move (the Puzzle Hint, A6, or the Game Hint, B5), and [hintTarget]
  * a target mark on the Game Hint's destination; [motion] slides the piece that just moved.
  */
@@ -76,6 +84,7 @@ fun PositionView(
     onTouch: (Touch) -> Unit,
     modifier: Modifier = Modifier,
     description: String,
+    lastMoveMark: LastMoveMark = LastMoveMark.PLAYED,
     hint: Square? = null,
     hintTarget: Square? = null,
     motion: Motion? = null,
@@ -142,7 +151,7 @@ fun PositionView(
     ) {
         val cell = size.width / 8f
         val checked = checkedKing(position)
-        drawSquares(lastMove, bottom, cell, measurer, markedSquares(position, lastMove, input, checked, hint, hintTarget))
+        drawSquares(lastMove, lastMoveMark, bottom, cell, measurer, markedSquares(position, lastMove, input, checked, hint, hintTarget))
         checked?.let { king ->
             drawCircle(
                 gray(Shades.MARKER), radius = cell * Marks.CHECK_RING_RADIUS, center = centerOf(king, bottom, cell),
@@ -259,13 +268,13 @@ internal fun markedSquares(
     listOfNotNull(checkedKing, hint).forEach(::add)
 }
 
-private fun DrawScope.drawSquares(lastMove: Move?, bottom: Side, cell: Float, measurer: TextMeasurer, quiet: Set<Square>) {
+private fun DrawScope.drawSquares(lastMove: Move?, mark: LastMoveMark, bottom: Side, cell: Float, measurer: TextMeasurer, quiet: Set<Square>) {
     val marked = lastMove?.let { setOf(it.from, it.to) } ?: emptySet()
     for (row in 0 until 8) for (col in 0 until 8) {
         val square = squareOf(col, row, bottom)
         val topLeft = Offset(col * cell, row * cell)
         val shade = when {
-            square in marked -> Shades.LAST_MOVE
+            square in marked && mark == LastMoveMark.PLAYED -> Shades.LAST_MOVE
             square.isLight -> Shades.LIGHT_SQUARE
             else -> Shades.DARK_SQUARE
         }
@@ -291,7 +300,7 @@ private fun DrawScope.drawSquares(lastMove: Move?, bottom: Side, cell: Float, me
     }
 }
 
-/** Four L-shaped corner marks inside a last-move square (A5). */
+/** Four L-shaped corner marks inside a last-move square (A5), alone on an unsent Move's (PV43). */
 private fun DrawScope.drawCorners(topLeft: Offset, cell: Float) {
     val w = cell * Marks.CORNER_STROKE
     val l = cell * Marks.CORNER_LENGTH
