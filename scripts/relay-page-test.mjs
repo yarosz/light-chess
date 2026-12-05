@@ -517,6 +517,19 @@ async function test() {
     assert.ok(c.includes(`Log code: ${code}`), "the matching entry, listed with its code");
   });
 
+  await check("(browser) the replay's caption shows the Game's Log code", async () => {
+    const code = logCode(scandi.game, words);
+    assert.match(code, /^[a-z-]+ [a-z-]+ [a-z-]+$/);
+    const html = await page("three-days", `#2026-12-03/${scandi.h.slice(0, 12)}`);
+    const status = html.slice(html.indexOf('id="status"'), html.indexOf('id="moves"'));
+    assert.ok(status.includes("Lost on time"), "the Scandinavian is the Game shown");
+    assert.ok(status.includes(`<span class="code" data-tip="Log code">${code}</span>`), `its code ${code}`);
+    const vector = sha("Vq3kR8wLx2NfT6yHc0PzaJ");
+    assert.equal(logCode(vector, words), "ebay paper spout", "the code comes from the vector-checked function");
+    const bad = await page("bad-wordlist", `#2026-12-03/${scandi.h.slice(0, 12)}`);
+    assert.ok(!bad.includes('class="code"'), "no code without a checked word list");
+  });
+
   await check("(browser) a live Game replays without day labels", async () => {
     const html = await page("mixed", `#2026-12-03/${live.h.slice(0, 12)}`);
     const moves = html.slice(html.indexOf('id="moves"'), html.indexOf('id="chainrow"'));

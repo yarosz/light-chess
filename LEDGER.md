@@ -14,7 +14,7 @@ LIVE NOW
   05fee8d or 7363292 describe earlier states.
 - The page redesign is an open PR, "Relay page: show more than it says; find a Game by its moves or
   its Log code": variant F of the mock-ups (strip of figures, calendar and a day's Games, replay,
-  find by first moves, find by Log code, Fingerprints row with Check), all explanation in the "What
+  find by first moves, find by Log code, every Game's Log code under the replay, Fingerprints row with Check), all explanation in the "What
   is this?" panel. Deployed to staging only; production waits for the owner's review and merge.
   Production still runs 591d2a2, so its page has neither the redesign nor the Log code finder.
 - Log codes are merged (PR 58, e013e92, PV39): a finished v2 Game shows three words on the phone
@@ -66,8 +66,8 @@ HOW IT WAS VERIFIED
 - The Public Log: a second implementation of the hashing (`scripts/verify-log.mjs`, written apart
   from the Relay) matched every Entry Hash and Fingerprint of 6 Games played and sealed on a local
   Relay, and the spec's test vector; a v1 Game played beside them stayed out of the log.
-- Relay tests: 225 (v1 123, v2 102). Phone tests: 619. Page tests: 19 then (33 with the redesign PR,
-  7 of them in headless Chrome). Relay tests are 235 on main after PR 58. The Light-builder simulation passed
+- Relay tests: 225 (v1 123, v2 102). Phone tests: 619. Page tests: 19 then (34 with the redesign PR,
+  8 of them in headless Chrome). Relay tests are 235 on main after PR 58. The Light-builder simulation passed
   in `mise run ci` on every merged PR (the signoff/emulator status on each).
 - Staging took the Relay code three times over the same live state (the first build, the review
   fixes, then the tagged commit), and its real heartbeat cron fired.

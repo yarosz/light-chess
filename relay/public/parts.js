@@ -212,9 +212,12 @@ export function pickFirst(el) {
 }
 
 /* ---------- The replay, on the Tool's board. ---------- */
-/** Day labels show only for correspondence Games: the log has no timing for any other kind. */
+/**
+ * Day labels show only for correspondence Games: the log has no timing for any other kind. The
+ * caption at the start and at the end carries the Game's Log code, as plain text.
+ */
 export function viewer({ board, slider, prev, next, status, moves }) {
-  let cur = null, ply = 0;
+  let cur = null, curCode = null, ply = 0;
   const days = () => cur && cur.kind === "correspondence";
   const span = (s) => `<span>${s}</span>`;
   const draw = () => {
@@ -234,12 +237,13 @@ export function viewer({ board, slider, prev, next, status, moves }) {
     }
     slider.setAttribute("aria-valuetext", ply === 0 ? "Start" : `Move ${Math.ceil(ply / 2)}, ${ply % 2 ? "White" : "Black"}: ${p.san}`);
     const n = plies.length - 1;
+    const code = curCode ? `<span class="code" data-tip="Log code">${esc(curCode)}</span>` : "";
     const stop = cur.game.error ? span(`The replay stops at Move ${cur.game.error.ply}: ${esc(cur.game.error.move)} is not legal here`) : "";
     status.innerHTML =
       ply === n
-        ? span(`<b>${esc(cur.result)}</b>`) + span(esc(cur.endingText) + (cur.mated ? ` on ${cur.mated}` : "")) + (days() ? span(`ended on day ${cur.endDay}`) : "") + stop
+        ? span(`<b>${esc(cur.result)}</b>`) + span(esc(cur.endingText) + (cur.mated ? ` on ${cur.mated}` : "")) + (days() ? span(`ended on day ${cur.endDay}`) : "") + code + stop
         : ply === 0
-          ? span(esc(cur.opening)) + span(plural(n, "Move")) + span(esc(cur.timeControl)) + stop
+          ? span(esc(cur.opening)) + span(plural(n, "Move")) + span(esc(cur.timeControl)) + code + stop
           : span(`Move ${Math.ceil(ply / 2)}, ${ply % 2 ? "White" : "Black"}: <b>${esc(p.san)}</b>`) + (days() ? span(`day ${cur.days[ply - 1]}`) : "");
     let on = null;
     for (const b of moves.querySelectorAll("button")) {
@@ -273,8 +277,10 @@ export function viewer({ board, slider, prev, next, status, moves }) {
   });
   draw();
   return {
-    show(entry, at = null) {
+    /** Shows [entry] at Move [at] (the end by default), with its Log code [code] when there is one. */
+    show(entry, at = null, code = null) {
       cur = entry;
+      curCode = code;
       const pl = entry.game.plies;
       let rows = "";
       for (let k = 1; k < pl.length; k += 2) {
@@ -288,6 +294,7 @@ export function viewer({ board, slider, prev, next, status, moves }) {
     },
     clear() {
       cur = null;
+      curCode = null;
       ply = 0;
       draw();
     },

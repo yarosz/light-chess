@@ -160,8 +160,8 @@ const allItems = () => state.log.days.flatMap((d) => itemsOf(state.days.get(d.da
 function showList(title, count, items, opts = {}) {
   $("dayName").textContent = title;
   $("dayCount").innerHTML = count;
-  gameList($("games"), items, ({ entry, day }) => {
-    ui.viewer.show(entry, opts.at ?? null);
+  gameList($("games"), items, ({ entry, day, code }) => {
+    ui.viewer.show(entry, opts.at ?? null, code);
     history.replaceState(null, "", `#${day}/${entry.h.slice(0, 12)}`);
   }, opts);
 }
