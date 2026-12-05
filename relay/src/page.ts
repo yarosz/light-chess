@@ -10,7 +10,8 @@ export const PAGE_HEADERS: Readonly<Record<string, string>> = {
   "Content-Security-Policy": PAGE_CSP,
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
-  // One year; no includeSubDomains (yarosz.com has other hosts) and no preload. A browser that has
+  // One year; no includeSubDomains and no preload (chess-relay.yarosz.com also gets the yarosz.com
+  // zone's own Cloudflare HSTS header, which does include subdomains; that is set in the dashboard). A browser that has
   // seen the page once asks for https from then on; plain HTTP to an API path still gets 426.
   "Strict-Transport-Security": "max-age=31536000",
 };

@@ -44,7 +44,10 @@ ACCOUNT GUARDS (recorded from the coordinator, 2026-12-05)
 - HTTP to HTTPS: a dynamic redirect rule on both zones (2026-12-05) sends plain HTTP for a page path
   to https (301). API paths are left alone and keep their 426 from the Worker, which
   `relay-smoke.mjs` checks. The page also sends `Strict-Transport-Security: max-age=31536000` (no
-  includeSubDomains, no preload). All of these rules live in the dashboard, not in this repo.
+  includeSubDomains, no preload). Separately, the yarosz.com zone has Cloudflare's own HSTS setting on
+  (`max-age=31536000; includeSubDomains`), so chess-relay.yarosz.com already gets that header from the
+  edge for every yarosz.com host; that zone setting is not in this repo. All of these rules live in the
+  dashboard, not in this repo.
 - Request alerts on the whole account (custom_analytics on events.workersInvocations), email only:
   "over 25K in 24h" (rolling 24 hours, checked hourly) and "over 5K per hour" (checked every 5
   minutes). Plus Cloudflare's $10 budget alert. The account is on Workers Free. Re-tune the request

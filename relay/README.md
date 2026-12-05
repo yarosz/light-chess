@@ -91,7 +91,9 @@ Because a file never reaches the Worker:
 
 - Its headers come from `public/_headers` (the page's `Content-Security-Policy`, `X-Frame-Options:
   DENY`, `Referrer-Policy: no-referrer`, `Strict-Transport-Security: max-age=31536000` with no
-  `includeSubDomains` and no `preload`), which Workers reads and never serves. `page()` in
+  `includeSubDomains` and no `preload`; the yarosz.com zone's own Cloudflare HSTS setting, with
+  `includeSubDomains`, also applies to chess-relay.yarosz.com and is not in this repo), which Workers
+  reads and never serves. `page()` in
   `src/index.ts` still sets the same headers (`src/page.ts`) on a file request that does reach the
   Worker, and a test keeps the two equal.
 - Plain HTTP to a file never reaches the Worker: the 426 (L3) holds for every path that runs the
