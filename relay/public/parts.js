@@ -166,14 +166,23 @@ export function calendar(el, days, { onPick, cell = 20 } = {}) {
 }
 
 /* ---------- A list of Games. ---------- */
+/** Marks a list with rows below its scrolled view ("more"), so its foot fades instead of cutting a row. */
+const fadeFoot = (el) => el.classList.toggle("more", el.scrollHeight - el.scrollTop - el.clientHeight > 1);
+const watched = new WeakSet();
 /**
  * [items] are {entry, day, status, code}: a read entry, its Log Day, what this browser found
  * ("verified", "does not match", "moves not shown" or null) and its Log code (or null).
  * With [showDay] each row names its day (a search across days).
  */
 export function gameList(el, items, onPick, { showDay = false, empty = "No Games." } = {}) {
+  if (!watched.has(el)) {
+    watched.add(el);
+    el.addEventListener("scroll", () => fadeFoot(el), { passive: true });
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => fadeFoot(el)).observe(el);
+  }
   if (!items.length) {
     el.innerHTML = empty ? `<p class="empty">${esc(empty)}</p>` : "";
+    fadeFoot(el);
     return;
   }
   const bad = (s) => (s === "does not match" ? `<small class="wide bad-c">Entry does not match</small>` : "");
@@ -196,6 +205,8 @@ export function gameList(el, items, onPick, { showDay = false, empty = "No Games
       );
     })
     .join("");
+  el.scrollTop = 0;
+  fadeFoot(el);
   el.onclick = (ev) => {
     const b = ev.target.closest("button[data-i]");
     if (!b || b.disabled) return;
@@ -217,7 +228,7 @@ export function pickFirst(el) {
  * caption at the start and at the end carries the Game's Log code, as plain text.
  */
 export function viewer({ board, slider, prev, next, status, moves }) {
-  let cur = null, curCode = null, ply = 0;
+  let cur = null, curCode = null, ply = 0, idle = "Pick a Game to replay it.";
   const days = () => cur && cur.kind === "correspondence";
   const span = (s) => `<span>${s}</span>`;
   const draw = () => {
@@ -231,7 +242,7 @@ export function viewer({ board, slider, prev, next, status, moves }) {
     prev.disabled = !cur || ply === 0;
     next.disabled = !cur || ply >= plies.length - 1;
     if (!cur) {
-      status.innerHTML = span("Pick a Game to replay it.");
+      status.innerHTML = span(esc(idle));
       moves.innerHTML = "";
       return;
     }
@@ -291,6 +302,12 @@ export function viewer({ board, slider, prev, next, status, moves }) {
       moves.scrollTop = 0;
       ply = at ?? pl.length - 1;
       draw();
+    },
+    /** What the caption says with no Game shown; [none] says the log has no Game to replay. */
+    idle(text, none = false) {
+      idle = text;
+      board.closest(".viewer")?.classList.toggle("none", none);
+      if (!cur) draw();
     },
     clear() {
       cur = null;

@@ -3,7 +3,7 @@
 //
 //   node scripts/relay-page-test.mjs                       run the assertions
 //   node scripts/relay-page-test.mjs --serve <name> [port]  serve relay/public with the fixture <name>
-//                                                          (unpublished, empty, three-days, tampered, mixed, busy)
+//                                                          (unpublished, empty, quiet, three-days, tampered, mixed, busy)
 //                                                          on 127.0.0.1
 //
 // The checks marked "(browser)" load the page in headless Chrome (CHROME, or the usual install paths)
@@ -80,6 +80,8 @@ const FIXTURES = {
   unpublished: () => ({ log: null, records: {} }),
   "before-heartbeat": () => ({ log: { first: null, latest: null, days: [] }, records: {} }),
   empty: () => seal("2026-12-04", []),
+  // The log as production first served it: one sealed day, no Games yet.
+  quiet: () => seal("2026-12-04", [{ day: "2026-12-04", entries: [] }]),
   "three-days": () =>
     seal("2026-12-01", [
       { day: "2026-12-01", entries: [fools, castles] },
@@ -139,7 +141,7 @@ async function test() {
     console.log(`ok - ${name}`);
   };
 
-  await check("the footer says ChessFax is independent of Light; the panel names the Tool Library and the repository", async () => {
+  await check("the footer says ChessFax is independent of Light; the panel opens with ChessFax and the repository", async () => {
     const html = (await readFile(join(PUBLIC, "index.html"), "utf8")).replace(/\s+/g, " ");
     const footer = html.match(/<footer class="pagefoot">(.*?)<\/footer>/)?.[1] ?? "";
     assert.ok(footer.includes(INDEPENDENT), "the footer's independence sentence");
@@ -147,8 +149,12 @@ async function test() {
     assert.equal(html.split(INDEPENDENT).length - 1, 1, "the sentence is in the footer only");
     assert.ok(!/approved/i.test(html), "the page never says approved");
     const about = html.match(/<aside [^>]*id="about"[^>]*>(.*?)<\/aside>/)?.[1] ?? "";
-    const library = "Chess, the client for the Light Phone III, is a Tool in Light's Tool Library; its source and releases are at <a href=\"https://github.com/yarosz/light-chess\">github.com/yarosz/light-chess</a>.";
-    assert.ok(about.includes(library), "the panel's Tool Library line");
+    // The owner's opening (three paragraphs, verbatim): what ChessFax is, and where the Tool's source is.
+    const opening = about.match(/<h2>What is this\?<\/h2>(.*?)<h3>/)?.[1] ?? "";
+    assert.equal((opening.match(/<p>/g) ?? []).length, 3, "three opening paragraphs");
+    assert.ok(opening.startsWith(" <p>ChessFax is a relay and public archive for correspondence chess played on the Light Phone III."), "the panel opens with what ChessFax is");
+    assert.ok(opening.includes('<a href="https://github.com/yarosz/light-chess">github.com/yarosz/light-chess</a>'), "the opening links the repository");
+    assert.ok(opening.includes("the Game ID is replaced with its SHA-256 hash"), "and says how the Game ID is published");
     assert.ok(html.includes("<title>ChessFax: Public Log</title>") && html.includes('<link rel="icon" href="favicon.ico"'));
   });
 
@@ -353,9 +359,12 @@ async function test() {
     assert.deepEqual(figureList(f).map(([value, label]) => [value, label]), [
       ["0", "Games yesterday"],
       ["0", "Moves yesterday"],
-      ["none", "days per Game"],
-      ["none", "by checkmate"],
+      ["—", "days per Game"],
+      ["—", "by checkmate"],
     ]);
+    const oneDay = dayFigures([readEntry(agreed)]);
+    assert.equal(oneDay.daysPerGame, 1);
+    assert.deepEqual(figureList(oneDay)[2].slice(0, 2), ["1", "day per Game"], "one day, singular");
     assert.equal(figureList(dayFigures([readEntry(fools)]), "on 3 Dec")[0][1], "Game on 3 Dec");
     const three = FIXTURES["three-days"]().log;
     assert.equal(latestHeading(three, new Date("2026-12-04T00:10:00Z")).title, "Yesterday, 3 Dec 2026");
@@ -485,7 +494,7 @@ async function test() {
 
   await check("(browser) no banned words in the page's copy", async () => {
     const banned = /\b(permanent\w*|forever|remov\w*|delet\w*|request\w*|the day after|contact\w*|redact\w*|stays|who holds)\b/i;
-    const states = [["busy", "?about=1"], ["three-days", "?about=1#2026-12-03"], ["unpublished", ""], ["empty", ""], ["before-heartbeat", ""], ["busy", "?code=ebay%20paper%20spout"], ["busy", "?q=e4"]];
+    const states = [["busy", "?about=1"], ["three-days", "?about=1#2026-12-03"], ["unpublished", ""], ["empty", ""], ["quiet", ""], ["before-heartbeat", ""], ["busy", "?code=ebay%20paper%20spout"], ["busy", "?q=e4"]];
     for (const [fixture, query] of states) {
       const html = await page(fixture, query);
       const copy = text(html) + " " + attrs(html);
@@ -495,6 +504,24 @@ async function test() {
       assert.ok(text(footer).includes(INDEPENDENT), `${fixture}${query}: the footer says ChessFax is independent of Light`);
     }
     assert.match(await page("three-days", "#2026-12-03"), /Moves not shown/, "a redacted entry still shows as such");
+  });
+
+  await check("(browser) a log with no Games yet says so, and draws no calendar or chart for one day", async () => {
+    const html = await page("quiet");
+    assert.match(html, /<p class="note" id="note" aria-live="polite">No Games in the log yet\. Each online Game is added after it ends\.<\/p>/);
+    assert.ok(html.includes("No Games to replay yet."), "the caption under the board");
+    assert.ok(!html.includes("Pick a Game to replay it."));
+    assert.match(html, /<div class="viewer none" id="viewer">/, "the board is dimmed");
+    assert.match(html, /<div class="calwrap" id="cal" hidden="">/, "no calendar for one sealed day");
+    assert.ok(!html.includes('class="spark"'), "no Games-per-day chart");
+    assert.match(html, /<b>—<\/b><span>days per Game<\/span>/);
+    assert.ok(!/<b>none<\/b>/.test(html));
+    const busy = await page("busy");
+    assert.match(busy, /<p class="note" id="note" aria-live="polite" hidden="">/, "with Games, no note");
+    assert.match(busy, /class="spark"/);
+    assert.match(busy, /<div class="calwrap" id="cal" style="[^"]*">/, "the calendar, shown");
+    assert.match(busy, /<div class="viewer" id="viewer">/);
+    assert.match(busy, /<div class="games more" id="games">/, "a long list fades at its foot");
   });
 
   await check("(browser) Check turns every day green on the busy fixture", async () => {

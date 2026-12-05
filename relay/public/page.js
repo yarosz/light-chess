@@ -30,6 +30,16 @@ export function latestHeading(log, now = new Date()) {
   return { title, note: null };
 }
 
+/** A figure with nothing to count yet. */
+export const NONE = "—";
+
+/** Said above the strip while the log holds no Game, and under the board. */
+export const NO_GAMES = "No Games in the log yet. Each online Game is added after it ends.";
+export const NO_REPLAY = "No Games to replay yet.";
+
+/** The calendar and the Games-per-day chart wait for this many sealed days: one square says nothing. */
+export const MIN_DAYS_DRAWN = 2;
+
 /**
  * The strip's figures for one day ([when]: "yesterday" or "on 3 Dec"), as [value, label, tip].
  * Days per Game covers correspondence Games only; any other kind of Game is counted, never timed.
@@ -39,8 +49,8 @@ export function figureList(f, when = "yesterday") {
   const rows = [
     [String(f.games), `${f.games === 1 ? "Game" : "Games"} ${when}`, hidden ? `Moves not shown for ${plural(hidden, "entry", "entries")}. The other figures cover ${plural(f.covered, "Game")}.` : "Games that entered the log"],
     [String(f.moves), `${f.moves === 1 ? "Move" : "Moves"} ${when}`, "Both sides"],
-    [f.daysPerGame === null ? "none" : String(f.daysPerGame), "days per Game", "Correspondence Games: the mean of their length in days, first Move to the end"],
-    [f.mateShare === null ? "none" : `${f.mateShare}%`, "by checkmate", "Share of the Games with Moves shown"],
+    [f.daysPerGame === null ? NONE : String(f.daysPerGame), `${f.daysPerGame === 1 ? "day" : "days"} per Game`, "Correspondence Games: the mean of their length in days, first Move to the end"],
+    [f.mateShare === null ? NONE : `${f.mateShare}%`, "by checkmate", "Share of the Games with Moves shown"],
   ];
   for (const [kind, n] of Object.entries(f.kinds ?? {}).sort()) {
     if (kind !== "correspondence") rows.push([String(n), `${kind} ${n === 1 ? "Game" : "Games"}`, `Counted, not timed: the log has no timing for ${kind} Games`]);
@@ -360,29 +370,37 @@ async function main() {
   const { log } = state;
   if (!log.days.length) {
     $("note").textContent = latestHeading(log).note;
+    ui.viewer.idle(NO_REPLAY, true);
     return;
   }
-  $("note").hidden = true;
+  const total = log.days.reduce((s, d) => s + d.count, 0);
+  if (total === 0) {
+    $("note").textContent = NO_GAMES;
+    ui.viewer.idle(NO_REPLAY, true);
+  } else {
+    $("note").hidden = true;
+  }
   wireFinders();
   $("finders").hidden = false;
-  ui.cal = calendar($("cal"), log.days, { onPick: (d) => showDay(d) });
+  const drawn = log.days.length >= MIN_DAYS_DRAWN;
+  if (drawn) ui.cal = calendar($("cal"), log.days, { onPick: (d) => showDay(d) });
   $("chainrow").hidden = false;
   ui.chain = chainRow($("mini"), log.days);
   const runCheck = wireCheck();
   const latest = log.days[log.days.length - 1].day;
-  const total = log.days.reduce((s, d) => s + d.count, 0);
   const allTime = [
     [String(total), "Games, all time", logStart(log)],
     [String(log.days.length), log.days.length === 1 ? "day sealed" : "days sealed", "Each UTC day is sealed at 00:05 UTC the next day"],
   ];
-  strip($("strip"), [allTime], log.days);
+  const bars = drawn ? log.days : [];
+  strip($("strip"), [allTime], bars);
   const link = readHash(location.hash);
   showDay(log.days.some((d) => d.day === link.day) ? link.day : latest, link.game);
   try {
     const f = dayFigures((await loadDay(latest)).entries);
     const head = latestHeading(log);
     const when = head.title.startsWith("Yesterday") ? "yesterday" : `on ${dayLabel(latest, { short: true })}`;
-    strip($("strip"), [figureList(f, when), allTime], log.days);
+    strip($("strip"), [figureList(f, when), allTime], bars);
   } catch {
     // The strip keeps the all-time figures; the day's list says why the day could not be read.
   }
