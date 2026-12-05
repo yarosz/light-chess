@@ -28,7 +28,7 @@ const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "relay", "pub
 const { replay, startPosition, legalMoves, playMove } = await import(join(PUBLIC, "chess.js"));
 const { verifyDay, expectedDay, readEntry, dayFigures, ZERO, openingOf } = await import(join(PUBLIC, "log.js"));
 const { boardSvg } = await import(join(PUBLIC, "board.js"));
-const { latestHeading, figureList, readHash, logFailure, parseSan, findByMoves, findByCode } = await import(join(PUBLIC, "page.js"));
+const { latestHeading, figureList, readHash, logFailure, dayFailure, parseSan, findByMoves, findByCode } = await import(join(PUBLIC, "page.js"));
 const { WORDLIST_FILE, WORDLIST_SHA256, parseWordList, logCode, codeNumber, digits, readCode, suggest, SPACE } = await import(join(PUBLIC, "logcode.js"));
 
 const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
@@ -310,8 +310,11 @@ async function test() {
 
   await check("the page says why the log could not be read", () => {
     assert.equal(logFailure(Object.assign(new Error("/v2/log answered 404"), { status: 404 })), "The log is not published yet.");
-    assert.equal(logFailure(new TypeError("Failed to fetch")), "The log could not be reached.");
-    assert.equal(logFailure(Object.assign(new Error("/v2/log answered 500"), { status: 500 })), "The log could not be read: /v2/log answered 500.");
+    // An outage says that Games in progress are safe (PV41); a log not yet published is no outage.
+    const safe = "Games in progress are safe; they continue when ChessFax is back.";
+    assert.equal(logFailure(new TypeError("Failed to fetch")), `The log could not be reached. ${safe}`);
+    assert.equal(logFailure(Object.assign(new Error("/v2/log answered 500"), { status: 500 })), `The log could not be read: /v2/log answered 500. ${safe}`);
+    assert.equal(dayFailure(Object.assign(new Error("/v2/log/2026-12-03 answered 503"), { status: 503 })), `could not be read: /v2/log/2026-12-03 answered 503. ${safe}`);
   });
 
   await check("a redacted entry reads as moves not shown", async () => {

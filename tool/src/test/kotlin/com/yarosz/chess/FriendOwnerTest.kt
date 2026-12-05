@@ -60,12 +60,23 @@ class FriendOwnerTest {
         var calls = 0
         var offline = false
         var cancelled = false
+
+        /** A response that stands in for every answer while set: a 5xx, Cloudflare's own 429 page. */
+        var outage: RelayResponse? = null
         override suspend fun exchange(request: RelayRequest): RelayResponse {
             calls++
             if (cancelled) throw CancellationException("the job was stopped")
             if (offline) throw IOException("offline")
+            outage?.let { return it }
             return relay.handle(request)
         }
+    }
+
+    /** An owner whose transport remembers what each request came to, with [online] as the phone's network state. */
+    private fun reachOwner(online: () -> Boolean?): FriendOwner {
+        val reach = ReachTransport(transport, online)
+        val correspondence = Correspondence(RelayClient(reach), CorrespondenceStore(dir)) { relay.now }
+        return FriendOwner(correspondence, jobs, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), Dispatchers.Unconfined, reach = { reach.reach })
     }
 
     private val relay = FakeRelay()
@@ -249,7 +260,7 @@ class FriendOwnerTest {
         owner.send(id)
         assertNotNull(owner.state.value.game(id)?.pending, "saved, not sent")
         assertTrue("soon" in jobs.calls)
-        assertEquals(UiCopy.NOT_SENT, FriendStrip.of(owner.state.value.game(id)!!, relay.now).status)
+        assertEquals("Saved · will send", FriendStrip.of(owner.state.value.game(id)!!, relay.now).status)
         assertIs<LightJobResult.Retry>(FriendJobs.run(owner, periodic = false))
         transport.offline = false
         assertIs<LightJobResult.Success>(FriendJobs.run(owner, periodic = false))
@@ -433,6 +444,65 @@ class FriendOwnerTest {
     }
 
     @Test
+    fun `a waiting Move and an unanswered request say why, as far as the phone can tell (PV41)`() = runBlocking<Unit> {
+        val id = friendStarted()
+        var online: Boolean? = true
+        val owner = reachOwner { online }
+        val page = FriendViewModel(owner, FriendPage.NEW, null)
+        fun board() = owner.state.value.let { FriendStrip.of(it.game(id)!!, relay.now, reach = it.reach).status }
+        fun row() = owner.state.value.let { s -> FriendRows.of(s.games, s.seats, relay.now, s.reach).single { it.gameId == id }.text }
+        fun create(): String? = page.create().let { page.createError }
+
+        // ChessFax answers 503 while the phone is online: it is named, and the Move is saved.
+        transport.outage = RelayResponse(503, "Service Unavailable", null)
+        owner.choose(id, owner.state.value.game(id)!!.log!!.game.position.moveFromUci("e2e4")!!)
+        owner.send(id)
+        assertNotNull(owner.state.value.game(id)?.pending, "saved, not sent")
+        assertEquals(Reach.NOT_ANSWERING, owner.state.value.reach)
+        assertEquals("Saved · will send", board(), "ChessFax's form doesn't fit the board's one title line")
+        assertEquals("${owner.state.value.game(id)!!.label} · Saved · sends when ChessFax answers", row())
+        assertEquals(listOf(FriendButton.RETRY), FriendStrip.of(owner.state.value.game(id)!!, relay.now, reach = owner.state.value.reach).buttons)
+        assertEquals("ChessFax can't be reached", create())
+
+        // A response arrived, so the phone is online whatever its network state says.
+        online = false
+        assertEquals("ChessFax can't be reached", create())
+        // Cloudflare's own 429 page (its daily limit, 1027) is not the Relay's answer either.
+        transport.outage = RelayResponse(429, "<html>error code: 1027</html>", null)
+        assertEquals("ChessFax can't be reached", create())
+
+        // No response, and no network.
+        transport.outage = null
+        transport.offline = true
+        owner.retry(id)
+        assertEquals(Reach.NO_NETWORK, owner.state.value.reach)
+        assertEquals("Saved · sends when online", board())
+        assertEquals("${owner.state.value.game(id)!!.label} · Saved · sends when online", row())
+        assertEquals("No connection", create())
+
+        // No response while the phone is online: a timeout, ChessFax not answering.
+        online = true
+        owner.retry(id)
+        assertEquals(Reach.NOT_ANSWERING, owner.state.value.reach)
+        assertEquals("ChessFax can't be reached", create())
+
+        // No response, and the network state can't be read: no cause is named.
+        online = null
+        owner.retry(id)
+        assertEquals(Reach.UNKNOWN, owner.state.value.reach)
+        assertEquals("Saved · will send", board())
+        assertEquals("${owner.state.value.game(id)!!.label} · Saved · will send", row())
+        assertEquals("Couldn't reach ChessFax", create())
+
+        // ChessFax answers again: the Move goes.
+        transport.offline = false
+        owner.retry(id)
+        assertEquals(Reach.ANSWERED, owner.state.value.reach)
+        assertNull(owner.state.value.game(id)?.pending)
+        assertEquals(1, relay.entries(id).size)
+    }
+
+    @Test
     fun `a Ticket sent with no answer shows No connection until a read the Relay answers`() {
         val owner = owner()
         val page = FriendViewModel(owner, FriendPage.FIND, null)
@@ -448,7 +518,7 @@ class FriendOwnerTest {
     }
 
     @Test
-    fun `the process owner's transport tells a Relay that can't be reached, and past the Deadline it shows No connection, never a loss`() {
+    fun `the process owner's transport tells a Relay that can't be reached, and past the Deadline it says so, never a loss`() {
         val days = 1
         val invite = assertNotNull(runBlocking { (friend.c.createInvite(Side.BLACK, days) as Delivery.Done).game })
         val root = Files.createTempDirectory("friend-reach").toFile()
@@ -462,11 +532,11 @@ class FriendOwnerTest {
             assertTrue(owner.serverNow() > assertNotNull(game.deadline), "the fake Relay's start is long before this clock")
             runBlocking { owner.syncNow() }
             val state = owner.state.value
-            assertTrue(state.offline)
+            assertEquals(Reach.UNKNOWN, state.reach, "no response, and no network state to read")
             val after = state.game(game.gameId)!!
             assertEquals(Stage.ACTIVE, after.stage)
             assertNull(after.log?.game?.result)
-            assertEquals(UiCopy.refusal(Refusal.OFFLINE), FriendStrip.of(after, owner.serverNow(), offline = state.offline).status)
+            assertEquals("Couldn't reach ChessFax", FriendStrip.of(after, owner.serverNow(), reach = state.reach).status)
         } finally {
             root.deleteRecursively()
         }

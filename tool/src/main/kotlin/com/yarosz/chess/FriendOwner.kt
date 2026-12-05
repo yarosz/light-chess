@@ -65,8 +65,11 @@ data class FriendState(
     val ticket: OpenTicket? = null,
     /** The one-time notice that online Games are public has been shown (PV1). */
     val noticeShown: Boolean = false,
-    /** The Relay didn't answer the last request: a passed Deadline shows "No connection", never a loss. */
-    val offline: Boolean = false,
+    /**
+     * What the last request to the Relay came to (PV41): the words for a Pending Entry ("Saved · will
+     * send") and for a request that wasn't answered, and a passed Deadline shows it, never a loss.
+     */
+    val reach: Reach = Reach.ANSWERED,
 ) {
     fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
 
@@ -77,19 +80,42 @@ data class FriendState(
     val full: Boolean get() = games.count { it.takesASlot } + seats.size + (if (ticket?.open == true) 1 else 0) >= Correspondence.MAX_GAMES
 }
 
+/** What the last request to the Relay came to, as far as the phone can tell (PV41). */
+enum class Reach {
+    /** The Relay answered in its protocol, or nothing was asked yet. */
+    ANSWERED,
+
+    /** No response, and the phone has no network. */
+    NO_NETWORK,
+
+    /**
+     * The phone is online and the Relay didn't answer: a response that isn't the protocol's (a 5xx,
+     * Cloudflare's own 429), or none while the phone has a network.
+     */
+    NOT_ANSWERING,
+
+    /** No response, and the phone's network state couldn't be read: the cause is not named. */
+    UNKNOWN,
+}
+
 /**
- * A [RelayTransport] that remembers whether the Relay answered the last request: no response, or a
- * 5xx, is not an answer. The screens show "No connection" from it, never a loss on time.
+ * A [RelayTransport] that remembers what the last request came to ([Reach]): a response decides it
+ * ([RelayClient.answered]); with none, [online] tells no network from a Relay that doesn't answer,
+ * or null when the phone can't say. The network state only chooses words: it is never sent.
  */
-class ReachTransport(private val inner: RelayTransport) : RelayTransport {
+class ReachTransport(private val inner: RelayTransport, private val online: () -> Boolean? = { null }) : RelayTransport {
     @Volatile
-    var reached: Boolean = true
+    var reach: Reach = Reach.ANSWERED
         private set
 
     override suspend fun exchange(request: RelayRequest): RelayResponse = try {
-        inner.exchange(request).also { reached = it.status < 500 }
+        inner.exchange(request).also { reach = if (RelayClient.answered(it)) Reach.ANSWERED else Reach.NOT_ANSWERING }
     } catch (e: IOException) {
-        reached = false
+        reach = when (online()) {
+            true -> Reach.NOT_ANSWERING
+            false -> Reach.NO_NETWORK
+            null -> Reach.UNKNOWN
+        }
         throw e
     }
 }
@@ -142,8 +168,8 @@ class FriendOwner(
     live: LiveConnector? = null,
     clock: () -> Long = System::currentTimeMillis,
     liveTickMs: Long? = LiveOwner.TICK_MS,
-    /** Whether the Relay answered the last request ([ReachTransport]). */
-    private val reached: () -> Boolean = { true },
+    /** What the last request to the Relay came to ([ReachTransport]). */
+    private val reach: () -> Reach = { Reach.ANSWERED },
 ) {
     private val states = MutableStateFlow(FriendState(correspondence.games, correspondence.seats, ticket = correspondence.ticket, noticeShown = correspondence.noticeShown))
 
@@ -315,7 +341,7 @@ class FriendOwner(
             // Shown by the Game's own state: stopped, "Update Chess", or what rolled the entry back (a draw
             // offer, a Result), with its own notice for a claim or an offer.
             Refusal.HALTED, Refusal.NEEDS_UPDATE, Refusal.ROLLED_BACK -> {}
-            else -> notice(gameId, UiCopy.refusal(reason))
+            else -> notice(gameId, UiCopy.refusal(reason, reach()))
         }
     }
 
@@ -349,7 +375,7 @@ class FriendOwner(
                 seats = correspondence.seats,
                 ticket = correspondence.ticket,
                 noticeShown = correspondence.noticeShown,
-                offline = !reached(),
+                reach = reach(),
                 chosen = s.chosen.filterKeys { id -> games.any { it.gameId == id && it.yourMove } },
             )
         }
@@ -394,21 +420,32 @@ class FriendOwner(
          * The process's owner for [filesDir], or null while the Relay URL is empty (W8): then nothing
          * of Play a friend exists, no client, no transport, no job.
          */
-        fun of(filesDir: File, jobs: () -> SyncJobs, url: String = RelayConfig.url): FriendOwner? {
+        fun of(filesDir: File, jobs: () -> SyncJobs, url: String = RelayConfig.url, online: () -> Boolean? = { null }): FriendOwner? {
             if (url.isEmpty()) return null
             return synchronized(owners) {
                 owners.getOrPut(filesDir.canonicalPath) {
                     val store = CorrespondenceStore(CorrespondenceStore.noBackupDir(filesDir))
                     val http = OkHttpTransport.defaultClient()
-                    val transport = ReachTransport(OkHttpTransport(url, http))
+                    val transport = ReachTransport(OkHttpTransport(url, http), online)
                     val correspondence = Correspondence(RelayClient(transport), store)
                     val live = OkHttpLiveConnector(url, http)
-                    FriendOwner(correspondence, jobs(), CoroutineScope(SupervisorJob() + Dispatchers.IO), live = live, reached = { transport.reached })
+                    FriendOwner(correspondence, jobs(), CoroutineScope(SupervisorJob() + Dispatchers.IO), live = live, reach = { transport.reach })
                 }
             }
         }
 
-        fun of(context: SealedLightContext): FriendOwner? = of(context.filesDir, { LightSyncJobs(context) })
+        fun of(context: SealedLightContext): FriendOwner? = of(context.filesDir, { LightSyncJobs(context) }, online = { online(context) })
+
+        /**
+         * Whether the phone has a network, from light-sdk's [com.thelightphone.sdk.LightConnectivity]
+         * (ACCESS_NETWORK_STATE, which Light's SDK libraries already merge into the APK; Chess declares
+         * no permission for it), or null if it can't be read. It only chooses words (PV41).
+         */
+        private fun online(context: SealedLightContext): Boolean? = try {
+            context.connectivity.currentStatus.isConnected
+        } catch (e: RuntimeException) {
+            null
+        }
     }
 }
 

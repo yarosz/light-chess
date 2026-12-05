@@ -78,6 +78,9 @@ class StripFitTest {
         for (strip in inviteStrips) add(Case(strip.status, strip.buttons.map { it.label }, strip.statusLines, board = false, menu = strip.menu))
     }
 
+    /** Every Refusal's words, an unanswered request's in each [Reach] (PV41). */
+    private val refusals: List<String> = Refusal.entries.flatMap { r -> Reach.entries.map { UiCopy.refusal(r, it) } }.distinct()
+
     /** The invite page's states (LD3). */
     private val pageStrips: List<Case> by lazy { strips.filter { !it.board } }
 
@@ -107,8 +110,9 @@ class StripFitTest {
             buildList {
                 add(FriendStrip.invite(invite, scenes.now))
                 add(FriendStrip.invite(invite, scenes.now, confirming = true))
-                add(FriendStrip.invite(invite.copy(invite = invite.invite?.copy(cancelling = true)), scenes.now))
-                for (text in listOf(UiCopy.NOT_YET, UiCopy.OFFER_NOT_SENT) + Refusal.entries.map(UiCopy::refusal)) {
+                // A cancel waiting to send, in every reason's words (PV41): the page has two lines for ChessFax's.
+                for (reach in Reach.entries) add(FriendStrip.invite(invite.copy(invite = invite.invite?.copy(cancelling = true)), scenes.now, reach = reach))
+                for (text in listOf(UiCopy.NOT_YET, UiCopy.OFFER_NOT_SENT) + refusals) {
                     add(FriendStrip.invite(invite, scenes.now, notice = text))
                 }
                 for (left in listOf(59 * 60_000L, 47 * 3_600_000L + 29 * 60_000L, 48 * 3_600_000L)) {
@@ -141,7 +145,9 @@ class StripFitTest {
                 // Review at its widest Ply numbers, as on the computer's board (R4.16).
                 add(FriendStrip.of(theirs, now, reviewPly = 0).copy(status = UiCopy.review(9999, 9999)))
                 add(FriendStrip.of(yours, now, sending = true))
-                add(FriendStrip.of(scenes.notSent(), now))
+                // A Pending Entry, and a passed Deadline the phone can't confirm, in every reason's words (PV41).
+                for (reach in Reach.entries) add(FriendStrip.of(scenes.notSent(), now, reach = reach))
+                for (reach in Reach.entries) add(FriendStrip.of(scenes.timeUp(), scenes.now, reach = reach))
                 add(FriendStrip.of(scenes.drawOffered(), now))
                 add(FriendStrip.of(scenes.timeUp(), scenes.now))
                 for (reason in HaltReason.entries) add(FriendStrip.of(scenes.stopped(reason), now))
@@ -162,7 +168,7 @@ class StripFitTest {
                     add(FriendStrip(UiCopy.friendResult(result, side), listOf(FriendButton.REMATCH), StripLayout.STATUS_MAX_LINES))
                     add(FriendStrip(UiCopy.friendResult(result, side), emptyList(), StripLayout.STATUS_MAX_LINES))
                 }
-                for (text in listOf(UiCopy.NOT_YET, UiCopy.OFFER_NOT_SENT) + Refusal.entries.map(UiCopy::refusal)) {
+                for (text in listOf(UiCopy.NOT_YET, UiCopy.OFFER_NOT_SENT) + refusals) {
                     add(FriendStrip.of(yours, now, notice = text))
                 }
             }
@@ -183,7 +189,7 @@ class StripFitTest {
 
     /**
      * U2: Live replaces only the plain status lines, without Time Left; Draw?, Time is up, a chosen
-     * Move's SAN, Sending, Not sent, a notice, a stop, Review and the end keep their place. The
+     * Move's SAN, Sending, Saved, a notice, a stop, Review and the end keep their place. The
      * widest Live line holds one title line.
      */
     @Test
@@ -400,12 +406,15 @@ class StripFitTest {
             UiCopy.UNRATED_SOLVED, UiCopy.UNRATED_HINTED, UiCopy.UNRATED_FAILED, UiCopy.PACK_FINISHED,
             UiCopy.YOUR_MOVE, UiCopy.THINKING, UiCopy.FINDING_HINT, UiCopy.MOVE_NOW,
             UiCopy.DRAW_AGREED, UiCopy.UNFINISHED, UiCopy.NEW_GAME,
-            UiCopy.SEND, UiCopy.UNDO, UiCopy.SENDING, UiCopy.NOT_SENT, UiCopy.RETRY, UiCopy.DRAW_QUESTION,
+            UiCopy.SEND, UiCopy.UNDO, UiCopy.SENDING, UiCopy.SAVED, UiCopy.SAVED_OFFLINE, UiCopy.RETRY, UiCopy.DRAW_QUESTION,
             UiCopy.ACCEPT, UiCopy.DECLINE, UiCopy.TIME_IS_UP, UiCopy.CLAIM_WIN, UiCopy.OUT_OF_SYNC, UiCopy.UPDATE_CHESS,
             UiCopy.GAME_DELETED, UiCopy.SEAT_LOST, UiCopy.CANCEL, UiCopy.CANCEL_CONFIRM, UiCopy.REMATCH, UiCopy.REMATCH_SENT,
             UiCopy.REMATCH_OFFERED, UiCopy.NOT_YET, UiCopy.OFFER_NOT_SENT, UiCopy.LIVE_YOUR_MOVE, UiCopy.LIVE_THEIR_MOVE,
         )) assertTrue(copy in used, "\"$copy\" is not checked")
-        for (reason in Refusal.entries) assertTrue(UiCopy.refusal(reason) in used, "\"${UiCopy.refusal(reason)}\" is not checked")
+        for (text in refusals) assertTrue(text in used, "\"$text\" is not checked")
+        for (reach in Reach.entries) for (text in listOf(UiCopy.saved(reach), UiCopy.savedOnBoard(reach), UiCopy.unreachable(reach))) {
+            assertTrue(text in used, "\"$text\" is not checked")
+        }
         for (result in results) for (side in Side.entries) {
             assertTrue(UiCopy.friendResult(result, side) in used, "\"${UiCopy.friendResult(result, side)}\" is not checked")
         }

@@ -4,6 +4,7 @@ import com.yarosz.chess.rules.Side
 import java.io.IOException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonElement
 
 /** What one call to the Relay came to. */
 sealed interface RelayReply<out T> {
@@ -151,6 +152,13 @@ class RelayClient(private val transport: RelayTransport) {
     }
 
     companion object {
+        /**
+         * Whether [response] is the Relay speaking its protocol: a 2xx with a JSON body, or a 4xx with
+         * the error shape. A 5xx, a 429 with Cloudflare's page in place of ours (its daily limit, 1027),
+         * or any body that isn't the protocol's is the Relay not answering (PV41).
+         */
+        fun answered(response: RelayResponse): Boolean = decode(response, JsonElement.serializer()) !is RelayReply.Unreachable
+
         /** A response as a [RelayReply]: a 2xx body read as [serializer], a 4xx as the error shape, anything else unreachable. */
         fun <T> decode(response: RelayResponse, serializer: KSerializer<T>): RelayReply<T> = try {
             when (response.status) {

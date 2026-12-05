@@ -124,7 +124,7 @@ data class CorrespondenceGame(
         }
 
     /**
-     * Whether an entry of the user's waits to send ("Not sent"). The phone's own report of a time loss
+     * Whether an entry of the user's waits to send ("Saved · will send", PV41). The phone's own report of a time loss
      * (PV36), which the user never made, doesn't count: the screen shows the Result while it waits.
      */
     val unsent: Boolean get() = pending != null && pending.entryKind != EntryKind.TIME_RESULT
@@ -179,7 +179,7 @@ data class OpenTicket(
     /** Still asking the Relay. A matched Ticket is gone: its Game row, with the Ticket's secret as its seat secret, replaces it. */
     val open: Boolean get() = !expired
 
-    /** Sent and not yet acknowledged, or a cancel not yet confirmed: "Not sent" (W9). */
+    /** Sent and not yet acknowledged, or a cancel not yet confirmed: "Saved · will send" (W9, PV41). */
     val unsent: Boolean get() = open && (expiresAt == null || cancelling)
 
     override fun toString() = "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired)"

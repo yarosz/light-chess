@@ -6,6 +6,7 @@ import java.io.IOException
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -35,6 +36,17 @@ class RelayClientTest {
         val created = ok(client.create(Side.BLACK, 3, InviteKind.CODE))
         val redeemed = ok(client.redeem(checkNotNull(InviteCodes.normalize(checkNotNull(created.inviteCode)))))
         Triple(created, redeemed, created.gameId)
+    }
+
+    @Test
+    fun `only the protocol is an answer, a 5xx or Cloudflare's 429 page or another body is ChessFax not answering (PV41)`() {
+        assertTrue(RelayClient.answered(RelayResponse(200, """{"status":"ok"}""")))
+        assertTrue(RelayClient.answered(RelayResponse(429, """{"error":{"code":"rate_limited","message":"slow down"}}""", "60")))
+        assertTrue(RelayClient.answered(RelayResponse(404, """{"error":{"code":"game_not_found"}}""")))
+        assertFalse(RelayClient.answered(RelayResponse(429, "<html>error code: 1027</html>")))
+        assertFalse(RelayClient.answered(RelayResponse(503, "Service Unavailable")))
+        assertFalse(RelayClient.answered(RelayResponse(500, """{"error":{"code":"internal"}}""")))
+        assertFalse(RelayClient.answered(RelayResponse(200, "<html>captive portal</html>")))
     }
 
     @Test
