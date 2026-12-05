@@ -1112,7 +1112,9 @@ it changes no protocol version. It is a label, not a secret, and not a backup of
   and shows no code if the bytes it reads have another SHA-256.
 - Matching (the page): normalise the input (trim, lowercase, any run of whitespace or punctuation is
   one separator), require 3 words in the list, compute `n`, and list every entry whose `game` gives
-  the same `n`. Several matches are possible; show all.
+  the same `n`. Several matches are possible; show all. The list's one hyphenated word, `yo-yo`, is
+  matched whole: a hyphen or space between `yo` and `yo` does not separate words. The page computes
+  no code when the list it fetched has another SHA-256 (in a browser that can compute one).
 - The phone shows a code only for a finished v2 Game with at least one Move, the Games that enter the
   log [PV5, PV6].
 
