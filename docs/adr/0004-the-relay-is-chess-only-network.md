@@ -28,6 +28,11 @@ uses the network. Nothing leaves this phone.", and `scripts/release-check.sh rel
 a build releasable. (2026-09-29: the URL is set to `https://chess-relay.yarosz.com`, the Relay's
 one public address, ahead of its deploy; decision log W11.)
 
+Amended 2026-12-05 (decision log PV40): the Relay's public address is `https://chessfax.com`, the
+address of ChessFax, the service the Relay runs as; `RelayConfig.URL` names it from 0.7.0. The old
+address, `https://chess-relay.yarosz.com`, is kept for 0.6.x phones and serves the same Relay. Still
+one Relay over HTTPS only.
+
 ## Considered Options
 
 - Keep INTERNET undeclared: Light's SDK libraries merge INTERNET into every Tool's manifest anyway,

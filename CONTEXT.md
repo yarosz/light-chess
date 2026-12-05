@@ -233,6 +233,11 @@ two phones. It knows nothing about chess: each phone checks every Game Event its
 a Deadline has passed, never a Result (ADR 0006).
 _Avoid_: server (alone), backend, lobby
 
+**ChessFax**:
+The service's name: the Relay as people see it, at https://chessfax.com, with the Public Log on its
+page. The Relay is its server role; ChessFax is what players, the page and the docs call it.
+_Avoid_: Chess Relay (as a name), Chessfax, Chess Fax
+
 **Time Control**:
 How much time each side has in a Correspondence Game, fixed when the Game is created. Its kind is
 Correspondence (1, 3 or 7 days per Move) or Live (a base time and an increment per Move; reserved,

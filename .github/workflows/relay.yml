@@ -7,10 +7,10 @@ name: relay
 
 on:
   pull_request:
-    paths: ["relay/**", "art/pieces/**", "scripts/verify-log.mjs", "scripts/relay-smoke.mjs", "scripts/relay-page-test.mjs", "scripts/export-piece-svgs.py", ".github/workflows/relay.yml"]
+    paths: ["relay/**", "art/pieces/**", "scripts/verify-log.mjs", "scripts/relay-smoke.mjs", "scripts/relay-page-test.mjs", "scripts/export-piece-svgs.py", "scripts/relay-favicon.py", ".github/workflows/relay.yml"]
   push:
     branches: [main]
-    paths: ["relay/**", "art/pieces/**", "scripts/verify-log.mjs", "scripts/relay-smoke.mjs", "scripts/relay-page-test.mjs", "scripts/export-piece-svgs.py", ".github/workflows/relay.yml"]
+    paths: ["relay/**", "art/pieces/**", "scripts/verify-log.mjs", "scripts/relay-smoke.mjs", "scripts/relay-page-test.mjs", "scripts/export-piece-svgs.py", "scripts/relay-favicon.py", ".github/workflows/relay.yml"]
     tags: ["relay-v*"]
   workflow_dispatch:
 
@@ -43,6 +43,7 @@ jobs:
         run: |
           node scripts/relay-page-test.mjs
           python3 scripts/export-piece-svgs.py --check
+          python3 scripts/relay-favicon.py --check
 
   deploy:
     if: startsWith(github.ref, 'refs/tags/relay-v')
@@ -78,6 +79,19 @@ jobs:
         if: steps.creds.outputs.ready == 'true'
         working-directory: relay
         run: npm ci
+      - name: The Workers chessfax and chessfax-staging exist (renamed by hand first)
+        if: steps.creds.outputs.ready == 'true'
+        working-directory: relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # A first deploy of a renamed Worker runs the v3 transfer migration; that is done by hand,
+          # with its checks, never by a tag (relay/README.md "Renaming the Worker").
+          for w in chessfax-staging chessfax; do
+            npx wrangler deployments list --name "$w" > /dev/null 2>&1 \
+              || { echo "::error::no Worker $w yet: follow relay/README.md \"Renaming the Worker\" first"; exit 1; }
+          done
       - name: Deploy staging
         if: steps.creds.outputs.ready == 'true'
         working-directory: relay
@@ -87,7 +101,7 @@ jobs:
         run: |
           set -euo pipefail
           npx wrangler deploy --env staging --var "RELAY_COMMIT:$GITHUB_SHA" | tee ../staging-deploy.txt
-          url=$(grep -oE 'https://chess-relay-staging\.[a-z0-9-]+\.workers\.dev' ../staging-deploy.txt | head -n1 || true)
+          url=$(grep -oE 'https://chessfax-staging\.[a-z0-9-]+\.workers\.dev' ../staging-deploy.txt | head -n1 || true)
           [ -n "$url" ] || { echo "::error::no staging URL in wrangler's output"; exit 1; }
           echo "STAGING_URL=$url" >> "$GITHUB_ENV"
       - name: Check staging (a full v1 Game, the commit, the log)
@@ -102,12 +116,16 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler deploy --var "RELAY_COMMIT:$GITHUB_SHA"
-      - name: Check production (the commit, v1 create and cancel, the log)
+      - name: Check production (the commit, v1 create and cancel, the log; the old address too)
         if: steps.creds.outputs.ready == 'true'
         run: |
           for i in 1 2 3 4 5 6; do
-            node scripts/relay-smoke.mjs https://chess-relay.yarosz.com --commit "$GITHUB_SHA" && break
+            node scripts/relay-smoke.mjs https://chessfax.com --commit "$GITHUB_SHA" && break
             [ "$i" = 6 ] && exit 1
             sleep 10
           done
-          node scripts/verify-log.mjs https://chess-relay.yarosz.com
+          node scripts/verify-log.mjs https://chessfax.com
+          # 0.6.x phones use the old address: the same Worker must answer there (PV40).
+          old=$(curl -fsS https://chess-relay.yarosz.com/health)
+          echo "chess-relay.yarosz.com/health: $old"
+          echo "$old" | grep -q "\"commit\":\"$GITHUB_SHA\"" || { echo "::error::chess-relay.yarosz.com does not run $GITHUB_SHA"; exit 1; }

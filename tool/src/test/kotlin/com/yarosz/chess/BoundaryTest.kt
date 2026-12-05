@@ -98,8 +98,8 @@ class BoundaryTest {
     }
 
     @Test
-    fun `the committed Relay URL is the Worker's only address, bound outside wrangler (W11)`() {
-        assertEquals("https://chess-relay.yarosz.com", RelayConfig.URL)
+    fun `the committed Relay URL is ChessFax's address, bound outside wrangler (W11, PV40)`() {
+        assertEquals("https://chessfax.com", RelayConfig.URL)
         val wrangler = File("../relay/wrangler.jsonc").readText()
         // workers_dev off: no second address. No routes: the custom domain is bound outside this repo.
         assertTrue(Regex(""""workers_dev":\s*false""").containsMatchIn(wrangler), wrangler)

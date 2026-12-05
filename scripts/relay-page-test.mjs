@@ -32,6 +32,8 @@ const { latestHeading, figureList, readHash, logFailure, parseSan, findByMoves, 
 const { WORDLIST_FILE, WORDLIST_SHA256, parseWordList, logCode, codeNumber, digits, readCode, suggest, SPACE } = await import(join(PUBLIC, "logcode.js"));
 
 const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
+// The owner's literal words (decision log PV40): the page's footer must carry them.
+const INDEPENDENT = "ChessFax is an independent project, not made or endorsed by Light, the company that makes the Light Phone III. Light Phone is a trademark of Light.";
 
 function entry({ id, days = 3, live = null, moves, dayOf, endDay, ending, result }) {
   const game = sha(id);
@@ -136,6 +138,19 @@ async function test() {
     results.push(name);
     console.log(`ok - ${name}`);
   };
+
+  await check("the footer says ChessFax is independent of Light; the panel names the Tool Library and the repository", async () => {
+    const html = (await readFile(join(PUBLIC, "index.html"), "utf8")).replace(/\s+/g, " ");
+    const footer = html.match(/<footer class="pagefoot">(.*?)<\/footer>/)?.[1] ?? "";
+    assert.ok(footer.includes(INDEPENDENT), "the footer's independence sentence");
+    assert.ok(footer.includes('<a href="https://buymeacoffee.com/yarosz">buy me a coffee</a>'), "the footer's plain coffee link");
+    assert.equal(html.split(INDEPENDENT).length - 1, 1, "the sentence is in the footer only");
+    assert.ok(!/approved/i.test(html), "the page never says approved");
+    const about = html.match(/<aside [^>]*id="about"[^>]*>(.*?)<\/aside>/)?.[1] ?? "";
+    const library = "Chess, the client for the Light Phone III, is a Tool in Light's Tool Library; its source and releases are at <a href=\"https://github.com/yarosz/light-chess\">github.com/yarosz/light-chess</a>.";
+    assert.ok(about.includes(library), "the panel's Tool Library line");
+    assert.ok(html.includes("<title>ChessFax: Public Log</title>") && html.includes('<link rel="icon" href="favicon.ico"'));
+  });
 
   await check("SAN of 1. f3 e5 2. g4 Qh4#, checkmate by the queen", () => {
     const g = replay(FOOLS);
@@ -472,6 +487,9 @@ async function test() {
       const html = await page(fixture, query);
       const copy = text(html) + " " + attrs(html);
       assert.ok(!banned.test(copy), `${fixture}${query}: "${copy.match(banned)?.[0]}"`);
+      // Required, not banned: ChessFax says it is independent of Light, in the footer of every state.
+      const footer = html.match(/<footer class="pagefoot">([\s\S]*?)<\/footer>/)?.[1] ?? "";
+      assert.ok(text(footer).includes(INDEPENDENT), `${fixture}${query}: the footer says ChessFax is independent of Light`);
     }
     assert.match(await page("three-days", "#2026-12-03"), /Moves not shown/, "a redacted entry still shows as such");
   });

@@ -1125,6 +1125,8 @@ feat/v3; main's M4 above (a v2 review fix) reached main first, so they are M5 an
   build still takes `-Prelay.url` for a local Worker (W8, Y3); release,
   and a debug build without it, use this URL. The URL is set before the deploy, so a release waits
   on `/health` answering there as well as on `release-check.sh relay` (RELEASING.md).
+  AMENDED by PV40 (2026-12-05): the address the Tool ships from 0.7.0 is `https://chessfax.com`;
+  this one stays served for 0.6.x, and the Worker is renamed `chessfax`.
 
 ## Captured Pieces under the board (owner, 2026-09-29)
 - P3 RULING, from the owner's review of a mock-up drawn on the LP3's layout: every board in a Game
@@ -2259,3 +2261,27 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   spout" fits one Menu line for nearly every code; the code's spaces are no-break spaces, so the
   rare code too wide breaks after "Log code:" and keeps its three words together. About and NOTICE
   credit the word list (EFF, CC BY 4.0).
+
+## ChessFax (owner, 2026-12-05)
+- PV40 RULING (owner, 2026-12-05; AMENDS W11): the service's name is ChessFax (one word), and its
+  address is https://chessfax.com. Chess 0.7.0 ships it as `RelayConfig.URL`. The old address,
+  https://chess-relay.yarosz.com, stays bound to the same Worker and served indefinitely: 0.6.x
+  phones ship it, and old links name it. A Game's identity holds no host, so a Game started at one
+  address continues at the other. "Relay" stays as the server's role (CONTEXT.md **Relay**, the
+  ADRs, "the relay" in docs/privacy.md); "Chess Relay" as a product name goes. chessfax.com is a
+  custom domain of the production Worker, bound through the Cloudflare API, with the same WAF
+  rate-limiting rule as yarosz.com's (60 requests per 10 s per IP and data center, Block 10 s).
+  The brief first kept the Worker script, Durable Object class, Analytics Engine dataset and branch
+  names, because a renamed Worker script would start with empty Durable Objects; the owner then
+  preferred to rename them ("I'd prefer to rename them if we can"), and a transfer migration moves
+  the classes with their state. So: Workers `chess-relay` -> `chessfax` and `chess-relay-staging`
+  -> `chessfax-staging`; Analytics Engine datasets `chess_relay` -> `chessfax` and
+  `chess_relay_staging` -> `chessfax_staging`, started fresh (hours of history); classes
+  CorrespondenceGame, Heartbeat, PublicLog and Matchmaker keep their names and move by a `v3`
+  migration with `transferred_classes` from the old script. A new script's migrations list holds
+  only `v3`: listing `v1` and `v2` again would create empty classes, and a transfer into an existing
+  class is refused. Rate limiter `namespace_id`s stay (1001-1006, 2001-2006): bindings with the same
+  id share counts across Workers, which carried the counts over. The `log-witness` branch and the
+  repository keep their names. Staging was moved first, as a rehearsal, on 2026-12-05 (every
+  namespace id, the Public Log and its Fingerprints unchanged); production moves by the runbook in
+  relay/README.md "Renaming the Worker", never by a `relay-v*` tag.
