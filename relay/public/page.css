@@ -52,17 +52,19 @@ main { padding: clamp(18px, 3vw, 36px) max(4vw, 16px) 48px; max-width: 1320px; m
 
 /* The calendar. */
 .calwrap { overflow-x: auto; padding: 2px 2px 6px; }
-.cal { display: grid; grid-template-rows: repeat(7, var(--c, 15px)); grid-auto-flow: column; grid-auto-columns: var(--c, 15px); gap: 3px; width: max-content; }
-.cal button { width: var(--c, 15px); height: var(--c, 15px); border: 0; padding: 0; border-radius: 2px; cursor: pointer; background: #1c1c1c; }
+.cal { display: grid; grid-template-rows: repeat(7, var(--c, 20px)); grid-auto-flow: column; grid-auto-columns: var(--c, 20px); gap: 4px; width: max-content; }
+.cal button { position: relative; width: var(--c, 20px); height: var(--c, 20px); border: 0; padding: 0; border-radius: 2px; cursor: pointer; background: #1c1c1c; }
+/* The hit area reaches into the gap: 24px a cell, touching its neighbours' but not overlapping them. */
+.cal button::after { content: ""; position: absolute; inset: -2px; }
 .cal button:hover, .cal button:focus-visible { outline: 1px solid var(--ink); outline-offset: 1px; }
 .cal button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cal button.ok { box-shadow: inset 0 -3px 0 var(--ok); }
 .cal button.bad { box-shadow: inset 0 0 0 2px var(--bad); }
-.months { display: grid; grid-auto-flow: column; grid-auto-columns: calc(var(--c, 15px) + 3px); font-size: 11px; color: var(--soft); height: 16px; width: max-content; }
+.months { display: grid; grid-auto-flow: column; grid-auto-columns: calc(var(--c, 20px) + 4px); font-size: 11px; color: var(--soft); height: 16px; width: max-content; }
 .months span { white-space: nowrap; width: 0; }
 
 /* The finders. */
-.finds { display: grid; gap: 8px; margin: 18px 0 4px; }
+.finds { display: grid; gap: 8px; margin: 18px 0 16px; }
 .find { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 0 10px; }
 .find svg { width: 15px; height: 15px; flex: none; stroke: var(--soft); }
 .find input { flex: 1; background: none; border: 0; font: 14px var(--mono); padding: 9px 0; }

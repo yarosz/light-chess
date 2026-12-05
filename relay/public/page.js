@@ -7,7 +7,7 @@
 
 import { replay } from "./chess.js";
 import { ZERO, verifyDay, expectedDay, readEntry, dayFigures, sha256hex } from "./log.js";
-import { WORDLIST_FILE, parseWordList, logCode, codeNumber, readCode, suggest } from "./logcode.js";
+import { WORDLIST_FILE, WORDLIST_SHA256, parseWordList, logCode, codeNumber, readCode, suggest } from "./logcode.js";
 import { esc, plural, dayLabel, utcDay, addDays, tips, panel, strip, calendar, gameList, pickFirst, viewer, chainRow } from "./parts.js";
 
 export { dayLabel };
@@ -88,7 +88,7 @@ async function getJson(path) {
 
 const canVerify = () => Boolean(globalThis.crypto?.subtle);
 const $ = (id) => document.getElementById(id);
-const state = { log: null, days: new Map(), words: null, day: null, all: null };
+const state = { log: null, days: new Map(), words: null, day: null, all: null, allRead: false };
 const ui = {};
 
 async function loadDay(day) {
@@ -102,23 +102,54 @@ async function loadDay(day) {
   return loaded;
 }
 
-/** Every sealed day, a few at a time; [progress] hears how many are read. Runs once. */
-function loadAll(progress = () => {}) {
+/**
+ * Every sealed day, a few at a time. Runs once; each caller's [progress] hears how many are read, so
+ * Check and a search started while the other is reading both count along.
+ */
+const listeners = new Set();
+function loadAll(progress = null) {
+  if (state.allRead) return state.all;
+  if (progress) listeners.add(progress);
   if (!state.all) {
     const days = state.log.days.map((d) => d.day);
     let done = 0, next = 0;
     const worker = async () => {
       while (next < days.length) {
         await loadDay(days[next++]);
-        progress(++done, days.length);
+        done++;
+        for (const hear of listeners) hear(done, days.length);
       }
     };
-    state.all = Promise.all(Array.from({ length: Math.min(6, days.length) }, worker)).catch((err) => {
-      state.all = null;
-      throw err;
-    });
+    state.all = Promise.all(Array.from({ length: Math.min(6, days.length) }, worker)).then(
+      () => {
+        state.allRead = true;
+        listeners.clear();
+      },
+      (err) => {
+        state.all = null;
+        listeners.clear();
+        throw err;
+      },
+    );
   }
   return state.all;
+}
+
+/** The word list, or null if it cannot be read or its SHA-256 is not the list's (where it can be computed). */
+async function loadWords() {
+  try {
+    const r = await fetch(WORDLIST_FILE);
+    if (!r.ok) return null;
+    const bytes = await r.arrayBuffer();
+    if (canVerify()) {
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (hex !== WORDLIST_SHA256) return null;
+    }
+    return parseWordList(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
 }
 
 const codeOf = (e) => (state.words && !e.redacted ? logCode(e.gameHash, state.words) : null);
@@ -142,7 +173,7 @@ function dayVerdict(loaded) {
   if (!check) return `${games} &middot; <span tabindex="0" data-tip="Verification needs HTTPS">not checked</span>`;
   const tip = `Fingerprint <code>${esc(record.fingerprint)}</code><br>Day before <code>${esc(record.prev)}</code>`;
   if (check.ok) return `${games} &middot; <span class="ok-c" tabindex="0" data-tip="${esc(tip + "<br>Recomputed in this browser")}">verified</span>`;
-  const why = !check.sequence ? `a sealed day is missing: this should be ${check.expected}` : !check.fingerprint || !check.listed ? "the Fingerprint does not match" : !check.prev ? "it does not match the day before" : !check.order ? "entries are out of order" : !check.count ? "the count does not match" : "an entry does not match";
+  const why = !check.sequence ? `a sealed day is missing: this should be ${esc(check.expected)}` : !check.fingerprint || !check.listed ? "the Fingerprint does not match" : !check.prev ? "it does not match the day before" : !check.order ? "entries are out of order" : !check.count ? "the count does not match" : "an entry does not match";
   return `${games} &middot; <span class="bad-c" tabindex="0" data-tip="${esc(tip + "<br>" + why)}">does not match</span>`;
 }
 
@@ -183,7 +214,7 @@ async function across(title, find, stale, opts = {}) {
   const shown = found.slice(0, 100);
   const count = plural(found.length, "Game") + (found.length > shown.length ? `, the latest ${shown.length} shown` : "");
   showList(title, count, shown, { showDay: true, empty: opts.empty ?? "No Games.", at: opts.at });
-  pickFirst($("games"));
+  if (!pickFirst($("games"))) ui.viewer.clear();
 }
 
 function wireFinders() {
@@ -208,11 +239,14 @@ function wireFinders() {
     suggestFor(text);
     if (!state.words) return;
     const read = readCode(text, state.words);
-    const typedWhole = /[\s\p{P}]$/u.test(text) ? read.words : read.words.slice(0, -1);
+    let typedWhole = /[\s\p{P}]$/u.test(text) ? read.words : read.words.slice(0, -1);
+    // A last "yo" may be waiting for its pair: "yo yo" and "yo-yo" read as the list's word yo-yo.
+    if (/(^|[^a-z])yo[\s-]+$/i.test(text)) typedWhole = typedWhole.slice(0, -1);
     code.classList.toggle("bad", typedWhole.some((w) => read.unknown.includes(w)) || read.words.length > 3);
     if (!text.trim()) return back();
     if (read.n === null) {
       ui.cal?.select(null);
+      ui.viewer.clear();
       showList(read.words.join(" ") || "Log code", read.words.length > 3 ? "three words only" : "three words from the list", [], { empty: "" });
       return;
     }
@@ -305,7 +339,11 @@ async function main() {
       $("commit").innerHTML = sha ? `<a href="${REPO}/commit/${sha}">${sha.slice(0, 7)}</a>` : esc(h.commit ?? "unknown");
     })
     .catch(() => ($("commit").textContent = "unavailable"));
-  state.words = await fetch(WORDLIST_FILE).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${WORDLIST_FILE} answered ${r.status}`)))).then(parseWordList).catch(() => null);
+  state.words = await loadWords();
+  if (!state.words) {
+    $("wlnote").hidden = false;
+    $("code").disabled = true;
+  }
   sample();
   try {
     state.log = await getJson("/v2/log");

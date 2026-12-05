@@ -48,27 +48,41 @@ export function tips(tip) {
   addEventListener("scroll", () => (tip.hidden = true), { passive: true, capture: true });
 }
 
-/* ---------- The slide-in panel. ---------- */
+/* ---------- The slide-in panel: a modal dialog, focus kept inside while it is open. ---------- */
+const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex='-1'])";
 export function panel({ button, panel: el, scrim, close }) {
+  const isOpen = () => document.body.classList.contains("open");
   const set = (open) => {
     document.body.classList.toggle("open", open);
     button.setAttribute("aria-expanded", String(open));
     el.inert = !open;
     if (open) close.focus();
   };
-  button.addEventListener("click", () => set(true));
-  scrim.addEventListener("click", () => set(false));
-  close.addEventListener("click", () => {
+  const shut = () => {
     set(false);
     button.focus();
-  });
+  };
+  button.addEventListener("click", () => set(true));
+  scrim.addEventListener("click", shut);
+  close.addEventListener("click", shut);
   addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && document.body.classList.contains("open")) {
-      set(false);
-      button.focus();
+    if (!isOpen()) return;
+    if (e.key === "Escape") return shut();
+    if (e.key !== "Tab") return;
+    const all = [...el.querySelectorAll(FOCUSABLE)];
+    const first = all[0], last = all[all.length - 1];
+    if (!el.contains(document.activeElement)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    } else if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
     }
   });
-  return { set, isOpen: () => document.body.classList.contains("open") };
+  return { set, isOpen };
 }
 
 /* ---------- The strip: figures in groups, then Games per day. ---------- */
@@ -92,7 +106,7 @@ export function strip(el, groups, days) {
 }
 
 /* ---------- The calendar: one square per sealed day, Monday to Sunday top to bottom. ---------- */
-export function calendar(el, days, { onPick, cell = 15 } = {}) {
+export function calendar(el, days, { onPick, cell = 20 } = {}) {
   el.style.setProperty("--c", cell + "px");
   const counts = new Map(days.map((d) => [d.day, d.count]));
   const max = Math.max(1, ...days.map((d) => d.count));
@@ -166,7 +180,7 @@ export function gameList(el, items, onPick, { showDay = false, empty = "No Games
   el.innerHTML = items
     .map(({ entry: e, day, status, code }, i) => {
       if (e.redacted) {
-        const tip = `Entry <code>${esc(e.h.slice(0, 16))}</code>. Its hash is still in the Fingerprint.`;
+        const tip = `Entry <code>${esc(e.h.slice(0, 16))}</code>. Its hash is in the Fingerprint.`;
         return `<button type="button" disabled data-i="${i}" data-tip="${esc(tip)}"><span class="res">&middot;</span><span class="gone">Moves not shown</span><small>${showDay ? dayLabel(day, { short: true }) : ""}</small>${bad(status)}</button>`;
       }
       const tip = [
@@ -281,13 +295,26 @@ export function viewer({ board, slider, prev, next, status, moves }) {
 }
 
 /* ---------- The Fingerprints row: one chip per sealed day, chained. ---------- */
+/** One tab stop, on the latest day; arrow keys, Home and End move between days. */
 export function chainRow(el, days) {
   el.innerHTML = days
     .map((d, k) => {
-      const tip = `<b>${dayLabel(d.day)}</b> &middot; ${plural(d.count, "Game")}<br><code>${d.fingerprint}</code>`;
-      return `${k ? `<i data-link="${d.day}"></i>` : ""}<div data-day="${d.day}" tabindex="0" data-tip="${esc(tip)}">${dayLabel(d.day, { short: true })} <b>${d.fingerprint.slice(0, 6)}</b></div>`;
+      const tip = `<b>${esc(dayLabel(d.day))}</b> &middot; ${plural(d.count, "Game")}<br><code>${esc(d.fingerprint)}</code>`;
+      const day = esc(d.day);
+      return `${k ? `<i data-link="${day}"></i>` : ""}<div data-day="${day}" tabindex="${k === days.length - 1 ? 0 : -1}" data-tip="${esc(tip)}">${esc(dayLabel(d.day, { short: true }))} <b>${esc(d.fingerprint.slice(0, 6))}</b></div>`;
     })
     .join("");
+  el.addEventListener("keydown", (ev) => {
+    const all = [...el.querySelectorAll("div[data-day]")];
+    const at = all.indexOf(ev.target);
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[ev.key];
+    const to = ev.key === "Home" ? 0 : ev.key === "End" ? all.length - 1 : step === undefined ? -1 : at + step;
+    if (at < 0 || to < 0 || to >= all.length) return;
+    ev.preventDefault();
+    all[at].tabIndex = -1;
+    all[to].tabIndex = 0;
+    all[to].focus();
+  });
   el.scrollLeft = el.scrollWidth;
   return {
     mark(day, ok) {

@@ -3,7 +3,8 @@
 //
 //   node scripts/relay-page-test.mjs                       run the assertions
 //   node scripts/relay-page-test.mjs --serve <name> [port]  serve relay/public with the fixture <name>
-//                                                          (unpublished, empty, three-days, mixed, busy) on 127.0.0.1
+//                                                          (unpublished, empty, three-days, tampered, mixed, busy)
+//                                                          on 127.0.0.1
 //
 // The checks marked "(browser)" load the page in headless Chrome (CHROME, or the usual install paths)
 // with --dump-dom and read what it drew. Without Chrome they are skipped, except under CI, where
@@ -83,6 +84,16 @@ const FIXTURES = {
       { day: "2026-12-02", entries: [] },
       { day: "2026-12-03", entries: [scandi, agreed, removed] },
     ]),
+  // three-days with one Move of a sealed entry changed after the seal: that day must not match.
+  tampered: () => {
+    const sealed = FIXTURES["three-days"]();
+    const day = sealed.records["2026-12-01"];
+    const j = day.entries.findIndex((e) => e.moves?.length === 4);
+    day.entries[j] = { ...day.entries[j], moves: ["f2f4", "e7e5", "g2g4", "d8h4"] };
+    return sealed;
+  },
+  // three-days served with a word list one byte off the EFF's: the page must compute no Log code.
+  "bad-wordlist": () => ({ ...FIXTURES["three-days"](), wordList: (bytes) => Buffer.from(bytes.toString("utf8").replace("acid", "acie")) }),
   mixed: () =>
     seal("2026-12-02", [
       { day: "2026-12-02", entries: [castles] },
@@ -355,6 +366,12 @@ async function test() {
     assert.deepEqual([words[0], words[364], words[1295]], ["acid", "ebay", "zoom"]);
   });
 
+  await check("the page's word list and the phone's are the same bytes", async () => {
+    const phone = await readFile(join(PUBLIC, "..", "..", "tool", "src", "main", "assets", "logcode", WORDLIST_FILE));
+    const page = await readFile(join(PUBLIC, WORDLIST_FILE));
+    assert.ok(page.equals(phone), "relay/public and tool/src/main/assets/logcode differ");
+  });
+
   await check("Log codes pass the brief's vectors", () => {
     const a = sha("Vq3kR8wLx2NfT6yHc0PzaJ");
     assert.equal(a, "3aef130f1bc12b823d883aea278bcd4561e0aff4cfa062f3d14f150da672a43b");
@@ -444,12 +461,12 @@ async function test() {
     assert.match(html, /<body class="open"/);
     assert.ok(!/<aside [^>]*id="about"[^>]*inert/.test(html), "the open panel is not inert");
     assert.match(html, /id="what" aria-expanded="true"/);
-    for (const label of ["The phones and the Relay", "on the phone only", "The Relay's record", "The log entry", "sample values"]) assert.ok(html.includes(label), label);
+    for (const label of ["The phones and the Relay", "Opponent's name: never sent", "Seat secret: the Relay stores only a hash", "No chess rules", "The Relay's record", "The log entry", "sample values"]) assert.ok(html.includes(label), label);
     assert.match(html, /<dd id="sCode">ebay paper spout<\/dd>/, "the sample's Log code, from the word list");
   });
 
   await check("(browser) no banned words in the page's copy", async () => {
-    const banned = /\b(permanent\w*|forever|remov\w*|delet\w*|request\w*|the day after)\b/i;
+    const banned = /\b(permanent\w*|forever|remov\w*|delet\w*|request\w*|the day after|contact\w*|redact\w*|stays|who holds)\b/i;
     const states = [["busy", "?about=1"], ["three-days", "?about=1#2026-12-03"], ["unpublished", ""], ["empty", ""], ["before-heartbeat", ""], ["busy", "?code=ebay%20paper%20spout"], ["busy", "?q=e4"]];
     for (const [fixture, query] of states) {
       const html = await page(fixture, query);
@@ -467,9 +484,31 @@ async function test() {
     assert.match(html, /70\/70 days match/);
   });
 
+  await check("(browser) Check turns a tampered day red, through the page's own wiring", async () => {
+    const html = await page("tampered", "?check=1");
+    assert.match(html, /<div data-day="2026-12-01"[^>]*class="bad"/, "its Fingerprint chip");
+    assert.match(html, /<button type="button" data-day="2026-12-01"[^>]*class="bad"/, "its calendar day");
+    assert.equal(count(html, /<div data-day="[^"]+"[^>]*class="ok"/g), 2, "the other two days still match");
+    assert.match(html, /2\/3 days match/);
+    const day = await page("tampered", "#2026-12-01");
+    assert.match(day, /Entry does not match/, "the changed entry is marked in the day's list");
+  });
+
+  await check("(browser) a word list with another SHA-256 gives no Log codes", async () => {
+    const html = await page("bad-wordlist", "?about=1#2026-12-01");
+    assert.match(html, /<p class="fcap bad-c" id="wlnote" role="status">The word list could not be read\.<\/p>/);
+    assert.match(html, /<input id="code"[^>]*disabled/);
+    const listed = /&lt;br&gt;Log code: /;
+    assert.ok(!listed.test(html), "no entry lists a code");
+    assert.match(html, /<dd id="sCode"><\/dd>/, "nor the panel's sample");
+    const good = await page("three-days", "#2026-12-01");
+    assert.match(good, /id="wlnote" role="status" hidden/);
+    assert.match(good, listed, "with the list, entries do");
+  });
+
   await check("(browser) find by first Moves and by Log code", async () => {
     const q = await page("busy", "?q=1.%20f3%20e5");
-    assert.match(q, /<b id="dayName">f3 e5<\/b><span id="dayCount">\d+ Games?<\/span>/);
+    assert.match(q, /<b id="dayName">f3 e5<\/b><span id="dayCount" aria-live="polite">\d+ Games?<\/span>/);
     assert.ok(count(q, /Barnes Opening/g) > 1);
     const target = readEntry(FIXTURES.busy().records["2026-12-03"].entries[0]);
     const code = logCode(target.gameHash, words);
@@ -529,7 +568,7 @@ function kiwipete() {
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8" };
 
 async function serve(name, port, quiet = false) {
-  const { log, records } = FIXTURES[name]();
+  const { log, records, wordList = (bytes) => bytes } = FIXTURES[name]();
   const json = (res, status, body) => {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body));
@@ -543,7 +582,8 @@ async function serve(name, port, quiet = false) {
     const file = path === "/" ? "index.html" : path.slice(1);
     if (file.includes("..") || !TYPES[extname(file)]) return json(res, 404, { error: "not_found" });
     try {
-      const body = await readFile(join(PUBLIC, file));
+      const read = await readFile(join(PUBLIC, file));
+      const body = file === WORDLIST_FILE ? wordList(read) : read;
       res.writeHead(200, { "content-type": TYPES[extname(file)] });
       res.end(body);
     } catch {

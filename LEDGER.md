@@ -16,6 +16,10 @@ LIVE NOW
   its Log code": variant F of the mock-ups (strip of figures, calendar and a day's Games, replay,
   find by first moves, find by Log code, Fingerprints row with Check), all explanation in the "What
   is this?" panel. Deployed to staging only; production waits for the owner's review and merge.
+  Production still runs 591d2a2, so its page has neither the redesign nor the Log code finder.
+- Log codes are merged (PR 58, e013e92, PV39): a finished v2 Game shows three words on the phone
+  (`LogCode.kt`, docs/protocol.md "Log code"). The phone only produces them; the page redesign PR
+  is the side that finds a Game by one.
   Days per Game counts correspondence Games only (owner); a live Game is counted, never timed.
 - https://chess-relay.yarosz.com serves protocol 1.0 and 2.0 from main 05fee8d (signed tag
   `relay-v2.0.0`), deployed with wrangler from this Mac; Cloudflare records production Worker
@@ -62,8 +66,8 @@ HOW IT WAS VERIFIED
 - The Public Log: a second implementation of the hashing (`scripts/verify-log.mjs`, written apart
   from the Relay) matched every Entry Hash and Fingerprint of 6 Games played and sealed on a local
   Relay, and the spec's test vector; a v1 Game played beside them stayed out of the log.
-- Relay tests: 225 (v1 123, v2 102). Phone tests: 619. Page tests: 19 then (30 with the redesign PR,
-  5 of them in headless Chrome). The Light-builder simulation passed
+- Relay tests: 225 (v1 123, v2 102). Phone tests: 619. Page tests: 19 then (33 with the redesign PR,
+  7 of them in headless Chrome). Relay tests are 235 on main after PR 58. The Light-builder simulation passed
   in `mise run ci` on every merged PR (the signoff/emulator status on each).
 - Staging took the Relay code three times over the same live state (the first build, the review
   fixes, then the tagged commit), and its real heartbeat cron fired.
@@ -90,9 +94,10 @@ PARKED FOR THE OWNER (outside tonight's authority; exact steps)
    Worker's own per-address limits and the Matchmaker's caps are live.
 4. Light: 0.6.2 was submitted to Light on 2026-12-04 as Version 11, built from fda93c1, and is
    pending Light's approval. 0.7.0 (Play online, protocol v2) follows it and is what the public sees
-   first. 0.7.0 now also waits for log codes (PV39: the phone side is PR "Log codes: three words
-   that find a finished Game in the Public Log (PV39)"; the page side is its own PR on relay/public,
-   with the same algorithm and vectors) and for the page redesign. Before 0.7.0: release notes, an LP3 check of Play online, the README's Home screenshot
+   first. Log codes are merged (PV39, PR 58, e013e92), so 0.7.0's phone side is complete. 0.7.0
+   waits only for the page redesign PR (it finds a Game by its Log code, with the same algorithm and
+   vectors) to merge; page deploys are independent of the phone release, so nothing on the phone
+   changes for it. Before 0.7.0: release notes, an LP3 check of Play online, the README's Home screenshot
    retaken (it still shows "Play a friend"), then RELEASING.md (its new step: the Relay must list
    major 2, which it now does).
 5. Optional, from before: Always Use HTTPS/HSTS on the zone. Today plain HTTP reaches the Worker and
