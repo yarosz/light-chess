@@ -53,6 +53,16 @@ main { padding: clamp(18px, 3vw, 36px) max(4vw, 16px) 48px; max-width: 1320px; m
 
 .layout { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
 
+/* Sample data: a fixed banner across the top, and staging's switch in the footer. */
+.samplebar { position: fixed; top: 0; left: 0; right: 0; z-index: 25; background: #e3b341; color: #000; font-size: 13.5px; font-weight: 600; text-align: center; padding: 7px 16px; }
+.samplebar a { color: #000; margin-left: 10px; font-weight: 400; }
+body.sample { padding-top: 34px; }
+body.sample .about { top: 34px; }
+.pagefoot .samples { margin-top: 12px; font-size: 12.5px; }
+.pagefoot .samples b { color: var(--ink); font-weight: 600; }
+
+.callbl { margin-bottom: 2px; }
+
 /* The calendar. Scroll containers pad by at least an outline's width and offset (2px + 2px), so the
    ring of a selected or focused child at an edge is not clipped; the negative margin keeps the
    contents aligned with the column. */

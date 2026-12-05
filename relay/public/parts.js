@@ -111,8 +111,9 @@ export function calendar(el, days, { onPick, cell = 20 } = {}) {
   const counts = new Map(days.map((d) => [d.day, d.count]));
   const max = Math.max(1, ...days.map((d) => d.count));
   const shade = (n) => (n === 0 ? "#1c1c1c" : `hsl(0 0% ${Math.round(32 + 62 * Math.min(1, n / max))}%)`);
+  // Every sealed day has its square; a long log scrolls sideways, the latest week in view first.
   const last = days[days.length - 1].day;
-  const first = days.length > 182 ? addDays(last, -181) : days[0].day;
+  const first = days[0].day;
   const lead = (new Date(first + "T00:00:00Z").getUTCDay() + 6) % 7;
   const cells = Array.from({ length: lead }, () => `<span class="pad"></span>`);
   const months = [];
@@ -120,7 +121,7 @@ export function calendar(el, days, { onPick, cell = 20 } = {}) {
   for (let d = first; d <= last; d = addDays(d, 1), i++) {
     const n = counts.get(d) ?? 0;
     const col = Math.floor(i / 7);
-    if (d.endsWith("-01") || (d === first && Number(d.slice(8)) < 18)) months[col] = MONTHS[Number(d.slice(5, 7)) - 1];
+    if (d.endsWith("-01") || (d === first && Number(d.slice(8)) < 18)) months[col] = MONTHS[Number(d.slice(5, 7)) - 1] + (d.slice(5, 7) === "01" ? ` ${d.slice(0, 4)}` : "");
     const tip = `<b>${dayLabel(d, { weekday: true })}</b> &middot; ${plural(n, "Game")}`;
     cells.push(`<button type="button" data-day="${d}" tabindex="-1" aria-pressed="false" aria-label="${dayLabel(d)}: ${plural(n, "Game")}" data-tip="${esc(tip)}"></button>`);
   }
@@ -158,6 +159,12 @@ export function calendar(el, days, { onPick, cell = 20 } = {}) {
         b.tabIndex = b.dataset.day === day ? 0 : -1;
       }
       if (!all.some((b) => b.tabIndex === 0) && all.length) all[all.length - 1].tabIndex = 0;
+      // Bring the day shown into the calendar's view when it has scrolled out of it.
+      const on = all.find((b) => b.dataset.day === day);
+      if (on) {
+        const box = el.getBoundingClientRect(), at = on.getBoundingClientRect();
+        if (at.left < box.left + 6 || at.right > box.right - 6) el.scrollLeft += at.left - box.left - box.width / 2;
+      }
     },
     mark(day, ok) {
       el.querySelector(`[data-day="${day}"]`)?.classList.add(ok ? "ok" : "bad");

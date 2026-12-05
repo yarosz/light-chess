@@ -30,6 +30,11 @@ NEXT (the coordinator, by hand)
 - Analytics Engine datasets are now `chessfax` and `chessfax_staging`, started fresh; `chess_relay`
   and `chess_relay_staging` hold only the hours before and expire after 3 months.
 
+PAGE SAMPLES (owner, 2026-12-05): `?sample` (full), `=short`, `=empty`, `=lone-king` and `=huge`
+(730 days, about 25,000 Games, built in the browser) show the page over sample data with a banner and
+no Relay request. Staging and localhost show a switch in the footer; production only answers the
+unlisted parameter (relay/README.md "Sample data on the page").
+
 ACCOUNT GUARDS (recorded from the coordinator, 2026-12-05)
 - WAF rate-limiting rules: on yarosz.com for host chess-relay.yarosz.com (parked item 3 below) and the
   same on the chessfax.com zone for host chessfax.com: per IP and data center, 60 requests per 10 s,

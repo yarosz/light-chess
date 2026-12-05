@@ -42,6 +42,7 @@ jobs:
         working-directory: .
         run: |
           node scripts/relay-page-test.mjs
+          node scripts/relay-page-test.mjs --samples --check
           python3 scripts/export-piece-svgs.py --check
           python3 scripts/relay-favicon.py --check
 

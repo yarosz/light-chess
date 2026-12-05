@@ -106,6 +106,26 @@ Because a file never reaches the Worker:
   To a path with no file it is still the Worker's `not_found`.
 - The browser's `/favicon.ico` has no file, so it still runs the Worker (`404 not_found`).
 
+## Sample data on the page
+
+`?sample` shows the page over sample data instead of the Relay's log: `?sample` alone is the full
+sample (70 days, 107 Games), `?sample=short` three days, `?sample=empty` a log with no day sealed,
+`?sample=lone-king` one day with one Game. Those four are `public/sample/<name>.json`, written from
+the page tests' fixtures by `node scripts/relay-page-test.mjs --samples` (CI runs it with `--check`,
+so they can't drift from the fixtures). `?sample=huge` is a stress sample built in the browser from
+a fixed seed (`public/sample.js`): 730 sealed days, about 25,000 Games, each entry hashed and each
+day chained exactly as the Relay seals them, so Check verifies it. On this Mac in headless Chrome it
+builds in about 2 s and uses about 20 MB, and Check over all 730 days takes about 0.2 s. A Log code
+search takes about 0.2 s. The first search by Moves replays every Game, which takes about 4 s (it
+counts along and the page stays responsive); later ones take about 0.2 s, and the heap is then about
+140 MB.
+
+While a sample is shown, a banner says "Sample data, not real Games." with a link back. The page
+asks the Relay nothing (no `/health`, no `/v2/log`). Check runs on the sample's own Fingerprints.
+On staging (a hostname starting `chessfax-staging.`) and on localhost, the footer has a switch
+(Off / Full / Short / Empty / Lone king / Huge). Production draws no link or control: the parameter
+is unlisted, not secret, since anyone can read `page.js`.
+
 ## End-to-end test with the Kotlin client
 
 `RelayEndToEndTest` (tool/src/test/.../relay/) drives two phones' sync engines and live

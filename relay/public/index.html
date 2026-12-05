@@ -11,6 +11,7 @@
 <script type="module" src="page.js"></script>
 </head>
 <body>
+<div class="samplebar" id="samplebar" role="status" hidden>Sample data, not real Games. <a id="sampleLeave" href="./">Leave the sample</a></div>
 <!-- The page is built from parts (parts.js), each in its own element here: the strip, the calendar,
      the two finders, a day's Games, the replay, the Fingerprints row and the panel. Removing or
      moving one element removes or moves its part. -->
@@ -24,6 +25,7 @@
   <div class="strip" id="strip" hidden></div>
   <div class="layout">
     <div>
+      <p class="lbl callbl" id="calLabel" hidden>Days sealed</p>
       <div class="calwrap" id="cal" hidden></div>
       <div id="finders" hidden><div class="finds">
         <label class="find"><svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg><input id="q" placeholder="Find by first Moves" autocomplete="off" spellcheck="false" aria-label="Find Games by their first Moves" data-tip="Runs in your browser. The Relay does not see what you type."></label>
