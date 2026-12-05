@@ -157,8 +157,9 @@ public address, the one the Tool ships.
   answers `"unknown"` without it.
 - The rate limiters' `namespace_id`s (`"1001"` to `"1006"`, and `"2001"` to `"2006"` for staging)
   must be unique among the rate limiters in the account; change one if another Worker already uses it.
-- Not yet: Workers Analytics Engine enabled on the account. Until then the Relay deploys without
-  the binding and counts nothing ("Analytics Engine" above).
+- Workers Analytics Engine enabled on the account (it is, since 2026-12-05). Without it a deploy
+  that binds a dataset is refused; the code itself runs without the binding ("Analytics Engine"
+  above).
 
 ### Commands
 
