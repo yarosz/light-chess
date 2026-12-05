@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: "22"
       - name: Verify the log and compute each day's witness
-        run: node scripts/verify-log.mjs https://chess-relay.yarosz.com --witness-dir "$RUNNER_TEMP/witness"
+        run: node scripts/verify-log.mjs https://chessfax.com --witness-dir "$RUNNER_TEMP/witness"
       - name: Record new days on log-witness
         env:
           GH_TOKEN: ${{ github.token }}

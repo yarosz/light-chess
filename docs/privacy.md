@@ -24,7 +24,8 @@ the log, and so can anyone they tell. If you want a Game no one else can see, pl
 computer, or a real board.
 
 **How online Games work.** Online Games pass through a server, the relay, that the developer runs on
-Cloudflare (`relay/` in this repository).
+Cloudflare (`relay/` in this repository). The service is called ChessFax, at https://chessfax.com
+(earlier versions of Chess use https://chess-relay.yarosz.com, the same relay).
 
 - For each Game, the relay stores the moves and other actions (draw offers, resigning, claims), the
   time control, the time it received each one, which side each phone plays, and, after a rematch, a

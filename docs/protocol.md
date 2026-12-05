@@ -16,6 +16,10 @@ The implementation is `relay/` (a Cloudflare Worker with one SQLite-backed Durab
 Game, and in v2.0 three singleton Durable Objects: `Heartbeat`, `Matchmaker` and `PublicLog`). The
 Kotlin client implements this document. Decision-log ids are cited in brackets.
 
+The deployed Relay is ChessFax. Its base URL is `https://chessfax.com`, the one Chess ships from
+0.7.0 (`RelayConfig.URL`); `https://chess-relay.yarosz.com`, the one Chess 0.6.x ships, serves the
+same Relay [W11, PV40]. Every path below is relative to the base URL.
+
 ## Conventions
 
 - HTTPS only. A request over plain HTTP, to any endpoint (`/health`, every `/v<n>/` path, and any
@@ -163,7 +167,9 @@ Worker request, and over plain HTTP it is served rather than refused: it carries
 page's own requests to `/health` and `/v2/log` still need HTTPS. Every file has the page's
 `Content-Security-Policy`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`
 (`relay/public/_headers`). `/health` and every `/v<n>/` path always run the Worker first, so no file
-can shadow the API. The page reads `/health` (for `commit`) and
+can shadow the API. Because the files come first, a request with another method to a page file,
+such as a POST to `/` or `/page.js`, gets the platform's `405` with an empty body, not a JSON error.
+The page reads `/health` (for `commit`) and
 `/v2/log`. It loads nothing from any other host: no fonts, scripts or images from a third party, so
 a visitor's address reaches only the Relay [PV14].
 
@@ -1155,9 +1161,10 @@ served chain has changed since it was witnessed.
 
 ### Analytics [PV26]
 
-The Relay writes to Workers Analytics Engine (binding `ANALYTICS`; dataset `chess_relay` in
-production, `chess_relay_staging` in staging). Analytics Engine keeps data 3 months. A write failure
-never fails a request. Workers observability stays off [H8].
+The Relay writes to Workers Analytics Engine (binding `ANALYTICS`; dataset `chessfax` in
+production, `chessfax_staging` in staging, each started fresh in the rename of 2026-12-05 [PV40];
+before it, `chess_relay` and `chess_relay_staging`). Analytics Engine keeps data 3 months. A write
+failure never fails a request. Workers observability stays off [H8].
 
 - One data point per request: `blobs = [major, route, status class]`, `doubles = [1]`,
   `indexes = [route]`. `major` is `"v1"`, `"v2"` or `"-"` (for `/health`, the page and unknown

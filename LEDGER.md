@@ -1,5 +1,46 @@
 # Ledger
 
+## ChessFax, 2026-12-05 (read first; decision log PV40)
+
+The service's name is ChessFax, and its address is https://chessfax.com. Chess 0.7.0 ships it
+(`RelayConfig.URL`). https://chess-relay.yarosz.com stays bound and served indefinitely for 0.6.x
+phones and old links. The page's footer says ChessFax is an independent project, not made or
+endorsed by Light (owner wording), and links the owner's "buy me a coffee"; its panel says Chess is a
+Tool in Light's Tool Library and links the repository.
+
+LIVE ADDRESSES
+- https://chessfax.com and https://chess-relay.yarosz.com: both custom domains of the production
+  Worker. Until the production rename below runs, that Worker is `chess-relay`; after it, `chessfax`.
+  chessfax.com was bound through the Cloudflare API on 2026-12-05 and serves the same Relay (health,
+  page, 426 on plain HTTP and the v1 smoke check passed).
+- Staging: the Worker `chessfax-staging` on the account's workers.dev subdomain (URL in the
+  dashboard; not written here because the subdomain carries the account name). Moved from
+  `chess-relay-staging` on 2026-12-05 by the v3 transfer migration, as the rehearsal for production:
+  every Durable Object namespace id unchanged, `/v2/log` and the 2026-12-04 Log Day byte-identical
+  before and after (Fingerprint 32d1646c...), `verify-log.mjs` and `relay-smoke.mjs --full` passed,
+  and its cron ran every 5 minutes. `chess-relay-staging` was then deleted (it owned nothing).
+
+NEXT (the coordinator, by hand)
+- Production rename: relay/README.md "Renaming the Worker", from a commit on main that holds this
+  change. Never by a `relay-v*` tag: the deploy job refuses to run until `chessfax` and
+  `chessfax-staging` exist. `chess-relay.yarosz.com` is bound by the maintainer's infrastructure
+  code, which must name the `chessfax` Worker afterwards, or it will put the domain back on a
+  Worker that no longer exists.
+- Analytics Engine datasets are now `chessfax` and `chessfax_staging`, started fresh; `chess_relay`
+  and `chess_relay_staging` hold only the hours before and expire after 3 months.
+
+ACCOUNT GUARDS (recorded from the coordinator, 2026-12-05)
+- WAF rate-limiting rules: on yarosz.com for host chess-relay.yarosz.com (parked item 3 below) and the
+  same on the chessfax.com zone for host chessfax.com: per IP and data center, 60 requests per 10 s,
+  Block 10 s; checked with a 90-request burst.
+- Request alerts on the whole account (custom_analytics on events.workersInvocations), email only:
+  "over 25K in 24h" (rolling 24 hours, checked hourly) and "over 5K per hour" (checked every 5
+  minutes). Plus Cloudflare's $10 budget alert. The account is on Workers Free. Re-tune the request
+  alerts now that the page's files are served without running the Worker (PR 61).
+- Cron Triggers: the account allows 5. On 2026-12-05 another Worker's cron was removed, and the
+  Relay uses 4 (2 production, 2 staging); a renamed Worker's crons are added only after the old
+  one's are removed.
+
 ## MORNING, 2026-12-05: protocol v2 is live (read first)
 
 Built, merged and deployed on the night of 2026-12-04 under the owner's instruction to finish without
@@ -32,7 +73,8 @@ LIVE NOW
   is 2026-12-04, due to be sealed by the cron at 00:05 UTC on 2026-12-05 with no Games, and only real
   v2 Games will enter it. The real cron seal had not run when this was written (only the heartbeat
   cron was seen firing); check that https://chess-relay.yarosz.com/v2/log lists 2026-12-04.
-- Staging: the Worker `chess-relay-staging` on the account's workers.dev subdomain (its URL is in
+- Staging (renamed `chessfax-staging` on 2026-12-05, ChessFax above): the Worker
+  `chess-relay-staging` on the account's workers.dev subdomain (its URL is in
   the Cloudflare dashboard, Workers and Pages; it is not written here because the subdomain carries
   the account name). It runs the same commit and holds 10 v2 Games played by
   `relay/scripts/play-games.mjs` (checkmates, a resignation, draws by agreement; half by code, half by
@@ -76,7 +118,8 @@ PARKED FOR THE OWNER (outside tonight's authority; exact steps)
 1. Analytics Engine (PV35): the owner enabled it on the account on 2026-12-05, and PR 60 binds the
    datasets `chess_relay` and `chess_relay_staging` in `relay/wrangler.jsonc`. Staging runs with it
    (counts seen arriving); production gets it with its next deploy after PR 60 merges. On Workers
-   Free, Analytics Engine is free up to 100,000 data points a day.
+   Free, Analytics Engine is free up to 100,000 data points a day. (Renamed `chessfax` and
+   `chessfax_staging` on 2026-12-05: ChessFax above.)
 2. Deploys from CI: create a Cloudflare API token (dashboard, My Profile, API Tokens, template "Edit
    Cloudflare Workers", scoped to this one account), then `gh secret set CLOUDFLARE_API_TOKEN` and
    `gh secret set CLOUDFLARE_ACCOUNT_ID` in this repo. A signed tag `relay-v*` on main then deploys
@@ -93,7 +136,8 @@ PARKED FOR THE OWNER (outside tonight's authority; exact steps)
    requests, 100,000 SQL rows written, 10 ms CPU per request) requests fail until 00:00 UTC, so the
    risk is an outage, not a bill. Watch: a very large Log Day could exceed 10 ms of CPU when sealed
    (a per-day publish cap would bound it), and the account's 5 Cron Triggers are all in use (4 by
-   the Relay, 1 by another Worker).
+   the Relay, 1 by another Worker; that one was removed on 2026-12-05). The same rule now guards
+   chessfax.com (ChessFax above).
 4. Light: 0.6.2 was submitted to Light on 2026-12-04 as Version 11, built from fda93c1, and is
    pending Light's approval. 0.7.0 (Play online, protocol v2) follows it and is what the public sees
    first. Log codes are merged (PV39, PR 58, e013e92), so 0.7.0's phone side is complete. 0.7.0
