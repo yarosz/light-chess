@@ -2209,7 +2209,8 @@ time).
 - PV35 The Relay runs without its Analytics Engine binding until the owner enables Analytics Engine
   on the Cloudflare account (an account setting); the code writes nothing without it, and
   re-enabling is one `analytics_engine_datasets` entry per environment in `relay/wrangler.jsonc`.
-  Decided overnight.
+  Decided overnight. AMENDED (owner, 2026-12-05): Analytics Engine is enabled on the account and
+  both datasets are bound in `relay/wrangler.jsonc` (PR 60); the binding stays optional in the code.
 
 ## V4 for v2: the Result of a Game lost on time (owner, 2026-12-04)
 Protocol 2.0 is amended in place: no v2 phone has shipped and production's Public Log holds no Game.
