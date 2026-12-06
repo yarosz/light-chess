@@ -321,6 +321,26 @@ update Chess, deleted by the Relay, or its Seat lost. It counts toward the five 
 forgets it.
 _Avoid_: frozen, broken
 
+**Notification**:
+Chess's one line on the LightOS side, posted by the background sync while Chess is closed: the
+opponent's Move, an offer, a code joined, Match found, a Game the user didn't end, or a Deadline
+Reminder. One Game shows its own news; several show "Your move" and how many. It goes once the Play
+online list or a Game's board is on screen.
+_Avoid_: alert (light-sdk's alerts wake the screen; Chess never schedules one), push, ping
+
+**Notification Group**:
+What one switch on Chess's Notifications page turns on or off: Moves (the opponent's Move, a code
+joined, Match found), Offers (a draw or a rematch), Game over, and Reminders (Deadline Reminders).
+LightOS has no per-Tool notification settings, so Chess has its own. They are first set on a
+one-time Notifications page right after Play online's notice, whose Continue asks LightOS for
+permission when one is on.
+_Avoid_: channel, category
+
+**Deadline Reminder**:
+A Notification on the user's Move before the Deadline passes: when a quarter of the time is left and
+4 hours before it, once each per Move.
+_Avoid_: timeout warning, nag
+
 ## The Public Log
 
 **Public Log**:

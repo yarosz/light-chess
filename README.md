@@ -101,7 +101,8 @@ its own copy of each Game 30 days after the last move or other action in it. Puz
 against the computer never leave this phone: the Puzzles and the opening Book ship inside the Tool,
 the computer thinks on the phone itself, and your rating, Games and history stay in the Tool's own
 storage. The Android permissions its package lists come from Light's SDK; Chess itself declares only
-INTERNET, for online Games (ADR 0004). The full statement is [docs/privacy.md](docs/privacy.md); see
+INTERNET, for online Games (ADR 0004), and POST_NOTIFICATIONS, to say on the phone that an online Game
+needs you. The full statement is [docs/privacy.md](docs/privacy.md); see
 also [SECURITY.md](SECURITY.md).
 
 ## Credits

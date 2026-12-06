@@ -30,7 +30,13 @@ import kotlinx.coroutines.delay
 class FriendListViewModel(private val friends: FriendOwner) : WheelViewModel<Unit>() {
     override fun onWheel(key: Wheel): Boolean = false
 
-    override fun onScreenShow(screen: SimpleLightScreen<Unit>) = friends.sync()
+    /** On screen, every Game's news is seen here: the notification goes (PV52). */
+    override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
+        friends.attend(this, true)
+        friends.sync()
+    }
+
+    override fun onScreenHide(screen: SimpleLightScreen<Unit>) = friends.attend(this, false)
 
     /** A board just left keeps its socket 10 s (U1); a pause here closes it now. */
     override fun onAppPause() = friends.pause()
@@ -60,18 +66,27 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                 value = friends.serverNow()
             }
         }
+        val center = friends.notifications
+        val notificationData = center?.data?.collectAsState()?.value
+        // Outside the pages below: Continue's question must outlive the page that asked it (PV52).
+        AskForNotifications(center)
         LightTheme(colors = themeColors) {
             Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
-                if (!state.noticeShown) {
-                    OnlineNotice(onBack = { goBack() }, onOk = friends::noticeSeen)
-                } else {
-                    FriendList(
+                when (OnlinePage.of(state.noticeShown, notificationData)) {
+                    OnlinePage.NOTICE -> OnlineNotice(onBack = { goBack() }, onOk = friends::noticeSeen)
+                    OnlinePage.NOTIFICATIONS -> NotificationSetup(
+                        data = notificationData ?: NotificationData(),
+                        onBack = { goBack() },
+                        onContinue = friends::finishNotificationSetup,
+                    )
+                    OnlinePage.LIST -> FriendList(
                         state = state,
                         now = now,
                         onBack = { goBack() },
                         onRow = { row -> open(row, state) },
                         onFind = { navigateTo({ FriendScreen(it, FriendPage.FIND) }, ::openNext) },
                         onCode = { navigateTo({ FriendScreen(it, FriendPage.CODE) }, ::openNext) },
+                        onNotifications = center?.let { { navigateTo({ NotificationsScreen(it) }) } },
                     )
                 }
             }
@@ -106,10 +121,19 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
 /**
  * Play online (owner, 2026-12-04, one path): the top bar, Find an opponent (with its Ticket's state)
  * and Share or enter a code, then the Games in E7's order. At the cap of five, Share or enter a code is
- * lightened with "Finish a game first"; Find an opponent stays open while its Ticket waits.
+ * lightened with "Finish a game first"; Find an opponent stays open while its Ticket waits. The last
+ * row opens the Notifications page (PV52), with [onNotifications].
  */
 @Composable
-fun FriendList(state: FriendState, now: Long, onBack: () -> Unit, onRow: (FriendRow) -> Unit, onFind: () -> Unit, onCode: () -> Unit) {
+fun FriendList(
+    state: FriendState,
+    now: Long,
+    onBack: () -> Unit,
+    onRow: (FriendRow) -> Unit,
+    onFind: () -> Unit,
+    onCode: () -> Unit,
+    onNotifications: (() -> Unit)? = null,
+) {
     val rows = FriendRows.of(state.games, state.seats, now, state.reach)
     Column(Modifier.fillMaxSize()) {
         OnlineTopBar(onBack)
@@ -118,6 +142,7 @@ fun FriendList(state: FriendState, now: Long, onBack: () -> Unit, onRow: (Friend
             MenuRow(UiCopy.SHARE_OR_ENTER_CODE, lighten = state.full, onClick = onCode)
             if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
             for (row in rows) MenuRow(row.text) { onRow(row) }
+            if (onNotifications != null) MenuRow(UiCopy.NOTIFICATIONS, onClick = onNotifications)
         }
     }
 }
@@ -131,13 +156,37 @@ private fun OnlineTopBar(onBack: () -> Unit) {
     )
 }
 
-/** The one-time notice when Play online first opens (PV1's About line), with OK alone in the bar. */
+/**
+ * What Play online shows when it opens: the one-time notice until OK (PV1), then once the one-time
+ * Notifications page until Continue (PV52, owner 2026-12-06), then the list. [notifications] is null
+ * without notifications (no [Notifier]): no Notifications page. A 0.7.0 user who accepted the notice
+ * has no `notifications.json`, so sees the page once.
+ */
+enum class OnlinePage {
+    NOTICE,
+    NOTIFICATIONS,
+    LIST;
+
+    companion object {
+        fun of(noticeShown: Boolean, notifications: NotificationData?): OnlinePage = when {
+            !noticeShown -> NOTICE
+            notifications != null && !notifications.setupShown -> NOTIFICATIONS
+            else -> LIST
+        }
+    }
+}
+
+/**
+ * The one-time notice when Play online first opens (PV1's About line, PV49), with OK alone in the bar.
+ * It fits the LP3 without scrolling ([NoticeLayout], owner 2026-12-06); the scroll view stays for a
+ * larger font scale.
+ */
 @Composable
 fun OnlineNotice(onBack: () -> Unit, onOk: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         OnlineTopBar(onBack)
         LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
-            MenuLine(UiCopy.PRIVACY_FRIENDS)
+            NoticeLine(UiCopy.PRIVACY_FRIENDS)
         }
         ActionBar(listOf(StripButton(UiCopy.OK, UiCopy.OK, onClick = onOk)))
     }

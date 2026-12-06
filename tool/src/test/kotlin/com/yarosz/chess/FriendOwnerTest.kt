@@ -52,8 +52,16 @@ class FriendOwnerTest {
     /** The LightWork calls the owner made, in order. */
     private class RecordingJobs : SyncJobs {
         val calls = mutableListOf<String>()
-        override fun periodic(on: Boolean) {
-            calls += if (on) "periodic on" else "periodic off"
+
+        /** Every interval the periodic job was given, null for a cancel (PV52's cadence). */
+        val intervals = mutableListOf<kotlin.time.Duration?>()
+        private var on = false
+        override fun periodic(every: kotlin.time.Duration?) {
+            intervals += every
+            // A changed interval keeps the job on: "periodic on" is logged once per start.
+            if (every != null && on) return
+            on = every != null
+            calls += if (every != null) "periodic on" else "periodic off"
         }
 
         override fun soon() {

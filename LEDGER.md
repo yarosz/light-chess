@@ -1,5 +1,21 @@
 # Ledger
 
+## Notifications, 2026-12-06 (decision log PV52; PR 75, draft)
+
+The background sync posts Chess's one notification (light-sdk `notifications.post`/`cancel`) for the
+opponent's Move, a draw or rematch offer, a code joined, Match found, a Game the user didn't end, and
+Deadline Reminders; the periodic job runs every 15 min to 3 h by the opponent's last Move (15 min
+while a Ticket waits, and on the user's Move while a reminder is still to give). Chess declares
+POST_NOTIFICATIONS, asked on Continue of a one-time Notifications page right after Play online's
+notice (owner, 2026-12-06; a 0.7.0 user sees it once), only with a switch on; the same switches stay
+on a Notifications page at the end of Play online. The notice now fits one LP3 page (lines 1.25 em
+apart, `NoticeLayout`, `OnlinePagesFitTest`). Code: `Notifications.kt`,
+`NotificationsScreen.kt`, `FriendOwner` (cadence, `attend`, the jobs post). Not yet on a phone or
+the emulator: check the permission prompt, the toolbox asterisk and a post from the job on LightOS.
+Owner to confirm: the reminder times (a quarter left and 4 hours before), the defaults (all on but
+Game over), the coordinator's copy for the events other than a Move, and the Notifications page's
+line. Device check still owed: both one-time pages on the LP3 without scrolling.
+
 ## Built to stand alone, 2026-12-05 (decision log PV42)
 
 `protocol/` holds what the Tool and the relay both read (the EFF word list, the digest, Log Entry
@@ -312,7 +328,8 @@ and backups (light-sdk docs/backups: Tool Manager `canBeBackedUp` for the save f
   replaces the schedule). Deadline reminders before a Game times out: approved as recommended. Chess
   gets its own switches, at least one and possibly one per group of events, since LightOS has no
   per-Tool notification settings ("attention is a precious commodity"). Open: which groups start
-  off, and the reminder times.
+  off, and the reminder times. BUILT in PR 75 (PV52, 2026-12-06), with Match found (owner,
+  2026-12-06); the open two are decided there, owner to confirm.
   Time running out (owner, 2026-12-03; option B chosen 2026-12-04): a Game ends for both players
   when the Deadline passes, lost by whoever ran out, with no claim. Today a late Move is accepted
   and only a tapped claim ends the Game (R3). Decided: the Relay refuses a Move after the Deadline
