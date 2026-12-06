@@ -47,6 +47,16 @@ project(":sdk:ui").projectDir = file("light-sdk/sdk/ui")
 include(":sdk:client")
 project(":sdk:client").projectDir = file("light-sdk/sdk/client")
 
+// Since light-sdk v0.4.2 the server and emulator check Tool signatures through these.
+include(":sdk:digest")
+project(":sdk:digest").projectDir = file("light-sdk/sdk/digest")
+
+include(":sdk:trust")
+project(":sdk:trust").projectDir = file("light-sdk/sdk/trust")
+
+include(":sdk:trust-apksig")
+project(":sdk:trust-apksig").projectDir = file("light-sdk/sdk/trust-apksig")
+
 include(":sdk:server")
 project(":sdk:server").projectDir = file("light-sdk/sdk/server")
 
