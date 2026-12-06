@@ -2486,7 +2486,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   docs/privacy.md said where the log is; the phone said Games are published but not where.
 
 ## Find an opponent offers another Time Control (2026-12-06)
-- PV51 RULING (decided by the coordinator, owner to confirm; owner's feature request 2026-12-06):
+- PV51 RULING (owner, 2026-12-06: feature request, then copy and oldest-first confirmed the same day):
   the Matchmaker paired a Ticket only with one of exactly the same Time Control, so with few players
   two people waiting at different days per Move never met. Now, protocol 2.1 (docs/protocol.md
   "Offers (2.1)"):
@@ -2513,11 +2513,11 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Privacy: an Offer says only that someone waits at a Time Control, nothing about them, and the
     Relay stores nothing new. docs/privacy.md does not describe Find an opponent's pairing, so it
     needs no change.
-  - Phone copy (draft, owner to confirm): under the waiting Ticket, "No one else is waiting at 1 day
+  - Phone copy (owner confirmed): under the waiting Ticket, "No one else is waiting at 1 day
     per move. Someone is waiting at 3 days." with two rows, "Play at 3 days per move" and "Keep
     waiting at 1 day"; a late accept shows "No one is waiting there now".
   - Analytics events `match_offered`, `match_offer_taken`, `match_offer_gone` and the route
     `match_accept` (no address, Seat, Game or Ticket).
-  - Open for the owner: the exact copy, and which Time Control an Offer names when several wait (now
-    the oldest waiting Ticket's; the nearest days is the alternative). No ADR: the Offer is an
+  - Which Time Control an Offer names when several wait: the oldest waiting Ticket's, so whoever has
+    waited longest is offered first (owner confirmed; the nearest days was the alternative). No ADR: the Offer is an
     optional field and an endpoint a later minor could stop offering, so it is easy to reverse.
