@@ -1,5 +1,6 @@
 package com.yarosz.chess.correspondence
 
+import com.yarosz.chess.UiCopy
 import com.yarosz.chess.relay.Append
 import com.yarosz.chess.relay.EntryKind
 import com.yarosz.chess.relay.ErrorCode
@@ -134,12 +135,24 @@ class Correspondence(
     private val store: CorrespondenceStore,
     /** The major every new Game is created on: v2. A test of a Game an older Chess created passes v1. */
     private val newGames: Major = Major.CURRENT,
+    /** This Tool's version, recorded in every "Update Chess" stop ([Halt.toolVersion]). */
+    private val toolVersion: String = UiCopy.VERSION,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
 
+    /**
+     * The saved Games, with every "Update Chess" stop lifted that another version of the Tool
+     * recorded, or that has no version (V6). The next [syncAll] reads those Games again and sends
+     * their Pending Entry (V7 applies as usual); a Game this version still can't read stops again,
+     * recorded with this version. Every other stop stays. The file changes with the next save.
+     */
     @Volatile
-    private var data: CorrespondenceData = store.load() ?: CorrespondenceData()
+    private var data: CorrespondenceData = (store.load() ?: CorrespondenceData()).let { saved ->
+        saved.copy(games = saved.games.map { if (it.halt?.let(::liftedHere) == true) it.copy(halt = null) else it })
+    }
+
+    private fun liftedHere(halt: Halt): Boolean = halt.reason == HaltReason.NEEDS_UPDATE && halt.toolVersion != toolVersion
 
     val games: List<CorrespondenceGame> get() = data.games
 
@@ -948,6 +961,10 @@ class Correspondence(
         }
     }
 
+    /** This Game stopped for [reason]; an "Update Chess" stop records this Tool's version (V6). */
+    private fun CorrespondenceGame.halted(reason: HaltReason, detail: String = ""): CorrespondenceGame =
+        copy(halt = Halt(reason, detail, toolVersion.takeIf { reason == HaltReason.NEEDS_UPDATE }))
+
     companion object {
         /** The cap on Games at once (E7, F9). */
         const val MAX_GAMES = 5
@@ -968,5 +985,3 @@ class Correspondence(
         const val MAX_LABEL = 16
     }
 }
-
-private fun CorrespondenceGame.halted(reason: HaltReason, detail: String = ""): CorrespondenceGame = copy(halt = Halt(reason, detail))

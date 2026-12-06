@@ -746,6 +746,8 @@ a fake Relay that mirrors `relay/src`.
   whose `v` has another major, or an entry of a kind 1.0 doesn't know, stops the Game as "Update Chess
   to continue this game" (not Out of Sync); its pending entry is kept for the updated Tool. Unknown
   fields are ignored; an unknown error code is treated like any other refusal.
+  AMENDED by PV44 (2026-12-05): the stop records the Tool's version, and a Tool of another version
+  lifts it when it opens, reads the Game again and sends the kept entry.
 - V7 Conflict recovery (C8): after `seq_conflict`, or a refusal that a fresh read explains, the phone
   checks the new entries and drafts the pending entry again at the new place if it still makes sense,
   else rolls it back (`rolledBack`, for the screen to say so). Exception: a pending Move displaced by
@@ -2372,3 +2374,18 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   build after it. A unit test in `FriendOwnerTest` holds that a sent Move stays on the board
   in every state the owner publishes, from Send through "Sending", a failed send, "Saved · will
   send" and Retry to stored.
+
+## "Update Chess" is lifted by an updated Tool (2026-12-05)
+- PV44 (2026-12-05; AMENDS V6; from PR 67's review): a Correspondence Game stopped as "Update Chess
+  to continue this game" (HaltReason NEEDS_UPDATE) kept its Pending Entry, but nothing ever cleared
+  the stop, so after the user updated Chess the Game stayed Stopped and the entry never sent. Now
+  the stop records the Tool's version that made it (`Halt.toolVersion`, `UiCopy.VERSION`, which
+  `ToolMetadataTest` holds equal to `versionName` in `tool/lighttool.toml`). When `Correspondence`
+  loads `correspondence.json`, it lifts every NEEDS_UPDATE stop whose version differs from its own;
+  the next sync then sends the Pending Entry and reads the Game as for any other Game (V7 conflict
+  recovery applies), and a Game this version still can't read stops again, recorded with this
+  version. The same version opening again sends nothing and makes no request. Out of Sync, Gone and
+  Seat lost stops are never lifted. A NEEDS_UPDATE stop saved before the field existed has no
+  version, which counts as another version, so it is read again once. The Tool's version was chosen
+  over the protocol majors it speaks: a release that learns a new entry kind or error code may keep
+  the same majors. A rebuild with the same `versionName` does not lift the stop.

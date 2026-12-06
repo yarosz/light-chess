@@ -582,13 +582,11 @@ After 0.5.0: the follow-ups in STATUS. Also open, unscheduled:
    with Play services, Firebase, Data Transport and CameraX (lightphone/light-sdk#178), so a GPLv3
    Pirarucu no longer shares the APK with it. Open for Light: will it sign a GPLv3 Tool. Karballo
    (MIT) stays the fallback.
-5. "Update Chess" and the waiting Move (found 2026-12-05, PV43 follow-ups): V6 says a Game stopped
-   as "Update Chess" keeps its Pending Entry for the updated Tool. The entry is kept in the file, but
-   nothing clears `halt` once it is saved: `CorrespondenceGame.halted` only sets it, and `syncAll`,
-   `flush`, `needsRead` and `appendOwn` all skip or refuse a Game whose `halt` is set. So after the
-   user updates Chess the Game stays Stopped and its waiting Move is never sent. Fix before a
-   protocol minor or major makes "Update Chess" reachable: on load, a NEEDS_UPDATE halt should be
-   cleared so the Game is read again (and stops again if this version still can't read it).
+5. DONE (2026-12-05, decision log PV44): "Update Chess" and the waiting Move. A NEEDS_UPDATE stop
+   now records the Tool's version (`Halt.toolVersion`); a Tool of another version lifts it on load,
+   reads the Game again and sends its Pending Entry (`UpdateChessTest`). Checked on the emulator
+   against a local Relay: stopped, still stopped after a relaunch of the same version with no request,
+   and resumed with the Move stored after an install with another version.
 
 ## Open outside questions (none blocks development)
 - Light: will they sign a GPLv3 Tool; is production push live for Tools; is an alert or badge method

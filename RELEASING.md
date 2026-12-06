@@ -9,6 +9,8 @@ tagged commit on `main`, not an APK we build.
 - `tool/lighttool.toml` carries both numbers; bump them together in the release PR.
   - `versionName`: semver `X.Y.Z`, no pre-release suffix (Light rejects them). `UiCopy.VERSION` shows
     it on the About screen, and `ToolMetadataTest` keeps the two equal.
+    Change it in every release, together with `versionCode`: a Game stopped as "Update Chess" is
+    read again only by a Tool whose `versionName` differs from the one that stopped it (PV44).
   - `versionCode`: +1 every release, never reused, never lower. Light's build server rejects a
     `versionCode` that isn't greater than the last published one, and Android refuses to install a
     lower one over a higher one. 0.1.0 is `versionCode = 1`, 0.2.0 is `2`, 0.3.0 is `3`,

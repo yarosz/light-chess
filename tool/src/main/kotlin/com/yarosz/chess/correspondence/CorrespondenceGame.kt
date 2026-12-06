@@ -42,8 +42,15 @@ enum class HaltReason {
     SEAT_LOST,
 }
 
+/**
+ * A Correspondence Game's stop: why, and the Relay's words for it. [toolVersion] is the Tool's
+ * version (`UiCopy.VERSION`) that stopped it as [HaltReason.NEEDS_UPDATE], and null for every other
+ * reason. A Tool of another version reads that Game again when it opens (decision log V6), since it
+ * may read what this one couldn't. A NEEDS_UPDATE stop saved before this field existed has none,
+ * which counts as another version.
+ */
 @Serializable
-data class Halt(val reason: HaltReason, val detail: String = "")
+data class Halt(val reason: HaltReason, val detail: String = "", val toolVersion: String? = null)
 
 /** Where a Correspondence Game is: waiting for its invite to be redeemed, being played, or over. */
 enum class Stage { WAITING, ACTIVE, OVER }
