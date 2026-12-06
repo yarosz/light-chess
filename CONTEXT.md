@@ -189,7 +189,7 @@ _Avoid_: online, real-time
 
 **Seat**:
 One side's place in a Correspondence Game, held by one phone. Losing the phone, or removing the
-Tool, loses the Seat.
+Tool, loses the Seat, unless the phone's Backup copy comes back.
 _Avoid_: player, account, slot
 
 **Find an opponent**:
@@ -364,7 +364,14 @@ _Avoid_: receipt, certificate, audit path (RFC 6962's name; use it only beside t
 **Witness**:
 The daily check, run on GitHub, that verifies the Public Log's chain and writes each new Log Day's
 Fingerprint to a branch of the public repo, outside the Relay's control.
-_Avoid_: audit, backup, mirror
+_Avoid_: audit, mirror (and it is not a Backup copy: it saves no one's data)
+
+**Backup copy**:
+The copy of the Tool's saves (Puzzle progress, Games against the computer, online Games with their
+Seats) in the Tool's `files/shared/backup` folder, which LightOS backs up to the user's own cloud
+storage when they switch Chess on in Settings > Backups > Sources. Chess writes it after every save and
+reads it when it loads; it never sends it (decision log PV52, PV53).
+_Avoid_: mirror, export, sync, snapshot
 
 **Log code**:
 Three words that find a finished Game's Log Entry in the Public Log ("ebay paper spout"), from the

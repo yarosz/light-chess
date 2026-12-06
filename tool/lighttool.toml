@@ -7,7 +7,10 @@ versionName = "0.7.0"
 # Games against the computer never use the network. scripts/release-check.sh relay refuses a release that
 # declares it while RelayConfig.URL is empty (W8).
 permissions = ["android.permission.INTERNET"]
-capabilities = []
+# tool-manager-provider: LightOS reads the Backup copy (files/shared/backup) through the Tool Manager and backs
+# it up to the user's own cloud storage when they switch Chess on in Settings > Backups > Sources (decision
+# log PV51). It adds an exported provider only LightOS (the system uid) can use; Chess sends nothing itself.
+capabilities = ["tool-manager-provider"]
 orientation = "portrait"
 # LightOS on a real Light Phone III. Light builds releases from this committed value, so it must stay
 # "com.lightos". Emulator builds substitute the emulator's package at build time (scripts/emulator-build.sh).

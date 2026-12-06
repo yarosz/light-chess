@@ -56,7 +56,7 @@ class PuzzleOwner(
     private val io = Dispatchers.IO.limitedParallelism(1)
     private val pack = Pack { path -> readAsset(path) }
     private val flow = PuzzleFlow(pack)
-    private val store = PuzzleStore(filesDir)
+    private val store = PuzzleStore(filesDir, backup = BackupCopy.of(filesDir))
 
     private val sessions = MutableStateFlow<PuzzleState?>(null)
 

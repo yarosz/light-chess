@@ -81,6 +81,9 @@ data class GameData(
     /** The finished Games that read, newest first; one that doesn't is left out. */
     fun history(): List<GameRecord> = finished.mapNotNull { runCatching { Pgn.read(it.pgn) }.getOrNull() }
 
+    /** How many Games this file holds, the one in progress included: which of two files has more progress (PV51). */
+    val played: Int get() = finished.size + if (current != null) 1 else 0
+
     fun encode(): String = json.encodeToString(serializer(), this)
 
     companion object {

@@ -635,3 +635,12 @@ set (`RelayConfig`, W8).
   on pause, and 10 s after another screen (the board's Menu) covers the board, unless the board
   shows again first. While the socket is down and the Game waits on the opponent, the board syncs
   once a minute (Y12). Home, Puzzles, the Play online page and an invite open no socket.
+
+## Backups (PV52-PV54)
+
+Chess shows nothing of its own for backups. LightOS's Tool Manager page lists it, with this copy
+(`BackupCopy.manifest`; wording the owner has not yet approved, PV52):
+
+- the Tool: "Chess"
+- the folder: "Chess backup"
+- the folder's header: "A copy of your Puzzle progress, Games and online Games. Chess sends it nowhere: LightOS backs it up to your own cloud storage once Chess is switched on in Settings > Backups > Sources."

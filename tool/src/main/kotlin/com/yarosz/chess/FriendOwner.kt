@@ -432,7 +432,7 @@ class FriendOwner(
             if (url.isEmpty()) return null
             return synchronized(owners) {
                 owners.getOrPut(filesDir.canonicalPath) {
-                    val store = CorrespondenceStore(CorrespondenceStore.noBackupDir(filesDir))
+                    val store = CorrespondenceStore(CorrespondenceStore.noBackupDir(filesDir), backup = BackupCopy.of(filesDir))
                     val http = OkHttpTransport.defaultClient()
                     val transport = ReachTransport(OkHttpTransport(url, http), online)
                     val correspondence = Correspondence(RelayClient(transport), store)

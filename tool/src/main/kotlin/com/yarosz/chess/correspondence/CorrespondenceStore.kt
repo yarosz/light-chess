@@ -1,5 +1,6 @@
 package com.yarosz.chess.correspondence
 
+import com.yarosz.chess.BackupCopy
 import com.yarosz.chess.SaveFile
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -38,10 +39,51 @@ data class CorrespondenceData(
 
     fun withoutSeat(seat: PendingSeat): CorrespondenceData = copy(seats = seats.filterNot { it.secret == seat.secret })
 
+    /**
+     * What the Backup copy keeps (PV51, PV52): the Games with their Seats, the Seats being taken, the
+     * Ticket and the notice. Built from the fields named here, so a field added to this class stays out
+     * of every backup until it is named, and `BackupCopyTest` fails until a new field is put in
+     * [BACKED_UP] or [LEFT_OUT]. The clock offset is this phone's own estimate and is left out.
+     */
+    fun forBackup(): CorrespondenceData = CorrespondenceData(games = games, seats = seats, ticket = ticket, noticeShown = noticeShown)
+
+    /**
+     * This phone's data with a Backup copy's (a restored phone, or one that played before the copy
+     * came back): the Games of both, and where both have a Game the one with more entries (this
+     * phone's on a tie). A copy's Ticket comes back only on a phone with none and no Game; a Seat being
+     * taken comes back unless a Game already holds its secret. The clock offset stays this phone's.
+     */
+    fun mergedWith(saved: CorrespondenceData): CorrespondenceData {
+        var merged = games
+        for (theirs in saved.games) {
+            val i = merged.indexOfFirst { it.gameId == theirs.gameId }
+            merged = when {
+                i < 0 -> merged + theirs
+                theirs.entries.size > merged[i].entries.size -> merged.toMutableList().also { it[i] = theirs }
+                else -> merged
+            }
+        }
+        merged = pruned(merged)
+        val held = merged.map { it.seat.secret }.toSet()
+        return copy(
+            schemaVersion = maxOf(schemaVersion, saved.schemaVersion),
+            games = merged,
+            seats = (seats + saved.seats).distinctBy { it.secret }.filterNot { it.secret in held },
+            ticket = ticket ?: saved.ticket.takeIf { games.isEmpty() && seats.isEmpty() },
+            noticeShown = noticeShown || saved.noticeShown,
+        )
+    }
+
     fun encode(): String = json.encodeToString(serializer(), this)
 
     companion object {
         const val SCHEMA_VERSION = 1
+
+        /** The fields [forBackup] keeps, by their names in the file. */
+        val BACKED_UP = setOf("schemaVersion", "games", "seats", "ticket", "noticeShown")
+
+        /** The fields it leaves out. Every field of the class is in one of the two sets. */
+        val LEFT_OUT = setOf("clockOffset")
 
         /** Finished Games kept, newest first by when they closed; the Games being played are never dropped. */
         const val OVER_CAP = 50
@@ -67,17 +109,38 @@ data class CorrespondenceData(
  * [CorrespondenceData] saved through [SaveFile] (temp + rename, a `.bak`, a corrupt file set aside)
  * in [dir]. On the phone [dir] is [noBackupDir]: the seat secrets stay out of every backup path
  * (C3, F10), since the generated manifest leaves `allowBackup` at Android's default.
+ *
+ * Android's own Auto Backup still never copies the file. What LightOS's backups copy is the Backup
+ * copy, [CorrespondenceData.forBackup], which holds the Seats (PV52: owner to confirm): with a [backup]
+ * every save also writes it, and [load] merges it into what this phone holds.
  */
 class CorrespondenceStore(
     dir: File,
     rename: (File, File) -> Boolean = File::renameTo,
+    private val backup: BackupCopy? = null,
 ) {
     private val file = SaveFile(dir.also { it.mkdirs() }, FILE, CorrespondenceData::encode, CorrespondenceData::decode, rename)
 
-    fun load(): CorrespondenceData? = file.load()
+    fun load(): CorrespondenceData? {
+        val live = file.load()
+        val copy = backup?.read(FILE)?.let(CorrespondenceData::decode)
+        val chosen = when {
+            copy == null -> live
+            live == null -> copy
+            else -> live.mergedWith(copy)
+        }
+        if (chosen != null) {
+            if (chosen != live) runCatching { file.save(chosen) }
+            backup?.write(FILE, chosen.forBackup().encode())
+        }
+        return chosen
+    }
 
     /** Throws IOException when a write or rename fails; a main file that parsed is then as it was. */
-    fun save(data: CorrespondenceData) = file.save(data)
+    fun save(data: CorrespondenceData) {
+        file.save(data)
+        backup?.write(FILE, data.forBackup().encode())
+    }
 
     companion object {
         const val FILE = "correspondence.json"

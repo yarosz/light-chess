@@ -2,12 +2,12 @@ package com.yarosz.chess.bench
 
 import android.os.Process
 import android.util.Log
-import com.thelightphone.sdk.EntryPoint
-import com.thelightphone.sdk.LightEntryPoint
-import com.thelightphone.sdk.shared.LightServerData
+import com.thelightphone.sdk.LightJob
+import com.thelightphone.sdk.LightJobHandler
+import com.thelightphone.sdk.LightJobResult
 import com.yarosz.chess.BuildConfig
+import com.yarosz.chess.ChessEntryPoint
 import com.yarosz.chess.engine.EngineHost
-import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 
 /**
@@ -19,16 +19,16 @@ import java.io.File
  * Why the trigger is baked into the build: the build is not debuggable, so adb has no `run-as` into the
  * Tool's files; a file adb creates under /sdcard/Android/data/<package> belongs to the shell and the
  * Tool cannot read it; and the entry point has neither a Context nor the launch Intent. It runs before
- * any screen, so its own files are found by path. Should the Tool need its own @EntryPoint in main,
- * this moves into it.
+ * any screen, so its own files are found by path. The SDK allows one @EntryPoint and the Tool's is in
+ * main (`ChessEntryPoint`, for LightOS's backups), which calls [ChessEntryPoint.start]. This file sets
+ * that below, when its class initializes.
  */
-@EntryPoint
-object BenchEntryPoint : LightEntryPoint {
+object BenchEntryPoint {
 
     private const val TAG = "ChessBench"
     private val DATA_DIRS = listOf("/data/user/0/com.yarosz.chess", "/data/data/com.yarosz.chess")
 
-    override suspend fun onToolCreate(serverData: StateFlow<LightServerData?>) {
+    suspend fun start() {
         val id = BuildConfig.BENCH_ID
         if (id.isEmpty()) return
         val marker = DATA_DIRS.map(::File).firstOrNull { it.isDirectory }?.resolve("files/chess-bench-ran") ?: run {
@@ -59,3 +59,14 @@ object BenchEntryPoint : LightEntryPoint {
         "?"
     }
 }
+
+/**
+ * Never enqueued: it is here because the SDK's generated `LightSdkRegistry` builds its job map when the
+ * process starts, which initializes this file's class, which runs [registered]. That is how the
+ * benchmark build, and only it, hands [BenchEntryPoint.start] to main's entry point before the SDK calls
+ * it (Application.onCreate reads the registry, then launches `onToolCreate`).
+ */
+@LightJob("chess-bench-registered")
+val benchRegistered: LightJobHandler = { _, _ -> LightJobResult.Success(outputFilePath = null, message = null) }
+
+private val registered = run { ChessEntryPoint.start = BenchEntryPoint::start }

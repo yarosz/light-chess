@@ -445,3 +445,8 @@ Reach
 # how its last Move is marked. UI vocabulary: "board" names the view on screen, as BoardTopBar does.
 FriendBoard
 LastMoveMark
+# Backups (decision log PV52): the Tool's one @EntryPoint, which names the Backup copy's folder for LightOS.
+ChessEntryPoint
+# Backups (PV52-PV54): the Tool Manager folder's header uses "online Games", as docs/privacy.md and the About line do; a heading of the drafted privacy sentence.
+A copy of your Puzzle progress, Games and online Games. Chess sends it nowhere: LightOS backs it up to your own cloud storage once Chess is switched on in Settings > Backups > Sources.
+Backups
