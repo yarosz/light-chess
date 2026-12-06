@@ -5,8 +5,8 @@ is built, and no code, protocol text or privacy wording changes with this file. 
 question, what the literature says about it, and what would have to be measured before anyone
 decides.
 
-Claims about papers, drafts and libraries were checked against the sources in section 17 on
-2026-12-06, and section 17 says which copy of each was read and what could not be confirmed.
+Claims about papers, drafts and libraries were checked against the sources in section 18 on
+2026-12-06, and section 18 says which copy of each was read and what could not be confirmed.
 "[estimate]" marks arithmetic or a guess that nobody has measured.
 
 Working words. This file needs words the glossary does not have, and none of them enters
@@ -762,14 +762,53 @@ demonstration until someone outside has reviewed it.
 In order of how much each would tell us for its cost. None is scheduled.
 
 1. A benchmark: P-256 scalar multiplication with Bouncy Castle in the benchmark build on an LP3,
-   and with `@noble/curves` in workerd. This settles problems 7 and 8 in a day.
+   and with `@noble/curves` in workerd. This settles problems 7 and 8 in a day. Section 17's proof of concept
+   gives the first figures, from Node on a Mac.
 2. The simulation of Elo on ranges against Glicko-2 on public games (problem 1), which needs no
    phone and no Relay.
 3. Option 0 on staging: a self-reported range on a Ticket, to learn what pairing by range does to
    waiting times in a small pool. It reveals the same range to the Relay as option 1.
 4. Only then a protocol draft, an ADR and a threat model for option 1.
 
-## 17. Sources
+## 17. A proof of concept (2026-12-06)
+
+`spikes/anonymous-ratings/` runs sections 5.3 to 5.8 in one Node process: the credential over
+P-256 with use-and-reissue, a 7-digit range proof, the stake and the tag, and a referee over the
+page's chess rules that rules on one disputed Move and checks the Result at the close. It is a
+throwaway experiment: not reviewed, not constant time, and with no security proof. Its README says
+how to run it.
+
+One rated Game between a client that follows the rules and one that does not:
+
+- Both hidden ratings ended where Elo puts them (1516 and 1484 from 1500, with a stake of 32), and
+  the record of what the Relay saw holds ids, ranges, tags and amounts, and no rating.
+- The illegal Move was disputed by the other client, the referee struck it after checking one Move
+  from the agreed Position, and the count of disputes decided against the sender went up by one in
+  its credential.
+- Refused: the end-of-Game amount asked for on another credential (the tag did not agree); a Ticket
+  from a credential already used; a range the rating is not in; a false Result; a second payment
+  for one Seat. A retry of the same request got the stored answer.
+
+Measured there (Node 20 on an Apple-silicon Mac, one thread, `@noble/curves` 2.4.0, nothing done
+for speed), which replaces the estimates of sections 5.5 and 6 for that machine only:
+
+| Operation | Who | Time | Point multiplications |
+|---|---|---|---|
+| Ticket: make the request | client | about 120 ms | 108 |
+| Ticket: check the request | Relay | about 133 ms | 105 |
+| Ticket: make the new credential | Relay | about 55 ms | 43 |
+| Ticket: check the answer and decrypt | client | about 44 ms | 33 |
+| End of Game: make the request | client | about 62 ms | 59 |
+| End of Game: check the request | Relay | about 65 ms | 52 |
+
+A Ticket's request is 2,105 bytes, an end-of-Game request 1,170 and an answer 547. The Relay's part
+of one Ticket is about 190 ms of CPU, against the 10 ms a Workers Free request gets. Multiplying
+several points at once and using precomputed tables would cut that by a factor nobody has measured
+here; it would have to be about 20 to fit. The referee's ruling on one Move and its replay of the
+Game each took under a millisecond, so the referee fits the present plan and the credential does
+not. Nothing was run in workerd, in a browser client or on an LP3.
+
+## 18. Sources
 
 Read on 2026-12-06. eprint.iacr.org refused automated downloads of its PDFs, and that was not
 worked around, so the copy read is named where it differs.
