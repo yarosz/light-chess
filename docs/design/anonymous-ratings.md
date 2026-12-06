@@ -462,8 +462,24 @@ sends that Position; the referee checks that it hashes to the digest both phones
 then checks one Move. A claim that depends on earlier Positions (repetition, the 50-move rule)
 needs the whole Game replayed.
 
-A false dispute has to cost something, or a losing player would dispute every Move to delay. The
-referee's ruling settles each one quickly, and the credential can record it (below).
+The dispute is the client's, not the user's. A client that plays by the rules sends it by itself
+when its rules core refuses an entry, where today it stops the Game as Out of Sync, and the user
+is told nothing unless the Game ends by it. Such a client never sends an illegal Move and never
+disputes a legal one, so only a faulty or modified client is ever ruled against.
+
+What a ruling does, in the mildest form that works:
+
+- Upheld: the referee strikes the entry out. The Seat that sent it is to move again, and its
+  Deadline is the one it had before, so the time it used is not given back. A client that cannot
+  produce a legal Move is then Lost on time under ADR 0006, with no new kind of Result. A stricter
+  rule, in which a struck entry loses the Game at once, is the alternative.
+- Refused: the entry stands and nothing else changes. The disputing Seat's Deadline kept running
+  while the referee looked, which takes milliseconds, so a false dispute gains no time. It needs
+  no penalty beyond a limit on how many a Seat may send.
+
+Either way the Relay would have to mark an entry as struck, which is a change to an append-only
+list of Game Events that both phones hold, and the Public Log must show the Game without the
+struck entry. That is the part to design with care.
 
 One implementation of the rules. The page already has chess rules in JavaScript with legal Moves,
 checkmate, stalemate and the draw rules (`relay/public/chess.js`), written to replay Log Entries.
