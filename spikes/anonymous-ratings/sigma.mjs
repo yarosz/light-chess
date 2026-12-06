@@ -18,6 +18,7 @@ export function mul(point, scalar) {
   const s = mod(scalar);
   if (s === 0n || point.equals(ZERO)) return ZERO;
   counters.mults += 1;
+  if (counters.onMul) counters.onMul(point, s);
   return point.multiply(s);
 }
 export const add = (...points) => points.reduce((sum, p) => sum.add(p), ZERO);
