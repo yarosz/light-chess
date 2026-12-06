@@ -213,6 +213,15 @@ OPEN, NOT BLOCKING
      only request volume and the $10 budget.
   3. A contact line on the ChessFax page, so players can report a problem; today only GitHub
      issues exist.
+  4. Feature request (owner, 2026-12-06): Find an opponent splits a sparse pool three ways (1, 3 or
+     7 days per Move), so two waiting players with different choices never meet. Offer a cross-match.
+     Suggested shape: offer it only to the arriving player ("No one is waiting at 1 day per Move.
+     Someone is waiting at 3 days. Play at 3 days?"); accepting takes the waiting Ticket, whose
+     player gets exactly what they chose and is never asked. Two arrivals accepting one Ticket: the
+     Matchmaker Durable Object serializes them, one wins, the other sees "That player was just
+     matched" and keeps waiting at their own choice. Offering to both players instead leaves the
+     slower one with a vanished offer to explain. Needs a protocol change (the Matchmaker's answer
+     names another waiting time control) and an ADR-sized look at C6/matchmaking.
   Also: relay/README.md's dev instructions say `/__scheduled` triggers the seal, but it ignores a
   time; `cdn-cgi/handler/scheduled?cron=5+0+*+*+*&time=<ms>` seals as of that time (checked
   2026-12-06 in a local rehearsal of the first Game).
