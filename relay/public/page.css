@@ -158,6 +158,9 @@ input[type="range"]:disabled { opacity: 0.3; }
 .mini div { cursor: pointer; flex: none; font: 11px var(--mono); padding: 4px 7px; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); color: var(--soft); white-space: nowrap; }
 .mini div b { color: var(--ink); font-weight: 400; }
 .mini div:hover { border-color: var(--edge); }
+.mini div.sel { border-color: var(--ink); color: var(--ink); }
+.fpline { margin: 8px 0 0; font-size: 12px; color: var(--soft); overflow-wrap: anywhere; }
+.fpline code { color: var(--ink); font-size: 11.5px; }
 .mini div:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .mini i { flex: none; width: 10px; height: 2px; background: var(--edge); }
 .mini div.ok { border-color: rgb(63 185 80 / 0.6); }

@@ -128,7 +128,7 @@ export const findByMoves = (items, prefix) =>
  * What the search box holds: Moves when it has a digit or castling ("e4", "1. f3", "O-O"), else a
  * Log code (words from the list, which have no digits). An empty box is neither.
  */
-export const searchKind = (text) => (!text.trim() ? null : /[0-9]|\bO-O\b/.test(text) ? "moves" : "code");
+export const searchKind = (text) => (!text.trim() ? null : /[0-9]|\bo-o\b/i.test(text) ? "moves" : "code");
 
 /** The items whose entry's `game` gives the Log code number [n]; a redacted entry has none. */
 export const findByCode = (items, n) => items.filter(({ entry: e }) => !e.redacted && codeNumber(e.gameHash) === n);
@@ -246,6 +246,7 @@ function dayVerdict(loaded) {
 async function showDay(day, gameHash = null) {
   state.day = day;
   ui.cal?.select(day);
+  ui.chain?.select(day);
   $("q").value = "";
   $("q").classList.remove("bad");
   $("sugg").innerHTML = "";
@@ -271,6 +272,7 @@ async function showDay(day, gameHash = null) {
  */
 async function across(find, stale, opts = {}) {
   ui.cal?.select(null);
+  ui.chain?.select(null);
   state.day = null;
   showList("Searching", "reading the log", [], { empty: "" });
   try {
@@ -317,6 +319,7 @@ function wireSearch() {
     suggestFor(text);
     if (!state.words) {
       ui.cal?.select(null);
+      ui.chain?.select(null);
       ui.viewer.clear();
       showList("Log code", `<span class="bad-c">the word list could not be read</span>`, [], { empty: "" });
       return;
@@ -328,6 +331,7 @@ function wireSearch() {
     q.classList.toggle("bad", typedWhole.some((w) => read.unknown.includes(w)) || read.words.length > 3);
     if (read.n === null) {
       ui.cal?.select(null);
+      ui.chain?.select(null);
       ui.viewer.clear();
       showList("Log code", read.words.length > 3 ? "three words only" : "three words from the list", [], { empty: "" });
       return;
@@ -341,6 +345,8 @@ function wireSearch() {
     q.classList.remove("bad");
     sugg.innerHTML = "";
     if (!kind) return back();
+    // One letter may start a Move ("N" for Nf3) or a word: wait for the next before changing the view.
+    if (/^\s*[a-z]\s*$/i.test(text)) return;
     if (kind === "moves") byMoves(text);
     else byCode(text);
   });
@@ -491,7 +497,7 @@ async function main() {
   ui.cal = calendar($("cal"), log.days, { onPick: (d) => showDay(d) });
   $("calLabel").hidden = false;
   $("chainrow").hidden = false;
-  ui.chain = chainRow($("mini"), log.days, { onPick: (d) => showDay(d) });
+  ui.chain = chainRow($("mini"), log.days, { onPick: (d) => showDay(d), line: $("fpline") });
   // "verified" and "does not match" in a day's heading go to the day's Fingerprint.
   $("dayCount").addEventListener("click", (ev) => {
     const b = ev.target.closest("button[data-fp]");

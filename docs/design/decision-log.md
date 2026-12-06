@@ -2400,7 +2400,9 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - A Game row shows its Move count beside its days ("4 Moves · 2 days"). The time control and the
     Log code, labelled "Log code", show under the board.
   - "verified" (or "does not match", with its reason in words) in a day's heading goes to that
-    day's Fingerprint chip. A chip opens its day.
+    day's Fingerprint chip. The day shown has its chip outlined, and a line under the row spells out
+    its Fingerprint and the day before's in full. A chip opens its day.
+  - In the search box one letter changes nothing yet ("N" may start Nf3 or a word).
   - One search box takes first Moves or a Log code. Text with a digit or castling is Moves; other
     text is a Log code. `?q=` and the older `?code=` both fill it. A search's heading is the number
     found ("1 Game"), not the typed text again.

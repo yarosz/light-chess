@@ -57,6 +57,8 @@ export function tips(tip) {
     if (!e.relatedTarget?.closest?.("[data-tip]")) tip.hidden = true;
   });
   document.addEventListener("focusin", (e) => {
+    // Keyboard focus only: a tap focuses too, and its tooltip would stay.
+    if (!e.target.matches?.(":focus-visible")) return;
     const t = e.target.closest?.("[data-tip]");
     if (!t) return;
     const r = t.getBoundingClientRect();
@@ -343,10 +345,10 @@ export function viewer({ board, slider, prev, next, status, moves }) {
 /* ---------- The Fingerprints row: one chip per sealed day, chained. ---------- */
 /**
  * One tab stop, on the latest day; arrow keys, Home and End move between days, and a click or Enter
- * opens the day ([onPick]). Each chip shows its Fingerprint's first 6 characters; the full one is its
- * accessible name and is copied with the chip's text.
+ * opens the day ([onPick]). Each chip shows its Fingerprint's first 6 characters; the day shown is
+ * outlined, and [line] spells out its Fingerprint and the day before's in full.
  */
-export function chainRow(el, days, { onPick = () => {} } = {}) {
+export function chainRow(el, days, { onPick = () => {}, line = null } = {}) {
   el.innerHTML = days
     .map((d, k) => {
       const day = esc(d.day);
@@ -376,13 +378,24 @@ export function chainRow(el, days, { onPick = () => {} } = {}) {
   el.scrollLeft = el.scrollWidth;
   edgeFade(el);
   return {
-    /** Scrolls [day]'s chip into view and focuses it, outlined, so its Fingerprint can be read. */
+    /** Outlines [day]'s chip as the day shown and writes its Fingerprints in [line]; null for none. */
+    select(day) {
+      const i = days.findIndex((d) => d.day === day);
+      for (const c of el.querySelectorAll("div[data-day]")) c.classList.toggle("sel", c.dataset.day === day);
+      if (!line) return;
+      line.hidden = i < 0;
+      if (i < 0) return;
+      const prev = i ? days[i - 1].fingerprint : "0".repeat(64);
+      line.innerHTML = `${esc(dayLabel(day))}: Fingerprint <code>${esc(days[i].fingerprint)}</code>, day before <code>${esc(prev)}</code>`;
+    },
+    /** Scrolls [day]'s chip into view and focuses it; the line under the row shows its Fingerprint. */
     show(day) {
       const chip = el.querySelector(`div[data-day="${day}"]`);
       if (!chip) return;
       for (const c of el.querySelectorAll("div[data-day]")) c.tabIndex = c === chip ? 0 : -1;
       chip.scrollIntoView({ block: "nearest", inline: "center" });
       chip.focus({ preventScroll: true });
+      line?.scrollIntoView({ block: "nearest" });
     },
     mark(day, ok) {
       const cls = ok ? "ok" : "bad";
