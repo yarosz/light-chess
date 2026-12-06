@@ -182,9 +182,10 @@ code already lists every match (PV39).
 - The Relay stores every level of each sealed day's tree (about 2 x count hashes), so a proof is
   about log2(count) reads and costs no hashing per request.
 - Deploying the restart, in this order:
-  1. Check that the old log holds no entries: no `game_ended` event in Analytics Engine since the
-     old log's last seal (00:05 UTC), on staging and on production. If production has any, stop: the
-     restart would drop them. Check again right before the production deploy; a Game that ends in
+  1. Check that the old log holds no entries: every day in its `GET /v2/log` index has `count` 0,
+     and Analytics Engine has no `game_ended` event since its first day (2026-12-04 00:00 UTC), on
+     production (staging's are test Games). If production has any, stop: the restart would drop them,
+     sealed or not, and the log is permanent (ADR 0005). Check again right before the production deploy; a Game that ends in
      between is the one window this accepts.
   2. Merging deploys nothing. Deploy staging, then production (a signed `relay-v*` tag on main, or
      `wrangler deploy` from the maintainer's Mac, relay/README.md "Deploying"), with no 01:00 UTC

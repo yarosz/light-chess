@@ -176,6 +176,8 @@ export class PublicLog extends DurableObject<Env> {
         // attempt are the same rows.
         const sealDay = day;
         this.ctx.storage.transactionSync(() => {
+          // The day's tree is exactly the rows written here, whatever an earlier attempt left.
+          this.sql.exec("DELETE FROM nodes WHERE day = ?", sealDay);
           levels.forEach((hashes, level) =>
             hashes.forEach((hash, i) => this.sql.exec("INSERT OR REPLACE INTO nodes (day, level, i, hash) VALUES (?, ?, ?, ?)", sealDay, level, i, hash)),
           );
