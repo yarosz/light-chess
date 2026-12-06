@@ -119,7 +119,7 @@ export function steadyBeats(from: number, to: number): number[] {
 /** Empties the Public Log, its first day included. */
 export async function resetLog(): Promise<void> {
   await runInDurableObject(publicLog(), (_i, state) => {
-    for (const table of ["entries", "days", "log_meta"]) state.storage.sql.exec(`DELETE FROM ${table}`);
+    for (const table of ["entries", "days", "nodes", "log_meta"]) state.storage.sql.exec(`DELETE FROM ${table}`);
   });
 }
 

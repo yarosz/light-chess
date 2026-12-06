@@ -4,7 +4,7 @@
 // v0.0.1: testonly/constants.go for the leaves, subtree hashes and roots, proof/verify_test.go for
 // the audit paths), then for every position of every day of 1 to 17 entries.
 import { describe, expect, it } from "vitest";
-import { EMPTY_ROOT, auditPath, bytesHex, leafHash, merkleRoot, rootFromPath, rootFromProof, treeHash, treePath } from "../../public/merkle.js";
+import { EMPTY_ROOT, auditPath, bytesHex, leafHash, merkleLevels, merkleRoot, pathPositions, rootFromPath, rootFromProof, treeHash, treePath } from "../../public/merkle.js";
 import { sha256Hex } from "../../src/secrets";
 
 const bytes = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], (b) => parseInt(b, 16));
@@ -117,6 +117,20 @@ describe("a Log Day's root and inclusion proofs", () => {
         expect(await rootFromProof(hashes[i]!, i, n, [...proof, root])).toBeNull();
       }
     }
+  });
+
+  it("stored levels give RFC 6962's root and audit paths, for every day of 0 to 40 entries", async () => {
+    expect(await merkleLevels([])).toEqual([[EMPTY_ROOT]]);
+    for (let n = 1; n <= 40; n++) {
+      const hashes = await hashesOf(n);
+      const levels = await merkleLevels(hashes);
+      expect(levels.at(-1), `${n}`).toEqual([await merkleRoot(hashes)]);
+      for (let i = 0; i < n; i++) {
+        const read = pathPositions(n, i).map(([level, at]) => levels[level]![at]!);
+        expect(read, `${i} of ${n}`).toEqual(await auditPath(hashes, i));
+      }
+    }
+    expect(() => pathPositions(3, 3)).toThrow();
   });
 
   it("matches a hand-built tree of three entries: H(1 || H(1 || leaf0 || leaf1) || leaf2)", async () => {

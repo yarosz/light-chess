@@ -9,7 +9,7 @@ import { DurableObject } from "cloudflare:workers";
 import { DAY_MS, type EndReason, type Result, type TimeControl } from "./protocol";
 import { sha256Hex } from "./secrets";
 // The page, the Worker and the Node scripts share one copy of the Merkle algorithm (public/merkle.js).
-import { auditPath, merkleRoot } from "../public/merkle.js";
+import { merkleLevels, pathPositions } from "../public/merkle.js";
 
 export interface LogEntry {
   /** SHA-256 of the gameId string. */
@@ -100,6 +100,9 @@ export class PublicLog extends DurableObject<Env> {
     sql.exec(
       "CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, prev TEXT NOT NULL, fingerprint TEXT NOT NULL, count INTEGER NOT NULL, root TEXT NOT NULL)",
     );
+    // Every level of each sealed day's tree (merkle.js merkleLevels), written once at sealing, so an
+    // inclusion proof is about log2(count) reads instead of about 2 x count hashes per request.
+    sql.exec("CREATE TABLE IF NOT EXISTS nodes (day TEXT NOT NULL, level INTEGER NOT NULL, i INTEGER NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (day, level, i))");
   }
 
   private get sql(): SqlStorage {
@@ -164,7 +167,9 @@ export class PublicLog extends DurableObject<Env> {
           .exec<{ h: string }>("SELECT h FROM entries WHERE day = ? ORDER BY h", day)
           .toArray()
           .map((row) => row.h);
-        const root = await merkleRoot(entries);
+        const levels = await merkleLevels(entries);
+        const root = levels[levels.length - 1]![0]!;
+        levels.forEach((hashes, level) => hashes.forEach((hash, i) => this.sql.exec("INSERT INTO nodes (day, level, i, hash) VALUES (?, ?, ?, ?)", day, level, i, hash)));
         const fingerprint = await sha256Hex(canonicalDay({ day, prev, count: entries.length, root }));
         this.sql.exec(
           "INSERT INTO days (day, prev, fingerprint, count, root) VALUES (?, ?, ?, ?, ?)",
@@ -208,21 +213,20 @@ export class PublicLog extends DurableObject<Env> {
 
   /**
    * The entry with Entry Hash [h] in sealed day [day], with its position and inclusion proof, or null
-   * if the day is not sealed or does not hold it. The proof is rebuilt from the day's Entry Hashes on
-   * each call: no tree is stored, since the hashes are all it needs (ADR 0007 section 5 for when that
-   * stops being cheap).
+   * if the day is not sealed or does not hold it. The proof is read from the levels stored at sealing:
+   * no hashing per request.
    */
-  async entry(day: string, h: string): Promise<ProvedEntry | null> {
+  entry(day: string, h: string): ProvedEntry | null {
     const record = this.sealedDays(day)[0];
     if (!record) return null;
-    const hashes = this.sql
-      .exec<{ h: string }>("SELECT h FROM entries WHERE day = ? ORDER BY h", day)
-      .toArray()
-      .map((row) => row.h);
-    const i = hashes.indexOf(h);
-    if (i < 0) return null;
-    const json = this.sql.exec<{ json: string | null }>("SELECT json FROM entries WHERE day = ? AND h = ?", day, h).one().json;
-    return { ...record, i, proof: await auditPath(hashes, i), entry: served(h, json) };
+    const found = this.sql.exec<{ json: string | null }>("SELECT json FROM entries WHERE day = ? AND h = ?", day, h).toArray()[0];
+    if (!found) return null;
+    // Its position: the number of the day's Entry Hashes below it (entries_day indexes (day, h)).
+    const i = this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM entries WHERE day = ? AND h < ?", day, h).one().n;
+    const proof = pathPositions(record.count, i).map(
+      ([level, at]) => this.sql.exec<{ hash: string }>("SELECT hash FROM nodes WHERE day = ? AND level = ? AND i = ?", day, level, at).one().hash,
+    );
+    return { ...record, i, proof, entry: served(h, found.json) };
   }
 
   /**

@@ -146,7 +146,8 @@ Estimates from the advisors, to be checked against Cloudflare's limits when reac
 
 | Games | What runs out | Then |
 |---|---|---|
-| about 1 million | Workers Free: 10 ms CPU per request, 1 GB per SQLite Durable Object, 100,000 requests a day | Workers Paid |
+| about 500 a day (estimate: about 2 SHA-256 calls per entry at sealing, measured at about 15 ms per 1,000 entries in Node; to be measured in workerd) | Workers Free: 10 ms CPU per invocation, so the seal of one day can exceed it | Workers Paid (30 s by default), or sealing in parts over several alarms |
+| about 1 million in all | Workers Free: 1 GB per SQLite Durable Object, 100,000 requests a day | Workers Paid |
 | about 10 million | one Durable Object's 10 GB | entries and keys move to R2, in segments built after each seal; `/v2/find` stays the same |
 | about 100 million and more | building the keys at seal time inside one Durable Object | a separate build job (Workflows or Queues), sharded by code range and opening |
 
@@ -178,5 +179,11 @@ code already lists every match (PV39).
 - The page no longer downloads every day to search. Check still downloads every day: it is the
   full audit.
 - The first log's two empty days are no longer served. Their witness files remain.
-- The deploy that restarts the log must happen on the same UTC day as its staging rehearsal is
-  confirmed, and before any Game enters the old log.
+- The Relay stores every level of each sealed day's tree (about 2 x count hashes), so a proof is
+  about log2(count) reads and costs no hashing per request.
+- Deploying the restart, in this order, on one UTC day:
+  1. Check that the old log holds no entries (`SELECT count(*) FROM entries` in the Durable Object
+     `log`), on staging and on production. If it holds any, stop: the restart would drop them.
+  2. Merge, then deploy staging and production the same UTC day, before 01:00 UTC the next day.
+     The witness workflow runs main's `verify-log.mjs` at 01:00 UTC; against a Relay still serving
+     the old day records it would fail, a false alarm.

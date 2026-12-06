@@ -1152,9 +1152,16 @@ A verifier (`scripts/verify-log.mjs`) needs only `GET /v2/log` and `GET /v2/log/
    on `prev`, `count`, `root` and `fingerprint`.
 5. Check that the day's `prev` is the day before's Fingerprint (64 `0` characters for `first`).
 
-To check one entry without its day: read `GET /v2/log/{day}/{h}`, rebuild `h` from `entry` as in
-step 2, rebuild `root` from `h`, `i`, `count` and `proof`, then the Fingerprint from `day`, `prev`,
-`count` and that root, and check it against `GET /v2/log`, whose chain step 1 checks.
+To check one entry without its day: read `GET /v2/log/{day}/{h}`, check that `entry.h` is the `h`
+asked for, rebuild `h` from `entry` as in step 2, rebuild `root` from `h`, `i`, `count` and `proof`
+with the algorithm of RFC 9162 section 2.1.3.2 (which itself rejects an `i` outside the day and a
+proof of the wrong length), then the Fingerprint from `day`, `prev`, `count` and that root, and check
+it against `GET /v2/log`, whose chain step 1 checks. A proof alone does not fix `count`: the same
+path can fit a day of another size. `count` is trusted only because the Fingerprint covers it.
+
+The Relay stores every level of each day's tree when it seals the day (each level is the one below
+hashed in pairs, a lone last hash carried up unchanged, which builds the same tree as RFC 6962's
+split rule), so it reads a proof rather than recomputing it.
 
 A phone finds its own Game by `game`, the `sha256hex` of its `gameId`, in the Log Day of its end
 time or a later day.

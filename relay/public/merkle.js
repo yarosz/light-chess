@@ -164,6 +164,48 @@ export async function merkleRoot(hashes) {
 }
 
 /**
+ * Every level of a day's tree in lowercase hex, from the leaf hashes (level 0) up to the root alone,
+ * built in pairs with a lone last node carried up unchanged. This is the same tree as RFC 6962's
+ * split rule, so its top is the day's `root`. The Relay stores the levels when it seals a day, so
+ * that a proof is read, not recomputed (about 2 x count hashes once, instead of on every request).
+ * A day with no entries has one level holding the empty root.
+ * @param {string[]} hashes
+ * @returns {Promise<string[][]>}
+ */
+export async function merkleLevels(hashes) {
+  if (!hashes.length) return [[EMPTY_ROOT]];
+  // One hash at a time: thousands of WebCrypto calls at once cost more than the same calls in turn.
+  let level = [];
+  for (const h of hashes) level.push(await leafHash(hexBytes(h)));
+  const levels = [level];
+  while (level.length > 1) {
+    const up = [];
+    for (let j = 0; j + 1 < level.length; j += 2) up.push(await nodeHash(level[j], level[j + 1]));
+    if (level.length % 2) up.push(/** @type {Uint8Array} */ (level[level.length - 1]));
+    levels.push((level = up));
+  }
+  return levels.map((l) => l.map(bytesHex));
+}
+
+/**
+ * The positions, level by level from 0, of the hashes that make up the audit path of entry [i] in a
+ * day of [count] entries: [level, position] pairs, as merkleLevels numbers them. A lone last node has
+ * no sibling on its level and adds nothing.
+ * @param {number} count
+ * @param {number} i
+ * @returns {[number, number][]}
+ */
+export function pathPositions(count, i) {
+  if (!Number.isInteger(i) || i < 0 || i >= count) throw new Error(`no entry ${i} among ${count}`);
+  const out = [];
+  for (let level = 0, size = count; size > 1; level++, size = Math.ceil(size / 2), i = Math.floor(i / 2)) {
+    const sibling = i ^ 1;
+    if (sibling < size) out.push(/** @type {[number, number]} */ ([level, sibling]));
+  }
+  return out;
+}
+
+/**
  * The inclusion proof of entry [i] among a day's Entry Hashes [hashes], in lowercase hex.
  * @param {string[]} hashes
  * @param {number} i
