@@ -1,6 +1,6 @@
 # Chess privacy
 
-Approved by the maintainer, 2026-12-04, and revised by them the same day. It covers Chess from 0.6.2
+Approved by the maintainer, 2026-12-04, revised by them the same day and again on 2026-12-06. It covers Chess from 0.6.2
 on and replaces the statement of 2026-09-28, which said nothing was shared.
 
 Chess has no accounts. It doesn't ask for your name, email or phone number.
@@ -18,10 +18,10 @@ even if you finish them on a newer version. A log entry shows:
 - which day of the Game each move was made (day 1, day 4, and so on);
 - a scrambled form of the Game's ID, so either player can find their Game.
 
-It never shows names, times of day, or which phones played. Because a Game appears after it ends,
-the log shows roughly when it was played. Your opponent knows the moves and can find your Game in
-the log, and so can anyone they tell. If you want a Game no one else can see, play a Puzzle, the
-computer, or a real board.
+It never shows names, times of day, or which phones played. A Game appears in the log the day after
+it ends, or up to 3 days later if a player ran out of time, so the log shows roughly when it was
+played. Your opponent knows the moves and can find your Game in the log, and so can anyone they
+tell. If you want a Game no one else can see, play a Puzzle, the computer, or a real board.
 
 **How online Games work.** Online Games pass through a server, the relay, that the developer runs on
 Cloudflare (`relay/` in this repository). The service is called ChessFax, at https://chessfax.com

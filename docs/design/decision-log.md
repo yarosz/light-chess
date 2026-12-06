@@ -2469,3 +2469,11 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     cutover day instead (ADR 0005: the log is permanent).
   - The page, the Worker and `scripts/verify-log.mjs` share one Merkle implementation,
     `relay/public/merkle.js`. The witness workflow still writes one Fingerprint per day.
+
+## The 3-day wait in the privacy statement (owner, 2026-12-06)
+- PV48 RULING (owner, 2026-12-06; AMENDS PV38): docs/privacy.md names PV37's wait. Its sentence
+  "Because a Game appears after it ends, the log shows roughly when it was played." becomes "A Game
+  appears in the log the day after it ends, or up to 3 days later if a player ran out of time, so the
+  log shows roughly when it was played." Ships in 0.7.0. Why: the statement and the page said "the
+  day after it ends", and a Game lost on time with no `timeResult` appears up to 3 days later; the
+  owner accepted naming it ("That's fine honestly").
