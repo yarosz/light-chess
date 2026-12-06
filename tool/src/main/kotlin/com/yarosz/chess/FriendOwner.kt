@@ -530,7 +530,7 @@ class LightNotifier(private val notifications: LightNotifications) : Notifier {
     }
 
     @SuppressLint("MissingPermission") // granted() is checked first; a SecurityException is caught all the same.
-    override fun post(lines: NotificationLines) {
+    override fun post(lines: NotificationText) {
         if (!granted()) return
         try {
             notifications.post(lines.title, lines.text)

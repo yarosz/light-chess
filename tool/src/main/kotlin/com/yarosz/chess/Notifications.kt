@@ -61,7 +61,7 @@ data class Unseen(val kind: NotificationKind, val title: String, val text: Strin
 data class Reminded(val ply: Int, val step: Int)
 
 /** The notification's two lines, as `notifications.post` takes them. */
-data class NotificationLines(val title: String, val text: String)
+data class NotificationText(val title: String, val text: String)
 
 /**
  * What the notifications remember between runs (PV52), in `notifications.json` beside the Games in
@@ -150,7 +150,7 @@ object NotificationRules {
             // The user's own claim (v1) or entry ended it; time running out ends it by itself (v2).
             if (closer?.side == game.seat.side && closer.entryKind == EntryKind.CLAIM) return null
             if (!onTime && arrived.none { it.entryKind != EntryKind.TIME_RESULT }) return null
-            return Unseen(NotificationKind.GAME_OVER, UiCopy.GAME_OVER, UiCopy.notificationLine(game.label, UiCopy.friendResult(result, game.seat.side)))
+            return Unseen(NotificationKind.GAME_OVER, UiCopy.GAME_OVER, UiCopy.gameOver(game.label, result, game.seat.side))
         }
         val rematch = log.rematch
         if (arrived.any { it.entryKind == EntryKind.REMATCH_OFFER } && rematch?.offeredBy == opponent && rematch.accepted == null) {
@@ -211,10 +211,10 @@ object NotificationRules {
      * The notification for [unseen]: one Game's own lines, or "Your move" and "N games" for several
      * (owner, 2026-12-03). Null with nothing unseen: the notification is cancelled.
      */
-    fun lines(unseen: Map<String, Unseen>): NotificationLines? = when (unseen.size) {
+    fun lines(unseen: Map<String, Unseen>): NotificationText? = when (unseen.size) {
         0 -> null
-        1 -> unseen.values.single().let { NotificationLines(it.title, it.text) }
-        else -> NotificationLines(UiCopy.YOUR_MOVE, UiCopy.games(unseen.size))
+        1 -> unseen.values.single().let { NotificationText(it.title, it.text) }
+        else -> NotificationText(UiCopy.YOUR_MOVE, UiCopy.games(unseen.size))
     }
 
     /**
@@ -266,7 +266,7 @@ interface Notifier {
     /** POST_NOTIFICATIONS is granted (light-sdk `canPostNotifications`). */
     fun granted(): Boolean
 
-    fun post(lines: NotificationLines)
+    fun post(lines: NotificationText)
 
     fun cancel()
 }

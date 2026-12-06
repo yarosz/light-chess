@@ -342,15 +342,15 @@ object UiCopy {
     /** Find an opponent paired a Ticket while its page was closed: "Match found" over "ABCD · You play Black". */
     const val MATCH_FOUND = "Match found"
 
-    fun matchFound(label: String, side: Side) = "$label · You play ${sideName(side)}"
+    fun matchFound(label: String, side: Side) = friendRow(label, "You play ${sideName(side)}")
 
-    /** A Game the user didn't end: "Game over" over "ABCD · You won by resignation". */
+    /** A Game the user didn't end: "Game over" over "ABCD · You won by resignation" (the strip's Result, W4). */
     const val GAME_OVER = "Game over"
 
-    fun notificationLine(label: String, text: String) = "$label · $text"
+    fun gameOver(label: String, result: Result?, userSide: Side) = friendRow(label, friendResult(result, userSide))
 
     /** A Deadline Reminder: "Your move" over "ABCD · 4h left". */
-    fun reminder(label: String, left: Long) = "$label · ${timeLeft(left)} left"
+    fun reminder(label: String, left: Long) = friendRow(label, "${timeLeft(left)} left")
 
     /** The Notifications page (PV52), from the end of Play online: one switch per group. */
     const val NOTIFICATIONS = "Notifications"
@@ -365,13 +365,13 @@ object UiCopy {
     }
 
     /** A switch's row: "Moves · On". */
-    fun switchRow(group: NotificationGroup, on: Boolean) = "${groupName(group)} · ${if (on) ON else OFF}"
+    fun switchRow(group: NotificationGroup, on: Boolean) = friendRow(groupName(group), if (on) ON else OFF)
 
     /** What each group covers, under its row. */
     fun groupNote(group: NotificationGroup) = when (group) {
-        NotificationGroup.MOVES -> "Your opponent moved, a code was joined, a match was found."
+        NotificationGroup.MOVES -> "Your opponent moved, joined your code, or Find an opponent paired you."
         NotificationGroup.OFFERS -> "A draw or a rematch is offered."
-        NotificationGroup.ENDINGS -> "Your opponent resigned or checkmated you, or time ran out."
+        NotificationGroup.ENDINGS -> "A game ended by your opponent, or on time."
         NotificationGroup.REMINDERS -> "Your move, a quarter of its time left and 4 hours before it runs out."
     }
 

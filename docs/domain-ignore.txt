@@ -445,3 +445,20 @@ Reach
 # how its last Move is marked. UI vocabulary: "board" names the view on screen, as BoardTopBar does.
 FriendBoard
 LastMoveMark
+# Notifications (decision log PV52): implementation of the Notification (CONTEXT.md). The center keeps
+# what is unseen in this process, the store saves it, the rules are pure, the notifier is light-sdk's
+# notifications.post/cancel; a Reminded mark records the Deadline Reminder last given. "Match found" is
+# the owner's copy (2026-12-06) for a Ticket paired while Find an opponent was closed.
+NotificationCenter
+NotificationData
+NotificationKind
+NotificationRules
+NotificationStore
+NotificationText
+NotificationsScreen
+NotificationsViewModel
+Notifier
+LightNotifier
+Reminded
+Unseen
+Match found

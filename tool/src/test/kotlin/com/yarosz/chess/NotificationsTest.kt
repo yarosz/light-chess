@@ -36,10 +36,10 @@ class NotificationsTest {
 
     /** The Tool's notification, as a list of what was posted and cancelled. */
     private class FakeNotifier(var allowed: Boolean = true) : Notifier {
-        val shown = mutableListOf<NotificationLines?>()
-        val current: NotificationLines? get() = shown.lastOrNull()
+        val shown = mutableListOf<NotificationText?>()
+        val current: NotificationText? get() = shown.lastOrNull()
         override fun granted() = allowed
-        override fun post(lines: NotificationLines) {
+        override fun post(lines: NotificationText) {
             shown += lines
         }
 
@@ -101,13 +101,13 @@ class NotificationsTest {
         val id = joined(owner, friendSide = Side.WHITE)
         runBlocking { friend.c.play(id, friend.move(id, "e2e4")) }
         job(owner)
-        assertEquals(NotificationLines("Your move", "${label(owner, id)} played e4"), notifier.current)
+        assertEquals(NotificationText("Your move", "${label(owner, id)} played e4"), notifier.current)
 
         val second = joined(owner, friendSide = Side.WHITE)
         runBlocking { friend.c.play(second, friend.move(second, "d2d4")) }
         job(owner)
-        assertEquals(NotificationLines("Your move", "2 games"), notifier.current)
-        assertEquals(NotificationLines("Your move", "2 games"), NotificationRules.lines(mapOf("a" to unseen(), "b" to unseen())))
+        assertEquals(NotificationText("Your move", "2 games"), notifier.current)
+        assertEquals(NotificationText("Your move", "2 games"), NotificationRules.lines(mapOf("a" to unseen(), "b" to unseen())))
         assertNull(NotificationRules.lines(emptyMap()), "nothing unseen: no notification")
     }
 
@@ -157,7 +157,7 @@ class NotificationsTest {
         runBlocking { friend.c.syncAll() }
         job(owner)
         val name = label(owner, id)
-        assertEquals(NotificationLines("Draw offered", "$name offered a draw"), notifier.current)
+        assertEquals(NotificationText("Draw offered", "$name offered a draw"), notifier.current)
 
         // The user resigns on the board (no news), then the friend offers a rematch.
         owner.attend(this, true)
@@ -165,7 +165,7 @@ class NotificationsTest {
         owner.attend(this, false)
         runBlocking { friend.c.syncAll(); friend.c.offerRematch(id) }
         job(owner)
-        assertEquals(NotificationLines("Rematch offered", "$name offered a rematch"), notifier.current)
+        assertEquals(NotificationText("Rematch offered", "$name offered a rematch"), notifier.current)
 
         // A code this phone made, joined by the friend: the friend is White and hasn't moved.
         owner.attend(this, true)
@@ -175,7 +175,7 @@ class NotificationsTest {
         val code = assertNotNull(owner.state.value.game(assertNotNull(made))?.invite?.code)
         runBlocking { friend.c.redeemInvite(code) }
         job(owner)
-        assertEquals(NotificationLines("Game started", "${label(owner, made!!)} joined"), notifier.current)
+        assertEquals(NotificationText("Game started", "${label(owner, made!!)} joined"), notifier.current)
     }
 
     @Test
@@ -190,7 +190,7 @@ class NotificationsTest {
         val second = joined(owner, friendSide = Side.WHITE)
         runBlocking { friend.c.resign(second) }
         job(owner)
-        assertEquals(NotificationLines("Game over", "${label(owner, second)} · You won by resignation"), notifier.current)
+        assertEquals(NotificationText("Game over", "${label(owner, second)} · You won by resignation"), notifier.current)
 
         owner.attend(this, true)
         owner.attend(this, false)
@@ -225,7 +225,7 @@ class NotificationsTest {
         job(owner)
         val mine = assertNotNull(owner.state.value.game(game.gameId))
         assertNull(owner.state.value.ticket)
-        assertEquals(NotificationLines("Match found", "${mine.label} · You play ${UiCopy.sideName(mine.seat.side)}"), notifier.current)
+        assertEquals(NotificationText("Match found", "${mine.label} · You play ${UiCopy.sideName(mine.seat.side)}"), notifier.current)
     }
 
     @Test
@@ -261,13 +261,13 @@ class NotificationsTest {
 
         relay.now = deadline - 17 * 3_600_000L
         job(owner)
-        assertEquals(NotificationLines("Your move", "$name · 17h left"), notifier.current)
+        assertEquals(NotificationText("Your move", "$name · 17h left"), notifier.current)
         job(owner)
         assertEquals(1, notifier.shown.size, "once per step")
 
         relay.now = deadline - 3 * 3_600_000L
         job(owner)
-        assertEquals(NotificationLines("Your move", "$name · 3h left"), notifier.current)
+        assertEquals(NotificationText("Your move", "$name · 3h left"), notifier.current)
         assertEquals(2, notifier.shown.size)
 
         // A gap: both steps passed while no job ran, on a new Game: only the latest is given.
@@ -366,7 +366,7 @@ class NotificationsTest {
         assertTrue(notifier.shown.isEmpty())
         notifier.allowed = true
         job(owner)
-        assertEquals(NotificationLines("Your move", "${label(owner, id)} played e4"), notifier.current)
+        assertEquals(NotificationText("Your move", "${label(owner, id)} played e4"), notifier.current)
     }
 
     @Test

@@ -556,7 +556,8 @@ set (`RelayConfig`, W8).
   in 7d" (the Ticket's expiry, in the invite's one unit, days from 48 hours), lightened, with "CANCEL"
   in the bar; a Ticket not yet sent adds "RETRY". The page reads the Ticket every 15 seconds while it is on
   screen and the screen is awake (5 minutes after the last touch, contradiction 4), and stops on
-  pause; otherwise the hourly job reads it (PV28). The read never opens a Ticket, and while a cancel
+  pause; otherwise the periodic job reads it (PV28), every 15 minutes, and a pairing it finds posts
+  "Match found" (PV52). The read never opens a Ticket, and while a cancel
   waits to send it sends the cancel. A pairing opens the Game's board only if this page showed the
   Ticket waiting; a Ticket paired while the page was closed just becomes the Game's row. A Ticket
   that expired shows "No opponent found" under the choices.
@@ -635,3 +636,15 @@ set (`RelayConfig`, W8).
   on pause, and 10 s after another screen (the board's Menu) covers the board, unless the board
   shows again first. While the socket is down and the Game waits on the opponent, the board syncs
   once a minute (Y12). Home, Puzzles, the Play online page and an invite open no socket.
+- Notifications (decision log PV52): one for Chess, posted by the background sync, never while the
+  Play online page or a board is on screen, which clears it. One Game: "Your move" over "ABCD played
+  Nf3" (`"$label played $san"`); "Draw offered" over `"$label offered a draw"`; "Rematch offered"
+  over `"$label offered a rematch"`; "Your move" or "Game started" over `"$label joined"`; "Match
+  found" over "ABCD · You play Black" (`"You play ${sideName(side)}"`); "Game over" over "ABCD · You
+  won by resignation"; "Your move" over "ABCD · 4h left" (`"${timeLeft(left)} left"`). Several:
+  "Your move" over "2 games" (`"$count games"`). The page's last row, "Notifications", opens a page
+  of that title: "Allow notifications" first while LightOS doesn't let Chess post, then a switch
+  per group with what it covers, lightened: "Moves · On", "Your opponent moved, joined your code, or
+  Find an opponent paired you."; "Offers · On", "A draw or a rematch is offered."; "Game over ·
+  Off", "A game ended by your opponent, or on time."; "Reminders · On", "Your move, a quarter of its
+  time left and 4 hours before it runs out." A tap turns the switch over.
