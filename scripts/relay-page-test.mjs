@@ -36,9 +36,9 @@ const { replay, startPosition, legalMoves, playMove } = await import(join(PUBLIC
 const { verifyDay, expectedDay, readEntry, dayFigures, ZERO, openingOf } = await import(join(PUBLIC, "log.js"));
 const { boardSvg } = await import(join(PUBLIC, "board.js"));
 const { num } = await import(join(PUBLIC, "parts.js"));
-const { latestHeading, figureList, searchKind, readHash, logFailure, dayFailure, parseSan, findByMoves, findByCode, SAMPLES, FILE_SAMPLES, showsSampleSwitch, sampleHref, sampleOf } = await import(join(PUBLIC, "page.js"));
+const { latestHeading, figureList, searchKind, readHash, logFailure, dayFailure, parseSan, findByMoves, findByCodeStart, moveStart, findByMoveStart, SAMPLES, FILE_SAMPLES, showsSampleSwitch, sampleHref, sampleOf } = await import(join(PUBLIC, "page.js"));
 const { hugeSample } = await import(join(PUBLIC, "sample.js"));
-const { WORDLIST_FILE, WORDLIST_SHA256, parseWordList, logCode, codeNumber, digits, readCode, suggest, SPACE } = await import(join(PUBLIC, "logcode.js"));
+const { WORDLIST_FILE, WORDLIST_SHA256, parseWordList, logCode, codeNumber, digits, readCode, readCodeStart, suggest, SPACE } = await import(join(PUBLIC, "logcode.js"));
 
 const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 // The owner's literal words (decision log PV40): the page's footer must carry them.
@@ -510,9 +510,31 @@ async function test() {
     const all = Object.values(records).flatMap((r) => r.entries.map((e) => ({ entry: readEntry(e), day: r.day })));
     const target = all[all.length - 1];
     const n = readCode(logCode(target.entry.gameHash, words), words).n;
-    const found = findByCode(all, n);
+    const found = findByCodeStart(all, words, readCodeStart(logCode(target.entry.gameHash, words), words).test);
     assert.ok(found.some((it) => it.entry.h === target.entry.h), "the entry is found by its code");
     assert.ok(found.every((it) => codeNumber(it.entry.gameHash) === n), "and only entries with that code");
+  });
+
+  await check("a half-typed Log code lists the Games whose code starts that way", () => {
+    const code = ["ebay", "paper", "spout"];
+    const passes = (text) => readCodeStart(text, words).test?.(code) ?? null;
+    for (const t of ["eb", "ebay", "EBAY ", "ebay pa", "ebay, paper", "ebay paper sp", "ebay paper spout", "ebay paper spout "]) assert.equal(passes(t), true, t);
+    for (const t of ["ebb", "ebay pap ", "acid", "ebay paper spouts"]) assert.notEqual(passes(t), true, t);
+    assert.equal(readCodeStart("ebay papr", words).test, null, "a start no word has");
+    assert.deepEqual(readCodeStart("ebay papr", words).unknown, ["papr"]);
+    assert.deepEqual(readCodeStart("ebay papr ", words).unknown, ["papr"]);
+    assert.equal(readCodeStart("ebay paper spout acid", words).test, null, "more than three words");
+    assert.equal(readCodeStart("yo ", words).test(["yo-yo", "acid", "acid"]), true, "yo waits for -yo");
+    assert.equal(readCodeStart("yo yo ac", words).test(["yo-yo", "acid", "acid"]), true);
+    const { records } = FIXTURES.busy();
+    const all = Object.values(records).flatMap((r) => r.entries.map((e) => ({ entry: readEntry(e), day: r.day })));
+    const target = all[all.length - 1];
+    const [first, second] = logCode(target.entry.gameHash, words).split(" ");
+    const byFirst = findByCodeStart(all, words, readCodeStart(first, words).test);
+    const byTwo = findByCodeStart(all, words, readCodeStart(`${first} ${second}`, words).test);
+    assert.ok(byFirst.some((it) => it.entry.h === target.entry.h) && byTwo.some((it) => it.entry.h === target.entry.h), "found from the first word on");
+    assert.ok(byFirst.every((it) => logCode(it.entry.gameHash, words).startsWith(first)), "and only Games starting so");
+    assert.ok(byTwo.length <= byFirst.length);
   });
 
   await check("find by first Moves, in the page's own reading of SAN", () => {
@@ -528,6 +550,10 @@ async function test() {
     assert.deepEqual(findByMoves(all, ["f3", "e5", "g4", "Qh4"]).map((it) => it.entry.h), [fools.h], "no check mark needed");
     assert.deepEqual(findByMoves(all, ["e4", "d5"]).map((it) => it.entry.h), [scandi.h]);
     assert.equal(findByMoves(all, []).length, 4, "no Moves: every entry with Moves shown");
+    for (const t of ["e", "E ", "exd", "N", "nf", "Bx", "kx"]) assert.ok(moveStart(t), t);
+    for (const t of ["t", "tin", "ebay", "nfx3", "e e", "z"]) assert.equal(moveStart(t), null, t);
+    assert.deepEqual(findByMoveStart(all, "f").map((it) => it.entry.h), [fools.h], "f finds 1. f3");
+    assert.deepEqual(findByMoveStart(all, moveStart("E")).map((it) => it.entry.h).sort(), all.filter((it) => !it.entry.redacted && it.entry.moves[0]?.startsWith("e2")).map((it) => it.entry.h).sort(), "any case");
     assert.equal(findByMoves(all, ["a3"]).length, 0);
   });
 
@@ -690,6 +716,21 @@ async function test() {
     assert.ok(c.includes(`Log code <span class="code">${code}</span>`), "the matching Game, replayed with its code");
     const older = await page("busy", `?code=${encodeURIComponent(code)}`);
     assert.ok(older.includes(`Log code <span class="code">${code}</span>`), "?code= still works");
+    const first = code.split(" ")[0];
+    const half = await page("busy", `?q=${encodeURIComponent(first)}`);
+    const n = Object.values(FIXTURES.busy().records).flatMap((r) => r.entries.map(readEntry)).filter((e) => !e.redacted && logCode(e.gameHash, words).startsWith(first + " ")).length;
+    assert.match(half, new RegExp(`<b id="dayName">${n} Games?</b>`), `one word lists the ${n} Games whose code starts with it`);
+    assert.match(half, /autocorrect="off" autocapitalize="none"/, "phones leave the words as typed");
+    // One letter lists Games at once: "t" by Log code; "e" both by first Move (e4, e3) and by Log code.
+    const entries = Object.values(FIXTURES.busy().records).flatMap((r) => r.entries.map(readEntry)).filter((e) => !e.redacted);
+    const startsT = entries.filter((e) => logCode(e.gameHash, words).startsWith("t")).length;
+    assert.match(await page("busy", "?q=t"), new RegExp(`<b id="dayName">${startsT} Games?</b>`), `"t" lists the ${startsT} Games whose code starts with t`);
+    const byMove = entries.filter((e) => e.moves[0]?.startsWith("e2")).length;
+    const byCode = entries.filter((e) => logCode(e.gameHash, words).startsWith("e")).length;
+    const e = await page("busy", "?q=e");
+    assert.match(e, new RegExp(`<b id="dayName">${byMove + byCode} Games?</b>`), "both kinds counted");
+    assert.ok(e.includes(`<p class="glbl">First Move \u00b7 ${byMove}`) && e.indexOf("First Move \u00b7") < e.indexOf("Log code \u00b7"), "the first Move group, then the Log code group");
+    if (byCode) assert.ok(e.includes(`<p class="glbl">Log code \u00b7 ${byCode}`));
   });
 
   await check("(browser) the replay's caption shows the Game's Log code", async () => {

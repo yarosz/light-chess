@@ -214,21 +214,26 @@ export function gameList(el, items, onPick, { showDay = false, empty = "No Games
     return;
   }
   const bad = (s) => (s === "does not match" ? `<small class="wide bad-c">Entry does not match</small>` : "");
+  // Items may carry a `group` label ("Log code · 3"): each group opens with it.
   el.innerHTML = items
-    .map(({ entry: e, day, status }, i) => {
-      if (e.redacted) {
-        return `<button type="button" disabled data-i="${i}"><span class="res">&middot;</span><span class="gone">Moves not shown</span><small>${showDay ? dayLabel(day, { short: true }) : ""}</small>${bad(status)}</button>`;
-      }
-      // The Move count tells apart rows that otherwise read the same (same opening, same ending).
-      const when = showDay ? dayLabel(day, { short: true }) : e.kind === "correspondence" ? plural(e.endDay, "day") : "";
-      const right = [plural(e.moves.length, "Move"), when].filter(Boolean).join(" \u00b7 ");
-      return (
-        `<button type="button" data-i="${i}" aria-pressed="false">` +
-        `<span class="res">${esc(e.result)}</span><span class="op">${esc(e.opening)}</span><small>${esc(right)}</small>` +
-        `<span></span><small class="wide">${esc(e.endingText)}</small>${bad(status)}</button>`
-      );
+    .map(({ entry: e, day, status, group }, i) => {
+      const head = group && (i === 0 || items[i - 1].group !== group) ? `<p class="glbl">${esc(group)}</p>` : "";
+      return head + row(e, day, status, i);
     })
     .join("");
+  function row(e, day, status, i) {
+    if (e.redacted) {
+      return `<button type="button" disabled data-i="${i}"><span class="res">&middot;</span><span class="gone">Moves not shown</span><small>${showDay ? dayLabel(day, { short: true }) : ""}</small>${bad(status)}</button>`;
+    }
+    // The Move count tells apart rows that otherwise read the same (same opening, same ending).
+    const when = showDay ? dayLabel(day, { short: true }) : e.kind === "correspondence" ? plural(e.endDay, "day") : "";
+    const right = [plural(e.moves.length, "Move"), when].filter(Boolean).join(" \u00b7 ");
+    return (
+      `<button type="button" data-i="${i}" aria-pressed="false">` +
+      `<span class="res">${esc(e.result)}</span><span class="op">${esc(e.opening)}</span><small>${esc(right)}</small>` +
+      `<span></span><small class="wide">${esc(e.endingText)}</small>${bad(status)}</button>`
+    );
+  }
   el.scrollTop = 0;
   fadeFoot(el);
   el.onclick = (ev) => {
