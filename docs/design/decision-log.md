@@ -2429,7 +2429,9 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - The search box turns off autocorrect and auto-capitalisation, which on a phone changed list
     words ("ritzy") into other words.
   - Search by Moves replays only the typed number of Moves instead of every whole Game, and keeps
-    openings of up to 8 Moves by their UCI; the browser gets a turn about every 50 ms instead of after every 1,000 entries.
+    openings of up to 8 plies (4 Moves) by their UCI; a longer typed opening is replayed for each
+    Game, which past about 100,000 Games makes such a search take seconds (see Open below). A Game
+    whose replay stops before the typed Moves no longer matches them; the browser gets a turn about every 50 ms instead of after every 1,000 entries.
   - `?sample=huge&times=N` (N up to 40) builds the stress sample with N times as many Games.
 - Measured (headless Chrome on a Mac, `?sample=huge&times=N`):
 

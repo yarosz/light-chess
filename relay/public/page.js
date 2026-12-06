@@ -127,8 +127,8 @@ const openings = new Map();
 const OPENING_PLIES = 8;
 const sansOf = (e, k) => {
   const read = () => replay(e.moves.slice(0, k)).plies.slice(1).map((p) => p.san.replace(/[+#]$/, ""));
-  // Only short openings are kept: past 8 Moves almost every Game's start is its own, and a cache of
-  // them would grow with the log and never be hit again.
+  // Only short openings are kept: past 8 plies (4 Moves) almost every Game's start is its own, and a
+  // cache of them would grow with the log and never be hit again.
   if (k > OPENING_PLIES) return read();
   const key = e.moves.slice(0, k).join(" ");
   let sans = openings.get(key);
@@ -151,7 +151,7 @@ export const findByMoveStart = (items, start) =>
 
 /** The items (of {entry, ...}) whose Game starts with the Moves [prefix]. */
 export const findByMoves = (items, prefix) =>
-  items.filter(({ entry: e }) => !e.redacted && prefix.length <= e.moves.length && sansOf(e, prefix.length).every((s, i) => s === prefix[i]));
+  items.filter(({ entry: e }) => !e.redacted && prefix.length <= e.moves.length && ((sans) => sans.length === prefix.length && sans.every((s, i) => s === prefix[i]))(sansOf(e, prefix.length)));
 
 /**
  * What the search box holds: Moves when it has a digit or castling ("e4", "1. f3", "O-O"), else a
