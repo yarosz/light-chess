@@ -1,14 +1,15 @@
 # Chess
 
-Chess Puzzles, games against the computer, and Games with a friend, for the Light Phone III.
+Chess Puzzles, games against the computer, and Games against people online, for the Light Phone III.
 
 Solve real positions from the Lichess puzzle database, 46,971 of them, chosen for your level.
 Your Player Rating moves with every rated Puzzle, and the ones you missed wait for another try.
-Or play the computer at one of eight Levels, on the phone itself, or a friend by correspondence, a
-few days per Move. No account and nothing tracked. Online Games are public: moves and results only,
-never names. Puzzles and Games against the computer never leave the phone.
+Or play the computer at one of eight Levels, on the phone itself, or someone online by
+correspondence, a few days per Move: a friend with a code, or an opponent Chess finds for you. No
+account and nothing tracked. Online Games are public: moves and results only, never names.
+Puzzles and Games against the computer never leave the phone.
 
-> **Status: 0.6.2. Puzzles (v1), playing the computer (v2) and playing a friend by correspondence
+> **Status: 0.7.0. Puzzles (v1), playing the computer (v2) and playing online by correspondence
 > (v3) are done. Light has reviewed and accepted Chess. It is not listed by Light yet.** A Light
 > Phone III Tool built on [Light's SDK](https://github.com/lightphone/light-sdk).
 
