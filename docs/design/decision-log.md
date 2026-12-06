@@ -2412,3 +2412,37 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Big numbers have a thousands separator; the calendar and the Fingerprints row fade at an edge
     with more beyond it; a tap shows no highlight flash.
   - The samples: a Game that ends on its last Move ends that day (it read one day later).
+
+## The Public Log page: Games listed while a Log code is typed; search at scale (2026-12-05)
+- PV46 RULING (owner, 2026-12-05): a Log code found nothing until all three words were typed, so
+  after "tint" the page looked empty and gave no reason to type the rest. The owner: every start
+  must work ("t", "ti", "tin", ...), and a start that a first Move also has ("e", "n") shows both kinds
+  of match. Now:
+  - A Log code search lists the Games whose code starts with what is typed, from the first letter
+    on, and narrows as more is typed. A word ends at a separator; "yo" stays open for "yo-yo". A start
+    that no listed word has turns the box red and names it ("not in the word list: zzz").
+  - One word with no digit that can start a first Move (a file or a piece letter, then perhaps "x"
+    and a file: "e", "n", "exd") lists two groups, labelled with their counts: "First Move" (any
+    case: "n" finds Nf3 and Nc3), then "Log code". Each group shows at most 50 rows, so a common
+    first Move cannot hide the codes, and a Game in both groups counts once in the heading. Text
+    that is only separators ("-") searches nothing. This replaces PV45's one-letter wait.
+  - The search box turns off autocorrect and auto-capitalisation, which on a phone changed list
+    words ("ritzy") into other words.
+  - Search by Moves replays only the typed number of Moves instead of every whole Game, and keeps
+    openings of up to 8 plies (4 Moves) by their UCI; a longer typed opening is replayed for each
+    Game, which past about 100,000 Games makes such a search take seconds (see Open below). A Game
+    whose replay stops before the typed Moves no longer matches them; the browser gets a turn about every 50 ms instead of after every 1,000 entries.
+  - `?sample=huge&times=N` (N up to 40) builds the stress sample with N times as many Games.
+- Measured (headless Chrome on a Mac, `?sample=huge&times=N`):
+
+  | Games | First search (reads the log) | Each later search | First-Move search, before | Memory |
+  |---|---|---|---|---|
+  | 25,350 | 0.4 s | 0.14 s | 5.8 s | 148 MB before |
+  | 101,400 | 0.9 s | 0.07-0.11 s | 22.6 s | 220 MB (548 MB before) |
+  | 1,014,000 | 9 s | 0.65-0.83 s | (not run) | 1.6 GB |
+
+- Open: past about 100,000 Games the page should not read the whole log. The plan when the log
+  nears that size: the Relay publishes, per sealed day, small search files derived from the day
+  (Log code number and entry hash, grouped by the code's first word; first Moves with their counts),
+  which anyone can rebuild from the log to check them. The page then reads one group's file and the
+  days it names, never every day.
