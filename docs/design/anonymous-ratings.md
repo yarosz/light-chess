@@ -1,0 +1,647 @@
+# Anonymous ratings: an exploration
+
+Status: exploration, written 2026-12-06. Not a decision, not scheduled, no ruling id. Nothing here
+is built, and no code, protocol text or privacy wording changes with this file. It records a design
+question, what the literature says about it, and what would have to be measured before anyone
+decides.
+
+Claims about papers, drafts and libraries were checked against the sources in section 17 on
+2026-12-06, and section 17 says which copy of each was read and what could not be confirmed.
+"[estimate]" marks arithmetic or a guess that nobody has measured.
+
+## 1. The question
+
+The owner asked three things (2026-12-04):
+
+1. Could Find an opponent pair players by strength, using the Player Rating (the Puzzle one) until
+   an online rating is good enough?
+2. With no accounts, each phone would work out its own rating and report it. Is it acceptable that
+   anyone can claim any number?
+3. Could a phone hold a secret made when Chess is first set up, which the player takes to another
+   LP3 to continue with the same rating, and would the Relay then have to invalidate the old phone?
+
+The earlier answer named anonymous credentials as the family of schemes that solves this, and the
+owner asked what it would look like if Chess were the demonstration for a thesis. The thesis
+question would be:
+
+> Can a chess server pair players by strength, and keep ratings from being claimed or rolled back,
+> without being able to link one player's Games to each other?
+
+## 2. Short answers
+
+- A self-reported rating band (section 4, level 0) is acceptable while a rating is used only to
+  choose an opponent and is shown to no one. It costs nothing to build compared with the rest, and
+  it is the baseline any thesis would compare against.
+- Keyed-verification anonymous credentials fit the Relay's position (it would both issue and check
+  them), and the sketch's main idea holds. Several things in the sketch were wrong or missing, and
+  section 13 lists them. The two largest: a one-time serial number is not part of the scheme Signal
+  uses (it comes from related work, Lox and Anonymous Credit Tokens); and spending the credential
+  when a Ticket is opened would leave a player with no credential for the whole Game, while a phone
+  can hold five Games.
+- The fix for that is a known pattern: at every use, the old credential is spent and a new one is
+  issued in the same request. A Ticket takes a stake out of the rating at once, and the end of the
+  Game pays back the stake plus the Game's rating change. An abandoned Game needs no special case.
+- The Relay, not the phone, works out each rating change, from things it can see. The amount is
+  added to a rating the Relay cannot see, and the phone proves only that the new hidden rating is
+  the old one plus that amount.
+- A rating held this way stops two things: claiming a number, and dropping a loss. It does not stop
+  starting over with a new credential, and it does not stop one person playing two credentials
+  against each other. No design without accounts or hardware proof stops those.
+- The Relay accepts a Result from the phone that ends the Game (ADR 0002). Once a rating depends on
+  Results, something that knows chess has to check them. That is the one place the design presses
+  on an existing ADR.
+- The phone-side arithmetic is less of a risk than the sketch said: Light's dependency allowlist
+  includes Bouncy Castle, which has the group arithmetic for the P-256 curve. No plain-Kotlin curve
+  code is needed if the scheme uses P-256 and not ristretto255.
+- The Merkle log helps in two small ways (publishing the issuer's parameters where the Witness can
+  see them, and tying a rated Result to a Log Entry that anyone can replay). It does not change the
+  core of the design.
+- With the pool as small as it is, a rating band plus the time of a request can identify a player.
+  The scheme protects against a Relay that keeps records only when enough players share each band.
+
+## 3. What is true today
+
+Facts the design has to fit, with where each is stated.
+
+- No accounts. A Seat is a random secret for one Game, and the Relay keeps only its SHA-256
+  (docs/protocol.md). A Ticket is keyed by the hash of the secret of the Seat it will take.
+- The Relay stores nothing that links two Games of one phone. It could observe a link if it kept
+  records: `POST /v2/sync` carries up to 5 Games with their seat secrets in one request, and every
+  request has an address. So "the Relay can't link a player's Games" is true of what it stores, not
+  of what a Relay that recorded its requests could work out. A credential scheme must not add a
+  stored link, and a thesis has to say which of the two Relays it defends against.
+- The Relay knows no chess (ADR 0002, amended by ADR 0006). For a Game that ends on a Move, the
+  phone that moved states the Result, and the Relay checks only that it is a win for the mover or a
+  draw. The other phone compares it with its own and stops the Game as Out of Sync on a mismatch,
+  but the Relay has already closed the Game. For a Game Lost on time, the first phone to read the
+  close states the Result (a win, or the lone-king draw). Nothing depends on these statements
+  today except the Public Log, where any reader can replay the Moves.
+- "No ratings are sent" is a consequence listed in ADR 0002. The only rating is the Player Rating,
+  Glicko-2 over Puzzles, kept on the phone.
+- The Matchmaker pairs the oldest waiting Ticket on the same Time Control. The pool is small enough
+  that three Time Controls already split it too far (PR 74 adds an Offer of another Time Control).
+- A second retail LP3 failed Android key attestation, so nothing can be tied to LP3 hardware
+  (LEDGER.md, "Strangers").
+- PR 76 (open) backs up the saves, Seats included, to the user's own cloud storage. LightOS has no
+  restore yet.
+- Light's allowlist (light-sdk v0.4.2,
+  `plugin/src/main/resources/com/thelightphone/plugin/allowed-dependencies.txt`) includes
+  `org.bouncycastle:bcprov-jdk18on`. Native code is not allowed.
+- The Relay runs on Workers Free, which allows 10 ms of CPU per request (LEDGER.md).
+
+## 4. Three levels
+
+Level 0: a self-reported band. The phone works out its own rating: the Player Rating at first, then
+a rating from its own online Games (it knows its Results, and it would need each opponent's band,
+sent with the pairing). A Ticket carries a band, such as 1600 to 1699, and the Matchmaker prefers a
+waiting Ticket in a near band. Anyone can claim any band.
+
+- Who is harmed by a false claim: the opponents, who get a mismatched Game. The claimant gains a
+  Game that is too easy or too hard and nothing else, because no rating is shown or published.
+- What it reveals to the Relay: a band per Ticket, the same as level 1 reveals.
+- It needs no cryptography, no new dependency and no CPU.
+
+Level 1: a credential issued and checked by the Relay (sections 5 to 9). The band on a Ticket comes
+with a proof that the Relay issued a rating in that band and that this state of the rating has not
+been used before.
+
+Level 2: a rating anyone can check, not only the Relay. This needs publicly verifiable credentials
+or general zero-knowledge proofs, which need either pairing-friendly curves or a proof system far
+heavier than this one. Out of scope here.
+
+Level 1 over level 0 buys exactly this: a player cannot claim a band they did not reach, and cannot
+keep a rating while dropping a loss. Whether that is worth its cost depends on what a rating is used
+for. For pairing alone, in a small pool, level 0 is enough. Level 1 matters if a rating is ever
+shown to the opponent, used by a tenant's ladder (PV42), or used to decide who may enter something.
+
+## 5. The scheme
+
+### 5.1 Keyed-verification anonymous credentials
+
+Source: Chase, Meiklejohn and Zaverucha, "Algebraic MACs and keyed-verification anonymous
+credentials", CCS 2014 (CMZ14, https://eprint.iacr.org/2013/516).
+
+- An issuer holds a secret key and gives a user a credential: a message authentication code (MAC)
+  over a list of attributes (numbers). The same key is needed to check a credential, so the issuer
+  and the verifier are one party or share the key. That is the Relay's position.
+- To show a credential, the user re-randomises it and proves in zero knowledge that it is a valid
+  MAC over attributes with some stated property. Two shows of one credential cannot be linked to
+  each other or to the issuance.
+- Issuance can be blind (section 4.2 of the paper): the user sends ElGamal encryptions of the
+  hidden attributes, and the issuer computes the MAC over the ciphertexts without seeing the
+  values, with a proof that it used its published parameters.
+- It needs a group of prime order in which the decisional Diffie-Hellman problem is hard, and no
+  pairings. The paper names the NIST elliptic curves as examples. It gives two MACs: MAC_GGM,
+  proved secure in the generic group model, and MAC_DDH, proved under decisional Diffie-Hellman.
+  The proofs of knowledge are made non-interactive by hashing, in the random oracle model.
+- The paper defines key-parameter consistency: the issuer cannot use different secret keys with
+  different users to tell them apart, provided every user checks against the same published
+  parameters.
+- Unforgeability is defined against users only. Whoever holds the key can make a credential with
+  any attributes, so the scheme protects the user's privacy against the issuer and does not protect
+  the rating's integrity against the issuer. The paper does not say this in a sentence; it follows
+  from the verifier needing the issuer's secret key.
+
+Chase, Perrin and Zaverucha, "The Signal Private Group System and anonymous credentials supporting
+efficient verifiable encryption", CCS 2020 (CPZ20, https://eprint.iacr.org/2019/1416), is the
+deployed example: Signal's group servers issue and check such credentials. Its MAC builds on
+MAC_GGM and lets an attribute be a group element, which is what Signal needs to prove things about
+encrypted group members; a rating does not need that. The implementation is Rust (`zkgroup` and
+`poksho` in signalapp/libsignal) over ristretto255, and Signal's Android app reaches it as native
+code, which Light does not allow.
+
+M. Orrù, "Revisiting keyed-verification anonymous credentials" (https://eprint.iacr.org/2024/1552,
+CCS 2025), updates the CMZ14 proof to the algebraic group model, makes the scheme statistically
+anonymous and makes issuance cheaper. A new design would start from that version.
+
+### 5.2 What the Signal scheme does not have
+
+In CMZ14 and in Signal's system a credential is shown many times, and unlinkable shows are the
+point. Neither has a serial number that is spent. A rating needs the opposite property for its
+state: each state must be usable once, or a player would keep showing the state from before a loss.
+
+The one-time state comes from related work, in which a credential is replaced at each use:
+
+- Tulloch and Goldberg, "Lox: protecting the social graph in bridge distribution", PoPETs 2023:
+  CMZ14 credentials (MAC_GGM, over ristretto255, in Rust) that are "presented for re-issue at every
+  interaction". Each use reveals the credential's id, the authority adds it to a database of spent
+  ids, and the same request blindly issues a new credential. The new id is made jointly, so the
+  authority does not learn it and the user cannot choose it. Tor's developers maintain it. In Lox the
+  number that goes up (the trust level) is revealed, not hidden; hidden attributes are carried over
+  with a proof that they are unchanged, and inequalities on hidden dates are proved by committing
+  to binary digits.
+- Anonymous Credit Tokens (ACT), an IETF draft by Schlesinger and Katz
+  (draft-schlesinger-cfrg-act-01, February 2026, since expired): a hidden credit balance `c` in a
+  keyed-verification credential over ristretto255. To spend `s` the client reveals a nullifier and
+  proves by binary digits that `c − s` is not negative; the issuer records the nullifier and issues
+  a new token, and a refund step makes the new balance `c − s + t`. This is the closest published
+  match to what a rating needs: a hidden number, a one-time state, a charge and a later refund.
+- Hartung, Hoffmann, Nagel and Rupp, "BBA+", CCS 2017: a hidden point balance where the issuer adds
+  a positive or negative amount to the user's commitment and the user cannot leave out a negative
+  one. Its abstract names reputation systems as a use. It needs pairings. Blömer, Bobolz, Diemert
+  and Eidens, "Updatable anonymous credentials and applications to incentive systems", CCS 2019,
+  defines the general notion: the issuer knows which update is applied and does not learn the
+  attributes.
+- Anonymous Rate-Limited Credentials (ARC), IETF drafts by Yun, Wood and Faz-Hernandez
+  (draft-ietf-privacypass-arc-crypto-01, March 2026, since expired): MAC_GGM over P-256, with a tag
+  per use that the server stores to detect reuse, and a range proof by binary digits. It shows the
+  scheme specified, with test vectors, on the curve the phone can use (section 10).
+
+So the building blocks are published, Lox is deployed, and ACT has the same shape as section 5.4.
+Both IETF drafts have expired, so neither is a standard to build on. A rating that moves both ways,
+with a band proof and a Game's Result behind each change, is a new combination and has no security
+proof of its own.
+
+One paper addresses private chess ratings directly: Budzys, Liu and Michalas, "Hidden Elo: private
+matchmaking through encrypted rating systems", CODASPY 2026 (https://arxiv.org/abs/2603.26407). It
+keeps ratings encrypted under fully homomorphic encryption, with registered players and a trusted
+party that holds the decryption key. It hides ratings from the server and does not make a player's
+Games unlinkable, which is the property asked for here. No published work was found that pairs Elo
+or Glicko with unlinkable credentials.
+
+### 5.3 The credential
+
+Attributes, all hidden from the Relay unless a line says otherwise:
+
+- `id`: a random number, revealed when the credential is used. The Relay keeps every revealed id.
+  The id of a new credential is the sum of a part the phone chooses (hidden) and a part the Relay
+  chooses, so neither side can fix it.
+- `r`: the rating, a whole number.
+- `n`: the number of rated Games finished. Used to say whether the rating is still provisional.
+
+One operation does everything, here called use-and-reissue. In one request the phone:
+
+1. reveals the current `id`;
+2. proves the credential is a valid MAC with that `id`;
+3. if asked, proves a fact about `r` (its band) or `n`;
+4. sends encryptions of the same `r` and `n` and of its part of a new `id`, with a proof that they
+   match the credential shown.
+
+The Relay checks the proofs, checks that `id` has not been used, records it, and returns a MAC
+over the encrypted values. The phone decrypts and holds the new credential. The Relay does not
+learn `r`, and it cannot recognise the new credential when it is used.
+
+A change to `r` is an amount `d` that the Relay names and both sides know. There are two ways to
+apply it, and the second is the published one:
+
+- The Relay adds `d` to the encrypted `r` itself before computing the MAC. ElGamal encryption
+  allows this, CMZ14's issuance already computes on the ciphertexts, and BBA+ and Lox's joint id
+  do the same kind of addition. CMZ14 itself does not describe an issuer-side change or prove it
+  secure.
+- The phone encrypts the new value and proves the relation "new `r` = old `r` + `d`" in step 4.
+  This is a proof of a linear relation between hidden values with a public constant, the kind these
+  proofs do cheaply. ACT's spend and refund work this way.
+
+This answers the handoff's second check. The sketch said the phone proves that the update was
+computed correctly, which reads as the phone evaluating the rating formula inside a proof. Neither
+way needs that. The Relay evaluates the formula in the clear, from the bands and the Result it can
+see, and names the amount. The phone proves at most one addition.
+
+### 5.4 When the credential is used: no gap during a Game
+
+The sketch spent the credential when the Ticket was opened and issued a new one at the end of the
+Game. That leaves the player with no credential for the length of the Game, which under a
+Correspondence Time Control is days or weeks, and a phone may hold five Games. An abandoned Ticket,
+or one that expires after 7 days, would end with no credential at all.
+
+Use-and-reissue removes the gap: every use returns a credential in the same request. What remains
+is the question the sketch meant to answer: how to stop a player from keeping the rating from before
+a loss. The pattern is to charge first and pay back later, as ACT's spend and refund do.
+
+- Opening a Ticket: use-and-reissue with a band proof. The Relay subtracts a fixed stake `K` from
+  `r`. `K` is the most one Game can cost. The opponent is not known yet, so the amount cannot depend
+  on them.
+- A Ticket that is cancelled or expires unpaired: use-and-reissue, authenticated with the Ticket's
+  seat secret. The Relay adds `K` back.
+- The end of the Game: use-and-reissue, authenticated with the Seat. The Relay adds
+  `K × (1 + S − E)` and adds 1 to `n`. `S` is the score (1, ½ or 0) and `E` the expected score from
+  the two bands shown at pairing. The net change over the Game is `K × (S − E)`, the Elo update. The
+  amount paid back is never negative, so even the loser's phone has a reason to collect it.
+- A Game the player abandons ends Lost on time (ADR 0006) with no request from them. Their rating
+  already holds the stake as lost. If they never collect, they are also short the `K × (1 − E)` a
+  loser gets back.
+
+Each Game Durable Object remembers that a Seat has collected, so a Seat collects once. A Game is
+deleted 30 days after it ends (protocol v2 "Retention"), so the phone has 30 days to collect; its
+hourly sync would do it without the user.
+
+This answers the handoff's first check. With use-and-reissue there is no window without a
+credential, an abandoned pairing returns its stake, and an abandoned Game is a recorded loss.
+
+Open in this part:
+
+- While Games are open the hidden rating is low by `K` for each. With five open Games and `K = 20`
+  that is 100 points, about one band. A second hidden attribute holding the total staked would let
+  the band be proved on the rating before the stakes, but then a loss that is never collected never
+  shows, up to five times in a credential's life. Which of the two errors matters more is a thing
+  to measure (section 15).
+- The collecting request tells the Relay that the Seat of this Game holds a credential, which it
+  knew from the Ticket, and nothing about `r`. It does give the Relay a time: a collect followed at
+  once by a new Ticket from the same address suggests one player. The phone can delay and spread
+  its collects. A stronger separation, in which the Relay hands each Seat a blind token for the
+  Result that is redeemed later with no link to the Game, is possible with the same arithmetic.
+
+### 5.5 The band proof
+
+Opening a Ticket proves that `r` lies in a band without revealing it. The standard way with this
+kind of proof is to commit to each binary digit of `r` minus the band's lower edge and prove each
+digit is 0 or 1. A band whose width is a power of two (64 or 128 points) needs one such run of
+digits, 6 or 7 of them; a 100-point band needs two runs. Lox, ARC and ACT all prove ranges this
+way. [estimate] A Ticket's request is then on the order of 100 scalar multiplications to make and
+about as many to check. For scale, Lox reports its Level Up request, which includes a 9-digit
+range proof, at 3.4 kB and about 15 ms each for the client and the authority, in Rust on one core
+of a 2011 server processor.
+
+The exact rating must stay hidden even though the band is shown, because the Relay knows every
+amount it adds. If it also saw exact ratings it could follow one player from Game to Game by
+arithmetic.
+
+### 5.6 The rating formula
+
+The Relay can add only numbers it knows, so every input to an update must be something it sees: the
+two bands shown at pairing, whether each side is provisional, and the Result.
+
+- Elo fits directly. The update `K × (S − E)` is a sum of a part known at pairing and a part known
+  at the end. Taking each rating as the middle of its band, `E` is off by at most 0.144 for
+  100-point bands (the slope of the expected-score curve is at most ln 10 / 1600 per point, and two
+  midpoints are together at most 100 points off), which is at most about 3 points a Game at
+  `K = 20`. [estimate] The error has no fixed sign, so it should partly cancel over Games.
+- A provisional flag stands in for Glicko's deviation: a larger `K` while `n` is under some number,
+  proved as one more fact at the Ticket. A table indexed by both bands, both flags and the Result
+  could hold values computed with Glicko itself.
+- Exact Glicko or Glicko-2 on hidden values needs proofs of multiplications and of an exponential,
+  which this kind of proof does poorly. That is the first thing a thesis would have to settle:
+  banded Elo, a table, or a heavier proof.
+
+Starting value: a new credential starts at a fixed rating and provisional. The Player Rating could
+move the starting value inside a limited range (say 1200 to 1800). It is self-reported, and the
+Relay cannot check it, because Puzzles never leave the phone. That is acceptable for a starting
+point that the first Games correct quickly, and it is the owner's first question answered for level
+1: yes, start from the Player Rating, as a hint.
+
+### 5.7 Which Results count
+
+A rated Result has to be one that a modified client cannot invent. Today it can: a phone can send a
+last Move with `end: true` and `result` set to its own win in a Position that is not checkmate, and
+the Relay closes the Game on it. The other phone stops as Out of Sync, and the Public Log shows the
+false Result to anyone who replays the Moves, but no one acts on it. A phone that reads a close by
+time first can likewise state a lone-king draw that is not one.
+
+Options:
+
+- A. Both Seats confirm the Result before either collects. A loser's modified client then never
+  confirms, and a dispute needs a judge that knows chess anyway.
+- B. Something that knows chess replays a rated Game before its Result counts. The page already has
+  chess rules in JavaScript to replay Log Entries (`relay/public/chess.js`). The check can be a
+  separate role from the Relay, here called the rating checker, which reads only sealed Log Entries
+  (section 7). The Relay itself would still know no chess, but the service as a whole would, and
+  ADR 0002 would need an amendment that says so.
+- C. Rate only endings the Relay can see without chess: resignation, a draw by agreement, and time
+  without the lone-king case. A Game that ends in checkmate would be unrated, which is not a
+  rating system.
+
+B is the only one that works. It delays collecting until the Game's Log Day is sealed: the next
+day, or up to 3 days later for a Game Lost on time (PV37).
+
+Games started by an Invite Code or a Contact Invite would stay unrated. Two players who arrange a
+Game can arrange its Result.
+
+## 6. How it would fit the protocol
+
+Not a specification. The shape, so the cost can be judged:
+
+- A minor or major protocol addition with its own ADR and threat model. A phone or client that does
+  not speak it keeps playing unrated, as now.
+- New requests: issue a first credential (rate-limited by address, like creating a Game); a
+  `rating` object on `POST /v2/match` holding the use-and-reissue request and the band; a collect
+  request on a finished Game; a refund on a cancelled or expired Ticket.
+- Every request follows W9: the phone writes the request to its file before sending it, and a retry
+  with the same `id` gets the same stored answer. The Relay therefore keeps, for each used `id`,
+  the answer it gave. That table grows by one row per use and is never pruned while the issuer key
+  lives.
+- The Matchmaker needs a rule for bands in a small pool: nearest band first, and how long to wait
+  before pairing across bands. PR 74's Offer would name a band as it names a Time Control. If the
+  pool is so small that most pairings cross bands, the band is revealed for nothing, which is an
+  argument for level 0 or for no rating until the pool grows.
+- Whether the opponent sees the band is a product question. The design does not need it.
+- ADR 0002's "no ratings are sent" and docs/privacy.md would change: the Relay would see a rating
+  band with each Ticket, and would store used ids. Neither goes in the Public Log.
+- CPU: `@noble/curves` publishes about 1.1 ms for one P-256 signature check on an Apple M4, which
+  is two scalar multiplications. By the estimate in 5.5, checking one Ticket's proof is then tens
+  of milliseconds, well over the 10 ms a Workers Free request gets, before the library's one-time
+  table building. [estimate] The feature would need Workers Paid (30 s by default) or a proof with
+  far fewer operations. This has to be measured in workerd before anything else is designed around
+  it.
+- Issuer key: one key for the Commons. Rotating it ends every credential issued under the old key
+  unless both are accepted for a time. A tenant (PV42) would have its own key, so a rating would not
+  carry between communities.
+
+## 7. The Merkle log
+
+The handoff asked whether the Merkle log (ADR 0007) changes or helps the design. Four candidate
+uses, with a verdict on each:
+
+- Publishing the issuer's parameters where the Witness records them: useful. In CMZ14 the issuer
+  proves at issuance that it used its published parameters. If the Relay could show different
+  parameters to different phones, it could mark players by key. Writing the parameters into
+  `protocol/` and the `log-witness` branch gives every client one value to compare against, outside
+  the Relay's control. This uses the Witness, not the tree.
+- Tying a rated Result to a Log Entry: useful, with section 5.7's option B. The rating checker
+  takes a Log Entry with its Inclusion proof against a witnessed Fingerprint, replays the Moves, and
+  only then lets the Seat collect. The Result that changes a rating is then the published one, and
+  anyone can replay the same entry. The Log Entry holds no Seat (ADR 0005), so which Seat played
+  which Side still comes from the Relay's own copy of the Game, within its 30 days. The proof
+  matters only if the checker is run apart from the Relay; inside one deployment the Relay can hand
+  over the entry directly.
+- Publishing used ids in a log: little value. In a keyed-verification scheme the Relay can forge
+  credentials anyway, so a public list of used ids does not make ratings auditable. It would let a
+  phone show that the Relay recorded its id on a given day, which helps only in a dispute over a
+  refused credential. It would also publish a daily count of rated activity.
+- Proving in zero knowledge that "I won some Game in this sealed day" without saying which: not
+  practical. It needs a proof about SHA-256 Merkle paths, which is general-purpose proof territory
+  and far beyond the phone budget here.
+
+The log changes nothing in the core scheme. It supplies a place to publish the issuer's parameters,
+and a checkable source of Results.
+
+## 8. Another LP3, backups, and the old phone
+
+The owner's third question. A credential is data: the attributes, the MAC, and the phone's secrets
+for it, a few hundred bytes. It changes at every use, so a fixed set of words written down once
+cannot hold it. Two ways to carry it:
+
+- Copy the current state. Whichever copy is used first spends the `id`; the other copy then holds a
+  used credential and is refused. This is the sketch's answer, and it is right for a copy made just
+  before the move. It needs no step by the Relay to invalidate the old phone.
+- Recover from a seed. The phone derives every secret it chooses (its part of each `id`, each
+  encryption key) from one seed and a counter. The Relay already stores its answer under each used
+  `id` (section 6). A new phone with the seed asks for the answer under the first `id`, decrypts
+  it, learns the next `id`, and repeats until it reaches a credential that has not been used. A
+  seed is then enough, and it can be written as words.
+
+  The cost: that walk shows the Relay every `id` of one player in a row, so a Relay that recorded
+  it could link that player's past Tickets. Fetching by a range of ids, as `/v2/find` does for Log
+  codes, would hide the walk among other players' rows; how well depends on the pool.
+
+A backup (PR 76) interacts badly with a one-time state. LightOS uploads a copy from time to time
+and keeps every version. Any backup older than the last use holds a used credential. Restoring it
+gives a phone whose next Ticket is refused. So a credential must not be restored as it is: either
+it stays out of the backup (as Contact secrets do, by PR 76's `LEFT_OUT` list) and only the seed is
+backed up, or the phone treats a restored credential as a starting point for the walk above. The
+seed in a cloud backup is a bearer secret for the rating, as a Seat's secret is for a Game.
+
+The old phone cannot be invalidated, and does not need to be. Two phones that hold the same seed
+are two holders of one rating: each use by one makes the other's copy stale until it walks forward.
+They cannot both open a Ticket from the same state. This is account sharing, and it gives no rating
+that one phone could not have had.
+
+## 9. Starting over, and playing oneself
+
+Neither can be prevented here, because nothing ties a credential to a person or a device.
+
+- Starting over. Anyone can ask for a new credential. Limits per address slow it and do not stop it.
+  What makes it cost something is the provisional period: a new credential is marked, its Games move
+  it quickly, and the Matchmaker can prefer to pair provisional players with each other. A player
+  who starts over to drop a low rating gets the starting rating and nothing more. A strong player
+  who starts over to meet weaker opponents is the case that hurts, and every chess site with free
+  accounts has it.
+- Playing oneself. One person with two credentials can pair them and feed one from the other. Rating
+  only Find an opponent Games makes this depend on meeting one's own Ticket, which in a small pool
+  is easy at a quiet hour. Elo limits the gain per feeder, and scaling down what a provisional
+  opponent's Result is worth limits it further. Sites that fight this look for patterns across a
+  player's Games, which is exactly what this design prevents the Relay from seeing. Unlinkable
+  Games and detection of arranged Results pull against each other, and a thesis should say so.
+- Invitations. Lox issues new credentials only through existing ones. Here a finished rated Game
+  could let each player issue one invitation. That would slow starting over, and it would make the
+  first credential hard to get in a small pool.
+
+So the property the scheme offers is narrower than "honest ratings": a rating was reached by one
+chain of checked Results from a fresh start, and no loss in that chain was dropped.
+
+## 10. Arithmetic on the phone
+
+The sketch said the arithmetic might have to be written in plain Kotlin, because Light allows only
+listed libraries and no native code. The allowlist includes Bouncy Castle
+(`org.bouncycastle:bcprov-jdk18on`), which is pure Java.
+
+- Bouncy Castle 1.87 (2026-11-11) was downloaded and run for this check. Its
+  `org.bouncycastle.math.ec` package gives public point addition, scalar multiplication,
+  multi-scalar multiplication (`ECAlgorithms.sumOfMultiplies`) and point encoding on P-256, a curve
+  of prime order with cofactor 1, and `org.bouncycastle.crypto.hash2curve` gives RFC 9380
+  hash-to-curve for P-256 (its output matched the RFC's test vector). Scalars are `BigInteger`
+  modulo the group order. The jar has no native library, and the classes named here use no
+  reflection. CMZ14 needs nothing more from the group.
+- Bouncy Castle has no ristretto255, and its Ed25519 classes expose signing and verifying only, not
+  point arithmetic. Choosing ristretto255, as Signal did, would mean vendoring curve code: the one
+  pure-Java implementation found, `curve25519-elisabeth` (MIT, one release in 2019, described by its
+  author as experimental), is not on the allowlist. Choosing P-256 avoids that.
+- On the Relay and in a browser, `@noble/curves` (2.4.0) has both P-256 and ristretto255 in plain
+  JavaScript, with hash-to-curve, and its README lists independent audits (Trail of Bits 2023 and
+  2026, Kudelski 2023, Cure53 2024). Its README does not mention Cloudflare Workers, and it says
+  the library spends over 10 ms once per curve building tables on first use. Workers' own WebCrypto
+  offers no point arithmetic.
+- The proofs themselves (commitments, challenges by hashing, responses) are a few hundred lines on
+  each side over those libraries, and are the part with no audited implementation in Kotlin. Test
+  vectors in `protocol/` would hold the two sides together, as they do for the digest and Log codes.
+- [estimate] One Ticket's proof is on the order of 100 scalar multiplications; at a millisecond or
+  two each on the LP3 that is a tenth or two of a second. The engine benchmark build
+  (`mise run bench`) is the place to measure it, with battery use.
+- Light's plugin blocks reflection in a Tool's own code. Whether Bouncy Castle's arithmetic classes
+  pass Light's build with R8, and what they add to the APK, has not been tried.
+
+## 11. Other clients
+
+PV42 opens the Commons to any client that passes the vectors. What this design asks of a client:
+
+- arithmetic in a prime-order group (P-256), SHA-256, and a good random source;
+- the proofs, checked against shared vectors;
+- storage that survives a crash between writing a request and reading its answer (W9), because a
+  lost answer must be fetched again under the same `id`.
+
+A browser client can do all of it with `@noble/curves`. Its storage is the weak part: clearing site
+data deletes the credential, so a seed (section 8) matters more there than on a phone.
+
+A Playdate client would need the arithmetic in C. Its processor is a Cortex-M7 at about 180 MHz,
+and one vendor's published figure for a P-256 scalar multiplication on a Cortex-M7 at 216 MHz is
+about 36 ms. [estimate] A Ticket's proof would then take several seconds. The Playdate SDK has had
+HTTP with TLS since version 2.7.
+
+Do other clients weaken the defences against starting over? In principle no: the Relay could never
+tell an LP3 from another device (LEDGER.md, "LP3-only play can only be an honour rule"), so the
+design already assumes starting over is free. In practice yes: a private browser window is less
+effort than installing an APK on an emulator. Limits per address are the only gate in both cases.
+The design should be judged as if starting over costs nothing.
+
+## 12. Contacts
+
+Could credentials and pairwise Contacts share machinery?
+
+- Not the cryptography as built. A Contact is a shared secret and HMAC-SHA256; a credential is
+  group arithmetic and zero-knowledge proofs.
+- The patterns are the same: a secret kept beside the Seat secrets with a backup decision to make,
+  ids derived from a secret and a counter, and a lookup at a derived id on each sync.
+- Group arithmetic on the phone would improve Contacts. Today the Relay holds both halves of a
+  Contact until both phones have read them, and could compute the secret in that time (protocol v2
+  "Forgetting"). If the halves were Diffie-Hellman public keys, a Relay that only stored what
+  passed through it could never compute the secret.
+- A rated rematch between Contacts runs into section 5.7: arranged Games stay unrated.
+
+## 13. Corrections to the sketch of 2026-12-04
+
+| The sketch said | Finding |
+|---|---|
+| The scheme Signal uses fits, with a one-time serial number handed in at pairing. | Keyed-verification credentials fit. The serial number is not part of Signal's scheme, whose credentials are shown many times; it comes from Lox and Anonymous Credit Tokens (5.2). |
+| The credential is spent at pairing and a new one is issued at the end of the Game. | That leaves no credential during the Game and blocks a second Game. Each use must return a new credential in the same request, with a stake taken at the Ticket and paid back at the end (5.4). |
+| The phone proves the update was computed correctly. | The Relay works out the amount from what it can see. The phone proves only that the new hidden rating is the old one plus that amount (5.3). |
+| The seed words carry the credential to another LP3. | A credential changes at every use, so fixed words cannot hold it unless the Relay keeps its answers and the phone walks forward from the seed, which shows the Relay that player's chain (8). |
+| The Relay already can't link a player's Games. | It stores no link. A Relay that recorded requests could link Games synced together (3). |
+| The arithmetic might have to be written in plain Kotlin. | Bouncy Castle is on Light's allowlist and has P-256 arithmetic. ristretto255 is the choice that would need new curve code (10). |
+| The abandoned Game ends by time, and the new credential records the loss. | True only if the loss is charged before the Game, because a player who abandons never asks for a new credential (5.4). |
+| (Not mentioned.) | The Relay takes Results on a phone's word. Rated Results need a check that knows chess (5.7). |
+| (Not mentioned.) | One person can play two credentials against each other (9). |
+| (Not mentioned.) | Checking a proof probably exceeds the CPU a Workers Free request gets (6). |
+
+The sketch's other claims hold: the Relay as issuer and verifier is the keyed-verification setting;
+ristretto255 (RFC 9496) is a prime-order group that needs no pairings, though it is not the one
+this phone can use from a listed library; nonlinear rating formulas are
+the hard part; a band narrows who a player could be; and it should be presented as a research
+demonstration until someone outside has reviewed it.
+
+## 14. Open problems
+
+1. The rating formula under these proofs: banded Elo, a table built from Glicko, or exact Glicko
+   with heavier proofs (5.6).
+2. How many players share a band at a given hour, against pool size and band width (15).
+3. Whether to prove the band on the rating with or without the open stakes (5.4).
+4. Who checks Results, and the amendment to ADR 0002 that would say so (5.7).
+5. Starting over and playing oneself: what the provisional period and invitations buy (9).
+6. Recovery from a seed without showing the Relay a player's chain (8).
+7. P-256 through Bouncy Castle on the LP3: whether Light's build accepts it, how fast it is, and
+   what it adds to the APK (10).
+8. The Relay's CPU per proof, and whether the feature fits the plan the Relay runs on (6).
+9. Timing: what a Relay that records request times and addresses can link whatever the
+   cryptography does, and whether delayed collects help (5.4).
+10. The issuer key: rotation, and what a compromised key means (every rating can be forged; no
+    Game or Seat is exposed).
+
+## 15. What a thesis would measure
+
+- Accuracy against privacy. Replay a public set of rated games (the Lichess database, which the
+  Pack and the Book already use) through banded Elo at several band widths, and compare the
+  resulting ratings and pairing quality with exact Glicko-2 on the same games.
+- The crowd a player hides in. For pool sizes from tens to thousands and band widths from 50 to
+  200 points, the number of players who could have sent a given Ticket, with and without the time
+  of the request. [estimate] If ratings spread with a standard deviation near 300 points, a
+  100-point band at the middle holds about 13% of players and a band two deviations out under 2%:
+  with 50 active players that is 6 or 7 and fewer than 1.
+- The cost of loss-first. How far stakes on open Games push a shown band below the rating, and how
+  often that changes a pairing.
+- Linking by timing. Given the Relay's view (request times, addresses, bands, amounts added), how
+  many of one player's Games an attacker links, as a function of pool size and of how the phone
+  spreads its requests.
+- Cost on real devices. Time, battery and bytes for issuing, a Ticket and a collect on an LP3, in a
+  browser, and on the Relay, for P-256 and for ristretto255.
+- Starting over and playing oneself. In simulation: how many Games and credentials it takes to
+  raise a rating by a given amount under each defence, and what each defence costs honest new
+  players.
+- A threat model and proofs for the combined protocol: the security of use-and-reissue with a band
+  proof, stated against a Relay that follows the protocol and against one that does not.
+
+## 16. If this went further
+
+In order of how much each would tell us for its cost. None is scheduled.
+
+1. A benchmark: P-256 scalar multiplication with Bouncy Castle in the benchmark build on an LP3,
+   and with `@noble/curves` in workerd. This settles problems 7 and 8 in a day.
+2. The simulation of banded Elo against Glicko-2 on public games (problem 1), which needs no phone
+   and no Relay.
+3. Level 0 on staging: a self-reported band on a Ticket, to learn what pairing by band does to
+   waiting times in a small pool. It reveals the same band to the Relay as level 1.
+4. Only then a protocol draft, an ADR and a threat model for level 1.
+
+## 17. Sources
+
+Read on 2026-12-06. eprint.iacr.org refused automated downloads of its PDFs, so the copy read is
+named where it differs.
+
+- M. Chase, S. Meiklejohn, G. Zaverucha. Algebraic MACs and keyed-verification anonymous
+  credentials. ACM CCS 2014. https://eprint.iacr.org/2013/516. Read: the full version hosted by
+  Microsoft Research (revised 2014-09-08).
+- M. Chase, T. Perrin, G. Zaverucha. The Signal Private Group System and anonymous credentials
+  supporting efficient verifiable encryption. ACM CCS 2020. https://eprint.iacr.org/2019/1416.
+  Read: the draft of 2019-12-06 hosted by Signal, not the CCS version. The curve and libraries were
+  read from https://github.com/signalapp/libsignal (`rust/zkgroup`, `rust/poksho`).
+- M. Orrù. Revisiting keyed-verification anonymous credentials. ACM CCS 2025.
+  https://eprint.iacr.org/2024/1552. Read: the abstract only.
+- L. Tulloch, I. Goldberg. Lox: protecting the social graph in bridge distribution. PoPETs 2023(1).
+  https://petsymposium.org/popets/2023/popets-2023-0029.php. Read: the paper, and `lox-library`'s
+  source for the curve and the range proofs.
+- S. Schlesinger, J. Katz. Anonymous Credit Tokens. draft-schlesinger-cfrg-act-01.
+  https://datatracker.ietf.org/doc/draft-schlesinger-cfrg-act/
+- C. Yun, C. A. Wood, A. Faz-Hernandez. Anonymous Rate-Limited Credentials cryptography.
+  draft-ietf-privacypass-arc-crypto-01.
+  https://datatracker.ietf.org/doc/draft-ietf-privacypass-arc-crypto/
+- G. Hartung, M. Hoffmann, M. Nagel, A. Rupp. BBA+: improving the security and applicability of
+  privacy-preserving point collection. ACM CCS 2017. https://doi.org/10.1145/3133956.3134071
+- J. Blömer, J. Bobolz, D. Diemert, F. Eidens. Updatable anonymous credentials and applications to
+  incentive systems. ACM CCS 2019. https://eprint.iacr.org/2019/169. Read: the abstract, and
+  Eidens's dissertation for the construction.
+- M. Budzys, B. Liu, A. Michalas. Hidden Elo: private matchmaking through encrypted rating systems.
+  ACM CODASPY 2026. https://arxiv.org/abs/2603.26407
+- For anonymous reputation in general: E. Androulaki, S. G. Choi, S. M. Bellovin, T. Malkin.
+  Reputation systems for anonymous networks. PETS 2008. E. Zhai, D. I. Wolinsky, R. Chen, E. Syta,
+  C. Teng, B. Ford. AnonRep: towards tracking-resistant anonymous reputation. USENIX NSDI 2016.
+- RFC 9496. The ristretto255 and decaf448 groups. December 2023, Informational, from the IRTF's
+  Crypto Forum Research Group. https://www.rfc-editor.org/rfc/rfc9496
+- RFC 6962. Certificate Transparency (the Merkle tree ADR 0007 uses). RFC 9380. Hashing to elliptic
+  curves.
+- Libraries: Bouncy Castle `bcprov-jdk18on` 1.87 (the jar, run); `@noble/curves` 2.4.0 (README);
+  `cafe.cryptography:curve25519-elisabeth` 0.1.0 (repository and jar); Cloudflare Workers limits
+  and Web Crypto pages; the Playdate C SDK documentation; Oryx Embedded's CycloneCRYPTO figures for
+  the STM32F7.
+- In this repository: ADR 0002, 0005, 0006 and 0007; docs/protocol.md v2.0; decision log PV10,
+  PV36, PV37, PV42, PV47; LEDGER.md "Strangers" and "Open design, pairwise contacts".
+
+Not confirmed: that `@noble/curves` runs unchanged in Cloudflare Workers; the Playdate's exact
+clock speed (168 or 180 MHz, by source); whether CPZ20's final version differs from its draft in
+anything used here; the details of Orrù's schemes beyond the abstract.

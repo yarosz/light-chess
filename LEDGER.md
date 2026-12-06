@@ -398,6 +398,9 @@ and backups (light-sdk docs/backups: Tool Manager `canBeBackedUp` for the save f
   contact's name stays on the phone, like the Opponent Label. Pairwise pseudonymous: the two can
   recognise each other, no one else can, the Relay included. Needs a protocol v2 endpoint (invite at
   a derived id), with the Time running out change above.
+  Exploration, anonymous ratings (2026-12-06; not a decision, not scheduled): pairing by strength
+  with no accounts, from a self-reported band to credentials the Relay issues and checks:
+  docs/design/anonymous-ratings.md.
   0.6.1 on an LP3 (LightOS 606, 2026-12-03): Join game reopens on a refused code with the text kept,
   back leaves, Rename opens prefilled with SAVE; LightOS 606 has no keyboard app, so the SDK's
   embedded keyboard shows, as designed.
