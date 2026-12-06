@@ -1,0 +1,296 @@
+{
+  "K": 32,
+  "width": 128,
+  "start": 1500,
+  "steps": [
+    {
+      "n": 1,
+      "actor": "Relay",
+      "title": "Makes its key and publishes the parameters",
+      "detail": "One secret key for issuing and checking. The published parameters let every client check that its credential was made with the same key as everyone else's."
+    },
+    {
+      "n": 2,
+      "actor": "LP3 client",
+      "title": "Gets a first credential",
+      "detail": "The client chooses a secret k and its part of the id, both encrypted. The Relay sets the rating to 1500 and signs without seeing k or the id.",
+      "hidden": {
+        "lp3": 1500,
+        "web": 1500
+      }
+    },
+    {
+      "n": 3,
+      "actor": "web client",
+      "title": "Gets a first credential",
+      "detail": "The same request. The Relay cannot tell later which credential it gave to whom.",
+      "hidden": {
+        "lp3": 1500,
+        "web": 1500
+      }
+    },
+    {
+      "n": 4,
+      "actor": "LP3 client",
+      "title": "Opens a Ticket",
+      "detail": "Reveals the credential's id and proves the rating is in 1408 to 1535 without showing it. The Relay subtracts the stake of 32 and returns a new credential.",
+      "hidden": {
+        "lp3": 1468,
+        "web": 1468
+      },
+      "relaySees": {
+        "what": "Ticket",
+        "id": "acf8436559d4",
+        "range": "1408 to 1535",
+        "tag": "4d94177764f5",
+        "added": -32
+      },
+      "bytes": 2105
+    },
+    {
+      "n": 5,
+      "actor": "web client",
+      "title": "Opens a Ticket",
+      "detail": "The same, with its own range proof. Its stake of 32 is subtracted too.",
+      "hidden": {
+        "lp3": 1468,
+        "web": 1468
+      },
+      "relaySees": {
+        "what": "Ticket",
+        "id": "bc645ed784b4",
+        "range": "1408 to 1535",
+        "tag": "2b79dfe38fb9",
+        "added": -32
+      }
+    },
+    {
+      "n": 6,
+      "actor": "Relay",
+      "title": "Pairs the two Tickets",
+      "detail": "It knows two ranges, two tags and two used ids. It knows neither rating and holds no rules.",
+      "hidden": {
+        "lp3": 1468,
+        "web": 1468
+      }
+    },
+    {
+      "n": 7,
+      "actor": "both clients",
+      "title": "Play 1. e4 e5 2. Qh5",
+      "detail": "Each entry carries a digest of the Position after it. The Relay stores them in order and checks nothing.",
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "d1h5"
+      ]
+    },
+    {
+      "n": 8,
+      "actor": "web client",
+      "title": "Sends an illegal Move, e8e6",
+      "detail": "The king cannot go two squares. The Relay stores the entry: it has no rules to refuse it with.",
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "d1h5",
+        "e8e6"
+      ],
+      "illegal": "e8e6"
+    },
+    {
+      "n": 9,
+      "actor": "LP3 client",
+      "title": "Its rules core refuses the entry, and it disputes",
+      "detail": "The client does this by itself; the user is not asked. It sends the Position before the Move, which both clients had accepted by its digest.",
+      "refusedLocally": true
+    },
+    {
+      "n": 10,
+      "actor": "Referee",
+      "title": "Upholds the dispute and strikes the entry",
+      "detail": "It checks the Position against the agreed digest, then checks one Move: the Move is not legal. The web client is to move again, on the Deadline it already had.",
+      "ms": 0.2147499999999809,
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "d1h5"
+      ],
+      "struck": "e8e6"
+    },
+    {
+      "n": 11,
+      "actor": "both clients",
+      "title": "Play 2... Ke7 3. Qxe5#",
+      "detail": "The LP3 client's last Move states the Result 1-0.",
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "d1h5",
+        "e8e7",
+        "h5e5"
+      ]
+    },
+    {
+      "n": 12,
+      "actor": "Referee",
+      "title": "Confirms the Result at the close",
+      "detail": "It replays the Game once: checkmate, 1-0.",
+      "ms": 1.068667000000005
+    },
+    {
+      "n": 13,
+      "actor": "LP3 client",
+      "title": "Asks for its end-of-Game amount",
+      "detail": "Shows its current credential and makes the same tag as its Ticket. The Relay adds 48: the stake back plus the win. It never sees the rating.",
+      "hidden": {
+        "lp3": 1516,
+        "web": 1468
+      },
+      "relaySees": {
+        "what": "end of Game",
+        "id": "5b331cffd8cc",
+        "range": "not asked",
+        "tag": "4d94177764f5",
+        "added": 48
+      },
+      "bytes": 1170
+    },
+    {
+      "n": 14,
+      "actor": "web client",
+      "title": "Asks for its end-of-Game amount",
+      "detail": "The Relay adds 16, and adds 1 to the hidden count of disputes decided against this credential.",
+      "hidden": {
+        "lp3": 1516,
+        "web": 1484
+      },
+      "relaySees": {
+        "what": "end of Game",
+        "id": "c2c344677f0e",
+        "range": "not asked",
+        "tag": "2b79dfe38fb9",
+        "added": 16
+      }
+    }
+  ],
+  "attacks": [
+    {
+      "title": "The loser asks for the end-of-Game amount on a new credential, to keep the stake off its real one",
+      "refused": true,
+      "why": "the tag is not the one this Seat's Ticket gave"
+    },
+    {
+      "title": "The loser opens a Ticket with the credential from before its stake was subtracted",
+      "refused": true,
+      "why": "this id was already used"
+    },
+    {
+      "title": "A client states a range two ranges above its rating",
+      "refused": true,
+      "why": "the proof does not verify"
+    },
+    {
+      "title": "The loser states the Result 0-1 for the same Moves",
+      "refused": true,
+      "why": "the rules give 1-0, not 0-1"
+    },
+    {
+      "title": "The winner sends its end-of-Game request a second time (a retry)",
+      "refused": false,
+      "why": "the stored answer was returned"
+    },
+    {
+      "title": "The winner asks for the amount again with its new credential",
+      "refused": true,
+      "why": "this Seat was already paid"
+    }
+  ],
+  "costs": [
+    {
+      "label": "Ticket: make the request (7-digit range proof)",
+      "who": "client",
+      "ms": 120.6,
+      "mults": 108
+    },
+    {
+      "label": "Ticket: check the request",
+      "who": "Relay",
+      "ms": 133.2,
+      "mults": 105
+    },
+    {
+      "label": "Ticket: make the new credential",
+      "who": "Relay",
+      "ms": 54.8,
+      "mults": 43
+    },
+    {
+      "label": "Ticket: check the answer and decrypt",
+      "who": "client",
+      "ms": 44,
+      "mults": 33
+    },
+    {
+      "label": "End of Game: make the request (no range proof)",
+      "who": "client",
+      "ms": 61.8,
+      "mults": 59
+    },
+    {
+      "label": "End of Game: check the request",
+      "who": "Relay",
+      "ms": 64.6,
+      "mults": 52
+    }
+  ],
+  "relaySaw": [
+    {
+      "what": "Ticket",
+      "id": "acf8436559d4",
+      "range": "1408 to 1535",
+      "tag": "4d94177764f5",
+      "added": -32
+    },
+    {
+      "what": "Ticket",
+      "id": "bc645ed784b4",
+      "range": "1408 to 1535",
+      "tag": "2b79dfe38fb9",
+      "added": -32
+    },
+    {
+      "what": "end of Game",
+      "id": "5b331cffd8cc",
+      "range": "not asked",
+      "tag": "4d94177764f5",
+      "added": 48
+    },
+    {
+      "what": "end of Game",
+      "id": "c2c344677f0e",
+      "range": "not asked",
+      "tag": "2b79dfe38fb9",
+      "added": 16
+    }
+  ],
+  "final": {
+    "lp3": {
+      "rating": 1516,
+      "games": 1,
+      "against": 0
+    },
+    "web": {
+      "rating": 1484,
+      "games": 1,
+      "against": 1
+    }
+  },
+  "usedIds": 4,
+  "bytes": {
+    "ticketRequest": 2105,
+    "endRequest": 1170,
+    "answer": 547
+  },
+  "where": "Node v20.11.1 on arm64 darwin, one thread, @noble/curves 2.4.0"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "anonymous-ratings-spike",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway proof of concept for docs/design/anonymous-ratings.md. Not part of the Tool or the Relay.",
+  "scripts": { "poc": "node poc.mjs", "test": "node --test" },
+  "dependencies": { "@noble/curves": "2.4.0" }
+}
