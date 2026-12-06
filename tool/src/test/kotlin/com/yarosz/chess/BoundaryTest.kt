@@ -106,6 +106,39 @@ class BoundaryTest {
     }
 
     @Test
+    fun `a test build talks to staging or a local Worker, never production, and only release uses RelayConfig_URL (PV58)`() {
+        // Unit tests compile against the debug variant's BuildConfig, so this is what a debug APK resolves.
+        assertEquals("debug", BuildConfig.BUILD_TYPE)
+        val url = RelayConfig.url
+        val host = url.substringAfter("://").substringBefore('/').substringBefore(':').trimEnd('.').lowercase()
+        val production = host == "chessfax.com" || host == "chess-relay.yarosz.com" ||
+            (host.endsWith(".chessfax.com") && host != "staging.chessfax.com")
+        assertFalse(production, "a debug build resolves to production: $url")
+        assertTrue(url == STAGING || host in setOf("127.0.0.1", "localhost", "10.0.2.2"), url)
+        assertTrue(url != RelayConfig.URL, "a debug build never falls back to the committed URL")
+
+        // Held on the build script: release keeps defaultConfig's empty RELAY_URL, so it talks to
+        // RelayConfig.URL (W8, what Light builds); debug defaults to staging and refuses production;
+        // benchmark is staging.
+        val build = File("build.gradle.kts").readText()
+        assertTrue("""val stagingRelay = "$STAGING"""" in build)
+        val defaultConfig = build.substringAfter("defaultConfig {").substringBefore("buildTypes {")
+        assertTrue("""buildConfigField("String", "RELAY_URL", "\"\"")""" in defaultConfig)
+        val debug = build.substringAfter("debug {").substringBefore("release {")
+        assertTrue("""?: stagingRelay""" in debug)
+        assertTrue("""require(!isProductionRelay(relayUrl))""" in debug)
+        val release = build.substringAfter("release {").substringBefore("create(\"benchmark\")")
+        assertFalse("RELAY_URL" in release, "release sets no RELAY_URL of its own")
+        val benchmark = build.substringAfter("create(\"benchmark\") {").substringBefore("buildFeatures {")
+        assertTrue("""buildConfigField("String", "RELAY_URL", "\"${'$'}stagingRelay\"")""" in benchmark)
+    }
+
+    private companion object {
+        /** Staging's custom domain (PV58), bound to the chessfax-staging Worker. */
+        const val STAGING = "https://staging.chessfax.com"
+    }
+
+    @Test
     fun `only the debug build allows cleartext, and only to the local addresses`() {
         val config = File("src/debug/res/xml/network_security_config.xml").readText()
         assertTrue("""<base-config cleartextTrafficPermitted="false" />""" in config)

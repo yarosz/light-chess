@@ -7,6 +7,17 @@ plugins {
     alias(libs.plugins.light.sdk)
 }
 
+// The staging Relay (decision log PV58): every build but release talks to it, so a test Game never
+// enters production's Public Log, which is permanent. Release, the build Light makes and signs, talks
+// to RelayConfig.URL, production. No test build may name production: chessfax.com, a tenant at
+// <name>.chessfax.com, or chess-relay.yarosz.com, kept for 0.6.x phones (PV40).
+val stagingRelay = "https://staging.chessfax.com"
+fun isProductionRelay(url: String): Boolean {
+    val host = url.substringAfter("://").substringBefore('/').substringBefore(':').trimEnd('.').lowercase()
+    if (host == stagingRelay.substringAfter("://")) return false
+    return host == "chessfax.com" || host.endsWith(".chessfax.com") || host == "chess-relay.yarosz.com"
+}
+
 android {
     compileSdk = rootProject.ext["compileSdk"] as Int
 
@@ -25,20 +36,24 @@ android {
         minSdk = rootProject.ext["minSdk"] as Int
         targetSdk = rootProject.ext["targetSdk"] as Int
 
-        // The Relay's URL is RelayConfig.URL, committed (W8). Only a debug build may point elsewhere.
+        // Empty here, so release talks to RelayConfig.URL, committed (W8). Debug and benchmark set
+        // their own below, staging by default, and never production (PV58).
         buildConfigField("String", "RELAY_URL", "\"\"")
     }
 
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("lightsdkDev")
-            // -Prelay.url=<url> points a debug build at another Relay, such as a local `wrangler dev`
-            // Worker reached from the emulator as http://10.0.2.2:8787 (W8). It goes into the debug
-            // variant's generated BuildConfig only; release, the build Light makes, never reads it.
-            // src/debug's network security config allows the cleartext for the local addresses.
-            val relayUrl = providers.gradleProperty("relay.url").orNull?.trimEnd('/') ?: ""
-            require(relayUrl.isEmpty() || relayUrl.matches(Regex("""https://[A-Za-z0-9.:/_-]+|http://(127\.0\.0\.1|localhost|10\.0\.2\.2)(:\d+)?"""))) {
+            // Staging, unless -Prelay.url=<url> points the build at another Relay, such as a local
+            // `wrangler dev` Worker reached from the emulator as http://10.0.2.2:8787 (W8). Never
+            // production (PV58). It goes into the debug variant's generated BuildConfig only; release
+            // never reads it. src/debug's network security config allows the local cleartext.
+            val relayUrl = providers.gradleProperty("relay.url").orNull?.trimEnd('/') ?: stagingRelay
+            require(relayUrl.matches(Regex("""https://[A-Za-z0-9.:/_-]+|http://(127\.0\.0\.1|localhost|10\.0\.2\.2)(:\d+)?"""))) {
                 "relay.url must be https://..., or http:// to 127.0.0.1, localhost or 10.0.2.2, got $relayUrl"
+            }
+            require(!isProductionRelay(relayUrl)) {
+                "relay.url names the production Relay, whose Public Log is permanent: test builds use $stagingRelay or a local Worker (PV58)"
             }
             buildConfigField("String", "RELAY_URL", "\"$relayUrl\"")
         }
@@ -64,6 +79,8 @@ android {
             require(id.matches(Regex("[A-Za-z0-9_-]*"))) { "bench.id must be letters, digits, _ or -" }
             buildConfigField("int", "BENCH_RUNS", runs)
             buildConfigField("String", "BENCH_ID", "\"$id\"")
+            // Not the build Light makes, so not production's Relay either (PV58).
+            buildConfigField("String", "RELAY_URL", "\"$stagingRelay\"")
         }
     }
 

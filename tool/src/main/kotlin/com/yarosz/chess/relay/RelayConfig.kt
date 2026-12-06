@@ -7,7 +7,8 @@ import com.yarosz.chess.BuildConfig
  * root URL is a committed constant: `https://chessfax.com`, ChessFax's address, a custom domain of the
  * Worker on a zone the maintainer owns (relay/README.md "Deploying", decision log PV40). 0.6.x shipped
  * `https://chess-relay.yarosz.com`, which stays served. A Game's identity holds no host, so a Game
- * started at the old address continues at this one. With it set, Play a friend is on in every
+ * started at the old address continues at this one. Only release builds use it: every other build
+ * talks to staging ([url], PV58). With it set, Play a friend is on in every
  * build. An empty [URL] would turn it off: no Menu entry, no LightWork job, no request, and About
  * keeping the "never uses the network" line (W1).
  */
@@ -16,9 +17,11 @@ object RelayConfig {
     const val URL = "https://chessfax.com"
 
     /**
-     * The URL this build talks to: [URL], or a debug build's `-Prelay.url` override, which lives only
-     * in the debug variant's generated BuildConfig (tool/build.gradle.kts). Every other build type's
-     * BuildConfig.RELAY_URL is empty.
+     * The URL this build talks to. Release, the build Light makes and signs, has an empty
+     * BuildConfig.RELAY_URL and talks to [URL]. Debug and benchmark builds talk to staging,
+     * `https://staging.chessfax.com`, so no test Game enters production's permanent Public Log
+     * (PV58); a debug build's `-Prelay.url` may name a local Worker instead, never production
+     * (tool/build.gradle.kts).
      */
     val url: String get() = BuildConfig.RELAY_URL.ifEmpty { URL }
 

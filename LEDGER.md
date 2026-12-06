@@ -27,8 +27,14 @@ LIVE ADDRESSES
   `chess-relay` deleted. Moving a custom domain that is already attached to another Worker needs
   `override_existing_origin: true` in the PUT (now in the README's runbook). chessfax.com was bound through the Cloudflare API on 2026-12-05 and serves the same Relay (health,
   page, 426 on plain HTTP and the v1 smoke check passed).
-- Staging: the Worker `chessfax-staging` on the account's workers.dev subdomain (URL in the
-  dashboard; not written here because the subdomain carries the account name). Moved from
+- Staging: https://staging.chessfax.com, a custom domain bound in the dashboard to the Worker
+  `chessfax-staging` (2026-12-06, PV58); it also answers on the account's workers.dev subdomain, not
+  written here because it carries the account name. Every test Game goes there: debug and benchmark
+  builds default to it (a debug build's `-Prelay.url` may name a local Worker, never production),
+  and so do `play-games.mjs` and `relay-smoke.mjs`. Production gets only real players' Games and
+  the owner's famous Games, on Light-signed release builds. Its page's sample switch still keys on a
+  `chessfax-staging.` hostname, so it doesn't show on staging.chessfax.com (a Relay change, not made).
+  Moved from
   `chess-relay-staging` on 2026-12-05 by the v3 transfer migration, as the rehearsal for production:
   every Durable Object namespace id unchanged, `/v2/log` and the 2026-12-04 Log Day byte-identical
   before and after (Fingerprint 32d1646c...), `verify-log.mjs` and `relay-smoke.mjs --full` passed,
@@ -100,9 +106,9 @@ LIVE NOW
   v2 Games will enter it. The real cron seal had not run when this was written (only the heartbeat
   cron was seen firing); check that https://chess-relay.yarosz.com/v2/log lists 2026-12-04.
 - Staging (renamed `chessfax-staging` on 2026-12-05, ChessFax above): the Worker
-  `chess-relay-staging` on the account's workers.dev subdomain (its URL is in
-  the Cloudflare dashboard, Workers and Pages; it is not written here because the subdomain carries
-  the account name). It runs the same commit and holds 10 v2 Games played by
+  `chess-relay-staging` on the account's workers.dev subdomain (since 2026-12-06 also
+  https://staging.chessfax.com, PV58 and LIVE ADDRESSES above; the workers.dev URL is not written
+  here because the subdomain carries the account name). It runs the same commit and holds 10 v2 Games played by
   `relay/scripts/play-games.mjs` (checkmates, a resignation, draws by agreement; half by code, half by
   Find an opponent), due to be sealed into its 2026-12-04 day at 00:05 UTC on 2026-12-05: the page
   to review with data, once that seal has run.

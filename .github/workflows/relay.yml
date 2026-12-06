@@ -106,15 +106,17 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx wrangler deploy --env staging --var "RELAY_COMMIT:$GITHUB_SHA" | tee ../staging-deploy.txt
-          url=$(grep -oE 'https://chessfax-staging\.[a-z0-9-]+\.workers\.dev' ../staging-deploy.txt | head -n1 || true)
-          [ -n "$url" ] || { echo "::error::no staging URL in wrangler's output"; exit 1; }
-          echo "STAGING_URL=$url" >> "$GITHUB_ENV"
+          npx wrangler deploy --env staging --var "RELAY_COMMIT:$GITHUB_SHA"
+      # Staging's custom domain (PV58), bound to chessfax-staging in the dashboard like chessfax.com.
       - name: Check staging (a full v1 Game, the commit, the log)
         if: steps.creds.outputs.ready == 'true'
         run: |
-          node scripts/relay-smoke.mjs "$STAGING_URL" --commit "$GITHUB_SHA" --full
-          node scripts/verify-log.mjs "$STAGING_URL"
+          for i in 1 2 3 4 5 6; do
+            node scripts/relay-smoke.mjs https://staging.chessfax.com --commit "$GITHUB_SHA" --full && break
+            [ "$i" = 6 ] && exit 1
+            sleep 10
+          done
+          node scripts/verify-log.mjs https://staging.chessfax.com
       - name: Deploy production
         if: steps.creds.outputs.ready == 'true'
         working-directory: relay
