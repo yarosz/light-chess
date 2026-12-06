@@ -87,6 +87,8 @@ LIVE NOW
 - Log codes are merged (PR 58, e013e92, PV39): a finished v2 Game shows three words on the phone
   (`LogCode.kt`, docs/protocol.md "Log code"). The phone only produces them; the page redesign PR
   is the side that finds a Game by one.
+- Log code length (research, draft PR): three words are enough; revisit at about 2 million Games
+  in the log (docs/design/log-code-length.md).
   Days per Game counts correspondence Games only (owner); a live Game is counted, never timed.
 - https://chess-relay.yarosz.com serves protocol 1.0 and 2.0 from main 05fee8d (signed tag
   `relay-v2.0.0`), deployed with wrangler from this Mac; Cloudflare records production Worker
