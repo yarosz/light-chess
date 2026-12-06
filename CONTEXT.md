@@ -341,13 +341,25 @@ how the players met.
 _Avoid_: record (a day has a record), row
 
 **Entry Hash**:
-The SHA-256 of a Log Entry's canonical JSON. A Log Day lists its Entry Hashes in ascending order.
+The SHA-256 of a Log Entry's canonical JSON. A Log Day orders its Entry Hashes ascending.
 _Avoid_: entry id, digest (a digest is a Position's)
 
 **Fingerprint**:
-The SHA-256 of a Log Day's record: its date, the Fingerprint of the day before, and its Entry
-Hashes. Each Fingerprint covers the day before, so changing any day changes every later one.
-_Avoid_: digest, checksum, root
+The SHA-256 of a Log Day's record: its date, the Fingerprint of the day before, its number of Log
+Entries and its Merkle root (ADR 0007). Each Fingerprint covers the day before, so changing any day
+changes every later one.
+_Avoid_: digest, checksum, root (the Merkle root is one part of what it covers)
+
+**Merkle root**:
+The hash of a Log Day's Entry Hashes, ascending, combined in pairs up to one hash by RFC 6962's rule
+(ADR 0007). Part of the day's record, so the Fingerprint covers every Entry Hash through it.
+_Avoid_: tree hash, day hash, Fingerprint (the Fingerprint covers the root, not the reverse)
+
+**Inclusion proof**:
+The hashes that, with one Entry Hash, its position and its Log Day's count, rebuild the day's Merkle
+root: about log2 of the count, so one Log Entry is shown to be in a sealed day without the rest of
+the day (ADR 0007, RFC 6962's audit path).
+_Avoid_: receipt, certificate, audit path (RFC 6962's name; use it only beside the RFC)
 
 **Witness**:
 The daily check, run on GitHub, that verifies the Public Log's chain and writes each new Log Day's

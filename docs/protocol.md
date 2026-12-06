@@ -948,6 +948,14 @@ Every v2 Game with at least one Move enters the Public Log when its log closes, 
 "Log Day and sealing"). A v2 Game that ends before White's first Move (resigned, or White ran out of
 time) does not. The singleton `PublicLog` Durable Object (SQLite) holds it. v1 Games never enter it [PV5].
 
+**The restart [ADR 0007, PV47].** The log started again, on the deploy of ADR 0007, in a new
+`PublicLog` Durable Object named `log-2`, with the day record below. Its first day is the deploy's
+UTC day, written by the first heartbeat after it, and its first `prev` is 64 `0` characters. The
+first log (Durable Object `log`, sealed days 2026-12-04 and 2026-12-05, no entries) is retired: it
+is never served or sealed again, and its witness files stay on the `log-witness` branch as history.
+The first log's day records listed every Entry Hash (`{"day","prev","entries"}`); no Log Day is
+served in that form any more.
+
 #### Canonical JSON
 
 Log entries and day records are hashed as canonical JSON:
@@ -1014,22 +1022,42 @@ players met (code, Contact or Find an opponent), the rematch link, a `contact`, 
   never skipping a day, empty days included. If the trigger missed days, the next run seals them all.
 - A day's entries are served only once it is sealed.
 
-**Day record** (canonical JSON):
+**Day record** (canonical JSON) [ADR 0007]:
 
 ```
-{"day":"2026-12-05","prev":"<fingerprint of the day before>","entries":["<h1>","<h2>"]}
+{"day":"2026-12-07","prev":"<fingerprint of the day before>","count":2,"root":"<hex>"}
 ```
 
-`entries` is every Entry Hash of the day, sorted ascending (as strings, which for lowercase hex is
-numeric order). `prev` is the Fingerprint of the day before, or 64 `0` characters for the first day.
+- `prev` is the Fingerprint of the day before, or 64 `0` characters for the first day.
+- `count` is the number of entries in the day, redacted ones included.
+- `root` is the day's **Merkle root**: the Merkle Tree Hash of RFC 6962 section 2.1, with SHA-256,
+  over the day's Entry Hashes sorted ascending (as strings, which for lowercase hex is numeric
+  order), in lowercase hex. For entries `h[0..n)`, each leaf is the Entry Hash's 32 bytes, not its
+  hex:
+  - one entry: `SHA-256(0x00 || h[0])`;
+  - n > 1 entries: `SHA-256(0x01 || MTH(h[0..k)) || MTH(h[k..n)))`, where `k` is the largest power
+    of two smaller than `n`. No entry is duplicated;
+  - no entries: `SHA-256` of no bytes,
+    `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`.
+
 The **Fingerprint** of a day is `sha256hex(canonical day record JSON)`. Each Fingerprint covers the
-day before, so the days form one chain.
+day before, so the days form one chain, and covers the day's entries through `root`.
+
+An **inclusion proof** for the entry at position `i` (from 0, in ascending order of `h`) is its
+audit path, RFC 6962 section 2.1.1: the hashes of the sibling subtrees from the entry's leaf up to
+the root, leaf first, each in lowercase hex. It has at most ceil(log2(`count`)) hashes, none for a
+day of one entry. From `h`, `i`, `count` and the proof, a reader rebuilds `root` with the algorithm
+of RFC 9162 section 2.1.3.2 (the same check, written as steps), then the Fingerprint, without the
+rest of the day. RFC 6962's rules are used unchanged so that its published test vectors check an
+implementation. The Relay, the page and `scripts/verify-log.mjs` share one implementation,
+`relay/public/merkle.js`.
 
 #### Redaction
 
 The operator alone can redact an entry, for a Game published by mistake or under a legal order. It
 is not reachable over HTTP: the operator calls the `PublicLog` Durable Object directly. Redaction
-deletes the entry's fields and keeps `h`, so the day record and every Fingerprint still verify. A
+deletes the entry's fields and keeps `h`, so the day's `root`, every Fingerprint and every inclusion
+proof still verify. A
 redacted entry is served as:
 
 ```json
@@ -1045,15 +1073,17 @@ There is no user-facing removal (ADR 0005).
   "first": "2026-12-04",
   "latest": "2026-12-05",
   "days": [
-    { "day": "2026-12-04", "count": 0, "fingerprint": "…" },
-    { "day": "2026-12-05", "count": 2, "fingerprint": "…" }
+    { "day": "2026-12-04", "prev": "000…000", "count": 0, "root": "e3b0…b855", "fingerprint": "…" },
+    { "day": "2026-12-05", "prev": "…", "count": 2, "root": "…", "fingerprint": "…" }
   ]
 }
 ```
 
 Sealed days only, ascending. `first` is the first Log Day, or `null` until the first heartbeat has
 written it [PV31]. `latest` is the latest sealed day, or `null` before the first seal (then `days`
-is empty). `count` counts redacted entries too.
+is empty). Each day carries its whole day record (`day`, `prev`, `count`, `root`) and its
+`fingerprint`, so the chain can be checked from this answer alone, without any entries. `count`
+counts redacted entries too.
 
 #### `GET /v2/log/{YYYY-MM-DD}`
 
@@ -1063,6 +1093,8 @@ For a sealed day:
 {
   "day": "2026-12-05",
   "prev": "…",
+  "count": 2,
+  "root": "…",
   "fingerprint": "…",
   "entries": [
     { "h": "…", "game": "…", "timeControl": { "kind": "correspondence", "days": 3 },
@@ -1075,36 +1107,82 @@ For a sealed day:
 `entries` is in the day record's order (ascending `h`). Anything that isn't a sealed day (an
 unsealed or future day, a day before `first`, a malformed date) gets `404 not_found` [PV25].
 
-Both log endpoints are `GET` only, need no auth, and send `Cache-Control: public, max-age=300` on a
-`200`. They send no CORS headers, deliberately: the page is served from the same origin, and a
+#### `GET /v2/log/{YYYY-MM-DD}/{h}` [ADR 0007]
+
+One entry of a sealed day, with its inclusion proof: a link to one Game that proves itself.
+
+```json
+{
+  "day": "2026-12-05",
+  "prev": "…",
+  "count": 5,
+  "root": "…",
+  "fingerprint": "…",
+  "i": 3,
+  "proof": ["…", "…", "…"],
+  "entry": { "h": "…", "game": "…", "timeControl": { "kind": "correspondence", "days": 3 },
+             "moves": ["e2e4", "e7e5"], "days": [1, 1], "endDay": 2, "ending": "resignation", "result": "0-1" }
+}
+```
+
+`h` is the entry's Entry Hash, 64 lowercase hex characters. `i` is the entry's position in the day,
+from 0, in ascending order of `h`; `proof` is its inclusion proof; `entry` is the entry as
+`GET /v2/log/{YYYY-MM-DD}` serves it (`{ "h": "…", "redacted": true }` once redacted). The other
+fields are the day's, as in `GET /v2/log`. Anything that isn't an entry of a sealed day (an `h` the
+day does not hold, an unsealed or future day, a malformed date or hash) gets `404 not_found`.
+
+The three log endpoints are `GET` only, need no auth, and send `Cache-Control: public, max-age=300` on
+a `200`. They send no CORS headers, deliberately: the page is served from the same origin, and a
 verifier runs outside a browser [PV25].
 
 #### Verifying
 
-A verifier (`scripts/verify-log.mjs`) needs only the two log endpoints:
+A verifier (`scripts/verify-log.mjs`) needs only `GET /v2/log` and `GET /v2/log/{day}`:
 
-1. Read `GET /v2/log`. The days must run from `first` to `latest` with no date missing.
+1. Read `GET /v2/log`. The days must run from `first` to `latest` with no date missing. For each
+   listed day, `sha256hex` of its day record (`day`, `prev`, `count`, `root`) must be its
+   `fingerprint`, and its `prev` must be 64 `0` characters for `first` and the day before's
+   Fingerprint otherwise.
 2. For each day, read `GET /v2/log/{day}`. For each entry that isn't redacted, rebuild its
    canonical JSON from the served fields (without `h`) and check that its `sha256hex` is `h`.
 3. Check that `entries` is sorted ascending by `h`, with no repeat.
-4. Rebuild the day record from `day`, `prev` and the list of `h`. Check that its `sha256hex` equals
-   the served `fingerprint` and the index's `fingerprint`, and that the index's `count` is the
-   number of entries.
-5. Check that `prev` is 64 `0` characters for `first`, and the day before's Fingerprint otherwise.
+4. Rebuild `root` from the list of `h`, and the day record from `day`, `prev`, the number of
+   entries and that root. Check that the served `count` and `root` are those, that the record's
+   `sha256hex` equals the served `fingerprint`, and that the day agrees with its row in the index
+   on `prev`, `count`, `root` and `fingerprint`.
+5. Check that the day's `prev` is the day before's Fingerprint (64 `0` characters for `first`).
+
+To check one entry without its day: read `GET /v2/log/{day}/{h}`, check that `entry.h` is the `h`
+asked for, rebuild `h` from `entry` as in step 2, rebuild `root` from `h`, `i`, `count` and `proof`
+with the algorithm of RFC 9162 section 2.1.3.2 (which itself rejects an `i` outside the day and a
+proof of the wrong length), then the Fingerprint from `day`, `prev`, `count` and that root, and check
+it against `GET /v2/log`, whose chain step 1 checks. A proof alone does not fix `count`: the same
+path can fit a day of another size. `count` is trusted only because the Fingerprint covers it.
+
+The Relay stores every level of each day's tree when it seals the day (each level is the one below
+hashed in pairs, a lone last hash carried up unchanged, which builds the same tree as RFC 6962's
+split rule), so it reads a proof rather than recomputing it.
 
 A phone finds its own Game by `game`, the `sha256hex` of its `gameId`, in the Log Day of its end
 time or a later day.
 
-Test vector. A Game with `gameId` of 64 `a` characters, played on days 1, 1 and 2, resigned by
-Black on day 3, as the only entry of a first day `2026-12-05`:
+Test vector (`protocol/vectors/log-entry.json`). A Game with `gameId` of 64 `a` characters, played
+on days 1, 1 and 2, resigned by Black on day 3, as the only entry of a first day `2026-12-05`:
 
 ```
 game        = ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb
 entry       = {"game":"ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb","timeControl":{"kind":"correspondence","days":3},"moves":["e2e4","e7e5","d1h5"],"days":[1,1,2],"endDay":3,"ending":"resignation","result":"1-0"}
 h           = f7b3d7728729b22f8d8fa2ec956a5a47292e9bfd868a2c6dc449b8073841df14
-day record  = {"day":"2026-12-05","prev":"0000000000000000000000000000000000000000000000000000000000000000","entries":["f7b3d7728729b22f8d8fa2ec956a5a47292e9bfd868a2c6dc449b8073841df14"]}
-fingerprint = dc7696ad4439fdef27da087225cf1d75edd0e3996db986ff05ae687f59669ad6
+root        = a7e264f802a5ce5a54ea880590e79c8e9ae76ef015b8fa8d0a84f4ac58216577   (SHA-256 of 0x00 then h's 32 bytes)
+day record  = {"day":"2026-12-05","prev":"0000000000000000000000000000000000000000000000000000000000000000","count":1,"root":"a7e264f802a5ce5a54ea880590e79c8e9ae76ef015b8fa8d0a84f4ac58216577"}
+fingerprint = b355e4796ad451b7ab4219202db9f033da6069ce4d2d3d2b6e8a7eff4a801307
+i, proof    = 0, []
 ```
+
+The empty day after it, `2026-12-06`, has `root` = `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+and Fingerprint `225d5a65f673b3953b61bac381ec6caf22f7d8534224897d6e1bc4ac317d446b`. For roots and
+audit paths of more entries, use RFC 6962's published test vectors (the Certificate Transparency
+code carries them; `relay/test/v2/merkle.test.ts` lists the ones the Relay passes).
 
 #### Log code [PV39]
 
@@ -1172,7 +1250,7 @@ failure never fails a request. Workers observability stays off [H8].
 - Route names: `health`, `page`, `games_create`, `invite_redeem`, `game_join`, `invite_cancel`,
   `events_read`, `events_append`, `sync`, `live`, `match_open`, `match_read`, `match_cancel`,
   `contact_invite_open`, `contact_invite_read`, `contact_invite_redeem`, `contact_invite_cancel`,
-  `log_index`, `log_day`, and `unknown` for a path that matches no route.
+  `log_index`, `log_day`, `log_entry`, and `unknown` for a path that matches no route.
 - One data point per event, `blobs = [event]`, `doubles = [1]`, `indexes = [event]`:
   `game_created`, `invite_redeemed`, `match_waiting`, `match_paired`, `game_ended:<reason>` (the
   `ended.reason`), `log_day_sealed`.
