@@ -212,7 +212,7 @@ export function toFen(pos, canonical = true) {
 export function fromFen(text) {
   const [rows, side, castling = "-", ep = "-", halfmove = "0", fullmove = "1"] = text.trim().split(/\s+/);
   const ranks = (rows ?? "").split("/");
-  if (ranks.length !== 8 || !/^[wb]$/.test(side ?? "") || !/^(-|K?Q?k?q?)$/.test(castling) || !/^(-|[a-h][36])$/.test(ep)) {
+  if (ranks.length !== 8 || !/^[wb]$/.test(side ?? "") || !/^(-|(?!.*(.).*\2)[KQkq]{1,4})$/.test(castling) || !/^(-|[a-h][36])$/.test(ep)) {
     throw new Error(`not a FEN: ${text}`);
   }
   const board = Array(64).fill("");
