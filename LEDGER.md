@@ -14,8 +14,9 @@ only (relay/README.md "Built to stand alone"). `docs/protocol.md` stayed in `doc
 
 The service's name is ChessFax, and its address is https://chessfax.com. Chess 0.7.0 ships it
 (`RelayConfig.URL`). https://chess-relay.yarosz.com stays bound and served indefinitely for 0.6.x
-phones and old links. The page's footer says ChessFax is an independent project, not made or
-endorsed by Light (owner wording), and links the owner's "buy me a coffee"; its panel opens with the
+phones and old links. The page's "What is this?" panel ends with "Who makes this": ChessFax is an
+independent project, not made or endorsed by Light (owner wording), and LightChess, linked to the
+repository, is free, with the owner's "buy me a coffee" (PV50); the panel opens with the
 owner's three paragraphs (ChessFax is a relay and public archive; LightChess has no accounts; what
 enters the log) and links the repository.
 
@@ -204,6 +205,26 @@ including the protocol details PV16-PV22, PV24-PV26, PV28 and PV31.
 - The page's copy (relay/public/index.html), reviewed against PV1-PV4 but not by the owner.
 
 OPEN, NOT BLOCKING
+- Owner's list, after 0.7.0 (owner, 2026-12-06). Today a Game whose opponent vanished just ends on
+  time after its Days per Move, and nothing reaches the owner about it, or about Relay errors:
+  1. An Analytics Engine event of its own for a Game closed by time with no Move (today it counts
+     as an ordinary `game_ended:time`).
+  2. A Cloudflare email alert on the Worker's errors (a rise in 5xx answers); today's alerts watch
+     only request volume and the $10 budget.
+  3. A contact line on the ChessFax page, so players can report a problem; today only GitHub
+     issues exist.
+  4. Feature request (owner, 2026-12-06): Find an opponent splits a sparse pool three ways (1, 3 or
+     7 days per Move), so two waiting players with different choices never meet. Offer a cross-match.
+     Suggested shape: offer it only to the arriving player ("No one is waiting at 1 day per Move.
+     Someone is waiting at 3 days. Play at 3 days?"); accepting takes the waiting Ticket, whose
+     player gets exactly what they chose and is never asked. Two arrivals accepting one Ticket: the
+     Matchmaker Durable Object serializes them, one wins, the other sees "That player was just
+     matched" and keeps waiting at their own choice. Offering to both players instead leaves the
+     slower one with a vanished offer to explain. Needs a protocol change (the Matchmaker's answer
+     names another waiting time control) and an ADR-sized look at C6/matchmaking.
+  Also: relay/README.md's dev instructions say `/__scheduled` triggers the seal, but it ignores a
+  time; `cdn-cgi/handler/scheduled?cron=5+0+*+*+*&time=<ms>` seals as of that time (checked
+  2026-12-06 in a local rehearsal of the first Game).
 - Heartbeat spot check (ADR 0006): an abandoned 1-day v2 Game on staging has its Deadline at
   13:36 UTC on 2026-12-05. It should close by time from its alarm and appear in staging's
   2026-12-05 day (sealed 00:05 UTC on 2026-12-06) with ending "time".
