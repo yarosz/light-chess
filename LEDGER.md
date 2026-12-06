@@ -1,5 +1,17 @@
 # Ledger
 
+## Playdate client for ChessFax: plan, 2026-12-06 (PV56 reserved)
+
+A plan only, no code: docs/design/playdate-client.md, in the draft PR "Playdate client for ChessFax:
+plan" (branch `playdate-plan`). It covers feasibility from Panic's docs (SDK 3.1 needed: the
+installed 2.6.2 has no network; Lua is 32-bit; no SHA-256, no secure random numbers, no DELETE from
+Lua, no background or notifications), the location (`playdate/` here, recommended), the Lua rules
+core and the vectors to add to `protocol/`, the scope of v1, the licence question (Panic's SDK
+licence and GPL-3.0) and the build phases. The owner was away, so the coordinator took
+the recommended option of each of the eight decisions at the end of the plan (pending the owner's
+confirmation) and started the phases that need no SDK upgrade: 1 (vectors) and 2 (Lua rules core). The done bar is a Game between the Simulator and a
+local `wrangler dev` Relay (port 8791), never production.
+
 ## Built to stand alone, 2026-12-05 (decision log PV42)
 
 `protocol/` holds what the Tool and the relay both read (the EFF word list, the digest, Log Entry
