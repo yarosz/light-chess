@@ -526,6 +526,9 @@ async function test() {
     assert.equal(readCodeStart("ebay paper spout acid", words).test, null, "more than three words");
     assert.equal(readCodeStart("yo ", words).test(["yo-yo", "acid", "acid"]), true, "yo waits for -yo");
     assert.equal(readCodeStart("yo yo ac", words).test(["yo-yo", "acid", "acid"]), true);
+    for (const t of ["yo-y", "yo y", "acid yo-"]) assert.ok(readCodeStart(t, words).test, `${t}: yo-yo half typed is not red`);
+    assert.equal(readCodeStart("yo-y", words).test(["yo-yo", "acid", "acid"]), true);
+    for (const t of ["-", "...", "?", " "]) assert.equal(readCodeStart(t, words).test, null, `${JSON.stringify(t)} is no start`);
     const { records } = FIXTURES.busy();
     const all = Object.values(records).flatMap((r) => r.entries.map((e) => ({ entry: readEntry(e), day: r.day })));
     const target = all[all.length - 1];
@@ -553,6 +556,9 @@ async function test() {
     for (const t of ["e", "E ", "exd", "N", "nf", "Bx", "kx"]) assert.ok(moveStart(t), t);
     for (const t of ["t", "tin", "ebay", "nfx3", "e e", "z"]) assert.equal(moveStart(t), null, t);
     assert.deepEqual(findByMoveStart(all, "f").map((it) => it.entry.h), [fools.h], "f finds 1. f3");
+    const illegal = { entry: readEntry({ ...FIXTURES["three-days"]().records[Object.keys(FIXTURES["three-days"]().records)[0]].entries.find((x) => !x.redacted), moves: ["e2e5", "e7e5"] }) };
+    assert.deepEqual(findByMoveStart([illegal, ...all], "e").includes(illegal), false, "a Game whose first Move is not legal is skipped, not thrown on");
+    assert.ok(findByMoveStart(all, "n").every((it) => /^[bg]1/.test(it.entry.moves[0])), "n finds knight Moves only");
     assert.deepEqual(findByMoveStart(all, moveStart("E")).map((it) => it.entry.h).sort(), all.filter((it) => !it.entry.redacted && it.entry.moves[0]?.startsWith("e2")).map((it) => it.entry.h).sort(), "any case");
     assert.equal(findByMoves(all, ["a3"]).length, 0);
   });
@@ -725,12 +731,22 @@ async function test() {
     const entries = Object.values(FIXTURES.busy().records).flatMap((r) => r.entries.map(readEntry)).filter((e) => !e.redacted);
     const startsT = entries.filter((e) => logCode(e.gameHash, words).startsWith("t")).length;
     assert.match(await page("busy", "?q=t"), new RegExp(`<b id="dayName">${startsT} Games?</b>`), `"t" lists the ${startsT} Games whose code starts with t`);
-    const byMove = entries.filter((e) => e.moves[0]?.startsWith("e2")).length;
-    const byCode = entries.filter((e) => logCode(e.gameHash, words).startsWith("e")).length;
-    const e = await page("busy", "?q=e");
-    assert.match(e, new RegExp(`<b id="dayName">${byMove + byCode} Games?</b>`), "both kinds counted");
-    assert.ok(e.includes(`<p class="glbl">First Move \u00b7 ${byMove}`) && e.indexOf("First Move \u00b7") < e.indexOf("Log code \u00b7"), "the first Move group, then the Log code group");
-    if (byCode) assert.ok(e.includes(`<p class="glbl">Log code \u00b7 ${byCode}`));
+    // A file letter with Games in both groups in the busy fixture.
+    const fileOf = (x) => x.moves[0].slice(0, 1);
+    const letter = [..."abcdefgh"].find((l) => entries.some((x) => x.moves[0]?.[0] === l && x.moves[0][1] === "2") && entries.some((x) => logCode(x.gameHash, words).startsWith(l)));
+    assert.ok(letter, "the busy fixture has a letter with Games in both groups");
+    const byMove = entries.filter((x) => x.moves[0]?.[1] === "2" && fileOf(x) === letter);
+    const byCode = entries.filter((x) => logCode(x.gameHash, words).startsWith(letter));
+    const both = new Set([...byMove, ...byCode].map((x) => x.h)).size;
+    const e = await page("busy", `?q=${letter}`);
+    assert.match(e, new RegExp(`<b id="dayName">${both} Games?</b>`), "each Game counted once, even in both groups");
+    assert.ok(e.includes(`<p class="glbl" aria-hidden="true">First Move \u00b7 ${byMove.length}`) && e.indexOf(">First Move \u00b7") < e.indexOf(">Log code \u00b7"), "the first Move group, then the Log code group");
+    assert.ok(e.includes(`<p class="glbl" aria-hidden="true">Log code \u00b7 ${byCode.length}`));
+    assert.match(e, /<div class="grp" role="group" aria-label="First Move, \d+ Games?/, "groups are named for screen readers");
+    const red = await page("busy", "?q=zzz");
+    assert.match(red, /<input id="q"[^>]*class="bad"/, "a start no word has turns the box red");
+    assert.ok(red.includes("not in the word list: zzz"));
+    assert.doesNotMatch(await page("busy", "?q=-"), /<b id="dayName">\d+ Games?<\/b>/, "only a separator searches nothing");
   });
 
   await check("(browser) the replay's caption shows the Game's Log code", async () => {

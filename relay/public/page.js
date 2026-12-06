@@ -124,13 +124,17 @@ export const parseSan = (text) =>
  * short openings instead of every whole Game (decision log PV46).
  */
 const openings = new Map();
-const sansOf = (e, k = e.moves.length) => {
+const OPENING_PLIES = 8;
+const sansOf = (e, k) => {
+  const read = () => replay(e.moves.slice(0, k)).plies.slice(1).map((p) => p.san.replace(/[+#]$/, ""));
+  // Only short openings are kept: past 8 Moves almost every Game's start is its own, and a cache of
+  // them would grow with the log and never be hit again.
+  if (k > OPENING_PLIES) return read();
   const key = e.moves.slice(0, k).join(" ");
   let sans = openings.get(key);
   if (!sans) {
-    if (openings.size > 200000) openings.clear();
-    sans = replay(e.moves.slice(0, k)).plies.slice(1).map((p) => p.san.replace(/[+#]$/, ""));
-    openings.set(key, sans);
+    if (openings.size > 100000) openings.clear();
+    openings.set(key, (sans = read()));
   }
   return sans;
 };
@@ -143,7 +147,7 @@ export const moveStart = (text) => (/^\s*([a-h]x?[a-h]?|[kqrbn]x?[a-h]?)\s*$/i.t
 
 /** The items whose first Move, read without case, starts with [start] ("n" finds Nf3 and Nc3). */
 export const findByMoveStart = (items, start) =>
-  items.filter(({ entry: e }) => !e.redacted && e.moves.length > 0 && sansOf(e, 1)[0].toLowerCase().startsWith(start));
+  items.filter(({ entry: e }) => !e.redacted && e.moves.length > 0 && sansOf(e, 1)[0]?.toLowerCase().startsWith(start));
 
 /** The items (of {entry, ...}) whose Game starts with the Moves [prefix]. */
 export const findByMoves = (items, prefix) =>
@@ -330,11 +334,14 @@ async function across(find, stale, opts = {}) {
   const per = opts.groups ? Math.floor(100 / opts.groups.length) : 100;
   const groups = (opts.groups ?? [null]).map((g) => {
     const all = g ? found.filter((it) => it.group === g) : found;
-    const label = g && `${g} \u00b7 ${num(all.length)}${all.length > per ? `, the latest ${per} shown` : ""}`;
+    const more = all.length > per ? `, the latest ${per} shown` : "";
+    const label = g && { text: `${g} \u00b7 ${num(all.length)}${more}`, name: `${g}, ${plural(all.length, "Game")}${more}` };
     return all.slice(0, per).map((it) => (g ? { ...it, group: label } : it));
   });
   const shown = groups.flat();
-  const title = plural(found.length, "Game");
+  // A Game in both groups (first Move e4, Log code "eagle ...") is counted once in the heading.
+  const games = opts.groups ? new Set(found.map((it) => it.entry.h)).size : found.length;
+  const title = plural(games, "Game");
   const count = !opts.groups && found.length > shown.length ? `the latest ${shown.length} shown` : "";
   showList(title, count, shown, { showDay: true, empty: opts.empty ?? "No Games.", at: opts.at });
   if (!pickFirst($("games"))) ui.viewer.clear();
@@ -390,7 +397,8 @@ function wireSearch() {
     const kind = searchKind(text);
     q.classList.remove("bad");
     sugg.innerHTML = "";
-    if (!kind) return back();
+    // Only separators ("-", "?") is nothing typed yet.
+    if (!kind || !/[\p{L}\p{N}]/u.test(text)) return back();
     if (kind === "moves") byMoves(text);
     else byCode(text);
   });

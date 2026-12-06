@@ -2421,14 +2421,15 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - A Log code search lists the Games whose code starts with what is typed, from the first letter
     on, and narrows as more is typed. A word ends at a separator; "yo" stays open for "yo-yo". A start
     that no listed word has turns the box red and names it ("not in the word list: zzz").
-  - One word with no digit that can start a first Move (a file, a piece letter, "x") lists two
-    groups, labelled with their counts: "First Move" (any case: "n" finds Nf3 and Nc3), then "Log
-    code". Each group shows at most 50 rows, so a common first Move cannot hide the codes. This
-    replaces PV45's one-letter wait.
+  - One word with no digit that can start a first Move (a file or a piece letter, then perhaps "x"
+    and a file: "e", "n", "exd") lists two groups, labelled with their counts: "First Move" (any
+    case: "n" finds Nf3 and Nc3), then "Log code". Each group shows at most 50 rows, so a common
+    first Move cannot hide the codes, and a Game in both groups counts once in the heading. Text
+    that is only separators ("-") searches nothing. This replaces PV45's one-letter wait.
   - The search box turns off autocorrect and auto-capitalisation, which on a phone changed list
     words ("ritzy") into other words.
-  - Search by Moves replays only the typed number of Moves, kept by their UCI, instead of every
-    whole Game; the browser gets a turn about every 50 ms instead of after every 1,000 entries.
+  - Search by Moves replays only the typed number of Moves instead of every whole Game, and keeps
+    openings of up to 8 Moves by their UCI; the browser gets a turn about every 50 ms instead of after every 1,000 entries.
   - `?sample=huge&times=N` (N up to 40) builds the stress sample with N times as many Games.
 - Measured (headless Chrome on a Mac, `?sample=huge&times=N`):
 

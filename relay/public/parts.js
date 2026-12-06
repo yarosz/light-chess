@@ -214,11 +214,14 @@ export function gameList(el, items, onPick, { showDay = false, empty = "No Games
     return;
   }
   const bad = (s) => (s === "does not match" ? `<small class="wide bad-c">Entry does not match</small>` : "");
-  // Items may carry a `group` label ("Log code · 3"): each group opens with it.
+  // Items may carry a `group` ({text: "Log code · 3", name: "Log code, 3 Games"}): each group's rows
+  // sit in a labelled group, so a screen reader names it on entering.
   el.innerHTML = items
     .map(({ entry: e, day, status, group }, i) => {
-      const head = group && (i === 0 || items[i - 1].group !== group) ? `<p class="glbl">${esc(group)}</p>` : "";
-      return head + row(e, day, status, i);
+      const opens = group && (i === 0 || items[i - 1].group !== group);
+      const closes = group && (i === items.length - 1 || items[i + 1].group !== group);
+      const head = opens ? `<div class="grp" role="group" aria-label="${esc(group.name)}"><p class="glbl" aria-hidden="true">${esc(group.text)}</p>` : "";
+      return head + row(e, day, status, i) + (closes ? "</div>" : "");
     })
     .join("");
   function row(e, day, status, i) {
