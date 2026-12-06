@@ -2484,3 +2484,134 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   moves and result on ChessFax (chessfax.com), without names or the time of day." The rest of PV1's
   wording is unchanged. Ships in 0.7.0. Why: since the service was named (PV40) only
   docs/privacy.md said where the log is; the phone said Games are published but not where.
+
+## Backups: a reset or replaced phone keeps its Puzzle progress, Games and Seats (owner ruling 2026-12-06; recommendations owner to confirm)
+- PV53 RULING (owner, 2026-12-06: "the next release backs up Chess's data so a reset or replaced phone
+  keeps its Puzzle progress, Games, and online Seats"); the design below is the implementer's and the
+  Seats part is PV54. PV51 is taken by the cross-match branch. What light-sdk v0.4.2 (docs/backups,
+  `sdk/server/.../backup`, the `light-backup` library 0.0.11, lightphone/light-sdk discussion #255)
+  actually does, which decided the design:
+  - A backup is run by LightOS, never by the Tool. A Tool opts in by declaring the
+    `tool-manager-provider` capability, returning a Tool Manager manifest from its `@EntryPoint`
+    (`getToolManagerManifest`), and flagging a leaf `canBeBackedUp = true`. The files must be in
+    `files/shared/<leaf path>` (LightFileShare's root, the only place LightOS reads); anything else in
+    the Tool's storage is not backed up. The capability adds an exported `LightFileProvider`, whose
+    every call is refused unless the caller is the system uid (read from the library's bytecode,
+    `checkCaller`), so another app can't read it. The same folder is listed in the Tool Manager's
+    browser page, where the user can download and upload files.
+  - Backups go to the user's own cloud storage: Google Drive, Dropbox, OneDrive or a WebDAV server,
+    linked in LightOS's Settings > Backups. They do not go to Light's servers (Light has said it is
+    "considering" its own encrypted service, not planned). Provider-side encryption only; Light may add
+    end-to-end encryption once restore exists.
+  - Off by default for a third-party Tool: the user links a provider, turns Backups on, then switches
+    Chess on under Settings > Backups > Sources. A periodic WorkManager job runs on the schedule the
+    user picks (Wi-Fi and charging constraints), or by hand ("Run Backup Now").
+  - A run uploads the files of each flagged leaf whose last-modified time is newer than the leaf's
+    last backup, in one-day windows, one folder per window. It is append-only (a deleted file stays in
+    the cloud), keeps no sub-folders (file names are flat), and skips hidden files. A rewritten file
+    must have a new modified time; one added with an old time is missed.
+  - RESTORE DOES NOT EXIST in v0.4.2 or `light-backup` 0.0.11. Light said (discussion #255, 2026-10-23)
+    that "restoration is planned for November", and that cloud copies are readable files so people can
+    get their data by hand meanwhile. As of 2026-12-06 no SDK tag, doc or API has it. So today a backup
+    only protects the files in the user's storage; getting them back needs LightOS's restore (when it
+    ships; presumably writing into the same `files/shared/<leaf>` folder) or the user's own download and
+    upload through the Tool Manager's browser page, which this design supports but which nobody has
+    tried on a phone.
+  - LightOS version: the SDK docs name none. The feature was announced 2026-10-05 as "an upcoming
+    release". The owner's phone ran LightOS 606 on 2026-12-03. NOT CHECKED: whether Settings > Backups
+    exists on a phone, and which build first had it; the owner can look.
+- PV53 DESIGN (the implementer's, owner to confirm in the PR review):
+  - What is backed up: `puzzles.json` (Player Rating, Glicko deviation and volatility, every finished
+    Puzzle, Missed, Past Puzzles, the Puzzle on screen, and the Tool-wide Piece Set and Difficulty: it
+    is the settings file too), `games.json` (Games against the computer, the one in progress and the
+    last 50, the new-game page's choices and the flip), and `correspondence.json` as the projection
+    `CorrespondenceData.forBackup()` (below, PV54). Nothing else exists: the engine's table and the
+    Pack are rebuilt or shipped inside the Tool.
+  - How: a Backup copy (CONTEXT.md), `files/shared/backup/<same file name>`. The live saves stay where
+    they are (V3 stands: `correspondence.json` stays in `no_backup`, so Android's Auto Backup and device
+    transfer still never copy it). Each store writes the copy after every save, through a hidden temp
+    file and a rename (a backup never reads half a file, and hidden files are skipped), and not at all
+    when the text is unchanged (so the modified time means "changed"). A store with no copy behaves as
+    before. Rejected: moving the live saves into `files/shared` (every update and every phone with
+    backups off would change; the Tool Manager page would list the live files; `no_backup` would be
+    lost for the secrets), and `onToolManagerDataUpdate` (it has no Context and no path to the owners).
+  - Restore, as far as Chess can make it: when a store loads (process start), the copy beats the phone's
+    own file only if it holds more progress (Puzzles: more finished Puzzles; Games: more Games, the one
+    in progress counted; ties keep the phone's), and the winner is saved to the phone's own file at once.
+    Online Games merge instead (below). A phone that was just updated finds no copy, keeps its file and
+    writes its first copy when it loads. Whatever LightOS's restore writes, or the user uploads, into
+    `files/shared/backup` is read at the next start; a file that appears while Chess runs is left
+    alone until then (the copy's writer stands aside rather than write over it). Rejected: comparing
+    time stamps (the saves have none, and a clock on a reset phone is the least trustworthy thing on it).
+    Cost: a restored copy replaces the few Attempts a freshly reset phone made before the restore.
+  - The Tool Manager entry: the Tool is listed as "Chess" with one folder, "Chess backup", not
+    read-only (so the Tool Manager's upload can put a downloaded copy back). Copy for its header is in
+    `BackupCopy.manifest`: "A copy of your Puzzle progress, Games and online Games. Chess sends it
+    nowhere: LightOS backs it up to your own cloud storage once Chess is switched on in Settings >
+    Backups > Sources." OWNER TO CONFIRM the wording.
+  - The one `@EntryPoint` is now `ChessEntryPoint` in main (the SDK allows one). The benchmark build
+    type's `BenchEntryPoint` is no longer an entry point: its file sets `ChessEntryPoint.start` when its
+    class initializes, which the generated `LightSdkRegistry` forces by listing a `@LightJob` in that
+    file. Compiled for all three variants and the registry read, but the benchmark has NOT been run on a
+    device after this change: run `mise run bench <serial>` once before relying on it.
+  - Not done: telling the user where to switch it on. Backups are off by default per Tool (above), so a
+    user who never opens Settings > Backups > Sources is not backed up; a line on About (or on Home's
+    first launch) would say so. Copy and place are the owner's.
+- PV54 SEATS (the implementer's recommendation; OWNER TO CONFIRM; AMENDS V3 and E6): back the Seats up,
+  in the same copy as the Games. `CorrespondenceData.forBackup()` keeps `games` (each with its Seat's
+  secret), `seats` (the Seats being taken, W9), `ticket` (Find an opponent's Ticket, whose secret
+  becomes the Seat's) and `noticeShown`; it leaves out `clockOffset`, the phone's own estimate of the
+  Relay's clock. It is built from the fields it names, and `BackupRestoreTest` fails when
+  `CorrespondenceData` gains a field that is in neither `BACKED_UP` nor `LEFT_OUT`, so a new field is
+  decided when it is added and not carried by default. Merging into a phone that has its own Games:
+  the union by Game id, a Game present in both takes the side with more entries (the phone's on a tie),
+  a Seat being taken is dropped when a Game holds its secret, and a restored Ticket comes back only to
+  a phone with no Game and no Seat in the making. Why back them up: the owner's ruling names online
+  Seats, and without them a replaced phone restores a list of Games it can no longer move in (E6 has
+  no Relay-side recovery by design), which times out against the user; a Game already in the log is
+  public, so what the secret protects is only the right to move in a Game that is still live. The
+  trade-off, and what bounds it:
+  - Two phones with one Seat. If the same copy is restored to a second phone while the first still
+    plays, both hold the secret. The protocol already copes with two writers to one log: the second
+    entry for a place gets `seq_conflict` and V7 rolls it back or redrafts it, a phone checks every
+    entry it reads (V5), and a stale phone first reads what it missed, so it can't move out of turn.
+    What can happen is two phones racing for one Move, one of which is told no. No Relay change is
+    needed or possible: the Relay has no way to rotate a secret.
+  - A copy is a bearer secret in the user's cloud storage, and backups are append-only, so every
+    version of the file stays there. Whoever opens that storage (the user's cloud account, a WebDAV
+    server's operator) can play the user's live Games for them: move, resign, offer or accept a draw.
+    Bounded by the Relay's own rule: a Game, and with it the secret, is deleted 30 days after its last
+    action (C6). Copies from before a Game is deleted are the only live ones; a finished Game's secret
+    can only offer or answer a rematch.
+  - Rejected: leaving the Seats out (a lost phone then loses every live Game, as E6 does today); stripping secrets from finished Games (cuts little,
+    and the list would then show Games the phone can't act on); encrypting the copy with a key from the
+    phone (the key would be lost with the phone, and then nothing is restorable; Light may offer
+    end-to-end encryption itself later, discussion #255).
+  - Pairwise contacts (cross-match, open design): the contact secrets are not named in `forBackup`, so
+    they stay out of every backup, as the 2026-12-04 ruling ("stored with the Seat secrets outside every
+    backup path") says. That ruling now reads against this one: a contact is a lasting identity (no 30
+    day expiry), a Seat is not. Putting contacts in a backup would need its own ruling.
+  - If the owner rules the other way, the change is one line: `forBackup` keeps `games` with their
+    Seats stripped (or nothing), and the tripwire test says so.
+- PV55 PRIVACY (a DRAFT for the owner to approve; nothing in `docs/privacy.md`, `UiCopy` or the About
+  screen has been changed, because their wording is the owner's, and a release that backs up must not
+  go out before it is settled). Where the data goes: to the cloud storage the user chose in LightOS
+  (Google Drive, Dropbox, OneDrive, or their own WebDAV server), sent by LightOS, on the user's
+  schedule, only after the user switches Chess on in Settings > Backups > Sources. Not to the
+  developer, not to Light's servers, not through ChessFax. Draft sentence for docs/privacy.md, after
+  "Puzzles and Games against the computer happen entirely on your phone. Chess never sends anything
+  about them anywhere." (still true word for word of Chess itself):
+  > **Backups.** Chess keeps a copy of your Puzzle progress, your Games and your online Games in a
+  > folder LightOS can read, including the secret that lets your phone move in a live online Game.
+  > Nothing is sent unless you turn on Backups in LightOS and switch Chess on under Settings >
+  > Backups > Sources. Then LightOS copies that folder to the cloud storage you chose each time it
+  > backs up. Chess doesn't send it anywhere itself, and neither the developer nor the relay ever
+  > receives it. Each backup adds new copies and LightOS never deletes old ones; to remove them,
+  > delete them in your storage. Whoever can open that storage can read your Games, and can play a live
+  > online Game for you until the relay deletes it, 30 days after its last move.
+  Also for the owner: `UiCopy.PRIVACY` ("Chess never uses the network. Nothing leaves this phone.")
+  and the last sentence of `UiCopy.PRIVACY_FRIENDS` ("Puzzles and games against the computer are never
+  sent anywhere.") are about Chess and stay true of it, but "Nothing leaves this phone" is no longer
+  true for a user who turns backups on; and SECURITY.md's "stay in the Tool's own storage" needed the
+  sentence this PR gives it. Whether Light's own Tool listing or review wants a privacy statement for
+  backups is part of the open question to Light (LEDGER).

@@ -53,7 +53,7 @@ class GameOwner(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) {
     private val io = Dispatchers.IO.limitedParallelism(1)
-    private val store = GameStore(filesDir)
+    private val store = GameStore(filesDir, backup = BackupCopy.of(filesDir))
 
     private val states = MutableStateFlow<GameState?>(null)
 

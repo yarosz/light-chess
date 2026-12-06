@@ -1,5 +1,28 @@
 # Ledger
 
+## Backups, 2026-12-06 (decision log PV53-PV55; on `feat/backups`, a draft PR)
+
+Owner ruling: the next release backs up Chess's data so a reset or replaced phone keeps its Puzzle
+progress, Games and online Seats. Built: a Backup copy (CONTEXT.md) in `files/shared/backup` that
+LightOS backs up through the Tool Manager (`tool-manager-provider`, `ChessEntryPoint`,
+`BackupCopy`); every store writes it after a save and takes it back at load when it holds more.
+What the SDK does and does not do is in PV53, in short: LightOS backs up one way, to the user's own
+cloud storage, off until the user switches Chess on in Settings > Backups > Sources, and v0.4.2 has NO
+restore (Light said November, discussion #255). So until Light's restore ships, the user's way back is
+downloading the files and uploading them to the Tool Manager's "Chess backup" folder, untried on a
+phone.
+
+OWNER TO CONFIRM before a release that ships this: PV54 (Seats are in the backup; two phones with one
+Seat race at worst; a cloud copy of a live Seat's secret can be used for up to 30 days), PV55 (privacy
+sentence drafted, `docs/privacy.md`, About and `UiCopy.PRIVACY` untouched), the folder's header copy,
+and where Chess tells the user to switch backups on.
+NOT CHECKED: which LightOS build first has Settings > Backups (the owner's phone ran 606); a restore
+by hand through the Tool Manager; `mise run bench <serial>` after the entry point moved (the
+benchmark's trigger now registers itself through its `@LightJob`'s class initializer; compiled, not run).
+Overlap with the other branches: `FriendOwner.of` gains `backup = BackupCopy.of(filesDir)` on one line;
+cross-match and notifications add fields to `CorrespondenceData`, and a test fails until each is named
+in `BACKED_UP` or `LEFT_OUT` (contact secrets: leave out, per the 2026-12-04 ruling).
+
 ## Built to stand alone, 2026-12-05 (decision log PV42)
 
 `protocol/` holds what the Tool and the relay both read (the EFF word list, the digest, Log Entry
@@ -301,7 +324,8 @@ Game; the README's since 0.5.1: Home, a Puzzle with its Hint, a live Game with a
 Optional: Always Use HTTPS/HSTS on the Relay's zone (the Worker already refuses plain HTTP, L3).
 NEXT MILESTONE (owner, 2026-11-21): notifications ("Your move" in a friend Game while Chess is
 closed: a periodic sync job or Relay push, `POST_NOTIFICATIONS`; light-sdk `notifications`, since v0.2.1)
-and backups (light-sdk docs/backups: Tool Manager `canBeBackedUp` for the save files).
+and backups (light-sdk docs/backups: Tool Manager `canBeBackedUp` for the save files; built, see
+"Backups, 2026-12-06" above).
   Notifications design, owner rulings so far (2026-12-03): LightOS 600 supports SDK notifications, and
   a Tool with an active one gets an asterisk in the toolbox. Use `notifications.post`/`cancel` (one
   per Tool), not `schedule` alerts (they wake the screen); push is still undocumented. Copy: one Game
@@ -387,7 +411,9 @@ FOLLOW-UPS (low, from code review; none blocking):
   LightOS service token ("Rejected GetToken from unverified caller"). Chess's emulator still runs
   the LightOS app from before v0.2.0; if it is ever upgraded to v0.2.0's, set Settings > Allowed
   Tools > Built with SDK (or All Tools, for a dev-signed build).
-- Later: Light's backups (discussion #255), once its SDK side ships.
+- Backups: built on `feat/backups` (the section at the top; decision log PV53-PV55). Waiting on the
+  owner (PV54 Seats, PV55 privacy wording, the Tool Manager header copy, where to tell users to switch
+  Chess on) and on Light's restore, which light-sdk v0.4.2 does not have.
 - Games with a friend don't slide Moves yet (Z1 left `FriendOwner` out; slides come when that code
   is rewritten).
 - `EngineTest` "every attach gets the same engine thread" flaked once; passes on a rerun.
