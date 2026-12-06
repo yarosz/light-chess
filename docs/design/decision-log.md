@@ -2367,3 +2367,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   rate-limits an append (`rate_limited` comes from creating, redeeming and matching only; a WAF 429
   is Cloudflare's page, read as no answer and kept pending), so `flush`'s roll-back of a refusal
   the log doesn't explain has no retryable case to spare today.
+  Confirmed (owner, 2026-12-05): the corner marks alone for a chosen Move that the Relay hasn't
+  stored, after comparing screenshots of the same Move (1.d4 e5) in the build before PR 64 and the
+  build after it. A unit test in `FriendOwnerTest` holds that a sent Move stays on the board
+  in every state the owner publishes, from Send through "Sending", a failed send, "Saved · will
+  send" and Retry to stored.
