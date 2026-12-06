@@ -7,10 +7,10 @@ name: relay
 
 on:
   pull_request:
-    paths: ["relay/**", "art/pieces/**", "scripts/verify-log.mjs", "scripts/relay-smoke.mjs", "scripts/relay-page-test.mjs", "scripts/export-piece-svgs.py", "scripts/relay-favicon.py", ".github/workflows/relay.yml"]
+    paths: ["relay/**", "protocol/**", "art/pieces/**", "scripts/boundary-check.sh", "scripts/verify-log.mjs", "scripts/relay-smoke.mjs", "scripts/relay-page-test.mjs", "scripts/export-piece-svgs.py", "scripts/relay-favicon.py", ".github/workflows/relay.yml"]
   push:
     branches: [main]
-    paths: ["relay/**", "art/pieces/**", "scripts/verify-log.mjs", "scripts/relay-smoke.mjs", "scripts/relay-page-test.mjs", "scripts/export-piece-svgs.py", "scripts/relay-favicon.py", ".github/workflows/relay.yml"]
+    paths: ["relay/**", "protocol/**", "art/pieces/**", "scripts/boundary-check.sh", "scripts/verify-log.mjs", "scripts/relay-smoke.mjs", "scripts/relay-page-test.mjs", "scripts/export-piece-svgs.py", "scripts/relay-favicon.py", ".github/workflows/relay.yml"]
     tags: ["relay-v*"]
   workflow_dispatch:
 
@@ -32,6 +32,11 @@ jobs:
           cache: npm
           cache-dependency-path: relay/package-lock.json
       - run: npm ci
+      - name: Boundary (the relay reads protocol/, never tool/)
+        working-directory: .
+        run: |
+          scripts/boundary-check.sh --self-test
+          scripts/boundary-check.sh
       - name: Typecheck, tests in workerd, bundle (production and staging)
         run: |
           npm run check

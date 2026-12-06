@@ -3,23 +3,40 @@ package com.yarosz.chess.correspondence
 import com.yarosz.chess.relay.Major
 import java.io.File
 import java.security.MessageDigest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
  * The Log code (decision log PV39, docs/protocol.md "Log code"): three words of the EFF short word
- * list 1 from the first 40 bits of a Log Entry's `game`. The vectors are the ones the public page
- * passes too.
+ * list 1 from the first 40 bits of a Log Entry's `game`. The vectors and the word list are protocol/'s,
+ * which the public page passes too.
  */
 class LogCodeTest {
     private val bytes = File("src/main/assets/${LogCodes.ASSET}").readBytes()
     private val codes = checkNotNull(LogCodes.parse(bytes)) { "the committed word list" }
 
+    /** protocol/vectors/log-code.json, the vectors the public page passes too (PV42). */
+    private val vectors = Json.parseToJsonElement(File("../protocol/vectors/log-code.json").readText()).jsonObject
+
+    private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
+    private fun JsonObject.long(key: String) = getValue(key).jsonPrimitive.long
+    private fun JsonObject.ints(key: String) = getValue(key).jsonArray.map { it.jsonPrimitive.int }
+
     @Test
-    fun `the committed word list is the EFF short word list 1, byte for byte`() {
+    fun `the phone's word list is protocol's, byte for byte, and that is the EFF short word list 1`() {
+        assertContentEquals(File("../protocol/${vectors.text("wordList")}").readBytes(), bytes, "tool/src/main/assets/${LogCodes.ASSET} differs from protocol/")
         val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         assertEquals("8f5ca830b8bffb6fe39c9736c024a00a6a6411adb3f83a9be8bfeeb6e067ae69", sha)
+        assertEquals(vectors.text("wordListSha256"), sha)
         assertEquals(LogCodes.SHA256, sha)
         val lines = bytes.decodeToString().split('\n')
         assertEquals(LogCodes.SIZE + 1, lines.size, "1,296 lines, each ending in LF")
@@ -36,33 +53,33 @@ class LogCodeTest {
 
     @Test
     fun `the vectors`() {
-        assertEquals("3aef130f1bc12b823d883aea278bcd4561e0aff4cfa062f3d14f150da672a43b", LogCodes.game("Vq3kR8wLx2NfT6yHc0PzaJ"))
-        val game = "3aef130f1bc12b823d883aea278bcd4561e0aff4cfa062f3d14f150da672a43b"
-        assertEquals(253_119_106_843L, LogCodes.n40(game))
-        assertEquals(612_355_867L, LogCodes.n(game))
-        assertEquals(listOf(364, 752, 1051), LogCodes.indices(game))
+        val cases = vectors.getValue("cases").jsonArray.map { it.jsonObject }
+        assertEquals(2, cases.size)
+        for (case in cases) {
+            val game = case.text("game")
+            assertEquals(game, LogCodes.game(case.text("gameId")))
+            assertEquals(case.long("n40"), LogCodes.n40(game))
+            assertEquals(case.long("n"), LogCodes.n(game))
+            assertEquals(case.ints("indices"), LogCodes.indices(game))
+            assertEquals(case.text("code"), codes.of(case.text("gameId")))
+        }
         assertEquals("ebay paper spout", codes.of("Vq3kR8wLx2NfT6yHc0PzaJ"))
-
-        val other = "e6c07409a91eae9529c85d1961a3d90880d9f084369ea892d132b5f977595d72"
-        assertEquals(other, LogCodes.game("Vq3kR8wLx2NfT6yHc0PzaK"))
-        assertEquals(listOf(378, 347, 761), LogCodes.indices(other))
-        assertEquals("elves duct penny", codes.of("Vq3kR8wLx2NfT6yHc0PzaK"))
     }
 
     @Test
-    fun `the edge vectors, at 0, at 1296 cubed less one, and wrapping at 1296 cubed`() {
-        fun hex(n40: Long) = n40.toString(16).padStart(10, '0') + "0".repeat(54)
-        val cube = 1296L * 1296 * 1296
-        assertEquals(2_176_782_336L, cube)
-        assertEquals(listOf(0, 0, 0), LogCodes.indices(hex(0)))
-        assertEquals("acid acid acid", codes.forGame(hex(0)))
-        assertEquals(listOf(1295, 1295, 1295), LogCodes.indices(hex(cube - 1)))
-        assertEquals("zoom zoom zoom", codes.forGame(hex(cube - 1)))
-        assertEquals(listOf(0, 0, 0), LogCodes.indices(hex(cube)))
-        assertEquals("acid acid acid", codes.forGame(hex(cube)))
-        // The largest 40-bit value, and only the first 10 hex characters count.
+    fun `the edge vectors, at 0, at 1296 cubed less one, wrapping at 1296 cubed, and the largest 40-bit value`() {
+        assertEquals(2_176_782_336L, 1296L * 1296 * 1296)
+        val edges = vectors.getValue("edges").jsonArray.map { it.jsonObject }
+        assertEquals(4, edges.size)
+        for (edge in edges) {
+            val game = edge.text("game")
+            assertEquals(edge.long("n40"), LogCodes.n40(game), edge.text("name"))
+            assertEquals(edge.long("n"), LogCodes.n(game), edge.text("name"))
+            assertEquals(edge.ints("indices"), LogCodes.indices(game), edge.text("name"))
+            assertEquals(edge.text("code"), codes.forGame(game), edge.text("name"))
+        }
+        // Only the first 10 hex characters count.
         assertEquals(LogCodes.n("ffffffffff" + "0".repeat(54)), LogCodes.n("ffffffffff" + "f".repeat(54)))
-        assertEquals((1L shl 40) - 1 - cube * 505, LogCodes.n("ffffffffff" + "0".repeat(54)))
     }
 
     @Test

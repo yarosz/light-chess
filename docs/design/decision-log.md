@@ -2315,6 +2315,37 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   be reached" rather than "No connection". The words still promise nothing false (the Move is
   saved and sends), so it stays.
 
+## Built to stand alone (owner, 2026-12-05)
+- PV42 RULING (owner, 2026-12-05): ChessFax is built so that it could leave this repository, and the
+  code shows it. Direction, not an ADR (owner's request): chessfax.com is the Commons, where any
+  client that passes the vectors plays, the Tool being the first; `<name>.chessfax.com` may later
+  host tenants, groups with their own Public Log, day chain and Matchmaker pool. No tenant or
+  subdomain is ever named after Light (no permission). What changed:
+  - `protocol/` holds what both sides read: the EFF word list (the single source; the phone's
+    asset and the page's copy are checked byte-identical to it by `LogCodeTest`,
+    `scripts/relay-page-test.mjs` and `scripts/boundary-check.sh`), the digest, Log Entry and Log
+    code vectors as JSON, `limits.json` and `commons.json`. `docs/protocol.md` stays in `docs/`
+    (about thirty files link to it there; `ProtocolTest` still reads its tables) and moves with
+    `protocol/` if ChessFax moves.
+  - `scripts/boundary-check.sh`: nothing under `relay/` (or the relay's scripts) reads `tool/`,
+    nothing under `tool/` reads `relay/`. Two Tool tests read `relay/` before (`BoundaryTest` read
+    `wrangler.jsonc` for the address, `ProtocolTest` read `src/protocol.ts` for two limits); both
+    read `protocol/` now, and the Relay's tests hold `wrangler.jsonc` and `src/protocol.ts` to the
+    same files. It runs in the `ci` and `relay` workflows and in `scripts/ci.sh`.
+  - `community(url)` in relay/src/community.ts returns the Commons for every host. The PublicLog
+    and Matchmaker Durable Object names come from it, and the Commons' are exactly `log` and
+    `matchmaker`, the names stored data already lives under, so nothing moves (a test). The
+    Heartbeat stays one for every community. A Game publishes to the Commons' log; a Game in a
+    tenant would carry its community.
+  - Reserved names: no tenant may be named play, www, api, staging, status, admin, mail, docs,
+    help, blog, dev, test, app, cdn, assets, log, relay, light, or any name starting with
+    "chessfax" (`RESERVED_NAMES`, with a test, and relay/README.md). A laptop web client's primary
+    address would be chessfax.com/play, the API's origin (no CORS); play.chessfax.com may later
+    redirect there.
+  - docs/privacy.md (owner wording): "The relay may count totals, such as how many Games finished
+    each day," becomes "The relay may count totals about how it is used, such as how many Games
+    finished each day,"; nothing else in the sentence changes.
+
 ## A waiting Move on the board (owner, 2026-12-05)
 - PV43 RULING (owner, 2026-12-05; AMENDS F11, PV41): on a Correspondence Game's board the user's
   Move that the Relay hasn't stored (chosen, "Sending", or a Pending Entry, "Saved · will send") is

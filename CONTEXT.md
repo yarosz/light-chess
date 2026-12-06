@@ -238,6 +238,14 @@ The service's name: the Relay as people see it, at https://chessfax.com, with th
 page. The Relay is its server role; ChessFax is what players, the page and the docs call it.
 _Avoid_: Chess Relay (as a name), Chessfax, Chess Fax
 
+**Commons**:
+The default community at https://chessfax.com: one Public Log with its day chain, and one
+Matchmaker pool. Every Game and every request is in the Commons today (`community(url)` in the
+Relay). A tenant, a group with its own log, day chain and pool at `<name>.chessfax.com`, is a
+direction, not built, and no tenant may take a reserved name (relay/README.md "Built to stand
+alone", PV42).
+_Avoid_: public server, main server
+
 **Time Control**:
 How much time each side has in a Correspondence Game, fixed when the Game is created. Its kind is
 Correspondence (1, 3 or 7 days per Move) or Live (a base time and an increment per Move; reserved,

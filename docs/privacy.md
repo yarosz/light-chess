@@ -44,8 +44,9 @@ Cloudflare (`relay/` in this repository). The service is called ChessFax, at htt
 - The relay keeps no request logs. When you create a Game or enter a code, it uses your IP address as
   the key of a one-minute counter that limits how often that can be done, and writes it nowhere else.
   Cloudflare carries the traffic and handles IP addresses under its own privacy policy.
-- The relay may count totals, such as how many Games finished each day, to check that it works. A
-  total never includes an IP address, a Game or a side, and totals are kept for 3 months.
+- The relay may count totals about how it is used, such as how many Games finished each day, to check
+  that it works. A total never includes an IP address, a Game or a side, and totals are kept for 3
+  months.
 
 Chess contacts the relay only while you have an online Game, or when you create or enter a code.
 While a Game waits on your opponent, it checks about once an hour, even when Chess is closed.
