@@ -56,7 +56,8 @@ question would be:
   starting over with a new credential, and it does not stop one person playing two credentials
   against each other. Nothing in this design stops those.
 - The Relay accepts a Result from the phone that ends the Game (ADR 0002). Once a rating depends on
-  Results, something that knows chess has to check them. That is the one place the design would change an existing ADR.
+  Results, something that knows chess has to check them. That is the one place the design would
+  change an existing ADR.
 - The phone-side arithmetic is less of a risk than the sketch said: Light's dependency allowlist
   includes Bouncy Castle, which has the group arithmetic for the P-256 curve. No plain-Kotlin curve
   code is needed if the scheme uses P-256 and not ristretto255.
@@ -99,28 +100,29 @@ Facts the design has to fit, with where each is stated.
 
 ## 4. Three options
 
-Option 0: a self-reported range. The phone works out its own rating: the Player Rating at first, then
-a rating from its own online Games (it knows its Results, and it would need each opponent's range,
-sent with the pairing). A Ticket carries a range, such as 1600 to 1699, and the Matchmaker prefers a
-waiting Ticket in a near range. Anyone can claim any range.
+Option 0: a self-reported range. The phone works out its own rating: the Player Rating at first,
+then a rating from its own online Games (it knows its Results, and it would need each opponent's
+range, sent with the pairing). A Ticket carries a range, such as 1600 to 1699, and the Matchmaker
+prefers a waiting Ticket in a near range. Anyone can claim any range.
 
 - Who is harmed by a false claim: the opponents, who get a mismatched Game. The claimant gains a
   Game that is too easy or too hard and nothing else, because no rating is shown or published.
 - What it reveals to the Relay: a range per Ticket, the same as option 1 reveals.
 - It needs no cryptography, no new dependency and no CPU.
 
-Option 1: a credential issued and checked by the Relay (sections 5 to 9). The range on a Ticket comes
-with a proof that the Relay issued a rating in that range and that this state of the rating has not
-been used before.
+Option 1: a credential issued and checked by the Relay (sections 5 to 9). The range on a Ticket
+comes with a proof that the Relay issued a rating in that range and that this state of the rating
+has not been used before.
 
 Option 2: a rating anyone can check, not only the Relay. This needs publicly verifiable credentials
 or general zero-knowledge proofs, which need either pairing-friendly curves or a proof system far
 heavier than this one. Out of scope here.
 
-Option 1 over option 0 buys exactly this: a player cannot claim a range they did not reach, and cannot
-keep a rating while dropping a loss. Whether that is worth its cost depends on what a rating is used
-for. For pairing alone, in a small pool, option 0 is enough. Option 1 matters if a rating is ever
-shown to the opponent, used by a tenant's ladder (PV42), or used to decide who may enter something.
+Option 1 over option 0 buys exactly this: a player cannot claim a range they did not reach, and
+cannot keep a rating while dropping a loss. Whether that is worth its cost depends on what a rating
+is used for. For pairing alone, in a small pool, option 0 is enough. Option 1 matters if a rating is
+ever shown to the opponent, used by a tenant's ladder (PV42), or used to decide who may enter
+something.
 
 ## 5. The scheme
 
@@ -174,16 +176,17 @@ The one-time state comes from related work, in which a credential is replaced at
   CMZ14 credentials (MAC_GGM, over ristretto255, in Rust) that are "presented for re-issue at every
   interaction". Each use reveals the credential's id, the authority adds it to a database of spent
   ids, and the same request blindly issues a new credential. The new id is made jointly, so the
-  authority does not learn it and the user cannot choose it. Tor's developers maintain it. In Lox the
-  number that goes up (the trust level) is revealed, not hidden; hidden attributes are carried over
-  with a proof that they are unchanged, and inequalities on hidden dates are proved by committing
-  to binary digits.
+  authority does not learn it and the user cannot choose it. Tor's developers maintain it. In Lox
+  the number that goes up (the trust level) is revealed, not hidden; hidden attributes are carried
+  over with a proof that they are unchanged, and inequalities on hidden dates are proved by
+  committing to binary digits.
 - Anonymous Credit Tokens (ACT), an IETF draft by Schlesinger and Katz
   (draft-schlesinger-cfrg-act-01, February 2026, since expired): a hidden credit balance `c` in a
   keyed-verification credential over ristretto255. To spend `s` the client reveals a nullifier and
   proves by binary digits that `c − s` is not negative; the issuer records the nullifier and issues
   a new token, and a refund step makes the new balance `c − s + t`. This is the closest published
-  scheme to what a rating needs: a hidden number, a one-time state, a subtraction and a later refund.
+  scheme to what a rating needs: a hidden number, a one-time state, a subtraction and a later
+  refund.
 - Hartung, Hoffmann, Nagel and Rupp, "BBA+", CCS 2017: a hidden point balance where the issuer adds
   a positive or negative amount to the user's commitment and the user cannot leave out a negative
   one. Its abstract names reputation systems as a use. It needs pairings. Blömer, Bobolz, Diemert
@@ -392,9 +395,9 @@ Not a specification. The shape, so the cost can be judged:
 
 - A minor or major protocol addition with its own ADR and threat model. A phone or client that does
   not speak it keeps playing unrated, as now.
-- New requests: issue a first credential (rate-limited by address, like creating a Game); a
-  `rating` object on `POST /v2/match` holding the use-and-reissue request and the range; a request for
-  the amount on a finished Game; a refund on a cancelled or expired Ticket.
+- New requests: issue a first credential (rate-limited by address, like creating a Game); a `rating`
+  object on `POST /v2/match` holding the use-and-reissue request and the range; a request for the
+  amount on a finished Game; a refund on a cancelled or expired Ticket.
 - Every request follows W9: the phone writes the request to its file before sending it, and a retry
   with the same `id` gets the same stored answer. The Relay therefore keeps, for each used `id`,
   the answer it gave. That table grows by one row per use and is never pruned while the issuer key
@@ -459,15 +462,15 @@ cannot hold it. Two ways to carry it:
   it, learns the next `id`, and repeats until it reaches a credential that has not been used. A
   seed is then enough, and it can be written as words.
 
-  The cost: reading forward shows the Relay every `id` of one player in a row, so a Relay that recorded
-  it could link that player's past Tickets. Fetching by a range of ids, as `/v2/find` does for Log
-  codes, would hide these reads among other players' rows; how well depends on the pool.
+  The cost: reading forward shows the Relay every `id` of one player in a row, so a Relay that
+  recorded it could link that player's past Tickets. Fetching by a range of ids, as `/v2/find` does
+  for Log codes, would hide these reads among other players' rows; how well depends on the pool.
 
-A backup (PR 76) interacts badly with a one-time state. LightOS uploads a copy from time to time
-and keeps every version. Any backup older than the last use holds a used credential. Restoring it
-gives a phone whose next Ticket is refused. So a credential must not be restored as it is: either
-it stays out of the backup (as Contact secrets do, by PR 76's `LEFT_OUT` list) and only the seed is
-backed up, or the phone treats a restored credential as a starting point for reading forward as above. The
+A backup (PR 76) interacts badly with a one-time state. LightOS uploads a copy from time to time and
+keeps every version. Any backup older than the last use holds a used credential. Restoring it gives
+a phone whose next Ticket is refused. So a credential must not be restored as it is: either it stays
+out of the backup (as Contact secrets do, by PR 76's `LEFT_OUT` list) and only the seed is backed
+up, or the phone treats a restored credential as a starting point for reading forward as above. The
 seed in a cloud backup is a bearer secret for the rating, as a Seat's secret is for a Game.
 
 A seed recovers the credential and not the Seats. The stake of each Game open at the time of the
@@ -489,12 +492,12 @@ Neither can be prevented here, because nothing ties a credential to a person or 
   who starts over to drop a low rating gets the starting rating and nothing more. A strong player
   who starts over to meet weaker opponents is the case that hurts, and every chess site with free
   accounts has it.
-- Playing oneself. One person with two credentials can pair them and lose on purpose with one. Rating
-  only Find an opponent Games makes this depend on meeting one's own Ticket, which in a small pool
-  is easy at a quiet hour. Elo limits the gain from each losing credential, and scaling down what a provisional
-  opponent's Result is worth limits it further. Sites that fight this look for patterns across a
-  player's Games, which is exactly what this design prevents the Relay from seeing. Unlinkable
-  Games and detection of arranged Results conflict, and a thesis should say so.
+- Playing oneself. One person with two credentials can pair them and lose on purpose with one.
+  Rating only Find an opponent Games makes this depend on meeting one's own Ticket, which in a small
+  pool is easy at a quiet hour. Elo limits the gain from each losing credential, and scaling down
+  what a provisional opponent's Result is worth limits it further. Sites that fight this look for
+  patterns across a player's Games, which is exactly what this design prevents the Relay from
+  seeing. Unlinkable Games and detection of arranged Results conflict, and a thesis should say so.
 - Invitations. Lox issues new credentials only through existing ones. Here a finished rated Game
   could let each player issue one invitation. That would slow starting over, and it would make the
   first credential hard to get in a small pool.
@@ -614,9 +617,10 @@ demonstration until someone outside has reviewed it.
   Pack and the Book already use) through Elo on ranges at several range widths, and compare the
   resulting ratings and pairing quality with exact Glicko-2 on the same games.
 - How many players a Ticket could have come from. For pool sizes from tens to thousands and range
-  widths from 50 to 200 points, counted with and without the time of the request. [estimate] If ratings spread with a standard deviation near 300 points, a
-  100-point range at the middle holds about 13% of players and a range two deviations out under 2%:
-  with 50 active players that is 6 or 7 and fewer than 1.
+  widths from 50 to 200 points, counted with and without the time of the request. [estimate] If
+  ratings spread with a standard deviation near 300 points, a 100-point range at the middle holds
+  about 13% of players and a range two deviations out under 2%: with 50 active players that is 6 or
+  7 and fewer than 1.
 - The cost of subtracting the stake first. How far stakes on open Games push a shown range below
   the rating, and how often that changes a pairing.
 - Linking by timing. Given the Relay's view (request times, addresses, ranges, amounts added), how
@@ -637,8 +641,8 @@ In order of how much each would tell us for its cost. None is scheduled.
 
 1. A benchmark: P-256 scalar multiplication with Bouncy Castle in the benchmark build on an LP3,
    and with `@noble/curves` in workerd. This settles problems 7 and 8 in a day.
-2. The simulation of Elo on ranges against Glicko-2 on public games (problem 1), which needs no phone
-   and no Relay.
+2. The simulation of Elo on ranges against Glicko-2 on public games (problem 1), which needs no
+   phone and no Relay.
 3. Option 0 on staging: a self-reported range on a Ticket, to learn what pairing by range does to
    waiting times in a small pool. It reveals the same range to the Relay as option 1.
 4. Only then a protocol draft, an ADR and a threat model for option 1.
