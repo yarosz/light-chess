@@ -14,8 +14,9 @@ only (relay/README.md "Built to stand alone"). `docs/protocol.md` stayed in `doc
 
 The service's name is ChessFax, and its address is https://chessfax.com. Chess 0.7.0 ships it
 (`RelayConfig.URL`). https://chess-relay.yarosz.com stays bound and served indefinitely for 0.6.x
-phones and old links. The page's footer says ChessFax is an independent project, not made or
-endorsed by Light (owner wording), and links the owner's "buy me a coffee"; its panel opens with the
+phones and old links. The page's "What is this?" panel ends with "Who makes this": ChessFax is an
+independent project, not made or endorsed by Light (owner wording), and LightChess, linked to the
+repository, is free, with the owner's "buy me a coffee" (PV48); the panel opens with the
 owner's three paragraphs (ChessFax is a relay and public archive; LightChess has no accounts; what
 enters the log) and links the repository.
 

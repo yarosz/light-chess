@@ -192,12 +192,15 @@ async function test() {
     console.log(`ok - ${name}`);
   };
 
-  await check("the footer says ChessFax is independent of Light; the panel opens with ChessFax and the repository", async () => {
+  await check("the panel ends with who makes this: independent of Light, LightChess free, the coffee link; the panel opens with ChessFax", async () => {
     const html = (await readFile(join(PUBLIC, "index.html"), "utf8")).replace(/\s+/g, " ");
-    const footer = html.match(/<footer class="pagefoot">(.*?)<\/footer>/)?.[1] ?? "";
-    assert.ok(footer.includes(INDEPENDENT), "the footer's independence sentence");
-    assert.ok(footer.includes('<a href="https://buymeacoffee.com/yarosz">buy me a coffee</a>'), "the footer's plain coffee link");
-    assert.equal(html.split(INDEPENDENT).length - 1, 1, "the sentence is in the footer only");
+    // Owner, 2026-12-06 (PV48): the credits are in "What is this?" only; the footer is empty unless
+    // staging's sample switch fills it.
+    assert.match(html, /<footer class="pagefoot" hidden><\/footer>/, "an empty, hidden footer");
+    const credits = html.match(/<h3>Who makes this<\/h3>(.*?)<p class="foot">/)?.[1] ?? "";
+    assert.ok(credits.includes(`<p>${INDEPENDENT}</p>`), "the independence sentence");
+    assert.ok(credits.includes('<p><a href="https://github.com/yarosz/light-chess">LightChess</a> is free. If you enjoy it, you can <a href="https://buymeacoffee.com/yarosz">buy me a coffee</a>.</p>'), "LightChess, linked to its repository, and the coffee link");
+    assert.equal(html.split(INDEPENDENT).length - 1, 1, "the sentence is in the panel only");
     assert.ok(!/approved/i.test(html), "the page never says approved");
     const about = html.match(/<aside [^>]*id="about"[^>]*>(.*?)<\/aside>/)?.[1] ?? "";
     // The owner's opening (three paragraphs, verbatim): what ChessFax is, and where the Tool's source is.
@@ -666,9 +669,9 @@ async function test() {
       const html = await page(fixture, query);
       const copy = text(html) + " " + attrs(html);
       assert.ok(!banned.test(copy), `${fixture}${query}: "${copy.match(banned)?.[0]}"`);
-      // Required, not banned: ChessFax says it is independent of Light, in the footer of every state.
-      const footer = html.match(/<footer class="pagefoot">([\s\S]*?)<\/footer>/)?.[1] ?? "";
-      assert.ok(text(footer).includes(INDEPENDENT), `${fixture}${query}: the footer says ChessFax is independent of Light`);
+      // Required, not banned: ChessFax says it is independent of Light, in the panel of every state.
+      const about = html.match(/<aside [^>]*id="about"[^>]*>([\s\S]*?)<\/aside>/)?.[1] ?? "";
+      assert.ok(text(about).includes(INDEPENDENT), `${fixture}${query}: the panel says ChessFax is independent of Light`);
     }
     assert.match(await page("three-days", "#2026-12-03"), /Moves not shown/, "a redacted entry still shows as such");
   });
@@ -724,9 +727,11 @@ async function test() {
     assert.ok(local.includes('<p class="samples" id="samples">Sample: <a href="/">Off</a> / <a href="/?sample">Full</a> / <b aria-current="page">Short</b> / <a href="/?sample=empty">Empty</a> / <a href="/?sample=lone-king">Lone king</a> / <a href="/?sample=huge">Huge</a></p>'), "the switch, in the owner's words");
     const staging = await page("busy", "", { host: "chessfax-staging.example.test" });
     assert.match(staging, /id="samples"/, "on a staging host");
+    assert.match(staging, /<footer class="pagefoot"><p class="samples"/, "the footer shows, holding the switch");
     for (const host of ["chessfax.test", "chess-relay.example.test"]) {
       const prod = await page("busy", "?sample", { host });
       assert.ok(!/id="samples"|Sample: /.test(prod), `no switch on ${host}`);
+      assert.match(prod, /<footer class="pagefoot" hidden="">/, `an empty footer stays hidden on ${host}`);
       assert.match(prod, /<div class="samplebar" id="samplebar" role="status">/, `the parameter still works on ${host}`);
     }
   });

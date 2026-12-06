@@ -2484,3 +2484,12 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   moves and result on ChessFax (chessfax.com), without names or the time of day." The rest of PV1's
   wording is unchanged. Ships in 0.7.0. Why: since the service was named (PV40) only
   docs/privacy.md said where the log is; the phone said Games are published but not where.
+
+## The Public Log page: who makes this, in the panel (2026-12-06)
+- PV48 RULING (owner, 2026-12-06): the footer's two lines (ChessFax is independent of Light; the
+  coffee link) ran together with the page above them. They move to the end of "What is this?",
+  under "Who makes this", and the second line names the Tool "LightChess" with a link to its
+  repository: "LightChess is free. If you enjoy it, you can buy me a coffee." The footer stays empty
+  and hidden, and shows only on staging and local hosts, where it holds the sample switch. The owner
+  chose "LightChess" after being told the name puts Light's name in the product's name beside the
+  notice that Light does not make or endorse it; the notice's wording is unchanged.
