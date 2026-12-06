@@ -35,10 +35,14 @@ class ToolMetadataTest {
     }
 
     @Test
-    fun `Chess declares INTERNET for the Relay, and nothing else (ADR 0004, W1)`() {
+    fun `Chess declares INTERNET for the Relay and POST_NOTIFICATIONS, and nothing else (ADR 0004, W1, PV51)`() {
         // Light's SDK merges INTERNET and others into the APK anyway; scripts/release-check.sh apk pins the set,
         // and scripts/release-check.sh relay refuses a release that declares INTERNET with no Relay URL (W8).
-        assertEquals("[\"android.permission.INTERNET\"]", value("permissions"))
+        // POST_NOTIFICATIONS is for the background sync's one notification (PV51), asked for at runtime.
+        assertEquals("[\"android.permission.INTERNET\", \"android.permission.POST_NOTIFICATIONS\"]", value("permissions"))
+        // No "alerts" capability: its scheduled alerts wake the screen (owner, 2026-12-03). Chess posts with
+        // notifications.post and cancel only.
+        assertEquals("[]", value("capabilities"))
     }
 
     private val notices = File("src/main/assets/${UiCopy.NOTICES_ASSET}").readText()

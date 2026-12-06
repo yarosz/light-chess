@@ -69,9 +69,11 @@ out of type names.
 - Reflection is blocked, including `.javaClass`. Native code (NDK/JNI) is disallowed by Light policy.
 - The plugin generates the manifest from `tool/lighttool.toml`. Chess declares no capability, so
   cleartext HTTP stays off and no Tool Manager file provider is exported.
-- Chess declares one permission, INTERNET, for the Relay and only for Play online (ADR 0004 and
-  0005, W1; v1 declared none, D5). `ToolMetadataTest` guards it, and the release check
-  (`scripts/release-check.sh relay`) refuses a release that declares it with no Relay URL (W8).
+- Chess declares two permissions: INTERNET, for the Relay and only for Play online (ADR 0004 and
+  0005, W1; v1 declared none, D5), and POST_NOTIFICATIONS, for the one notification the background
+  sync posts about online Games (PV51; light-sdk `notifications.post`/`cancel`, never the `alerts`
+  capability, whose alerts wake the screen). `ToolMetadataTest` guards both, and the release check
+  (`scripts/release-check.sh relay`) refuses a release that declares INTERNET with no Relay URL (W8).
   Light's SDK libraries also merge INTERNET, CAMERA and others into the APK's manifest;
   `scripts/release-check.sh apk` pins that set.
   Puzzles and Games against the computer never open a connection.

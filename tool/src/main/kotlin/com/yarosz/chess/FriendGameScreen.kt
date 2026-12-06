@@ -125,12 +125,14 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
         shown = true
         touched()
         friends.watch(gameId)
+        friends.attend(this, true)
         friends.sync()
     }
 
     /** Another screen over the board (its Menu, say): the socket stays a few seconds (U1). */
     override fun onScreenHide(screen: SimpleLightScreen<FriendExit?>) {
         shown = false
+        friends.attend(this, false)
         friends.unwatch(gameId, now = false)
     }
 

@@ -320,6 +320,64 @@ object UiCopy {
     /** A Play a friend row (W6): "ABCD · Your move · 2d". */
     fun friendRow(label: String, state: String) = "$label · $state"
 
+    // ---- Notifications (PV51): LightOS shows a title and a line, one notification for Chess ----
+
+    /** Several Games with news: "Your move" over "2 games" (owner, 2026-12-03). */
+    fun games(count: Int) = "$count games"
+
+    /** The opponent's Move: "Your move" over "ABCD played Nf3" (owner, 2026-12-03). */
+    fun played(label: String, san: String) = "$label played $san"
+
+    fun offeredDraw(label: String) = "$label offered a draw"
+
+    const val REMATCH_OFFERED_TITLE = "Rematch offered"
+
+    fun offeredRematch(label: String) = "$label offered a rematch"
+
+    /** A code joined: "Your move" (or "Game started" when the opponent moves first) over "ABCD joined". */
+    const val GAME_STARTED = "Game started"
+
+    fun joined(label: String) = "$label joined"
+
+    /** Find an opponent paired a Ticket while its page was closed: "Match found" over "ABCD · You play Black". */
+    const val MATCH_FOUND = "Match found"
+
+    fun matchFound(label: String, side: Side) = "$label · You play ${sideName(side)}"
+
+    /** A Game the user didn't end: "Game over" over "ABCD · You won by resignation". */
+    const val GAME_OVER = "Game over"
+
+    fun notificationLine(label: String, text: String) = "$label · $text"
+
+    /** A Deadline Reminder: "Your move" over "ABCD · 4h left". */
+    fun reminder(label: String, left: Long) = "$label · ${timeLeft(left)} left"
+
+    /** The Notifications page (PV51), from the end of Play online: one switch per group. */
+    const val NOTIFICATIONS = "Notifications"
+    const val ON = "On"
+    const val OFF = "Off"
+
+    fun groupName(group: NotificationGroup) = when (group) {
+        NotificationGroup.MOVES -> "Moves"
+        NotificationGroup.OFFERS -> "Offers"
+        NotificationGroup.ENDINGS -> GAME_OVER
+        NotificationGroup.REMINDERS -> "Reminders"
+    }
+
+    /** A switch's row: "Moves · On". */
+    fun switchRow(group: NotificationGroup, on: Boolean) = "${groupName(group)} · ${if (on) ON else OFF}"
+
+    /** What each group covers, under its row. */
+    fun groupNote(group: NotificationGroup) = when (group) {
+        NotificationGroup.MOVES -> "Your opponent moved, a code was joined, a match was found."
+        NotificationGroup.OFFERS -> "A draw or a rematch is offered."
+        NotificationGroup.ENDINGS -> "Your opponent resigned or checkmated you, or time ran out."
+        NotificationGroup.REMINDERS -> "Your move, a quarter of its time left and 4 hours before it runs out."
+    }
+
+    /** With POST_NOTIFICATIONS not granted: a row that asks LightOS again. */
+    const val ALLOW_NOTIFICATIONS = "Allow notifications"
+
     /** A Games row for a Correspondence Game (W5): "2026.09.28 · ABCD · Won". */
     fun friendGamesRow(date: String, label: String, result: Result?, userSide: Side): String =
         listOf(date, label, resultWord(result, userSide)).joinToString(" · ")

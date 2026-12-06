@@ -52,6 +52,8 @@ Board API needs accounts and OAuth and has no blitz.
   computed from those stamps. "Live" = the same game with both sockets open. No alerts possible;
   LightWork periodic sync every 1-2 h only while waiting on the opponent; the home screen shows
   "Your move: N games".
+  AMENDED by PV51 (2026-12-06): light-sdk's `notifications.post` lets a Tool notify (F1 no longer
+  holds); the sync's cadence is adaptive.
 - C3 Invite codes: 8-char Crockford base32, single use, 48 h expiry; the creator picks colour and time
   control; a per-seat random 256-bit bearer secret in filesDir; the relay stores its SHA-256.
 - C4 Protocol: append-only log with CAS on ply; bearer auth, no signatures. Entry {v, gameId, ply,
@@ -849,6 +851,8 @@ A fresh chess-expert agent's rulings on v3 PR 1's open questions (LEDGER.md "Ope
   - The WebSocket only while that Game's board is on screen, pinging every 5 s, closed in onAppPause:
     DEFERRED to v3 PR 3.
   - Nothing appears on the LightOS side. No push (F1).
+  AMENDED by PV51 (2026-12-06): the periodic job runs at an adaptive cadence (15 min to 3 h), also
+  while a Deadline Reminder is still to give, and posts Chess's one notification.
 - W8 The Relay URL is a committed constant, RelayConfig.URL, empty until the maintainer deploys (Light
   builds from the public commit).
   - Debug and emulator builds may override it with -Prelay.url, through generated source in the debug
@@ -2484,3 +2488,59 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   moves and result on ChessFax (chessfax.com), without names or the time of day." The rest of PV1's
   wording is unchanged. Ships in 0.7.0. Why: since the service was named (PV40) only
   docs/privacy.md said where the log is; the phone said Games are published but not where.
+
+## Notifications (owner, 2026-12-03 and 2026-12-06; coordinator, 2026-12-06)
+- PV51 RULING (owner's rulings of 2026-12-03 in LEDGER.md's NEXT MILESTONE, and 2026-12-06 for Match
+  found; AMENDS F1, C2, W7): Chess 0.7.0 synced online Games in the background but never said so, so
+  a player learned of the opponent's Move only by opening Chess, and with strangers at 1 to 7 days per
+  Move Games would be lost to forgetfulness. Since light-sdk v0.2.1 a Tool can post a notification,
+  and LightOS 600+ shows it (the Tool gets an asterisk in the toolbox), so F1's "a Tool cannot alert
+  the user" no longer holds. Now:
+  - One notification for Chess, through light-sdk `notifications.post` and `cancel` (one per Tool),
+    posted only by the background sync (the LightWork jobs), never by a screen. Never `schedule`:
+    the `alerts` capability's alerts wake the screen and bring the Tool forward. Chess declares
+    POST_NOTIFICATIONS in `tool/lighttool.toml` (allowlisted in light-sdk's `LightToolMetadata`, and
+    declarable without a capability); `ToolMetadataTest` and `scripts/release-check.sh apk` pin it,
+    and the test also pins `capabilities = []`.
+  - Copy (owner): one Game "Your move" over "ABCD played Nf3"; several Games "Your move" over
+    "N games". The coordinator's copy for the other events of one Game: "Draw offered" over "ABCD
+    offered a draw"; "Rematch offered" over "ABCD offered a rematch"; "Your move" (or "Game started"
+    when the opponent moves first) over "ABCD joined"; "Match found" over "ABCD · You play Black";
+    "Game over" over "ABCD · You won by resignation" (the strip's Result copy); "Your move" over
+    "ABCD · 4h left" for a Deadline Reminder. Each Game shows only its newest news.
+  - Events (owner): the opponent's Move, a draw offer, a rematch offer, a code joined, and a Game the
+    user didn't end (the opponent resigned or mated, or time ran out). Match found (owner,
+    2026-12-06): a Ticket the Matchmaker paired while Find an opponent was closed. The phone learns of
+    a pairing only by reading its Ticket (`GET /v2/match/{secret}`, PV28), which `syncAll` already
+    did for an open Ticket; a Game that appears holding the Ticket's secret is Match found. Nothing
+    changed in the Relay or in the request flow. Nothing the user did themselves is news (their own
+    Move, resignation, claim or typed code), nor anything about a Stopped Game.
+  - Seen: the Play online list or a Game's board on screen, the Tool in front, clears every Game's
+    news and cancels the notification; news that arrives while one is on screen is seen there. The
+    news, the reminders given and the switches are kept in `notifications.json` in `no_backup`
+    beside the Games (a restored backup must not replay old news); it holds no secret.
+  - Deadline Reminders (approved as recommended by the owner; times decided by the coordinator,
+    owner to confirm): on the user's Move, when a quarter of the time is left and 4 hours before the
+    Deadline, once each per Move; the quarter is left out when it falls within 8 hours of the
+    Deadline (1 day per Move: only the 4-hour one). After a gap with no sync only the latest step is
+    given. Why 4 hours: LightWork runs late in Doze, so the last reminder needs a margin, and it is
+    still "the last few hours".
+  - Adaptive cadence (owner): the periodic job runs every 15 minutes, 30, 1 hour or 3 by how long
+    ago the opponent last added to the log (under 1 hour, 6 hours, 24 hours, more), the fastest any
+    Game asks for; a waiting Ticket asks for 15 minutes. `enqueuePeriodic` changes the interval in
+    place (WorkManager's UPDATE policy). AMENDS W7 and C2 ("every 1 h, only while some Game waits on
+    the opponent"): with Deadline Reminders on, a Game on the user's Move also keeps the job, at the
+    interval for the time until its next reminder (54 hours away runs every 3 hours, under 1 hour
+    every 15 minutes). That run sends nothing unless something is to send or read (W1 holds).
+  - Switches (owner: Chess's own, LightOS has none per Tool): one per group, on a Notifications page
+    at the end of Play online. Moves (the opponent's Move, a code joined, Match found), Offers
+    (draw, rematch), Game over, Reminders. The open question was which start off; the coordinator
+    chose all on but Game over (owner to confirm). Why, from "attention is a precious commodity":
+    notify when the user has something to do, or something to lose. Moves and Offers ask for an
+    answer; a Deadline Reminder guards against the very loss this milestone exists to prevent, and
+    gives at most two a Move. A Game over asks nothing (the Result waits in the list), so it is opt-in.
+  - POST_NOTIFICATIONS is asked once, the first time an online Game is created (Create code), joined
+    (Join game) or a Ticket opened (Find an opponent), while it isn't granted and some switch is on;
+    LightOS shows its own question over Chess. Never again by itself; the Notifications page shows
+    "Allow notifications" while it isn't granted, which asks again. Without it nothing is posted,
+    and the news waits until it is granted.

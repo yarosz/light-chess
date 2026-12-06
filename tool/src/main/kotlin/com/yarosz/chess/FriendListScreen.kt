@@ -30,7 +30,13 @@ import kotlinx.coroutines.delay
 class FriendListViewModel(private val friends: FriendOwner) : WheelViewModel<Unit>() {
     override fun onWheel(key: Wheel): Boolean = false
 
-    override fun onScreenShow(screen: SimpleLightScreen<Unit>) = friends.sync()
+    /** On screen, every Game's news is seen here: the notification goes (PV51). */
+    override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
+        friends.attend(this, true)
+        friends.sync()
+    }
+
+    override fun onScreenHide(screen: SimpleLightScreen<Unit>) = friends.attend(this, false)
 
     /** A board just left keeps its socket 10 s (U1); a pause here closes it now. */
     override fun onAppPause() = friends.pause()
@@ -72,6 +78,7 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                         onRow = { row -> open(row, state) },
                         onFind = { navigateTo({ FriendScreen(it, FriendPage.FIND) }, ::openNext) },
                         onCode = { navigateTo({ FriendScreen(it, FriendPage.CODE) }, ::openNext) },
+                        onNotifications = friends.notifications?.let { { navigateTo({ NotificationsScreen(it) }) } },
                     )
                 }
             }
@@ -106,10 +113,19 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
 /**
  * Play online (owner, 2026-12-04, one path): the top bar, Find an opponent (with its Ticket's state)
  * and Share or enter a code, then the Games in E7's order. At the cap of five, Share or enter a code is
- * lightened with "Finish a game first"; Find an opponent stays open while its Ticket waits.
+ * lightened with "Finish a game first"; Find an opponent stays open while its Ticket waits. The last
+ * row opens the Notifications page (PV51), with [onNotifications].
  */
 @Composable
-fun FriendList(state: FriendState, now: Long, onBack: () -> Unit, onRow: (FriendRow) -> Unit, onFind: () -> Unit, onCode: () -> Unit) {
+fun FriendList(
+    state: FriendState,
+    now: Long,
+    onBack: () -> Unit,
+    onRow: (FriendRow) -> Unit,
+    onFind: () -> Unit,
+    onCode: () -> Unit,
+    onNotifications: (() -> Unit)? = null,
+) {
     val rows = FriendRows.of(state.games, state.seats, now, state.reach)
     Column(Modifier.fillMaxSize()) {
         OnlineTopBar(onBack)
@@ -118,6 +134,7 @@ fun FriendList(state: FriendState, now: Long, onBack: () -> Unit, onRow: (Friend
             MenuRow(UiCopy.SHARE_OR_ENTER_CODE, lighten = state.full, onClick = onCode)
             if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
             for (row in rows) MenuRow(row.text) { onRow(row) }
+            if (onNotifications != null) MenuRow(UiCopy.NOTIFICATIONS, onClick = onNotifications)
         }
     }
 }

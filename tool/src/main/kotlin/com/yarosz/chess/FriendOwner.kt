@@ -1,9 +1,11 @@
 package com.yarosz.chess
 
+import android.annotation.SuppressLint
 import android.util.Log
 import com.thelightphone.sdk.LightJob
 import com.thelightphone.sdk.LightJobHandler
 import com.thelightphone.sdk.LightJobResult
+import com.thelightphone.sdk.LightNotifications
 import com.thelightphone.sdk.LightWork
 import com.thelightphone.sdk.SealedLightContext
 import com.yarosz.chess.correspondence.Correspondence
@@ -31,7 +33,7 @@ import com.yarosz.chess.rules.Side
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -122,17 +124,20 @@ class ReachTransport(private val inner: RelayTransport, private val online: () -
 
 /** The LightWork schedule of the background sync (W7), a seam so the owner is tested on the JVM. */
 interface SyncJobs {
-    /** Runs [FriendJobs.PERIODIC] every hour while [on], or cancels it. */
-    fun periodic(on: Boolean)
+    /** Runs [FriendJobs.PERIODIC] [every] so often (the adaptive cadence, PV51), or cancels it with null. */
+    fun periodic(every: Duration?)
 
     /** Runs [FriendJobs.SEND] once soon, with Retry backoff, to send what waits (C8). */
     fun soon()
 }
 
-/** [SyncJobs] on LightWork (WorkManager): one-off and periodic jobs that run with the Tool off screen. */
+/**
+ * [SyncJobs] on LightWork (WorkManager): one-off and periodic jobs that run with the Tool off screen.
+ * `enqueuePeriodic` keeps the job's place and changes its interval (WorkManager's UPDATE policy).
+ */
 class LightSyncJobs(private val context: SealedLightContext) : SyncJobs {
-    override fun periodic(on: Boolean) {
-        if (on) LightWork.enqueuePeriodic(context, FriendJobs.PERIODIC, FriendJobs.INTERVAL)
+    override fun periodic(every: Duration?) {
+        if (every != null) LightWork.enqueuePeriodic(context, FriendJobs.PERIODIC, every)
         else LightWork.cancel(context, FriendJobs.PERIODIC)
     }
 
@@ -170,15 +175,21 @@ class FriendOwner(
     liveTickMs: Long? = LiveOwner.TICK_MS,
     /** What the last request to the Relay came to ([ReachTransport]). */
     private val reach: () -> Reach = { Reach.ANSWERED },
+    /** The Tool's notification (PV51); null posts none, asks nothing and gives no Deadline Reminder. */
+    notifier: Notifier? = null,
+    notificationStore: NotificationStore? = null,
 ) {
     private val states = MutableStateFlow(FriendState(correspondence.games, correspondence.seats, ticket = correspondence.ticket, noticeShown = correspondence.noticeShown))
 
     private val liveOwner: LiveOwner? = live?.let { LiveOwner(correspondence, it, scope, clock, tickMs = liveTickMs, changed = { publish() }) }
 
+    /** Chess's notifications (PV51), or null without a [Notifier]. */
+    val notifications: NotificationCenter? = notifier?.let { NotificationCenter(notificationStore, it, correspondence.games, correspondence.ticket) }
+
     val state: StateFlow<FriendState> = states
 
-    /** Whether the periodic job is scheduled, as far as this process knows; null until it first decides. */
-    private var periodicOn: Boolean? = null
+    /** How often the periodic job runs, as far as this process knows; null while it isn't scheduled or not yet decided. */
+    private var periodicEvery: Duration? = null
     private var noticeIds = 0L
 
     /** The rolled-back entry each Game last showed a notice for, so a notice shows once. */
@@ -203,11 +214,30 @@ class FriendOwner(
     /**
      * syncAll now (the LightWork jobs' body). Null when there was nothing to do: no request went out.
      * From the [periodicJob], a sync that leaves nothing waiting on the opponent cancels that job.
+     * From a job ([fromJob]), what the user hasn't seen is posted as the notification (PV51): a screen's
+     * sync never posts, the Tool being in front.
      */
-    suspend fun syncNow(periodicJob: Boolean = false): SyncReport? {
+    suspend fun syncNow(periodicJob: Boolean = false, fromJob: Boolean = false): SyncReport? {
         val report = if (correspondence.hasWork) correspondence.syncAll() else null
         publish(stopIdlePeriodic = periodicJob)
+        if (fromJob) notifications?.show()
         return report
+    }
+
+    // ---- Notifications (PV51) -------------------------------------------------------------------
+
+    /**
+     * The Play online list or a Game's board, [key] (its view model), came on screen with the Tool in
+     * front, or left it ([on] false): on screen, every Game's news is seen there, and the notification goes.
+     */
+    fun attend(key: Any, on: Boolean) {
+        notifications?.attend(key, on)
+    }
+
+    /** A switch on the Notifications page; Deadline Reminders on or off change the cadence. */
+    fun setNotifications(group: NotificationGroup, on: Boolean) {
+        notifications?.set(group, on)
+        schedule()
     }
 
     // ---- The live socket (G3, W7) ---------------------------------------------------------------
@@ -234,6 +264,7 @@ class FriendOwner(
      */
     fun pause() {
         liveOwner?.pause()
+        notifications?.pause()
         publish()
     }
 
@@ -280,15 +311,24 @@ class FriendOwner(
     // ---- Invites (C3, W6) -----------------------------------------------------------------------
 
     /** Creates a Game with an Invite Code; [done] gets the Game (its code shows) or the refusal. */
-    fun create(side: Side, daysPerMove: Int, done: (Delivery) -> Unit) = run(null, done = done) { correspondence.createInvite(side, daysPerMove) }
+    fun create(side: Side, daysPerMove: Int, done: (Delivery) -> Unit) {
+        notifications?.askOnce()
+        run(null, done = done) { correspondence.createInvite(side, daysPerMove) }
+    }
 
     /** Takes the other Seat with a typed code; [done] gets the Game or why not (W6's Enter code errors). */
-    fun redeem(typed: String, done: (Delivery) -> Unit) = run(null, done = done) { correspondence.redeemInvite(typed) }
+    fun redeem(typed: String, done: (Delivery) -> Unit) {
+        notifications?.askOnce()
+        run(null, done = done) { correspondence.redeemInvite(typed) }
+    }
 
     // ---- Find an opponent (v2) ------------------------------------------------------------------
 
     /** Opens a Ticket at [daysPerMove], or sends the open one again; [done] gets the Game once paired. */
-    fun findOpponent(daysPerMove: Int, done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.findOpponent(daysPerMove) }
+    fun findOpponent(daysPerMove: Int, done: (Delivery) -> Unit = {}) {
+        notifications?.askOnce()
+        run(null, done = done) { correspondence.findOpponent(daysPerMove) }
+    }
 
     /** Withdraws the Ticket, or drops one that expired. */
     fun cancelFind(done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.cancelFind() }
@@ -363,6 +403,9 @@ class FriendOwner(
      * the schedule. [finish] ends a user's request in the same update ([run]).
      */
     private fun publish(afterUserAction: Boolean = false, stopIdlePeriodic: Boolean = false, finish: (FriendState) -> FriendState = { it }) {
+        // The Ticket before the Games: a pairing saved in between then shows as the Game with the old
+        // Ticket, which is how the notifications tell Match found (PV51), never as neither.
+        val ticket = correspondence.ticket
         val games = correspondence.games
         synchronized(shownRollbacks) {
             for (game in games) {
@@ -387,6 +430,7 @@ class FriendOwner(
                 chosen = s.chosen.filterKeys { id -> games.any { it.gameId == id && it.yourMove } },
             )
         }
+        notifications?.record(games, ticket, correspondence.serverNow())
         liveOwner?.reconcile()
         // Read inside the update: publish runs on OkHttp's threads too, and a retried update must
         // not write a view read before another publish's.
@@ -398,17 +442,23 @@ class FriendOwner(
     }
 
     /**
-     * W7: the periodic job only while some Game waits on the opponent; a one-off job, after the user's
-     * own action, when something still waits to send. The jobs themselves never enqueue the one-off job
-     * (LightWork replaces a running one); they return Retry instead.
+     * W7: the periodic job only while some Game waits on the opponent, a Ticket waits, or (PV51) a
+     * Deadline Reminder is still to give, at the adaptive cadence ([NotificationRules.cadence]); a
+     * one-off job, after the user's own action, when something still waits to send. The jobs
+     * themselves never enqueue the one-off job (LightWork replaces a running one); they return Retry
+     * instead.
      */
     private fun schedule(afterUserAction: Boolean = false, stopIdlePeriodic: Boolean = false) {
         val games = correspondence.games
-        val waiting = games.any { it.waitingOnOpponent } || correspondence.ticket?.open == true
+        val center = notifications
+        val every = NotificationRules.cadence(
+            games, correspondence.ticket, correspondence.serverNow(),
+            reminders = center?.remindersOn == true, reminded = center?.reminded.orEmpty(),
+        )
         synchronized(this) {
-            if (waiting && periodicOn != true) jobs.periodic(true)
-            if (!waiting && (periodicOn == true || stopIdlePeriodic)) jobs.periodic(false)
-            periodicOn = waiting
+            if (every != null && every != periodicEvery) jobs.periodic(every)
+            if (every == null && (periodicEvery != null || stopIdlePeriodic)) jobs.periodic(null)
+            periodicEvery = every
         }
         val unsent = correspondence.seats.isNotEmpty() || correspondence.ticket?.unsent == true ||
             games.any { it.halt == null && (it.pending != null || it.invite?.cancelling == true) }
@@ -419,7 +469,7 @@ class FriendOwner(
         /** How long a notice stays in the strip (W4: a rolled-back claim shows "Not yet" for 5 s). */
         const val NOTICE_MS = 5_000L
 
-        /** Find an opponent on screen reads its Ticket this often (PV28); off screen, the hourly job does. */
+        /** Find an opponent on screen reads its Ticket this often (PV28); off screen, the periodic job does, every 15 minutes (PV51). */
         const val TICKET_POLL_MS = 15_000L
 
         private val owners = HashMap<String, FriendOwner>()
@@ -428,21 +478,32 @@ class FriendOwner(
          * The process's owner for [filesDir], or null while the Relay URL is empty (W8): then nothing
          * of Play a friend exists, no client, no transport, no job.
          */
-        fun of(filesDir: File, jobs: () -> SyncJobs, url: String = RelayConfig.url, online: () -> Boolean? = { null }): FriendOwner? {
+        fun of(
+            filesDir: File,
+            jobs: () -> SyncJobs,
+            url: String = RelayConfig.url,
+            online: () -> Boolean? = { null },
+            notifier: () -> Notifier? = { null },
+        ): FriendOwner? {
             if (url.isEmpty()) return null
             return synchronized(owners) {
                 owners.getOrPut(filesDir.canonicalPath) {
-                    val store = CorrespondenceStore(CorrespondenceStore.noBackupDir(filesDir))
+                    val dir = CorrespondenceStore.noBackupDir(filesDir)
+                    val store = CorrespondenceStore(dir)
                     val http = OkHttpTransport.defaultClient()
                     val transport = ReachTransport(OkHttpTransport(url, http), online)
                     val correspondence = Correspondence(RelayClient(transport), store)
                     val live = OkHttpLiveConnector(url, http)
-                    FriendOwner(correspondence, jobs(), CoroutineScope(SupervisorJob() + Dispatchers.IO), live = live, reach = { transport.reach })
+                    FriendOwner(
+                        correspondence, jobs(), CoroutineScope(SupervisorJob() + Dispatchers.IO), live = live, reach = { transport.reach },
+                        notifier = notifier(), notificationStore = NotificationStore(dir),
+                    )
                 }
             }
         }
 
-        fun of(context: SealedLightContext): FriendOwner? = of(context.filesDir, { LightSyncJobs(context) }, online = { online(context) })
+        fun of(context: SealedLightContext): FriendOwner? =
+            of(context.filesDir, { LightSyncJobs(context) }, online = { online(context) }, notifier = { LightNotifier(context.notifications) })
 
         /**
          * Whether the phone has a network, from light-sdk's [com.thelightphone.sdk.LightConnectivity]
@@ -457,15 +518,43 @@ class FriendOwner(
     }
 }
 
+/**
+ * [Notifier] on light-sdk's `notifications` (PV51): `post` and `cancel`, the Tool's one notification,
+ * never `schedule` (an alert wakes the screen). Nothing posts without POST_NOTIFICATIONS.
+ */
+class LightNotifier(private val notifications: LightNotifications) : Notifier {
+    override fun granted(): Boolean = try {
+        notifications.canPostNotifications()
+    } catch (e: RuntimeException) {
+        false
+    }
+
+    @SuppressLint("MissingPermission") // granted() is checked first; a SecurityException is caught all the same.
+    override fun post(lines: NotificationLines) {
+        if (!granted()) return
+        try {
+            notifications.post(lines.title, lines.text)
+        } catch (e: RuntimeException) {
+            Log.w("Chess", "notification not posted", e)
+        }
+    }
+
+    override fun cancel() {
+        try {
+            notifications.cancel()
+        } catch (e: RuntimeException) {
+            Log.w("Chess", "notification not cancelled", e)
+        }
+    }
+}
+
 /** The background sync's two LightWork jobs (W7) and their one body. */
 object FriendJobs {
-    /** Every hour, only while some Game waits on the opponent (C2). */
+    /** At the adaptive cadence (PV51), only while some Game waits on the opponent (C2), a Ticket waits or a Deadline Reminder is to give. */
     const val PERIODIC = "friend-sync"
 
     /** Once, soon after the user's entry was saved and not sent, with Retry backoff (C8). */
     const val SEND = "friend-send"
-
-    val INTERVAL = 1.hours
 
     /** A finished sync: no file and no message for Light's Tool Manager (SDK 0.2.0's Success). */
     private val DONE = LightJobResult.Success(outputFilePath = null, message = null)
@@ -478,7 +567,7 @@ object FriendJobs {
     suspend fun run(owner: FriendOwner?, periodic: Boolean): LightJobResult {
         if (owner == null) return DONE
         val report = try {
-            owner.syncNow(periodicJob = periodic)
+            owner.syncNow(periodicJob = periodic, fromJob = true)
         } catch (e: CancellationException) {
             // LightWork stopped the job: it ends as cancelled, not as a sync that failed. A
             // TimeoutCancellationException is one too, so a `withTimeout` around a request must catch
