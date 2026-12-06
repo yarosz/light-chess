@@ -1,6 +1,9 @@
-// The page's own chess rules: the Relay knows no chess (ADR 0002), so the page replays each Log
-// Entry's UCI Moves itself. A square is rank * 8 + file (a1 = 0, h8 = 63); a piece is one letter,
-// upper case for White ("PNBRQK"), lower case for Black.
+// The browser's chess rules: the Relay knows no chess (ADR 0002), so the Log page replays each Log
+// Entry's UCI Moves itself, and the web client at /play checks every Game Event with them. A square is
+// rank * 8 + file (a1 = 0, h8 = 63); a piece is one letter, upper case for White ("PNBRQK"), lower
+// case for Black. These rules must agree with the Tool's rules core (tool/.../rules): the vectors in
+// protocol/vectors (digest.json, games.json) hold both to the same FEN, SAN, digest and Result.
+// Only browser code imports this file: relay/src/ never does (scripts/boundary-check.sh).
 
 const KNIGHT = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
 const KING = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -20,7 +23,7 @@ export function startPosition() {
     board[48 + f] = "p";
     board[56 + f] = p.toLowerCase();
   });
-  return { board, white: true, castling: "KQkq", ep: -1, halfmove: 0 };
+  return { board, white: true, castling: "KQkq", ep: -1, halfmove: 0, fullmove: 1 };
 }
 
 const at = (board, file, rank) => (file >= 0 && file < 8 && rank >= 0 && rank < 8 ? board[rank * 8 + file] : null);
@@ -143,7 +146,8 @@ export function playMove(pos, move) {
   for (const sq of [move.from, move.to]) for (const right of lost[sq] ?? "") castling = castling.replace(right, "");
   const ep = kind(piece) === "P" && Math.abs(move.to - move.from) === 16 ? (move.from + move.to) / 2 : -1;
   const halfmove = kind(piece) === "P" || captured ? 0 : pos.halfmove + 1;
-  return { pos: { board, white: !pos.white, castling, ep, halfmove }, captured };
+  const fullmove = (pos.fullmove ?? 1) + (pos.white ? 0 : 1);
+  return { pos: { board, white: !pos.white, castling, ep, halfmove, fullmove }, captured };
 }
 
 export function legalMoves(pos) {
@@ -176,10 +180,112 @@ function san(pos, move, legal, after) {
   return text;
 }
 
-/** The key that repeats when a Position repeats: pieces, side to move, castling rights, a playable en passant. */
-function repetitionKey(pos) {
-  const ep = pos.ep >= 0 && legalMoves(pos).some((m) => m.to === pos.ep && kind(pos.board[m.from]) === "P") ? pos.ep : -1;
-  return pos.board.map((p) => p || ".").join("") + (pos.white ? "w" : "b") + pos.castling + ep;
+/** Whether an en passant capture is legal right now (contradiction 8: only then does FEN's square count). */
+export function hasLegalEnPassant(pos) {
+  return pos.ep >= 0 && legalMoves(pos).some((m) => m.to === pos.ep && kind(pos.board[m.from]) === "P");
+}
+
+/**
+ * The Position as FEN. With [canonical] (the default) the en passant square is written only when an
+ * en passant capture is legal, and castling rights in KQkq order, as the Tool's `canonicalFen`.
+ */
+export function toFen(pos, canonical = true) {
+  const rows = [];
+  for (let r = 7; r >= 0; r--) {
+    let row = "", empty = 0;
+    for (let f = 0; f < 8; f++) {
+      const p = pos.board[r * 8 + f];
+      if (!p) empty++;
+      else {
+        row += (empty || "") + p;
+        empty = 0;
+      }
+    }
+    rows.push(row + (empty || ""));
+  }
+  const castling = [..."KQkq"].filter((c) => pos.castling.includes(c)).join("") || "-";
+  const ep = pos.ep < 0 || (canonical && !hasLegalEnPassant(pos)) ? "-" : squareName(pos.ep);
+  return `${rows.join("/")} ${pos.white ? "w" : "b"} ${castling} ${ep} ${pos.halfmove} ${pos.fullmove ?? 1}`;
+}
+
+/** A Position from FEN (six fields; the two counters may be left out). Throws on text that isn't FEN. */
+export function fromFen(text) {
+  const [rows, side, castling = "-", ep = "-", halfmove = "0", fullmove = "1"] = text.trim().split(/\s+/);
+  const ranks = (rows ?? "").split("/");
+  if (ranks.length !== 8 || !/^[wb]$/.test(side ?? "") || !/^(-|K?Q?k?q?)$/.test(castling) || !/^(-|[a-h][36])$/.test(ep)) {
+    throw new Error(`not a FEN: ${text}`);
+  }
+  const board = Array(64).fill("");
+  ranks.forEach((row, i) => {
+    let f = 0;
+    for (const c of row) {
+      if (/[1-8]/.test(c)) f += Number(c);
+      else if (/[pnbrqkPNBRQK]/.test(c) && f < 8) board[(7 - i) * 8 + f++] = c;
+      else throw new Error(`not a FEN: ${text}`);
+    }
+    if (f !== 8) throw new Error(`not a FEN: ${text}`);
+  });
+  return {
+    board,
+    white: side === "w",
+    castling: castling === "-" ? "" : castling,
+    ep: ep === "-" ? -1 : squareOf(ep),
+    halfmove: Number(halfmove),
+    fullmove: Number(fullmove),
+  };
+}
+
+/** The first four canonical FEN fields: what a repetition compares, and what the digest hashes. */
+export const repetitionKey = (pos) => toFen(pos).split(" ").slice(0, 4).join(" ");
+
+/**
+ * The Position's digest, as both phones and the Relay's `hash` field carry it: SHA-256, lowercase hex,
+ * of [repetitionKey] (docs/protocol.md "Conventions", C4). Web Crypto: a browser (secure context) or
+ * Node 22.
+ */
+export async function digest(pos) {
+  const bytes = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(repetitionKey(pos)));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** The legal Move [text] (UCI, exactly as the Tool writes it: e1g1 for castling) names in [pos], or undefined. */
+export function moveFromUci(pos, text) {
+  if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(text)) return undefined;
+  return legalMoves(pos).find((m) => uciOf(m) === text);
+}
+
+/** A Move written in UCI: e2e4, e7e8q, e1g1. */
+export const uciOf = (move) => squareName(move.from) + squareName(move.to) + move.promo;
+
+/** The Move's SAN in [pos], with + or # as the Tool writes it. */
+export const sanOf = (pos, move) => san(pos, move, legalMoves(pos), playMove(pos, move).pos);
+
+/**
+ * The Result the rules impose on [pos], reached through Positions whose repetition keys are [keys]
+ * ([pos]'s own last), in the Tool's order (Game.automaticResult): "checkmate", "stalemate",
+ * "insufficient", "repetition", "fifty-move", or null while the Game goes on.
+ */
+export function automaticEnd(pos, keys) {
+  if (!legalMoves(pos).length) return inCheck(pos) ? "checkmate" : "stalemate";
+  if (insufficient(pos.board)) return "insufficient";
+  const last = keys[keys.length - 1];
+  if (keys.filter((k) => k === last).length >= 3) return "repetition";
+  if (pos.halfmove >= 100) return "fifty-move";
+  return null;
+}
+
+/** The Result text ("1-0", "0-1", "1/2-1/2") of an automatic end reached with [pos] to move. */
+export const endResult = (end, pos) => (end === "checkmate" ? (pos.white ? "0-1" : "1-0") : "1/2-1/2");
+
+/**
+ * The Result when [ranOut] ("white" or "black") lets its time run out in [pos]: the other side wins,
+ * unless it has only its king left, which can never give checkmate: then a draw (V4, FIDE 6.9, the
+ * exact case only, as the Tool's Game.onTime).
+ */
+export function timeResult(pos, ranOut) {
+  const winnerWhite = ranOut === "black";
+  const loneKing = pos.board.every((p) => !p || isWhite(p) !== winnerWhite || kind(p) === "K");
+  return loneKing ? "1/2-1/2" : winnerWhite ? "1-0" : "0-1";
 }
 
 function insufficient(board) {
@@ -200,17 +306,14 @@ function insufficient(board) {
  * `end` says how the last Position stands: "checkmate", "stalemate", "repetition", "fifty-move",
  * "insufficient" or null.
  */
-export function replay(uci) {
-  let pos = startPosition();
+export function replay(uci, start = startPosition()) {
+  let pos = start;
   const plies = [{ pos, from: -1, to: -1, san: "", captured: "" }];
-  const seen = new Map([[repetitionKey(pos), 1]]);
+  const keys = [repetitionKey(pos)];
   let error = null;
-  let repeated = false;
   for (const [i, text] of uci.entries()) {
     const legal = legalMoves(pos);
-    const move = /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(text)
-      ? legal.find((m) => squareName(m.from) === text.slice(0, 2) && squareName(m.to) === text.slice(2, 4) && m.promo === (text[4] ?? ""))
-      : undefined;
+    const move = /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(text) ? legal.find((m) => uciOf(m) === text) : undefined;
     if (!move) {
       error = { ply: i + 1, move: text };
       break;
@@ -218,16 +321,7 @@ export function replay(uci) {
     const next = playMove(pos, move);
     plies.push({ pos: next.pos, from: move.from, to: move.to, san: san(pos, move, legal, next.pos), captured: next.captured });
     pos = next.pos;
-    const key = repetitionKey(pos);
-    seen.set(key, (seen.get(key) ?? 0) + 1);
-    repeated = seen.get(key) >= 3;
+    keys.push(repetitionKey(pos));
   }
-  let end = null;
-  if (!error) {
-    if (!legalMoves(pos).length) end = inCheck(pos) ? "checkmate" : "stalemate";
-    else if (insufficient(pos.board)) end = "insufficient";
-    else if (repeated) end = "repetition";
-    else if (pos.halfmove >= 100) end = "fifty-move";
-  }
-  return { plies, error, end };
+  return { plies, error, end: error ? null : automaticEnd(pos, keys) };
 }
