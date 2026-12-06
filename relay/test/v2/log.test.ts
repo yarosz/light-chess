@@ -223,6 +223,21 @@ describe("one entry with its inclusion proof", () => {
     }
   });
 
+  it("seals a day over rows a seal cut off earlier left in nodes, and serves proofs from the rewritten tree", async () => {
+    // A seal cut off between its writes cannot happen (one transaction), but a stray row must not
+    // stop every later seal if it ever does.
+    await runInDurableObject(publicLog(), (_i, state) => {
+      state.storage.sql.exec("INSERT INTO nodes (day, level, i, hash) VALUES ('2026-12-07', 0, 0, ?)", "f".repeat(64));
+    });
+    const hashes = await sealFive();
+    const day = (await call("GET", "/v2/log/2026-12-07")).json;
+    expect(day.root).toBe(await merkleRoot(hashes));
+    for (const [i, h] of hashes.entries()) {
+      const { proof } = (await call("GET", `/v2/log/2026-12-07/${h}`)).json;
+      expect(await rootFromProof(h, i, 5, proof), h).toBe(day.root);
+    }
+  });
+
   it("answers 404 not_found with no Cache-Control for an unknown hash, an unsealed day or a malformed path", async () => {
     const hashes = await sealFive();
     await publicLog().add({ ...VECTOR, game: "9".repeat(64) }, utc("2026-12-08T12:00:00Z"));

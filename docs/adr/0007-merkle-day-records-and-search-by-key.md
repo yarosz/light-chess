@@ -146,7 +146,7 @@ Estimates from the advisors, to be checked against Cloudflare's limits when reac
 
 | Games | What runs out | Then |
 |---|---|---|
-| about 500 a day (estimate: about 2 SHA-256 calls per entry at sealing, measured at about 15 ms per 1,000 entries in Node; to be measured in workerd) | Workers Free: 10 ms CPU per invocation, so the seal of one day can exceed it | Workers Paid (30 s by default), or sealing in parts over several alarms |
+| about 500 a day (estimate: about 2 SHA-256 calls and 2 stored rows per entry at sealing; the hashing alone measured at about 15 ms per 1,000 entries in Node; to be measured in workerd) | Workers Free: 10 ms CPU per invocation, so the seal of one day can exceed it | Workers Paid (30 s by default), or sealing in parts over several alarms |
 | about 1 million in all | Workers Free: 1 GB per SQLite Durable Object, 100,000 requests a day | Workers Paid |
 | about 10 million | one Durable Object's 10 GB | entries and keys move to R2, in segments built after each seal; `/v2/find` stays the same |
 | about 100 million and more | building the keys at seal time inside one Durable Object | a separate build job (Workflows or Queues), sharded by code range and opening |
@@ -181,9 +181,13 @@ code already lists every match (PV39).
 - The first log's two empty days are no longer served. Their witness files remain.
 - The Relay stores every level of each sealed day's tree (about 2 x count hashes), so a proof is
   about log2(count) reads and costs no hashing per request.
-- Deploying the restart, in this order, on one UTC day:
-  1. Check that the old log holds no entries (`SELECT count(*) FROM entries` in the Durable Object
-     `log`), on staging and on production. If it holds any, stop: the restart would drop them.
-  2. Merge, then deploy staging and production the same UTC day, before 01:00 UTC the next day.
-     The witness workflow runs main's `verify-log.mjs` at 01:00 UTC; against a Relay still serving
-     the old day records it would fail, a false alarm.
+- Deploying the restart, in this order:
+  1. Check that the old log holds no entries: no `game_ended` event in Analytics Engine since the
+     old log's last seal (00:05 UTC), on staging and on production. If production has any, stop: the
+     restart would drop them. Check again right before the production deploy; a Game that ends in
+     between is the one window this accepts.
+  2. Merging deploys nothing. Deploy staging, then production (a signed `relay-v*` tag on main, or
+     `wrangler deploy` from the maintainer's Mac, relay/README.md "Deploying"), with no 01:00 UTC
+     witness run between the merge and the production deploy: the witness workflow runs main's
+     `verify-log.mjs` against production, and against a Relay still serving the old day records it
+     would fail, a false alarm.

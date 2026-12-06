@@ -169,16 +169,18 @@ export class PublicLog extends DurableObject<Env> {
           .map((row) => row.h);
         const levels = await merkleLevels(entries);
         const root = levels[levels.length - 1]![0]!;
-        levels.forEach((hashes, level) => hashes.forEach((hash, i) => this.sql.exec("INSERT INTO nodes (day, level, i, hash) VALUES (?, ?, ?, ?)", day, level, i, hash)));
         const fingerprint = await sha256Hex(canonicalDay({ day, prev, count: entries.length, root }));
-        this.sql.exec(
-          "INSERT INTO days (day, prev, fingerprint, count, root) VALUES (?, ?, ?, ?, ?)",
-          day,
-          prev,
-          fingerprint,
-          entries.length,
-          root,
-        );
+        // Every await is above: the day's tree and its record are written in one transaction, so a seal
+        // cut off (CPU limit, eviction, deploy) leaves both or neither, and the next seal starts the
+        // day again. OR REPLACE: a day's tree is fixed by its entries, so rows left by any earlier
+        // attempt are the same rows.
+        const sealDay = day;
+        this.ctx.storage.transactionSync(() => {
+          levels.forEach((hashes, level) =>
+            hashes.forEach((hash, i) => this.sql.exec("INSERT OR REPLACE INTO nodes (day, level, i, hash) VALUES (?, ?, ?, ?)", sealDay, level, i, hash)),
+          );
+          this.sql.exec("INSERT INTO days (day, prev, fingerprint, count, root) VALUES (?, ?, ?, ?, ?)", sealDay, prev, fingerprint, entries.length, root);
+        });
         sealed.push(day);
         prev = fingerprint;
         day = nextDay(day);
