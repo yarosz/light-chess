@@ -8,7 +8,7 @@
 //   node scripts/verify-log.mjs --self-test                    check the hashing on a fixed log
 
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ZERO = "0".repeat(64);
@@ -134,19 +134,16 @@ function selfTest() {
   if (problems.length) throw new Error(problems.join("\n"));
   const tampered = { ...day2, entries: [{ h, ...entry, result: "1-0" }, day2.entries[1]] };
   if (!checkDay(tampered, day1.fingerprint).some((p) => p.includes("hashes to"))) throw new Error("a changed result went unnoticed");
-  const vector = {
-    game: sha256("a".repeat(64)),
-    timeControl: { kind: "correspondence", days: 3 },
-    moves: ["e2e4", "e7e5", "d1h5"],
-    days: [1, 1, 2],
-    endDay: 3,
-    ending: "resignation",
-    result: "1-0",
-  };
-  const vh = entryHash(vector);
-  if (vh !== "f7b3d7728729b22f8d8fa2ec956a5a47292e9bfd868a2c6dc449b8073841df14") throw new Error(`spec test vector: h ${vh}`);
-  const vfp = fingerprint("2026-12-05", ZERO, [vh]);
-  if (vfp !== "dc7696ad4439fdef27da087225cf1d75edd0e3996db986ff05ae687f59669ad6") throw new Error(`spec test vector: fingerprint ${vfp}`);
+  // The spec's test vector, protocol/vectors/log-entry.json (PV42).
+  const spec = JSON.parse(readFileSync(new URL("../protocol/vectors/log-entry.json", import.meta.url), "utf8"));
+  if (sha256(spec.gameId) !== spec.entry.game) throw new Error(`spec test vector: game ${sha256(spec.gameId)}`);
+  if (canonicalEntry(spec.entry) !== spec.canonical) throw new Error(`spec test vector: canonical entry ${canonicalEntry(spec.entry)}`);
+  const vh = entryHash(spec.entry);
+  if (vh !== spec.h) throw new Error(`spec test vector: h ${vh}`);
+  for (const d of spec.days) {
+    const vfp = fingerprint(d.day, d.prev, d.entries);
+    if (vfp !== d.fingerprint) throw new Error(`spec test vector: fingerprint of ${d.day} ${vfp}`);
+  }
   const repeated = { ...day2, entries: [day2.entries[0], day2.entries[0]] };
   repeated.fingerprint = fingerprint(repeated.day, repeated.prev, [h, h]);
   if (!checkDay(repeated, day1.fingerprint).some((p) => p.includes("ascending"))) throw new Error("a repeated entry went unnoticed");

@@ -1,5 +1,15 @@
 # Ledger
 
+## Built to stand alone, 2026-12-05 (decision log PV42)
+
+`protocol/` holds what the Tool and the relay both read (the EFF word list, the digest, Log Entry
+and Log code vectors, two limits and the Commons' address); `scripts/boundary-check.sh` (`mise run
+boundary`, in both workflows and `scripts/ci.sh`) keeps `relay/` from reading `tool/` and the
+reverse. `community(url)` in relay/src/community.ts returns the Commons for every host, under the
+Durable Object names `log` and `matchmaker`, so nothing was redeployed or moved for it; the next
+`relay-v*` deploy carries it. Tenants and the web client at chessfax.com/play are a direction
+only (relay/README.md "Built to stand alone"). `docs/protocol.md` stayed in `docs/`.
+
 ## ChessFax, 2026-12-05 (read first; decision log PV40)
 
 The service's name is ChessFax, and its address is https://chessfax.com. Chess 0.7.0 ships it

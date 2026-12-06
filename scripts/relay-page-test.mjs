@@ -28,6 +28,10 @@ import { join, extname, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "relay", "public");
+// The contract both sides read (protocol/README.md, PV42): the word list's source and the vectors.
+const PROTOCOL = join(dirname(fileURLToPath(import.meta.url)), "..", "protocol");
+const entryVector = JSON.parse(await readFile(join(PROTOCOL, "vectors", "log-entry.json"), "utf8"));
+const codeVectors = JSON.parse(await readFile(join(PROTOCOL, "vectors", "log-code.json"), "utf8"));
 const { replay, startPosition, legalMoves, playMove } = await import(join(PUBLIC, "chess.js"));
 const { verifyDay, expectedDay, readEntry, dayFigures, ZERO, openingOf } = await import(join(PUBLIC, "log.js"));
 const { boardSvg } = await import(join(PUBLIC, "board.js"));
@@ -353,25 +357,22 @@ async function test() {
     assert.equal(w.ok, false);
   });
 
-  await check("the spec's test vector verifies", async () => {
-    const game = sha("a".repeat(64));
-    assert.equal(game, "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb");
-    const e = {
-      h: "f7b3d7728729b22f8d8fa2ec956a5a47292e9bfd868a2c6dc449b8073841df14",
-      game,
-      timeControl: { kind: "correspondence", days: 3 },
-      moves: ["e2e4", "e7e5", "d1h5"],
-      days: [1, 1, 2],
-      endDay: 3,
-      ending: "resignation",
-      result: "1-0",
-    };
-    const fingerprint = "dc7696ad4439fdef27da087225cf1d75edd0e3996db986ff05ae687f59669ad6";
-    const record = { day: "2026-12-05", prev: ZERO, fingerprint, entries: [e] };
-    const v = await verifyDay(record, { day: "2026-12-05", count: 1, fingerprint }, ZERO);
+  await check("the spec's test vector (protocol/vectors/log-entry.json) verifies", async () => {
+    assert.equal(sha(entryVector.gameId), entryVector.entry.game);
+    assert.equal(sha(entryVector.canonical), entryVector.h);
+    const e = { h: entryVector.h, ...entryVector.entry };
+    const [first, second] = entryVector.days;
+    assert.equal(first.prev, ZERO);
+    assert.equal(sha(first.canonical), first.fingerprint);
+    const record = { day: first.day, prev: first.prev, fingerprint: first.fingerprint, entries: [e] };
+    const v = await verifyDay(record, { day: first.day, count: 1, fingerprint: first.fingerprint }, ZERO);
     assert.deepEqual(v.entries, ["verified"]);
-    assert.equal(v.computed, fingerprint);
+    assert.equal(v.computed, first.fingerprint);
     assert.ok(v.ok);
+    const empty = { day: second.day, prev: second.prev, fingerprint: second.fingerprint, entries: [] };
+    const w = await verifyDay(empty, { day: second.day, count: 0, fingerprint: second.fingerprint }, first.fingerprint);
+    assert.equal(w.computed, second.fingerprint);
+    assert.ok(w.ok);
   });
 
   await check("a bad URL hash does not throw and falls back", () => {
@@ -461,25 +462,31 @@ async function test() {
     assert.deepEqual([words[0], words[364], words[1295]], ["acid", "ebay", "zoom"]);
   });
 
-  await check("the page's word list and the phone's are the same bytes", async () => {
-    const phone = await readFile(join(PUBLIC, "..", "..", "tool", "src", "main", "assets", "logcode", WORDLIST_FILE));
+  // The phone checks its own copy against protocol/ (LogCodeTest), so neither side reads the other's.
+  await check("the page's word list is protocol's, byte for byte", async () => {
+    const source = await readFile(join(PROTOCOL, codeVectors.wordList));
     const page = await readFile(join(PUBLIC, WORDLIST_FILE));
-    assert.ok(page.equals(phone), "relay/public and tool/src/main/assets/logcode differ");
+    assert.equal(codeVectors.wordList, WORDLIST_FILE);
+    assert.equal(codeVectors.wordListSha256, WORDLIST_SHA256);
+    assert.ok(page.equals(source), "relay/public and protocol/ differ");
   });
 
-  await check("Log codes pass the brief's vectors", () => {
-    const a = sha("Vq3kR8wLx2NfT6yHc0PzaJ");
-    assert.equal(a, "3aef130f1bc12b823d883aea278bcd4561e0aff4cfa062f3d14f150da672a43b");
-    assert.equal(parseInt(a.slice(0, 10), 16), 253119106843);
-    assert.equal(codeNumber(a), 612355867);
-    assert.deepEqual(digits(codeNumber(a)), [364, 752, 1051]);
-    assert.equal(logCode(a, words), "ebay paper spout");
-    const b = sha("Vq3kR8wLx2NfT6yHc0PzaK");
-    assert.equal(b, "e6c07409a91eae9529c85d1961a3d90880d9f084369ea892d132b5f977595d72");
-    assert.deepEqual(digits(codeNumber(b)), [378, 347, 761]);
-    assert.equal(logCode(b, words), "elves duct penny");
-    assert.equal(logCode(hexOf(0), words), "acid acid acid");
-    assert.equal(logCode(hexOf(SPACE - 1), words), "zoom zoom zoom");
+  await check("Log codes pass protocol's vectors", () => {
+    assert.equal(codeVectors.cases.length, 2);
+    for (const c of codeVectors.cases) {
+      assert.equal(sha(c.gameId), c.game);
+      assert.equal(parseInt(c.game.slice(0, 10), 16), c.n40);
+      assert.equal(codeNumber(c.game), c.n);
+      assert.deepEqual(digits(codeNumber(c.game)), c.indices);
+      assert.equal(logCode(c.game, words), c.code);
+    }
+    assert.equal(logCode(sha("Vq3kR8wLx2NfT6yHc0PzaJ"), words), "ebay paper spout");
+    assert.equal(codeVectors.edges.length, 4);
+    for (const e of codeVectors.edges) {
+      assert.equal(codeNumber(e.game), e.n, e.name);
+      assert.deepEqual(digits(codeNumber(e.game)), e.indices, e.name);
+      assert.equal(logCode(e.game, words), e.code, e.name);
+    }
     assert.equal(logCode(hexOf(SPACE), words), "acid acid acid", "1296^3 wraps to the first");
     assert.equal(codeNumber("f".repeat(64)), (2 ** 40 - 1) % SPACE);
   });

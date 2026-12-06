@@ -32,6 +32,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Piece converter self-test, and the generated pieces match the SVGs
         run: python3 scripts/build-pieces.py --check
+      - name: Boundary between the Tool and the relay (both read protocol/, neither reads the other)
+        run: |
+          scripts/boundary-check.sh --self-test
+          scripts/boundary-check.sh
       - name: Unit and property tests
         run: ./gradlew --console=plain :tool:testDebugUnitTest
       - name: Benchmark harness (bench build's JVM test, bench.sh against a fake adb)

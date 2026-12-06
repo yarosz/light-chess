@@ -103,6 +103,9 @@ roundtrip() {  # apk -> prints one evidence line, returns 1 on failure
 if [ "$docs_only" = 1 ]; then
   note "emulator: not applicable (docs-only change)"
 else
+  # Fast first: the Tool and ChessFax read only their own side and protocol/ (PV42).
+  { scripts/boundary-check.sh --self-test && scripts/boundary-check.sh; } >/dev/null || fail_ctx emulator "boundary check"
+  note "boundary: the Tool and the relay read only their own side and protocol/; word list copies match"
   ./gradlew -q --console=plain :tool:testDebugUnitTest || fail_ctx emulator "unit tests"
   tests=$(cat tool/build/test-results/testDebugUnitTest/*.xml | grep -oE '<testsuite [^>]*tests="[0-9]+"' | grep -oE 'tests="[0-9]+"' | grep -oE '[0-9]+' | paste -sd+ - | bc)
   note "unit + property tests: $tests passed"

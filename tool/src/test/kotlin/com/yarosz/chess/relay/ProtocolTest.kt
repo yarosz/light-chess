@@ -2,6 +2,9 @@ package com.yarosz.chess.relay
 
 import com.yarosz.chess.rules.Side
 import java.io.File
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -230,9 +233,10 @@ class ProtocolTest {
         assertTrue("""{ "type": "ping" }""" in doc)
         assertEquals(minified("""{ "type": "ping" }"""), LiveFrame.PING)
         assertTrue(LiveFrame.PING.toByteArray().size <= 256)
-        val limits = File("../relay/src/protocol.ts").readText()
-        assertTrue("MAX_WS_MESSAGE_BYTES = 256" in limits)
-        assertTrue("PRESENCE_TIMEOUT_MS = 10_000" in limits, "the 10 s the grace and G3 follow")
+        // protocol/limits.json, which the Relay's tests hold relay/src/protocol.ts to (PV42).
+        val limits = json.parseToJsonElement(File("../protocol/limits.json").readText()).jsonObject
+        assertEquals(256, limits.getValue("maxWsMessageBytes").jsonPrimitive.int)
+        assertEquals(10_000, limits.getValue("presenceTimeoutMs").jsonPrimitive.int, "the 10 s the grace and G3 follow")
     }
 
     @Test

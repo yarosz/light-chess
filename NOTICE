@@ -23,7 +23,8 @@ The waiver is CC0 1.0 Universal, in art/pieces/LICENSE.txt.
 
 Log codes: the EFF short word list 1 (https://www.eff.org/dice), by the Electronic Frontier
 Foundation, under CC BY 4.0 (https://www.eff.org/copyright). It ships unchanged as
-tool/src/main/assets/logcode/eff_short_wordlist_1.txt (decision log PV39).
+tool/src/main/assets/logcode/eff_short_wordlist_1.txt (decision log PV39), and the same bytes are
+protocol/eff_short_wordlist_1.txt and relay/public/eff_short_wordlist_1.txt (PV42).
 
 The APK is built on Light's SDK (https://github.com/lightphone/light-sdk), MIT licence,
 Copyright (c) 2026 The Light Phone. The SDK and the Tool bring these libraries into the APK (its
