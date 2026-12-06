@@ -378,6 +378,15 @@ object UiCopy {
     /** With POST_NOTIFICATIONS not granted: a row that asks LightOS again. */
     const val ALLOW_NOTIFICATIONS = "Allow notifications"
 
+    /**
+     * The one-time Notifications page after Play online's notice (PV52, owner 2026-12-06): what Chess
+     * will notify about, over the four switches, three lines on the LP3 (`OnlinePagesFitTest`).
+     */
+    const val NOTIFICATIONS_SETUP = "Chess can tell you when it's your move or you get an offer, and before your time runs out."
+
+    /** The one-time Notifications page's button: saves the switches, and asks LightOS if one is on. */
+    const val CONTINUE = "Continue"
+
     /** A Games row for a Correspondence Game (W5): "2026.09.28 · ABCD · Won". */
     fun friendGamesRow(date: String, label: String, result: Result?, userSide: Side): String =
         listOf(date, label, resultWord(result, userSide)).joinToString(" · ")

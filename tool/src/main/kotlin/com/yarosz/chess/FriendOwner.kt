@@ -240,6 +240,16 @@ class FriendOwner(
         schedule()
     }
 
+    /**
+     * Continue on the one-time Notifications page after Play online's notice (PV52, owner 2026-12-06):
+     * the switches are saved, the page isn't shown again, and POST_NOTIFICATIONS is asked for when a
+     * group is on and it isn't granted.
+     */
+    fun finishNotificationSetup(switches: Map<NotificationGroup, Boolean>) {
+        notifications?.setup(switches)
+        schedule()
+    }
+
     // ---- The live socket (G3, W7) ---------------------------------------------------------------
 
     /** [gameId]'s board shows: its socket opens if the Game is started and not Stopped. */
@@ -312,13 +322,11 @@ class FriendOwner(
 
     /** Creates a Game with an Invite Code; [done] gets the Game (its code shows) or the refusal. */
     fun create(side: Side, daysPerMove: Int, done: (Delivery) -> Unit) {
-        notifications?.askOnce()
         run(null, done = done) { correspondence.createInvite(side, daysPerMove) }
     }
 
     /** Takes the other Seat with a typed code; [done] gets the Game or why not (W6's Enter code errors). */
     fun redeem(typed: String, done: (Delivery) -> Unit) {
-        notifications?.askOnce()
         run(null, done = done) { correspondence.redeemInvite(typed) }
     }
 
@@ -326,7 +334,6 @@ class FriendOwner(
 
     /** Opens a Ticket at [daysPerMove], or sends the open one again; [done] gets the Game once paired. */
     fun findOpponent(daysPerMove: Int, done: (Delivery) -> Unit = {}) {
-        notifications?.askOnce()
         run(null, done = done) { correspondence.findOpponent(daysPerMove) }
     }
 

@@ -6,12 +6,15 @@ The background sync posts Chess's one notification (light-sdk `notifications.pos
 opponent's Move, a draw or rematch offer, a code joined, Match found, a Game the user didn't end, and
 Deadline Reminders; the periodic job runs every 15 min to 3 h by the opponent's last Move (15 min
 while a Ticket waits, and on the user's Move while a reminder is still to give). Chess declares
-POST_NOTIFICATIONS (asked once, on the first Create code, Join game or Find an opponent); a
-Notifications page at the end of Play online holds one switch per group. Code: `Notifications.kt`,
+POST_NOTIFICATIONS, asked on Continue of a one-time Notifications page right after Play online's
+notice (owner, 2026-12-06; a 0.7.0 user sees it once), only with a switch on; the same switches stay
+on a Notifications page at the end of Play online. The notice now fits one LP3 page (lines 1.25 em
+apart, `NoticeLayout`, `OnlinePagesFitTest`). Code: `Notifications.kt`,
 `NotificationsScreen.kt`, `FriendOwner` (cadence, `attend`, the jobs post). Not yet on a phone or
 the emulator: check the permission prompt, the toolbox asterisk and a post from the job on LightOS.
 Owner to confirm: the reminder times (a quarter left and 4 hours before), the defaults (all on but
-Game over), and the coordinator's copy for the events other than a Move.
+Game over), the coordinator's copy for the events other than a Move, and the Notifications page's
+line. Device check still owed: both one-time pages on the LP3 without scrolling.
 
 ## Built to stand alone, 2026-12-05 (decision log PV42)
 

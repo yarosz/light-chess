@@ -331,7 +331,9 @@ _Avoid_: alert (light-sdk's alerts wake the screen; Chess never schedules one), 
 **Notification Group**:
 What one switch on Chess's Notifications page turns on or off: Moves (the opponent's Move, a code
 joined, Match found), Offers (a draw or a rematch), Game over, and Reminders (Deadline Reminders).
-LightOS has no per-Tool notification settings, so Chess has its own.
+LightOS has no per-Tool notification settings, so Chess has its own. They are first set on a
+one-time Notifications page right after Play online's notice, whose Continue asks LightOS for
+permission when one is on.
 _Avoid_: channel, category
 
 **Deadline Reminder**:

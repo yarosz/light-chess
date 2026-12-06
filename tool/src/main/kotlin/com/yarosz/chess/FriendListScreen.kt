@@ -66,19 +66,27 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                 value = friends.serverNow()
             }
         }
+        val center = friends.notifications
+        val notificationData = center?.data?.collectAsState()?.value
+        // Outside the pages below: Continue's question must outlive the page that asked it (PV52).
+        AskForNotifications(center)
         LightTheme(colors = themeColors) {
             Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
-                if (!state.noticeShown) {
-                    OnlineNotice(onBack = { goBack() }, onOk = friends::noticeSeen)
-                } else {
-                    FriendList(
+                when (OnlinePage.of(state.noticeShown, notificationData)) {
+                    OnlinePage.NOTICE -> OnlineNotice(onBack = { goBack() }, onOk = friends::noticeSeen)
+                    OnlinePage.NOTIFICATIONS -> NotificationSetup(
+                        data = notificationData ?: NotificationData(),
+                        onBack = { goBack() },
+                        onContinue = friends::finishNotificationSetup,
+                    )
+                    OnlinePage.LIST -> FriendList(
                         state = state,
                         now = now,
                         onBack = { goBack() },
                         onRow = { row -> open(row, state) },
                         onFind = { navigateTo({ FriendScreen(it, FriendPage.FIND) }, ::openNext) },
                         onCode = { navigateTo({ FriendScreen(it, FriendPage.CODE) }, ::openNext) },
-                        onNotifications = friends.notifications?.let { { navigateTo({ NotificationsScreen(it) }) } },
+                        onNotifications = center?.let { { navigateTo({ NotificationsScreen(it) }) } },
                     )
                 }
             }
@@ -148,13 +156,37 @@ private fun OnlineTopBar(onBack: () -> Unit) {
     )
 }
 
-/** The one-time notice when Play online first opens (PV1's About line), with OK alone in the bar. */
+/**
+ * What Play online shows when it opens: the one-time notice until OK (PV1), then once the one-time
+ * Notifications page until Continue (PV52, owner 2026-12-06), then the list. [notifications] is null
+ * without notifications (no [Notifier]): no Notifications page. A 0.7.0 user who accepted the notice
+ * has no `notifications.json`, so sees the page once.
+ */
+enum class OnlinePage {
+    NOTICE,
+    NOTIFICATIONS,
+    LIST;
+
+    companion object {
+        fun of(noticeShown: Boolean, notifications: NotificationData?): OnlinePage = when {
+            !noticeShown -> NOTICE
+            notifications != null && !notifications.setupShown -> NOTIFICATIONS
+            else -> LIST
+        }
+    }
+}
+
+/**
+ * The one-time notice when Play online first opens (PV1's About line, PV49), with OK alone in the bar.
+ * It fits the LP3 without scrolling ([NoticeLayout], owner 2026-12-06); the scroll view stays for a
+ * larger font scale.
+ */
 @Composable
 fun OnlineNotice(onBack: () -> Unit, onOk: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         OnlineTopBar(onBack)
         LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
-            MenuLine(UiCopy.PRIVACY_FRIENDS)
+            NoticeLine(UiCopy.PRIVACY_FRIENDS)
         }
         ActionBar(listOf(StripButton(UiCopy.OK, UiCopy.OK, onClick = onOk)))
     }

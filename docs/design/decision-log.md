@@ -2491,7 +2491,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
 
 ## Notifications (owner, 2026-12-03 and 2026-12-06; coordinator, 2026-12-06)
 - PV52 RULING (owner's rulings of 2026-12-03 in LEDGER.md's NEXT MILESTONE, and 2026-12-06 for Match
-  found; AMENDS F1, C2, W7): Chess 0.7.0 synced online Games in the background but never said so, so
+  found, the Notifications page after the notice and the notice on one page; AMENDS F1, C2, W7): Chess 0.7.0 synced online Games in the background but never said so, so
   a player learned of the opponent's Move only by opening Chess, and with strangers at 1 to 7 days per
   Move Games would be lost to forgetfulness. Since light-sdk v0.2.1 a Tool can post a notification,
   and LightOS 600+ shows it (the Tool gets an asterisk in the toolbox), so F1's "a Tool cannot alert
@@ -2539,8 +2539,24 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     notify when the user has something to do, or something to lose. Moves and Offers ask for an
     answer; a Deadline Reminder guards against the very loss this milestone exists to prevent, and
     gives at most two a Move. A Game over asks nothing (the Result waits in the list), so it is opt-in.
-  - POST_NOTIFICATIONS is asked once, the first time an online Game is created (Create code), joined
-    (Join game) or a Ticket opened (Find an opponent), while it isn't granted and some switch is on;
-    LightOS shows its own question over Chess. Never again by itself; the Notifications page shows
-    "Allow notifications" while it isn't granted, which asks again. Without it nothing is posted,
-    and the news waits until it is granted.
+  - Asking for notifications (owner, 2026-12-06; replaces asking on the first Create code, Join game
+    or Find an opponent): right after Play online's notice (PV1) is OK'd, a one-time Notifications
+    page shows the four switches at their defaults under "Chess can tell you when it's your move or
+    you get an offer, and before your time runs out." (the coordinator's line, owner to confirm), and
+    Continue alone in the bar. Continue saves the switches, marks the page shown (`setupShown` in
+    `notifications.json`), and asks for POST_NOTIFICATIONS if some switch is on and it isn't granted;
+    with all off it never asks. LightOS shows its own question over Chess. Back leaves the page
+    unsaved, to show again next time. A 0.7.0 user who accepted the notice has no
+    `notifications.json`, so sees the page once on next opening Play online. The old path is removed,
+    with no fallback: Create code, Join game and Find an opponent are reached only from the Play
+    online list, which shows only after Continue. Chess never asks again by itself; the Notifications
+    row at the end of Play online keeps the same switches and "Allow notifications" while it isn't
+    granted, which asks again. Without it nothing is posted, and the news waits until it is granted.
+  - The notice fits one page (owner, 2026-12-06): on the LP3 (1080 x 1240 px, 480 dpi; the app area
+    is 360 x 389 dp) it scrolled: 11 lines of `Copy` (19.45 sp, lines 29.2 dp) took 337 dp of the
+    296 dp between the top bar and the bottom bar. Layout only, the wording being PV1 and PV49's:
+    `Copy` at its size and the page's 24 dp margins, with lines 1.25 em apart (24.3 dp, LightOS's own
+    spacing for `Paragraph`), 283 dp; OK stays in the bottom bar. The Notifications page uses the
+    same spacing, so its line and four switches show above Continue (281 dp). `OnlinePagesFitTest`
+    measures both with `StripFitTest`'s Akkurat proxy. The other option, LightOS `Paragraph` (15.9
+    sp), would leave 100 dp spare but set the notice smaller than every other page's text.

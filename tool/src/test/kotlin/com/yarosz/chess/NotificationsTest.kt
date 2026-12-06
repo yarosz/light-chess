@@ -30,7 +30,8 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * Chess's notifications (PV52) on the JVM: which events notify, the copy for one Game or several, the
- * Deadline Reminders, the adaptive cadence, Match found, and POST_NOTIFICATIONS asked once.
+ * Deadline Reminders, the adaptive cadence, Match found, and the one-time Notifications page that asks
+ * for POST_NOTIFICATIONS.
  */
 class NotificationsTest {
 
@@ -328,32 +329,94 @@ class NotificationsTest {
         assertNull(NotificationRules.cadence(emptyList(), OpenTicket("s", 3, expired = true), relay.now, reminders = false))
     }
 
-    // ---- POST_NOTIFICATIONS, asked once (PV52) ---------------------------------------------------
+    // ---- The one-time Notifications page and POST_NOTIFICATIONS (PV52, owner 2026-12-06) ---------
+
+    /** How often [center] asked LightOS for POST_NOTIFICATIONS while [block] ran. */
+    private fun asks(center: NotificationCenter, block: () -> Unit): Int {
+        var asks = 0
+        val listening = CoroutineScope(Dispatchers.Unconfined).launch { center.asking.collect { asks++ } }
+        block()
+        listening.cancel()
+        return asks
+    }
+
+    private fun page(owner: FriendOwner) = OnlinePage.of(owner.state.value.noticeShown, owner.notifications?.data?.value)
 
     @Test
-    fun `POST_NOTIFICATIONS is asked the first time an online Game is created, joined or a Ticket opened, and never again`() {
+    fun `Play online shows the notice, then the Notifications page once, then the list`() {
+        val owner = owner()
+        assertEquals(OnlinePage.NOTICE, page(owner))
+        owner.noticeSeen()
+        assertEquals(OnlinePage.NOTIFICATIONS, page(owner), "right after OK")
+        assertEquals(OnlinePage.NOTIFICATIONS, page(owner()), "back without Continue: shown again next time")
+        owner.finishNotificationSetup(NotificationGroup.entries.associateWith { it.on })
+        assertEquals(OnlinePage.LIST, page(owner))
+        assertEquals(OnlinePage.LIST, page(owner()), "saved: a later process shows the list")
+        assertTrue(assertNotNull(NotificationStore(dir).load()).setupShown)
+        // Without notifications (no Notifier) there is no page to show.
+        assertEquals(OnlinePage.LIST, OnlinePage.of(noticeShown = true, notifications = null))
+        assertEquals(OnlinePage.NOTICE, OnlinePage.of(noticeShown = false, notifications = null))
+    }
+
+    @Test
+    fun `a 0_7_0 user who accepted the notice sees the Notifications page once`() {
+        // 0.7.0 wrote noticeShown in correspondence.json and had no notifications.json.
+        owner().noticeSeen()
+        File(dir, NotificationStore.FILE).delete()
+        val upgraded = owner()
+        assertEquals(OnlinePage.NOTIFICATIONS, page(upgraded))
+        upgraded.finishNotificationSetup(emptyMap())
+        assertEquals(OnlinePage.LIST, page(owner()))
+        // A file from before the page (no setupShown) reads as not shown.
+        assertEquals(false, NotificationData.decode("""{"switches":{"MOVES":false}}""")?.setupShown)
+    }
+
+    @Test
+    fun `Continue saves the switches and asks only when a group is on and the permission isn't granted`() {
         notifier.allowed = false
         val owner = owner()
         val center = assertNotNull(owner.notifications)
-        var asks = 0
-        val listening = CoroutineScope(Dispatchers.Unconfined).launch { center.asking.collect { asks++ } }
-        owner.create(Side.WHITE, 3) {}
-        assertEquals(1, asks)
-        joined(owner)
-        owner.findOpponent(3)
-        assertEquals(1, asks, "asked once")
-        assertTrue(center.data.value.asked)
-        listening.cancel()
+        val chosen = mapOf(
+            NotificationGroup.MOVES to true,
+            NotificationGroup.OFFERS to false,
+            NotificationGroup.ENDINGS to true,
+            NotificationGroup.REMINDERS to false,
+        )
+        assertEquals(1, asks(center) { owner.finishNotificationSetup(chosen) })
+        val saved = assertNotNull(NotificationStore(dir).load())
+        assertEquals(chosen, NotificationGroup.entries.associateWith(saved::isOn), "switches saved")
+        assertEquals(chosen.values.toList(), NotificationGroup.entries.map { owner().notifications!!.data.value.isOn(it) })
 
-        // Saved: a later process never asks either.
-        val again = assertNotNull(owner().notifications)
-        assertTrue(again.data.value.asked)
-        assertTrue(!NotificationRules.shouldAsk(again.data.value, granted = false))
-        // Already granted, or every switch off: nothing to ask.
-        assertTrue(!NotificationRules.shouldAsk(NotificationData(), granted = true))
-        assertTrue(NotificationRules.shouldAsk(NotificationData(), granted = false))
-        val allOff = NotificationData(switches = NotificationGroup.entries.associateWith { false })
+        // Already granted: nothing to ask.
+        notifier.allowed = true
+        assertEquals(0, asks(center) { owner.finishNotificationSetup(chosen) })
+        assertTrue(!NotificationRules.shouldAsk(chosen, granted = true))
+        assertTrue(NotificationRules.shouldAsk(chosen, granted = false))
+    }
+
+    @Test
+    fun `with every group off Continue never asks`() {
+        notifier.allowed = false
+        val owner = owner()
+        val center = assertNotNull(owner.notifications)
+        val allOff = NotificationGroup.entries.associateWith { false }
+        assertEquals(0, asks(center) { owner.finishNotificationSetup(allOff) })
         assertTrue(!NotificationRules.shouldAsk(allOff, granted = false))
+        assertTrue(NotificationGroup.entries.none { center.data.value.isOn(it) })
+        assertTrue(center.data.value.setupShown)
+    }
+
+    @Test
+    fun `Create code, Join game and Find an opponent never ask, even before the page`() {
+        notifier.allowed = false
+        val owner = owner()
+        val center = assertNotNull(owner.notifications)
+        assertEquals(0, asks(center) {
+            owner.create(Side.WHITE, 3) {}
+            joined(owner)
+            owner.findOpponent(3)
+        })
+        assertTrue(!center.data.value.setupShown)
     }
 
     @Test

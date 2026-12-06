@@ -234,7 +234,7 @@ Game's board and in the middle of the row on the Puzzle board (E13, E14).
 
 The pages without a board put their text buttons in LightOS's bottom bar (`ActionBar`, LD2, LD3):
 light-sdk `LightBottomBar`'s geometry (4 grid units tall, one button centred, two at its ends inside
-2 units of padding) and its `Button` text, all caps: Play online's one-time notice's "OK", Find an
+2 units of padding) and its `Button` text, all caps: Play online's one-time notice's "OK" and its Notifications page's "CONTINUE", Find an
 opponent's "FIND OPPONENT" ("SENDING" while it is sent) or, while its Ticket waits, "CANCEL" (with
 "RETRY" while it is not sent), the computer's new-game page's "START GAME", the New game page's
 "CREATE CODE" ("SENDING" while it is sent), and the invite page's "CANCEL" or "RETRY". The Play
@@ -539,8 +539,20 @@ set (`RelayConfig`, W8).
   reads "Play online · Your move: 2"). It sets the friend mode: the Tool
   then opens on the Play online page, over Home (mode.txt `FRIEND`, N2).
 - The first time Play online opens, it shows the one-time notice instead of the page: the About
-  line "Online games are public. ..." (PV1) and "OK" alone in the bottom bar. OK stores that it was
-  shown (`correspondence.json` `noticeShown`), and the page follows.
+  line "Online games are public. ..." (PV1, PV49) and "OK" alone in the bottom bar. OK stores that it was
+  shown (`correspondence.json` `noticeShown`). The notice fits the LP3 without scrolling (owner,
+  2026-12-06): `Copy` at its size and the page's 24 dp margins, with lines 1.25 em apart instead of
+  1.5 (`NoticeLayout`, LightOS's own spacing for `Paragraph`): 11 lines, 283 of the 296 dp between the
+  top bar and the bottom bar (`OnlinePagesFitTest`).
+- Then, once, the Notifications page (PV52, owner 2026-12-06): LightOS's top bar with the back arrow
+  (to Home) and the title "Notifications"; "Chess can tell you when it's your move or you get an
+  offer, and before your time runs out." in the notice's spacing; the four switches with their
+  defaults, "Moves · On", "Offers · On", "Game over · Off", "Reminders · On" (a tap turns one over);
+  "CONTINUE" alone in the bottom bar. Continue saves the switches and stores that the page was shown
+  (`notifications.json` `setupShown`), and asks LightOS for POST_NOTIFICATIONS when a switch is on
+  and Chess may not post yet; with all off it never asks. Back leaves the switches unsaved, and the
+  page shows again next time. A 0.7.0 user who accepted the notice sees it once. Then the page
+  follows.
 - The Play online page (`FriendListScreen`, N7; owner 2026-12-04, one path): LightOS's top bar with the
   back arrow (to Home) and the title "Play online", and no Menu; then "Find an opponent" ("Find an
   opponent · Waiting" while its Ticket waits, "Find an opponent · Saved · will send" (PV41) before the Relay has
@@ -643,8 +655,8 @@ set (`RelayConfig`, W8).
   found" over "ABCD · You play Black" (`"You play ${sideName(side)}"`); "Game over" over "ABCD · You
   won by resignation"; "Your move" over "ABCD · 4h left" (`"${timeLeft(left)} left"`). Several:
   "Your move" over "2 games" (`"$count games"`). The page's last row, "Notifications", opens a page
-  of that title: "Allow notifications" first while LightOS doesn't let Chess post, then a switch
-  per group with what it covers, lightened: "Moves · On", "Your opponent moved, joined your code, or
+  of that title, where the one-time page's choices can be changed: "Allow notifications" first while
+  LightOS doesn't let Chess post, then a switch per group with what it covers, lightened: "Moves · On", "Your opponent moved, joined your code, or
   Find an opponent paired you."; "Offers · On", "A draw or a rematch is offered."; "Game over ·
   Off", "A game ended by your opponent, or on time."; "Reminders · On", "Your move, a quarter of its
   time left and 4 hours before it runs out." A tap turns the switch over.

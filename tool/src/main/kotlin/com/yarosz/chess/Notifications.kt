@@ -74,8 +74,12 @@ data class NotificationData(
     val reminded: Map<String, Reminded> = emptyMap(),
     /** The switches the user changed from their [NotificationGroup.on]. */
     val switches: Map<NotificationGroup, Boolean> = emptyMap(),
-    /** POST_NOTIFICATIONS was asked for once (PV52): never again by Chess itself. */
-    val asked: Boolean = false,
+    /**
+     * The one-time Notifications page after Play online's notice was shown and Continue pressed (PV52,
+     * owner 2026-12-06): it isn't shown again. Missing from an older file (0.7.0 had none), so an
+     * upgrader who accepted the notice sees the page once.
+     */
+    val setupShown: Boolean = false,
     /** The lines posted now, so the same news is never posted twice; null with none posted. */
     val posted: String? = null,
 ) {
@@ -256,9 +260,12 @@ object NotificationRules {
         return game.invite?.let { it.expiresAt - INVITE_MS } ?: game.serverTime
     }
 
-    /** Whether to ask for POST_NOTIFICATIONS now: never asked, not granted, and some switch is on (PV52). */
-    fun shouldAsk(data: NotificationData, granted: Boolean): Boolean =
-        !data.asked && !granted && NotificationGroup.entries.any(data::isOn)
+    /**
+     * Whether Continue on the one-time Notifications page asks for POST_NOTIFICATIONS: not granted, and
+     * some group is on in [switches] (PV52, owner 2026-12-06). With every group off, never.
+     */
+    fun shouldAsk(switches: Map<NotificationGroup, Boolean>, granted: Boolean): Boolean =
+        !granted && switches.values.any { it }
 }
 
 /** The Tool's one notification (light-sdk `notifications.post` and `cancel`), a seam so the rules run on the JVM. */
@@ -290,7 +297,7 @@ class NotificationCenter(
 
     private val asks = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    /** Emits when a screen should ask LightOS for POST_NOTIFICATIONS ([askOnce], [askAgain]). */
+    /** Emits when a screen should ask LightOS for POST_NOTIFICATIONS ([setup], [askAgain]). */
     val asking: SharedFlow<Unit> = asks
 
     private var previous = games
@@ -368,13 +375,16 @@ class NotificationCenter(
     @Synchronized
     fun pause() = attending.clear()
 
-    /** The first online Game created or joined, or the first Ticket: asks once for POST_NOTIFICATIONS (PV52). */
+    /**
+     * Continue on the one-time Notifications page (PV52, owner 2026-12-06): saves [switches], marks the
+     * page shown, and asks for POST_NOTIFICATIONS if some group is on and it isn't granted.
+     */
     @Synchronized
-    fun askOnce() {
+    fun setup(switches: Map<NotificationGroup, Boolean>) {
         val data = datas.value
-        if (!NotificationRules.shouldAsk(data, notifier.granted())) return
-        save(data.copy(asked = true))
-        asks.tryEmit(Unit)
+        val on = NotificationGroup.entries.associateWith { switches[it] ?: data.isOn(it) }
+        save(data.copy(switches = on, setupShown = true, unseen = data.unseen.filterValues { on.getValue(it.kind.group) }))
+        if (NotificationRules.shouldAsk(on, notifier.granted())) asks.tryEmit(Unit)
     }
 
     /** "Allow notifications" on the Notifications page: the user asks, so it asks again. */

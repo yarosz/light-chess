@@ -462,3 +462,9 @@ LightNotifier
 Reminded
 Unseen
 Match found
+# Play online's one-time pages (PV52, owner 2026-12-06): OnlinePage picks the notice, the one-time
+# Notifications page or the list; "Online" is the Play online place's UI name, not Live. NoticeLayout
+# is the pages' text spacing, NotificationSetup the one-time page's composable.
+OnlinePage
+NoticeLayout
+NotificationSetup

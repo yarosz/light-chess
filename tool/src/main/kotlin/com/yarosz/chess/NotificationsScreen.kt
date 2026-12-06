@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.thelightphone.sdk.LightScreen
@@ -23,15 +24,16 @@ import com.thelightphone.sdk.ui.LightThemeController
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
+import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.board.Wheel
 
 /** The permission Chess asks LightOS for before posting its notification (PV52). */
 const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
 
 /**
- * Asks LightOS for POST_NOTIFICATIONS each time [center] says to ([NotificationCenter.asking]): the
- * first online Game created or joined, or the first Ticket, and "Allow notifications". LightOS shows
- * its own question over Chess.
+ * Asks LightOS for POST_NOTIFICATIONS each time [center] says to ([NotificationCenter.asking]): Continue
+ * on the one-time Notifications page with a group on, and "Allow notifications". LightOS shows its own
+ * question over Chess.
  */
 @Composable
 fun AskForNotifications(center: NotificationCenter?) {
@@ -96,5 +98,30 @@ fun NotificationSwitches(data: NotificationData, granted: Boolean, onSwitch: (No
         val on = data.isOn(group)
         MenuRow(UiCopy.switchRow(group, on)) { onSwitch(group, !on) }
         MenuLine(UiCopy.groupNote(group), lighten = true)
+    }
+}
+
+/**
+ * The one-time Notifications page, after Play online's notice (PV52, owner 2026-12-06): what Chess
+ * will notify about, the four switches from [data] (their defaults the first time), and Continue alone
+ * in the bar. The switches change only here until Continue, which saves them ([onContinue]) and asks
+ * LightOS when one is on. Back leaves them unsaved, and the page shows again next time.
+ */
+@Composable
+fun NotificationSetup(data: NotificationData, onBack: () -> Unit, onContinue: (Map<NotificationGroup, Boolean>) -> Unit) {
+    var switches by remember { mutableStateOf(NotificationGroup.entries.associateWith(data::isOn)) }
+    Column(Modifier.fillMaxSize()) {
+        LightTopBar(
+            leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = onBack, contentDescription = UiCopy.BACK_DESCRIPTION),
+            center = LightTopBarCenter.Text(UiCopy.NOTIFICATIONS),
+        )
+        LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
+            NoticeLine(UiCopy.NOTIFICATIONS_SETUP)
+            for (group in NotificationGroup.entries) {
+                val on = switches.getValue(group)
+                MenuRow(UiCopy.switchRow(group, on)) { switches = switches + (group to !on) }
+            }
+        }
+        ActionBar(listOf(StripButton(UiCopy.CONTINUE, UiCopy.CONTINUE, onClick = { onContinue(switches) })))
     }
 }
