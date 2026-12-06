@@ -2389,3 +2389,24 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   version, which counts as another version, so it is read again once. The Tool's version was chosen
   over the protocol majors it speaks: a release that learns a new entry kind or error code may keep
   the same majors. A rebuild with the same `versionName` does not lift the stop.
+
+## The Public Log page: no hover text over the Games, one search box (2026-12-05)
+- PV45 RULING (owner, 2026-12-05): on the ChessFax page, hover text covered too much of each Game
+  and elsewhere repeated what was on screen (a review of every tooltip, at 1280 and 390 wide, with
+  touch). Now:
+  - Tooltips show for the mouse and the keyboard only, never after a tap. Game rows, calendar days,
+    the strip's figures and the Games-per-day chart have none, and the figures are no longer Tab
+    stops. The panel's chips keep theirs.
+  - A Game row shows its Move count beside its days ("4 Moves · 2 days"). The time control and the
+    Log code, labelled "Log code", show under the board.
+  - "verified" (or "does not match", with its reason in words) in a day's heading goes to that
+    day's Fingerprint chip. A chip opens its day.
+  - One search box takes first Moves or a Log code. Text with a digit or castling is Moves; other
+    text is a Log code. `?q=` and the older `?code=` both fill it. A search's heading is the number
+    found ("1 Game"), not the typed text again.
+  - The privacy note on the search boxes is gone; the panel says the search runs in the browser.
+  - The strip's figure reads "70 days"; "Days sealed" stays the calendar's label (owner's).
+  - The Games-per-day chart at the top right stays (owner: "I like it"), with no hover text.
+  - Big numbers have a thousands separator; the calendar and the Fingerprints row fade at an edge
+    with more beyond it; a tap shows no highlight flash.
+  - The samples: a Game that ends on its last Move ends that day (it read one day later).
