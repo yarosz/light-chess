@@ -38,7 +38,7 @@ check_apk() {
   grep -q "^package: name='$pkg' versionCode='[0-9]*' versionName='[0-9.]*'" <<<"$badging" \
     || die "badging: $(head -1 <<<"$badging")"
   # lighttool.toml declares INTERNET, for the Relay only (ADR 0004, ToolMetadataTest), and POST_NOTIFICATIONS,
-  # for the background sync's one notification (PV51); the manifest merger adds those of Light's SDK and its
+  # for the background sync's one notification (PV52); the manifest merger adds those of Light's SDK and its
   # libraries (OkHttp adds INTERNET too; sdk:ui's own manifest CAMERA, for its QR scanner). Both sets are
   # pinned here, so that any new permission fails the check.
   local declared pinned sdk_permissions="android.permission.ACCESS_NETWORK_STATE android.permission.CAMERA

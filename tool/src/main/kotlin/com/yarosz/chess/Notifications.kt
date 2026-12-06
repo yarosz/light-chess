@@ -23,7 +23,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * The groups of what Chess notifies, one switch each on the Notifications page (PV51): LightOS has no
+ * The groups of what Chess notifies, one switch each on the Notifications page (PV52): LightOS has no
  * per-Tool settings. [on] is the default. Game over starts off: it asks nothing of the user, and
  * attention is a precious commodity (owner to confirm).
  */
@@ -41,7 +41,7 @@ enum class NotificationGroup(val on: Boolean) {
     REMINDERS(true),
 }
 
-/** What one Game's notification is about (PV51), each in a [group]. */
+/** What one Game's notification is about (PV52), each in a [group]. */
 enum class NotificationKind(val group: NotificationGroup) {
     MOVE(NotificationGroup.MOVES),
     JOINED(NotificationGroup.MOVES),
@@ -64,7 +64,7 @@ data class Reminded(val ply: Int, val step: Int)
 data class NotificationLines(val title: String, val text: String)
 
 /**
- * What the notifications remember between runs (PV51), in `notifications.json` beside the Games in
+ * What the notifications remember between runs (PV52), in `notifications.json` beside the Games in
  * `no_backup` (a restored backup must not replay old news). No secret and nothing sent anywhere.
  */
 @Serializable
@@ -74,7 +74,7 @@ data class NotificationData(
     val reminded: Map<String, Reminded> = emptyMap(),
     /** The switches the user changed from their [NotificationGroup.on]. */
     val switches: Map<NotificationGroup, Boolean> = emptyMap(),
-    /** POST_NOTIFICATIONS was asked for once (PV51): never again by Chess itself. */
+    /** POST_NOTIFICATIONS was asked for once (PV52): never again by Chess itself. */
     val asked: Boolean = false,
     /** The lines posted now, so the same news is never posted twice; null with none posted. */
     val posted: String? = null,
@@ -108,7 +108,7 @@ class NotificationStore(dir: File) {
 }
 
 /**
- * The rules of Chess's notifications (PV51), pure: what news a sync brought, when a Deadline Reminder
+ * The rules of Chess's notifications (PV52), pure: what news a sync brought, when a Deadline Reminder
  * is due, the copy for one Game or several, and how often the background sync runs.
  */
 object NotificationRules {
@@ -256,7 +256,7 @@ object NotificationRules {
         return game.invite?.let { it.expiresAt - INVITE_MS } ?: game.serverTime
     }
 
-    /** Whether to ask for POST_NOTIFICATIONS now: never asked, not granted, and some switch is on (PV51). */
+    /** Whether to ask for POST_NOTIFICATIONS now: never asked, not granted, and some switch is on (PV52). */
     fun shouldAsk(data: NotificationData, granted: Boolean): Boolean =
         !data.asked && !granted && NotificationGroup.entries.any(data::isOn)
 }
@@ -272,7 +272,7 @@ interface Notifier {
 }
 
 /**
- * Chess's notifications in this process (PV51), one per [FriendOwner]: it hears every change to the
+ * Chess's notifications in this process (PV52), one per [FriendOwner]: it hears every change to the
  * Games ([record]), keeps what the user hasn't seen, and posts it only from the background sync
  * ([show]); a Play online list or board on screen ([attend]) clears it. Thread-safe: the screens, the
  * jobs and OkHttp's threads all reach it. [games] and [ticket] are the Games as loaded, before any sync.
@@ -368,7 +368,7 @@ class NotificationCenter(
     @Synchronized
     fun pause() = attending.clear()
 
-    /** The first online Game created or joined, or the first Ticket: asks once for POST_NOTIFICATIONS (PV51). */
+    /** The first online Game created or joined, or the first Ticket: asks once for POST_NOTIFICATIONS (PV52). */
     @Synchronized
     fun askOnce() {
         val data = datas.value

@@ -25,7 +25,7 @@ import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.yarosz.chess.board.Wheel
 
-/** The permission Chess asks LightOS for before posting its notification (PV51). */
+/** The permission Chess asks LightOS for before posting its notification (PV52). */
 const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
 
 /**
@@ -54,7 +54,7 @@ class NotificationsViewModel(private val center: NotificationCenter) : WheelView
 }
 
 /**
- * The Notifications page (PV51), the last row of Play online: one switch per [NotificationGroup], each
+ * The Notifications page (PV52), the last row of Play online: one switch per [NotificationGroup], each
  * with what it covers, and "Allow notifications" while LightOS doesn't let Chess post. LightOS has no
  * per-Tool notification settings, so these are Chess's own.
  */

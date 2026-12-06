@@ -320,7 +320,7 @@ object UiCopy {
     /** A Play a friend row (W6): "ABCD · Your move · 2d". */
     fun friendRow(label: String, state: String) = "$label · $state"
 
-    // ---- Notifications (PV51): LightOS shows a title and a line, one notification for Chess ----
+    // ---- Notifications (PV52): LightOS shows a title and a line, one notification for Chess ----
 
     /** Several Games with news: "Your move" over "2 games" (owner, 2026-12-03). */
     fun games(count: Int) = "$count games"
@@ -352,7 +352,7 @@ object UiCopy {
     /** A Deadline Reminder: "Your move" over "ABCD · 4h left". */
     fun reminder(label: String, left: Long) = "$label · ${timeLeft(left)} left"
 
-    /** The Notifications page (PV51), from the end of Play online: one switch per group. */
+    /** The Notifications page (PV52), from the end of Play online: one switch per group. */
     const val NOTIFICATIONS = "Notifications"
     const val ON = "On"
     const val OFF = "Off"

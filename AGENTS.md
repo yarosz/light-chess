@@ -71,7 +71,7 @@ out of type names.
   cleartext HTTP stays off and no Tool Manager file provider is exported.
 - Chess declares two permissions: INTERNET, for the Relay and only for Play online (ADR 0004 and
   0005, W1; v1 declared none, D5), and POST_NOTIFICATIONS, for the one notification the background
-  sync posts about online Games (PV51; light-sdk `notifications.post`/`cancel`, never the `alerts`
+  sync posts about online Games (PV52; light-sdk `notifications.post`/`cancel`, never the `alerts`
   capability, whose alerts wake the screen). `ToolMetadataTest` guards both, and the release check
   (`scripts/release-check.sh relay`) refuses a release that declares INTERNET with no Relay URL (W8).
   Light's SDK libraries also merge INTERNET, CAMERA and others into the APK's manifest;

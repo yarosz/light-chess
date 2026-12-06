@@ -312,7 +312,7 @@ class FriendScreen(
         val vm = viewModel
         val page = vm.page
         val game = vm.gameId?.let(state::game)
-        // Create code, Join game and Find an opponent ask once for POST_NOTIFICATIONS (PV51).
+        // Create code, Join game and Find an opponent ask once for POST_NOTIFICATIONS (PV52).
         AskForNotifications(friends.notifications)
         LightTheme(colors = themeColors) {
             Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {

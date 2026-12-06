@@ -52,7 +52,7 @@ Board API needs accounts and OAuth and has no blitz.
   computed from those stamps. "Live" = the same game with both sockets open. No alerts possible;
   LightWork periodic sync every 1-2 h only while waiting on the opponent; the home screen shows
   "Your move: N games".
-  AMENDED by PV51 (2026-12-06): light-sdk's `notifications.post` lets a Tool notify (F1 no longer
+  AMENDED by PV52 (2026-12-06): light-sdk's `notifications.post` lets a Tool notify (F1 no longer
   holds); the sync's cadence is adaptive.
 - C3 Invite codes: 8-char Crockford base32, single use, 48 h expiry; the creator picks colour and time
   control; a per-seat random 256-bit bearer secret in filesDir; the relay stores its SHA-256.
@@ -851,7 +851,7 @@ A fresh chess-expert agent's rulings on v3 PR 1's open questions (LEDGER.md "Ope
   - The WebSocket only while that Game's board is on screen, pinging every 5 s, closed in onAppPause:
     DEFERRED to v3 PR 3.
   - Nothing appears on the LightOS side. No push (F1).
-  AMENDED by PV51 (2026-12-06): the periodic job runs at an adaptive cadence (15 min to 3 h), also
+  AMENDED by PV52 (2026-12-06): the periodic job runs at an adaptive cadence (15 min to 3 h), also
   while a Deadline Reminder is still to give, and posts Chess's one notification.
 - W8 The Relay URL is a committed constant, RelayConfig.URL, empty until the maintainer deploys (Light
   builds from the public commit).
@@ -2490,7 +2490,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   docs/privacy.md said where the log is; the phone said Games are published but not where.
 
 ## Notifications (owner, 2026-12-03 and 2026-12-06; coordinator, 2026-12-06)
-- PV51 RULING (owner's rulings of 2026-12-03 in LEDGER.md's NEXT MILESTONE, and 2026-12-06 for Match
+- PV52 RULING (owner's rulings of 2026-12-03 in LEDGER.md's NEXT MILESTONE, and 2026-12-06 for Match
   found; AMENDS F1, C2, W7): Chess 0.7.0 synced online Games in the background but never said so, so
   a player learned of the opponent's Move only by opening Chess, and with strangers at 1 to 7 days per
   Move Games would be lost to forgetfulness. Since light-sdk v0.2.1 a Tool can post a notification,

@@ -124,7 +124,7 @@ class ReachTransport(private val inner: RelayTransport, private val online: () -
 
 /** The LightWork schedule of the background sync (W7), a seam so the owner is tested on the JVM. */
 interface SyncJobs {
-    /** Runs [FriendJobs.PERIODIC] [every] so often (the adaptive cadence, PV51), or cancels it with null. */
+    /** Runs [FriendJobs.PERIODIC] [every] so often (the adaptive cadence, PV52), or cancels it with null. */
     fun periodic(every: Duration?)
 
     /** Runs [FriendJobs.SEND] once soon, with Retry backoff, to send what waits (C8). */
@@ -175,7 +175,7 @@ class FriendOwner(
     liveTickMs: Long? = LiveOwner.TICK_MS,
     /** What the last request to the Relay came to ([ReachTransport]). */
     private val reach: () -> Reach = { Reach.ANSWERED },
-    /** The Tool's notification (PV51); null posts none, asks nothing and gives no Deadline Reminder. */
+    /** The Tool's notification (PV52); null posts none, asks nothing and gives no Deadline Reminder. */
     notifier: Notifier? = null,
     notificationStore: NotificationStore? = null,
 ) {
@@ -183,7 +183,7 @@ class FriendOwner(
 
     private val liveOwner: LiveOwner? = live?.let { LiveOwner(correspondence, it, scope, clock, tickMs = liveTickMs, changed = { publish() }) }
 
-    /** Chess's notifications (PV51), or null without a [Notifier]. */
+    /** Chess's notifications (PV52), or null without a [Notifier]. */
     val notifications: NotificationCenter? = notifier?.let { NotificationCenter(notificationStore, it, correspondence.games, correspondence.ticket) }
 
     val state: StateFlow<FriendState> = states
@@ -214,7 +214,7 @@ class FriendOwner(
     /**
      * syncAll now (the LightWork jobs' body). Null when there was nothing to do: no request went out.
      * From the [periodicJob], a sync that leaves nothing waiting on the opponent cancels that job.
-     * From a job ([fromJob]), what the user hasn't seen is posted as the notification (PV51): a screen's
+     * From a job ([fromJob]), what the user hasn't seen is posted as the notification (PV52): a screen's
      * sync never posts, the Tool being in front.
      */
     suspend fun syncNow(periodicJob: Boolean = false, fromJob: Boolean = false): SyncReport? {
@@ -224,7 +224,7 @@ class FriendOwner(
         return report
     }
 
-    // ---- Notifications (PV51) -------------------------------------------------------------------
+    // ---- Notifications (PV52) -------------------------------------------------------------------
 
     /**
      * The Play online list or a Game's board, [key] (its view model), came on screen with the Tool in
@@ -404,7 +404,7 @@ class FriendOwner(
      */
     private fun publish(afterUserAction: Boolean = false, stopIdlePeriodic: Boolean = false, finish: (FriendState) -> FriendState = { it }) {
         // The Ticket before the Games: a pairing saved in between then shows as the Game with the old
-        // Ticket, which is how the notifications tell Match found (PV51), never as neither.
+        // Ticket, which is how the notifications tell Match found (PV52), never as neither.
         val ticket = correspondence.ticket
         val games = correspondence.games
         synchronized(shownRollbacks) {
@@ -442,7 +442,7 @@ class FriendOwner(
     }
 
     /**
-     * W7: the periodic job only while some Game waits on the opponent, a Ticket waits, or (PV51) a
+     * W7: the periodic job only while some Game waits on the opponent, a Ticket waits, or (PV52) a
      * Deadline Reminder is still to give, at the adaptive cadence ([NotificationRules.cadence]); a
      * one-off job, after the user's own action, when something still waits to send. The jobs
      * themselves never enqueue the one-off job (LightWork replaces a running one); they return Retry
@@ -469,7 +469,7 @@ class FriendOwner(
         /** How long a notice stays in the strip (W4: a rolled-back claim shows "Not yet" for 5 s). */
         const val NOTICE_MS = 5_000L
 
-        /** Find an opponent on screen reads its Ticket this often (PV28); off screen, the periodic job does, every 15 minutes (PV51). */
+        /** Find an opponent on screen reads its Ticket this often (PV28); off screen, the periodic job does, every 15 minutes (PV52). */
         const val TICKET_POLL_MS = 15_000L
 
         private val owners = HashMap<String, FriendOwner>()
@@ -519,7 +519,7 @@ class FriendOwner(
 }
 
 /**
- * [Notifier] on light-sdk's `notifications` (PV51): `post` and `cancel`, the Tool's one notification,
+ * [Notifier] on light-sdk's `notifications` (PV52): `post` and `cancel`, the Tool's one notification,
  * never `schedule` (an alert wakes the screen). Nothing posts without POST_NOTIFICATIONS.
  */
 class LightNotifier(private val notifications: LightNotifications) : Notifier {
@@ -550,7 +550,7 @@ class LightNotifier(private val notifications: LightNotifications) : Notifier {
 
 /** The background sync's two LightWork jobs (W7) and their one body. */
 object FriendJobs {
-    /** At the adaptive cadence (PV51), only while some Game waits on the opponent (C2), a Ticket waits or a Deadline Reminder is to give. */
+    /** At the adaptive cadence (PV52), only while some Game waits on the opponent (C2), a Ticket waits or a Deadline Reminder is to give. */
     const val PERIODIC = "friend-sync"
 
     /** Once, soon after the user's entry was saved and not sent, with Retry backoff (C8). */

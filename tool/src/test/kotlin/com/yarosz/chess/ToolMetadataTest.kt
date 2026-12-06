@@ -35,10 +35,10 @@ class ToolMetadataTest {
     }
 
     @Test
-    fun `Chess declares INTERNET for the Relay and POST_NOTIFICATIONS, and nothing else (ADR 0004, W1, PV51)`() {
+    fun `Chess declares INTERNET for the Relay and POST_NOTIFICATIONS, and nothing else (ADR 0004, W1, PV52)`() {
         // Light's SDK merges INTERNET and others into the APK anyway; scripts/release-check.sh apk pins the set,
         // and scripts/release-check.sh relay refuses a release that declares INTERNET with no Relay URL (W8).
-        // POST_NOTIFICATIONS is for the background sync's one notification (PV51), asked for at runtime.
+        // POST_NOTIFICATIONS is for the background sync's one notification (PV52), asked for at runtime.
         assertEquals("[\"android.permission.INTERNET\", \"android.permission.POST_NOTIFICATIONS\"]", value("permissions"))
         // No "alerts" capability: its scheduled alerts wake the screen (owner, 2026-12-03). Chess posts with
         // notifications.post and cancel only.

@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
- * Chess's notifications (PV51) on the JVM: which events notify, the copy for one Game or several, the
+ * Chess's notifications (PV52) on the JVM: which events notify, the copy for one Game or several, the
  * Deadline Reminders, the adaptive cadence, Match found, and POST_NOTIFICATIONS asked once.
  */
 class NotificationsTest {
@@ -184,7 +184,7 @@ class NotificationsTest {
         val id = joined(owner, friendSide = Side.WHITE)
         runBlocking { friend.c.resign(id) }
         job(owner)
-        assertTrue(notifier.shown.isEmpty(), "Game over starts off (PV51, owner to confirm)")
+        assertTrue(notifier.shown.isEmpty(), "Game over starts off (PV52, owner to confirm)")
 
         owner.setNotifications(NotificationGroup.ENDINGS, true)
         val second = joined(owner, friendSide = Side.WHITE)
@@ -328,7 +328,7 @@ class NotificationsTest {
         assertNull(NotificationRules.cadence(emptyList(), OpenTicket("s", 3, expired = true), relay.now, reminders = false))
     }
 
-    // ---- POST_NOTIFICATIONS, asked once (PV51) ---------------------------------------------------
+    // ---- POST_NOTIFICATIONS, asked once (PV52) ---------------------------------------------------
 
     @Test
     fun `POST_NOTIFICATIONS is asked the first time an online Game is created, joined or a Ticket opened, and never again`() {

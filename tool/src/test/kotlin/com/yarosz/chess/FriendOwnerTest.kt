@@ -53,7 +53,7 @@ class FriendOwnerTest {
     private class RecordingJobs : SyncJobs {
         val calls = mutableListOf<String>()
 
-        /** Every interval the periodic job was given, null for a cancel (PV51's cadence). */
+        /** Every interval the periodic job was given, null for a cancel (PV52's cadence). */
         val intervals = mutableListOf<kotlin.time.Duration?>()
         private var on = false
         override fun periodic(every: kotlin.time.Duration?) {
