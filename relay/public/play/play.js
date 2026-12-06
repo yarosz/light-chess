@@ -12,6 +12,11 @@ const VISIBLE_MS = 10_000;
 const HIDDEN_MS = 120_000;
 const $ = (id) => document.getElementById(id);
 
+// The API refuses plain HTTP (426) and Web Crypto needs a secure context, so a plain-HTTP visit
+// moves to https, except on a local wrangler dev, which the Relay serves over plain HTTP.
+const LOCAL = ["localhost", "127.0.0.1", "[::1]"];
+if (location.protocol === "http:" && !LOCAL.includes(location.hostname)) location.replace(`https://${location.host}${location.pathname}${location.hash}`);
+
 const client = new Client({ storage: window.localStorage });
 let current = null; // the open Game's id
 let selected = -1;
@@ -451,5 +456,9 @@ window.addEventListener("storage", (event) => {
   render();
 });
 
-render();
-tick();
+if (!globalThis.crypto?.subtle) {
+  note("This browser can't check Moves here (no Web Crypto). Open the page over https.");
+} else {
+  render();
+  tick();
+}

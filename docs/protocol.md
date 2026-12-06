@@ -173,6 +173,12 @@ The page reads `/health` (for `commit`) and
 `/v2/log`. It loads nothing from any other host: no fonts, scripts or images from a third party, so
 a visitor's address reaches only the Relay [PV14].
 
+The web client (`relay/public/play/`, served at `/play/`) is files of the same page, with the same
+headers plus `X-Robots-Tag: noindex, nofollow` [PV57]. It is a client like the Tool: everything below
+applies to it as to a phone, and it uses the same endpoints from the same origin. It sends the Seat
+secret only in `Authorization` on HTTPS requests, so it doesn't open `/live`, whose upgrade a browser
+can't give that header.
+
 ## v1.0
 
 ### The entry
