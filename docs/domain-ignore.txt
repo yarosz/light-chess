@@ -445,3 +445,11 @@ Reach
 # how its last Move is marked. UI vocabulary: "board" names the view on screen, as BoardTopBar does.
 FriendBoard
 LastMoveMark
+# Find an opponent's Offer (decision log PV51): the Offer's copy, built from a day count, and the wire
+# bodies of `offer` and `POST /v2/match/accept`. Offer is the glossary term; these are UI and wire.
+$days days
+Keep waiting at ${dayCount(days)}
+No one else is waiting at ${dayCount(own)} per move. Someone is waiting at ${dayCount(other)}.
+Play at ${dayCount(days)} per move
+AcceptOffer
+OfferBody

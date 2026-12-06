@@ -560,6 +560,12 @@ set (`RelayConfig`, W8).
   waits to send it sends the cancel. A pairing opens the Game's board only if this page showed the
   Ticket waiting; a Ticket paired while the page was closed just becomes the Game's row. A Ticket
   that expired shows "No opponent found" under the choices.
+  An Offer (PV51, draft copy, owner to confirm): when the Relay answers a new Ticket with someone
+  waiting at other days, the waiting lines are followed by "No one else is waiting at 1 day per move.
+  Someone is waiting at 3 days." and two rows, "Play at 3 days per move" (accepts; a pairing opens the
+  board) and "Keep waiting at 1 day" (drops the Offer, sends nothing). While the accept is sent the
+  status reads "Saved · will send" with "RETRY". An accept that came too late shows "No one is
+  waiting there now", lightened, and the Ticket goes on waiting.
   A Game Find an opponent paired is named by the first four characters of its id, in capitals.
 - Share or enter a code: two rows, "Create code" (the New game page below) and "Join game".
 - A v2 Game has no claim: once its Deadline passes the board reads "Time is up" with no button, or

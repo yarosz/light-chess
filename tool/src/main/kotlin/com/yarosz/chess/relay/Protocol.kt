@@ -24,7 +24,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 /**
- * The Relay's wire protocol, versions 1.0 and 2.0 (docs/protocol.md, ADR 0002): constants, every
+ * The Relay's wire protocol, versions 1.0 and 2.1 (docs/protocol.md, ADR 0002): constants, every
  * request and response body, and the error codes. Pure Kotlin, no network: [RelayClient] sends these
  * through a [RelayTransport].
  *
@@ -41,6 +41,12 @@ object Protocol {
     const val MAX_BODY_BYTES = 4_096
 
     const val DAY_MS = 86_400_000L
+
+    /**
+     * The version an Offer's accept carries (2.1, PV51): the one request that needs 2.1. Every other
+     * body, and so every Game and Ticket this phone opens, stays on [Major.V2]'s version.
+     */
+    const val OFFER_VERSION = "2.1"
 
     /** Days per Move a Game may have (C2); 3 is the default. */
     val DAYS_PER_MOVE = listOf(1, 3, 7)
@@ -422,11 +428,22 @@ data class TicketBody(
     val timeControl: TimeControl? = null,
     val startedAt: Long? = null,
     val serverTime: Long? = null,
+    /** 2.1 (PV51): on a `waiting` answer to `POST`, a Ticket waits at this other Time Control. */
+    val offer: OfferBody? = null,
 )
+
+/** An Offer as a `waiting` answer carries it (2.1, PV51): only the Time Control someone waits at. */
+@Serializable
+data class OfferBody(val timeControl: TimeControl)
+
+/** `POST /v2/match/accept` (2.1, PV51): take the Offer at [timeControl]; the Ticket's secret is the bearer. */
+@Serializable
+data class AcceptOffer(val v: String, val timeControl: TimeControl)
 
 /** A Ticket (Find an opponent) as the Relay sees it: still waiting, or matched into a new Game. */
 sealed interface Ticket {
-    data class Waiting(val expiresAt: Long) : Ticket
+    /** Waiting until [expiresAt]; with [offer] (2.1, PV51), someone waits at those other days per Move. */
+    data class Waiting(val expiresAt: Long, val offer: TimeControl.Correspondence? = null) : Ticket
 
     /** The Relay paired this Ticket: its secret is the Seat's of [gameId], on [side]. */
     data class Matched(val gameId: String, val side: Side, val timeControl: TimeControl, val startedAt: Long, val serverTime: Long, val v: String) : Ticket
@@ -485,6 +502,9 @@ enum class ErrorCode(val wire: String) {
     TICKET_MATCHED("ticket_matched"),
     CONTACT_ALREADY_OFFERED("contact_already_offered"),
     MATCHMAKER_FULL("matchmaker_full"),
+
+    /** 2.1 (PV51): no Ticket waits at the accepted Offer's Time Control any more; this one still waits. */
+    OFFER_GONE("offer_gone"),
     UNKNOWN(""),
     ;
 

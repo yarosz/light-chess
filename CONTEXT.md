@@ -193,8 +193,9 @@ Tool, loses the Seat.
 _Avoid_: player, account, slot
 
 **Find an opponent**:
-Asking the Relay to pair this phone with another phone waiting for a Game on the same Time Control.
-The phone holds a Ticket until the Matchmaker pairs it, it expires, or the user cancels it.
+Asking the Relay to pair this phone with another phone waiting for a Game on the same Time Control,
+or, through an Offer, on the Time Control someone else waits at. The phone holds a Ticket until the
+Matchmaker pairs it, it expires, or the user cancels it.
 _Avoid_: matchmaking (in copy), quick game, lobby
 
 **Ticket**:
@@ -207,6 +208,13 @@ _Avoid_: request, queue entry, seek
 The part of the Relay that holds the waiting Tickets and pairs a new Ticket with the oldest waiting
 one on the same Time Control.
 _Avoid_: lobby, matcher, queue
+
+**Offer** (Find an opponent):
+The Matchmaker telling a phone whose new Ticket found no one at its own Time Control that someone
+waits at another one, and which. Only the arriving phone gets it. Accepting takes that waiting Ticket
+on its Time Control; declining keeps waiting. It names nothing about the person waiting (decision log
+PV51). Not a draw offer or a rematch offer, which are Game Events.
+_Avoid_: cross-match, suggestion, proposal
 
 **Invite Code**:
 A short code that one player passes to another, outside the Tool, to let them take the other Seat

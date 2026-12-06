@@ -209,6 +209,20 @@ class FriendViewModel(
         }
     }
 
+    /** Plays at the Offer's days (PV51). A pairing opens the board; `offer_gone` shows under the Ticket, which still waits. */
+    fun acceptOffer() {
+        touched()
+        findError = null
+        friends.acceptOffer { delivery -> findError = refused(delivery) }
+    }
+
+    /** Keeps waiting at the Ticket's own days (PV51). */
+    fun declineOffer() {
+        touched()
+        findError = null
+        friends.declineOffer()
+    }
+
     fun cancelFind() {
         touched()
         findError = null
@@ -361,7 +375,9 @@ class FriendScreen(
      * Find an opponent (v2): Days per move and the note, then FIND OPPONENT in the bar; while the
      * Ticket waits, "Waiting for an opponent" (or "Saved · will send", PV41), its days per move and "Expires in 7d",
      * with CANCEL. The Ticket is read every 15 s while the page shows and the screen is awake (PV28);
-     * a pairing of the Ticket this page showed waiting opens the Game's board.
+     * a pairing of the Ticket this page showed waiting opens the Game's board. When the Relay offered
+     * other days (PV51), the Offer's line and its two rows, "Play at 3 days per move" and "Keep
+     * waiting at 1 day", follow.
      */
     @Composable
     private fun Find(state: FriendState) {
@@ -380,6 +396,11 @@ class FriendScreen(
             MenuLine(if (ticket.unsent) UiCopy.saved(state.reach) else UiCopy.WAITING_FOR_OPPONENT)
             MenuLine(UiCopy.daysRow(ticket.daysPerMove), lighten = true)
             ticket.expiresAt?.let { MenuLine(UiCopy.ticketExpiresIn(it - now), lighten = true) }
+            ticket.shownOffer?.let { other ->
+                MenuLine(UiCopy.offer(ticket.daysPerMove, other))
+                MenuRow(UiCopy.playAt(other)) { vm.acceptOffer() }
+                MenuRow(UiCopy.keepWaitingAt(ticket.daysPerMove)) { vm.declineOffer() }
+            }
             vm.findError?.let { MenuLine(it, lighten = true) }
             return
         }

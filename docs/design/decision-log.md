@@ -2484,3 +2484,40 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   moves and result on ChessFax (chessfax.com), without names or the time of day." The rest of PV1's
   wording is unchanged. Ships in 0.7.0. Why: since the service was named (PV40) only
   docs/privacy.md said where the log is; the phone said Games are published but not where.
+
+## Find an opponent offers another Time Control (2026-12-06)
+- PV51 RULING (owner, 2026-12-06: feature request, then copy and oldest-first confirmed the same day):
+  the Matchmaker paired a Ticket only with one of exactly the same Time Control, so with few players
+  two people waiting at different days per Move never met. Now, protocol 2.1 (docs/protocol.md
+  "Offers (2.1)"):
+  - An **Offer** goes only to the arriving phone. When a new Ticket finds no partner at its own Time
+    Control and some Ticket waits at another, the `waiting` answer to `POST /v2/match` carries
+    `offer: { timeControl }`, the oldest such Ticket's. The new Ticket is opened as usual either way.
+    `GET /v2/match` never carries one, so a phone already waiting is never asked anything.
+  - Accepting is `POST /v2/match/accept` with the Ticket's secret and the Offer's Time Control. It
+    takes the oldest Ticket waiting there (first in, first out, so not always the one named) and the
+    Game is on that Time Control: the waiting player gets exactly the Game they asked for. The
+    newcomer's own Ticket row becomes the matched one in the same step, so a Seat never holds two
+    Tickets. A repeat answers the same Game (W9).
+  - Race: the Matchmaker Durable Object serialises requests. Of two phones accepting the last Ticket
+    at a Time Control, one gets the Game and the other `409 offer_gone`, and keeps waiting at its own
+    days. A Ticket paired at its own days before its accept arrives gets `409 ticket_matched` with
+    that Game.
+  - Declining sends nothing: the phone drops the Offer and keeps waiting. An Offer is advisory; the
+    Ticket it names may be matched, cancelled or expire meanwhile.
+  - Additive minor (2.0 to 2.1, "Versions"): a 2.0 phone (Chess 0.7.0) parses the answer with
+    `ignoreUnknownKeys` and never sends the accept (`OfferCompatTest` reads the 2.1 answer with
+    0.7.0's own classes). The phone sends `v: "2.1"` only in the accept; Tickets and Games stay on
+    `"2.0"`, and a cross-matched Game is pinned to the waiting Ticket's `v`.
+  - The Public Log is unchanged: a cross-matched Game is an ordinary Game on one Time Control.
+  - Privacy: an Offer says only that someone waits at a Time Control, nothing about them, and the
+    Relay stores nothing new. docs/privacy.md does not describe Find an opponent's pairing, so it
+    needs no change.
+  - Phone copy (owner confirmed): under the waiting Ticket, "No one else is waiting at 1 day
+    per move. Someone is waiting at 3 days." with two rows, "Play at 3 days per move" and "Keep
+    waiting at 1 day"; a late accept shows "No one is waiting there now".
+  - Analytics events `match_offered`, `match_offer_taken`, `match_offer_gone` and the route
+    `match_accept` (no address, Seat, Game or Ticket).
+  - Which Time Control an Offer names when several wait: the oldest waiting Ticket's, so whoever has
+    waited longest is offered first (owner confirmed; the nearest days was the alternative). No ADR: the Offer is an
+    optional field and an endpoint a later minor could stop offering, so it is easy to reverse.

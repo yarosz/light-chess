@@ -182,14 +182,27 @@ data class OpenTicket(
     val cancelling: Boolean = false,
     /** The Relay no longer has it (7 days without an opponent): shown once as "No opponent found", holds no slot. */
     val expired: Boolean = false,
+    /**
+     * An Offer (2.1, PV51): the Relay said someone waits at these other days per Move. Shown until the
+     * user accepts or declines it; it is advisory, so the Ticket it named may be gone by then.
+     */
+    val offer: Int? = null,
+    /**
+     * The user accepted an Offer at these days per Move and the Relay hasn't answered: saved before
+     * the accept is sent (W9), sent again until it answers. A match on these days is this Ticket's Game.
+     */
+    val accepting: Int? = null,
 ) {
     /** Still asking the Relay. A matched Ticket is gone: its Game row, with the Ticket's secret as its seat secret, replaces it. */
     val open: Boolean get() = !expired
 
-    /** Sent and not yet acknowledged, or a cancel not yet confirmed: "Saved · will send" (W9, PV41). */
-    val unsent: Boolean get() = open && (expiresAt == null || cancelling)
+    /** Sent and not yet acknowledged, a cancel not yet confirmed, or an accept not yet answered: "Saved · will send" (W9, PV41). */
+    val unsent: Boolean get() = open && (expiresAt == null || cancelling || accepting != null)
 
-    override fun toString() = "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired)"
+    /** The Offer to show: one the Ticket waits with, nothing sent about it yet. */
+    val shownOffer: Int? get() = offer.takeIf { open && !unsent }
+
+    override fun toString() = "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired, offer=$offer, accepting=$accepting)"
 }
 
 /**
