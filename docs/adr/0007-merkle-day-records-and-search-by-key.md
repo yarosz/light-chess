@@ -102,7 +102,7 @@ GET /v2/find?open=<uci prefix>[&open=<uci prefix>...][&before=<cursor>]
   typed SAN into UCI by playing it from the start position. A half-typed last Move ("e4 e5 N")
   gives several prefixes (`e2e4 e7e5 g1f3`, `e2e4 e7e5 b1c3`); the request carries each, at most
   20. A prefix longer than 8 plies is answered from its first 8 plies and narrowed by the page.
-- **The answer** is the number of matching entries and the newest 50, each with its day, its
+- A lookup returns the number of matching entries and the newest 50, each with its day, its
   position in the day, its inclusion proof and the entry as `/v2/log/{day}` serves it, plus the
   `prev`, `count` and `root` of each day named:
 
@@ -118,7 +118,7 @@ GET /v2/find?open=<uci prefix>[&open=<uci prefix>...][&before=<cursor>]
   is not shown, and the page says how many failed. The index can therefore not invent a Game. It
   could leave one out; Check (the full audit of every day) and any reader's rebuild of the keys
   catch that.
-- **Narrowing is local.** When an answer is complete (`count` at most the rows returned), later
+- When an answer is complete (`count` at most the rows returned), later
   keystrokes that narrow the same search filter it in the browser, with no request.
 - `/v2/log` gains each day's `prev` and `root`, so the chain is checked without any entries.
 - The samples (`?sample`) answer the same queries from their own data in the browser, through the
