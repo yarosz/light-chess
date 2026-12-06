@@ -670,7 +670,7 @@ data deletes the credential, so a seed (section 8) matters more there than on a 
 A Playdate client would need the arithmetic in C. Its processor is a Cortex-M7 at about 180 MHz,
 and one vendor's published figure for a P-256 scalar multiplication on a Cortex-M7 at 216 MHz is
 about 36 ms. [estimate] A Ticket's proof would then take several seconds. The Playdate SDK has had
-HTTP with TLS since version 2.7.
+HTTP with TLS since version 2.7. Measured since on a device: section 17, "On a Playdate".
 
 Do other clients weaken the defences against starting over? In principle no: the Relay could never
 tell an LP3 from another device (LEDGER.md, "LP3-only play can only be an honour rule"), so the
@@ -807,6 +807,26 @@ several points at once and using precomputed tables would cut that by a factor n
 here; it would have to be about 20 to fit. The referee's ruling on one Move and its replay of the
 Game each took under a millisecond, so the referee fits the present plan and the credential does
 not. Nothing was run in workerd, in a browser client or on an LP3.
+
+On a Playdate (measured 2026-12-06 by the session that builds the Playdate client, on a device and
+not the Simulator; the device reports the second hardware revision, an STM32H7). The library was
+micro-ecc 1.1, built -O2 with its Thumb-2 assembly; the benchmark is a throwaway on a branch of the
+Playdate client's repository, not merged.
+
+| | With assembly | Plain C |
+|---|---|---|
+| One P-256 scalar multiplication (mean of 50) | 44.3 ms | 64.4 ms |
+| The same from the base point | 44.2 ms | 64.6 ms |
+| SHA-256 over 64 bytes | 28 microseconds | 28 microseconds |
+| Code added | 9.3 kB | 10.7 kB |
+
+The client's part of one Game is 141 multiplications at the Ticket and 92 at the end (the table
+above). At 44 ms each that is about 6.2 s at the Ticket and 4.1 s at the end, 10.3 s in all, about
+40 times the Mac figure. It uses no heap and under about 1 kB of stack. One multiplication is
+longer than one frame at 30 frames a second, so a client would do one per frame behind a progress
+display. micro-ecc has no precomputed table for the base point; a library that has one, and
+multiplying several points at once, would cut the total by a factor not measured here. The first
+hardware revision (the Cortex-M7 of section 11) was not measured.
 
 ## 18. Sources
 
