@@ -59,7 +59,7 @@ const dayFingerprint = (day, prev, hashes) => {
   const root = mth(hashes);
   return { root, fingerprint: sha(`{"day":"${day}","prev":"${prev}","count":${hashes.length},"root":"${root}"}`) };
 };
-// The owner's literal words (decision log PV40): the page's footer must carry them.
+// The owner's literal words (decision log PV40): the panel must carry them (PV48).
 const INDEPENDENT = "ChessFax is an independent project, not made or endorsed by Light, the company that makes the Light Phone III. Light Phone is a trademark of Light.";
 
 function entry({ id, days = 3, live = null, moves, dayOf, endDay, ending, result }) {
