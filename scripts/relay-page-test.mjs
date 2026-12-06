@@ -59,7 +59,7 @@ const dayFingerprint = (day, prev, hashes) => {
   const root = mth(hashes);
   return { root, fingerprint: sha(`{"day":"${day}","prev":"${prev}","count":${hashes.length},"root":"${root}"}`) };
 };
-// The owner's literal words (decision log PV40): the panel must carry them (PV48).
+// The owner's literal words (decision log PV40): the panel must carry them (PV50).
 const INDEPENDENT = "ChessFax is an independent project, not made or endorsed by Light, the company that makes the Light Phone III. Light Phone is a trademark of Light.";
 
 function entry({ id, days = 3, live = null, moves, dayOf, endDay, ending, result }) {
@@ -194,7 +194,7 @@ async function test() {
 
   await check("the panel ends with who makes this: independent of Light, LightChess free, the coffee link; the panel opens with ChessFax", async () => {
     const html = (await readFile(join(PUBLIC, "index.html"), "utf8")).replace(/\s+/g, " ");
-    // Owner, 2026-12-06 (PV48): the credits are in "What is this?" only; the footer is empty unless
+    // Owner, 2026-12-06 (PV50): the credits are in "What is this?" only; the footer is empty unless
     // staging's sample switch fills it.
     assert.match(html, /<footer class="pagefoot" hidden><\/footer>/, "an empty, hidden footer");
     const credits = html.match(/<h3>Who makes this<\/h3>(.*?)<p class="foot">/)?.[1] ?? "";

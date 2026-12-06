@@ -2486,7 +2486,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   docs/privacy.md said where the log is; the phone said Games are published but not where.
 
 ## The Public Log page: who makes this, in the panel (2026-12-06)
-- PV48 RULING (owner, 2026-12-06): the footer's two lines (ChessFax is independent of Light; the
+- PV50 RULING (owner, 2026-12-06): the footer's two lines (ChessFax is independent of Light; the
   coffee link) ran together with the page above them. They move to the end of "What is this?",
   under "Who makes this", and the second line names the Tool "LightChess" with a link to its
   repository: "LightChess is free. If you enjoy it, you can buy me a coffee." The footer stays empty
