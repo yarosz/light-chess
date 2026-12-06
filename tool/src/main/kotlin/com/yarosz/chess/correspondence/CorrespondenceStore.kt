@@ -40,7 +40,7 @@ data class CorrespondenceData(
     fun withoutSeat(seat: PendingSeat): CorrespondenceData = copy(seats = seats.filterNot { it.secret == seat.secret })
 
     /**
-     * What the Backup copy keeps (PV51, PV52): the Games with their Seats, the Seats being taken, the
+     * What the Backup copy keeps (PV51, PV53): the Games with their Seats, the Seats being taken, the
      * Ticket and the notice. Built from the fields named here, so a field added to this class stays out
      * of every backup until it is named, and `BackupCopyTest` fails until a new field is put in
      * [BACKED_UP] or [LEFT_OUT]. The clock offset is this phone's own estimate and is left out.
@@ -111,7 +111,7 @@ data class CorrespondenceData(
  * (C3, F10), since the generated manifest leaves `allowBackup` at Android's default.
  *
  * Android's own Auto Backup still never copies the file. What LightOS's backups copy is the Backup
- * copy, [CorrespondenceData.forBackup], which holds the Seats (PV52: owner to confirm): with a [backup]
+ * copy, [CorrespondenceData.forBackup], which holds the Seats (PV53: owner to confirm): with a [backup]
  * every save also writes it, and [load] merges it into what this phone holds.
  */
 class CorrespondenceStore(

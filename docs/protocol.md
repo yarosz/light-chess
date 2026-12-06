@@ -40,7 +40,7 @@ same Relay [W11, PV40]. Every path below is relative to the base URL.
   by the Relay and returned once, in the create response. The joining Seat's is chosen by the phone
   and sent with the redeem or join, so a retry after a lost response takes the same Seat again [W9].
   The phone keeps it out of Android's Auto Backup [C3, F10] and puts it in the Backup copy LightOS
-  backs up to the user's own cloud storage [PV53, owner to confirm]. The Relay stores only its SHA-256.
+  backs up to the user's own cloud storage [PV54, owner to confirm]. The Relay stores only its SHA-256.
   There is no seat recovery from the Relay [E6]: a phone restored from its Backup copy has the secret again. A request that acts as a Seat sends `Authorization: Bearer <seat secret>`.
 - A **digest** (`hash`) is the rules core's `Position.digest`: SHA-256, lowercase hex, of the first
   four fields of the canonical FEN (en passant square only when a legal en passant capture exists,

@@ -2486,9 +2486,9 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   docs/privacy.md said where the log is; the phone said Games are published but not where.
 
 ## Backups: a reset or replaced phone keeps its Puzzle progress, Games and Seats (owner ruling 2026-12-06; recommendations owner to confirm)
-- PV52 RULING (owner, 2026-12-06: "the next release backs up Chess's data so a reset or replaced phone
+- PV53 RULING (owner, 2026-12-06: "the next release backs up Chess's data so a reset or replaced phone
   keeps its Puzzle progress, Games, and online Seats"); the design below is the implementer's and the
-  Seats part is PV53. PV51 is taken by the cross-match branch. What light-sdk v0.4.2 (docs/backups,
+  Seats part is PV54. PV51 is taken by the cross-match branch. What light-sdk v0.4.2 (docs/backups,
   `sdk/server/.../backup`, the `light-backup` library 0.0.11, lightphone/light-sdk discussion #255)
   actually does, which decided the design:
   - A backup is run by LightOS, never by the Tool. A Tool opts in by declaring the
@@ -2520,12 +2520,12 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - LightOS version: the SDK docs name none. The feature was announced 2026-10-05 as "an upcoming
     release". The owner's phone ran LightOS 606 on 2026-12-03. NOT CHECKED: whether Settings > Backups
     exists on a phone, and which build first had it; the owner can look.
-- PV52 DESIGN (the implementer's, owner to confirm in the PR review):
+- PV53 DESIGN (the implementer's, owner to confirm in the PR review):
   - What is backed up: `puzzles.json` (Player Rating, Glicko deviation and volatility, every finished
     Puzzle, Missed, Past Puzzles, the Puzzle on screen, and the Tool-wide Piece Set and Difficulty: it
     is the settings file too), `games.json` (Games against the computer, the one in progress and the
     last 50, the new-game page's choices and the flip), and `correspondence.json` as the projection
-    `CorrespondenceData.forBackup()` (below, PV53). Nothing else exists: the engine's table and the
+    `CorrespondenceData.forBackup()` (below, PV54). Nothing else exists: the engine's table and the
     Pack are rebuilt or shipped inside the Tool.
   - How: a Backup copy (CONTEXT.md), `files/shared/backup/<same file name>`. The live saves stay where
     they are (V3 stands: `correspondence.json` stays in `no_backup`, so Android's Auto Backup and device
@@ -2557,7 +2557,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Not done: telling the user where to switch it on. Backups are off by default per Tool (above), so a
     user who never opens Settings > Backups > Sources is not backed up; a line on About (or on Home's
     first launch) would say so. Copy and place are the owner's.
-- PV53 SEATS (the implementer's recommendation; OWNER TO CONFIRM; AMENDS V3 and E6): back the Seats up,
+- PV54 SEATS (the implementer's recommendation; OWNER TO CONFIRM; AMENDS V3 and E6): back the Seats up,
   in the same copy as the Games. `CorrespondenceData.forBackup()` keeps `games` (each with its Seat's
   secret), `seats` (the Seats being taken, W9), `ticket` (Find an opponent's Ticket, whose secret
   becomes the Seat's) and `noticeShown`; it leaves out `clockOffset`, the phone's own estimate of the
@@ -2593,7 +2593,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     day expiry), a Seat is not. Putting contacts in a backup would need its own ruling.
   - If the owner rules the other way, the change is one line: `forBackup` keeps `games` with their
     Seats stripped (or nothing), and the tripwire test says so.
-- PV54 PRIVACY (a DRAFT for the owner to approve; nothing in `docs/privacy.md`, `UiCopy` or the About
+- PV55 PRIVACY (a DRAFT for the owner to approve; nothing in `docs/privacy.md`, `UiCopy` or the About
   screen has been changed, because their wording is the owner's, and a release that backs up must not
   go out before it is settled). Where the data goes: to the cloud storage the user chose in LightOS
   (Google Drive, Dropbox, OneDrive, or their own WebDAV server), sent by LightOS, on the user's

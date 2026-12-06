@@ -370,7 +370,7 @@ _Avoid_: audit, mirror (and it is not a Backup copy: it saves no one's data)
 The copy of the Tool's saves (Puzzle progress, Games against the computer, online Games with their
 Seats) in the Tool's `files/shared/backup` folder, which LightOS backs up to the user's own cloud
 storage when they switch Chess on in Settings > Backups > Sources. Chess writes it after every save and
-reads it when it loads; it never sends it (decision log PV52, PV53).
+reads it when it loads; it never sends it (decision log PV53, PV54).
 _Avoid_: mirror, export, sync, snapshot
 
 **Log code**:

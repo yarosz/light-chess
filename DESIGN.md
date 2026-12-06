@@ -636,10 +636,10 @@ set (`RelayConfig`, W8).
   shows again first. While the socket is down and the Game waits on the opponent, the board syncs
   once a minute (Y12). Home, Puzzles, the Play online page and an invite open no socket.
 
-## Backups (PV52-PV54)
+## Backups (PV53-PV55)
 
 Chess shows nothing of its own for backups. LightOS's Tool Manager page lists it, with this copy
-(`BackupCopy.manifest`; wording the owner has not yet approved, PV52):
+(`BackupCopy.manifest`; wording the owner has not yet approved, PV53):
 
 - the Tool: "Chess"
 - the folder: "Chess backup"

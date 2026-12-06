@@ -37,7 +37,7 @@ out of type names.
   - `engine/`: our side of the engine boundary (ADR 0001). `Engine` takes FEN + UCI Moves + limits and
     returns a best Move our core has checked; `EngineHost.shared` is the one engine thread per process,
     which every view model attaches to.
-  - `BackupCopy.kt`: the Backup copy (decision log PV52, PV53): each store writes
+  - `BackupCopy.kt`: the Backup copy (decision log PV53, PV54): each store writes
     `files/shared/backup/<save>` after every save and reads it when it loads, for LightOS to back up.
     A field added to `CorrespondenceData` must be named in `BACKED_UP` or `LEFT_OUT` (a test fails
     otherwise): its seat secrets are bearer secrets.
@@ -72,7 +72,7 @@ out of type names.
   - `kotlin/com/thelightphone/plugin/LightToolMetadata.kt`: permissions and capabilities.
 - Reflection is blocked, including `.javaClass`. Native code (NDK/JNI) is disallowed by Light policy.
 - The plugin generates the manifest from `tool/lighttool.toml`. Chess declares one capability,
-  `tool-manager-provider`, for LightOS's backups (decision log PV52): it adds an exported provider that
+  `tool-manager-provider`, for LightOS's backups (decision log PV53): it adds an exported provider that
   refuses every caller but the system, and `ChessEntryPoint` (the Tool's one `@EntryPoint`) names the
   `files/shared/backup` folder. Cleartext HTTP stays off. `BackupCopyTest` guards the capability.
 - Chess declares one permission, INTERNET, for the Relay and only for Play online (ADR 0004 and

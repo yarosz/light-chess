@@ -35,7 +35,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
 /**
- * What the stores do with the Backup copy (PV51, PV52): every save writes it, a load takes it back
+ * What the stores do with the Backup copy (PV51, PV53): every save writes it, a load takes it back
  * when it holds more, and a phone replaced from a copy carries on a Game with its Seat.
  */
 class BackupRestoreTest {
@@ -152,7 +152,7 @@ class BackupRestoreTest {
     private val json = Json
 
     @Test
-    fun `every field of the online file is decided, backed up or left out (PV52)`() {
+    fun `every field of the online file is decided, backed up or left out (PV53)`() {
         val keys = json.parseToJsonElement(CorrespondenceData().encode()).jsonObject.keys
         assertEquals(CorrespondenceData.BACKED_UP + CorrespondenceData.LEFT_OUT, keys, "a new field needs a ruling: name it in BACKED_UP or LEFT_OUT, and forBackup")
         assertTrue(CorrespondenceData.BACKED_UP.intersect(CorrespondenceData.LEFT_OUT).isEmpty())
@@ -220,7 +220,7 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun `a phone carries on a Game from the copy with its Seat, against the Relay (PV52)`() = runBlocking<Unit> {
+    fun `a phone carries on a Game from the copy with its Seat, against the Relay (PV53)`() = runBlocking<Unit> {
         val relay = FakeRelay()
         val a = Phone(relay, 1, "a")
         val b = Phone(relay, 2, "b")
