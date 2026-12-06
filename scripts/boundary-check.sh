@@ -52,13 +52,13 @@ relay_files=(); tool_files=()  # bash 3.2 (macOS) has no mapfile
 while IFS= read -r f; do relay_files+=("$f"); done < <(code_files relay scripts/relay-*.mjs scripts/verify-log.mjs)
 while IFS= read -r f; do tool_files+=("$f"); done < <(code_files tool)
 
-found=$(crossings "$relay_out" "${relay_files[@]}")
+found=$(crossings "$relay_out" ${relay_files[@]+"${relay_files[@]}"})
 if [ -n "$found" ]; then
   echo "boundary: the relay side reads tool/ (read protocol/ instead):" >&2
   echo "$found" >&2
   status=1
 fi
-found=$(crossings "$tool_out" "${tool_files[@]}")
+found=$(crossings "$tool_out" ${tool_files[@]+"${tool_files[@]}"})
 if [ -n "$found" ]; then
   echo "boundary: the Tool reads relay/ (read protocol/ instead):" >&2
   echo "$found" >&2
