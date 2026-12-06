@@ -1,5 +1,17 @@
 # Ledger
 
+## The web client at /play, hidden, 2026-12-06 (decision log PV57; PR #81, draft)
+
+A browser client for Correspondence Games over protocol v2, at chessfax.com/play once a `relay-v*`
+deploy carries it (none has). Hidden: no link, `noindex`, not announced. Code in
+`relay/public/play/` and the shared rules in `relay/public/chess.js`; relay/README.md "The web
+client". Proven on a local `wrangler dev` only: `scripts/relay-play-test.mjs` (20 checks),
+`relay/scripts/play-games.mjs --web` (6 Games), and a two-browser Game (code, Moves, a declined
+draw offer, resignation, the same Log code on both sides, a rematch). Never played against a phone:
+the next step is a Game against an LP3 running Chess 0.7.0 on staging. Waiting on the owner: the
+six choices in PV57 (polling, `localStorage`, one rules module, Find an opponent left out, the
+notice, how it stays hidden) and the privacy paragraph to add before any announcement.
+
 ## Built to stand alone, 2026-12-05 (decision log PV42)
 
 `protocol/` holds what the Tool and the relay both read (the EFF word list, the digest, Log Entry
@@ -7,8 +19,8 @@ and Log code vectors, two limits and the Commons' address); `scripts/boundary-ch
 boundary`, in both workflows and `scripts/ci.sh`) keeps `relay/` from reading `tool/` and the
 reverse. `community(url)` in relay/src/community.ts returns the Commons for every host, under the
 Durable Object names `log` and `matchmaker`, so nothing was redeployed or moved for it; the next
-`relay-v*` deploy carries it. Tenants and the web client at chessfax.com/play are a direction
-only (relay/README.md "Built to stand alone"). `docs/protocol.md` stayed in `docs/`.
+`relay-v*` deploy carries it. Tenants are a direction
+only (relay/README.md "Built to stand alone"); the web client at chessfax.com/play is PR #81 (PV57). `docs/protocol.md` stayed in `docs/`.
 
 ## ChessFax, 2026-12-05 (read first; decision log PV40)
 

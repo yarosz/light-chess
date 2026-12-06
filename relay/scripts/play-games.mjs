@@ -4,20 +4,27 @@
 //   node scripts/play-games.mjs <base-url> [count]
 //   node scripts/play-games.mjs http://127.0.0.1:8787 4                     # npm run dev
 //   node scripts/play-games.mjs https://chessfax-staging.<sub>.workers.dev 8
+//   node scripts/play-games.mjs --web <base-url>                           # the web client plays one Seat
 //
 // Each Game is a fixed short game: Fool's mate and Scholar's mate (ended by the mating Move, with
 // `end` and `result`), a resignation, and a draw by agreement. Games alternate between Share or
 // enter a code (create, then redeem the Invite Code) and Find an opponent (two /v2/match Tickets).
 //
-// `hash` is the real Position digest: SHA-256 of the first four FEN fields, built here by applying
-// each UCI Move to a board. One simplification: the en passant field is written when a pawn of the
-// side to move stands beside the pawn that just advanced two squares, without checking that the
-// capture would be legal (a pin). None of the fixed games below reaches that case, so every digest
-// sent equals the rules core's. The Relay itself only checks that `hash` is 64 hex characters.
+// `hash` is the real Position digest, from the browser's rules (public/chess.js), which
+// protocol/vectors/games.json holds to the Tool's rules core. The Relay itself only checks that
+// `hash` is 64 hex characters.
+//
+// With --web, the web client at /play (public/play/client.js, the page's own module, with an
+// in-memory store in place of localStorage) plays one Seat of each Game by Invite Code, and this
+// script plays the other with raw requests; the web client checks every entry the script sends
+// with its rules, as it would a phone's. The Games add a declined draw offer, a Game the web client
+// resigns, and a rematch offered by the script and accepted by the web client.
 //
 // It refuses the production Relay: production's Public Log starts empty and stays real.
 
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { startPosition, moveFromUci, playMove, digest } from "../public/chess.js";
+import { Client } from "../public/play/client.js";
 
 // ChessFax's addresses: chessfax.com, and chess-relay.yarosz.com, kept for 0.6.x phones (PV40).
 const PRODUCTION_HOSTS = ["chessfax.com", "chess-relay.yarosz.com"];
@@ -29,9 +36,11 @@ const GAMES = [
   { name: "Draw by agreement", moves: ["d2d4", "d7d5", "c2c4", "e7e6", "b1c3", "g8f6"], draw: true },
 ];
 
-const [baseArg, countArg] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const web = args.includes("--web");
+const [baseArg, countArg] = args.filter((a) => a !== "--web");
 if (!baseArg) {
-  console.error("usage: node scripts/play-games.mjs <base-url> [count]");
+  console.error("usage: node scripts/play-games.mjs [--web] <base-url> [count]");
   process.exit(2);
 }
 const base = new URL(baseArg);
@@ -69,77 +78,19 @@ function expectStatus(res, statuses, what) {
   return res.json;
 }
 
-// ---- A tiny board: just enough to write FEN's first four fields after each UCI Move ----------
+// ---- The Position, from the browser's rules ---------------------------------------------------
 
 class Board {
-  constructor() {
-    const back = "rnbqkbnr";
-    this.squares = Array.from({ length: 8 }, (_, rank) =>
-      Array.from({ length: 8 }, (_, file) => {
-        if (rank === 0) return back[file].toUpperCase();
-        if (rank === 1) return "P";
-        if (rank === 6) return "p";
-        if (rank === 7) return back[file];
-        return null;
-      }),
-    );
-    this.white = true;
-    this.castling = "KQkq";
-    this.ep = "-";
-  }
-
-  static square(name) {
-    return { file: name.charCodeAt(0) - 97, rank: Number(name[1]) - 1 };
-  }
-
-  at({ file, rank }) {
-    return this.squares[rank]?.[file] ?? null;
-  }
+  pos = startPosition();
 
   apply(uci) {
-    const from = Board.square(uci.slice(0, 2));
-    const to = Board.square(uci.slice(2, 4));
-    const piece = this.at(from);
-    if (!piece) throw new Error(`no piece on ${uci.slice(0, 2)}`);
-    const pawn = piece.toLowerCase() === "p";
-    if (pawn && from.file !== to.file && !this.at(to)) this.squares[from.rank][to.file] = null;
-    if (piece.toLowerCase() === "k" && Math.abs(to.file - from.file) === 2) {
-      const [rookFrom, rookTo] = to.file === 6 ? [7, 5] : [0, 3];
-      this.squares[from.rank][rookTo] = this.squares[from.rank][rookFrom];
-      this.squares[from.rank][rookFrom] = null;
-    }
-    this.squares[to.rank][to.file] = uci[4] ? (this.white ? uci[4].toUpperCase() : uci[4]) : piece;
-    this.squares[from.rank][from.file] = null;
-    for (const [square, rights] of [["e1", "KQ"], ["h1", "K"], ["a1", "Q"], ["e8", "kq"], ["h8", "k"], ["a8", "q"]]) {
-      if (uci.includes(square)) this.castling = [...this.castling].filter((r) => !rights.includes(r)).join("");
-    }
-    this.ep = "-";
-    if (pawn && Math.abs(to.rank - from.rank) === 2) {
-      const enemy = this.white ? "p" : "P";
-      if ([to.file - 1, to.file + 1].some((file) => this.at({ file, rank: to.rank }) === enemy)) {
-        this.ep = `${uci[0]}${(from.rank + to.rank) / 2 + 1}`;
-      }
-    }
-    this.white = !this.white;
+    const move = moveFromUci(this.pos, uci);
+    if (!move) throw new Error(`${uci} is not legal`);
+    this.pos = playMove(this.pos, move).pos;
   }
 
   digest() {
-    const rows = [];
-    for (let rank = 7; rank >= 0; rank--) {
-      let row = "";
-      let empty = 0;
-      for (let file = 0; file < 8; file++) {
-        const piece = this.squares[rank][file];
-        if (!piece) empty++;
-        else {
-          row += (empty || "") + piece;
-          empty = 0;
-        }
-      }
-      rows.push(row + (empty || ""));
-    }
-    const fen = `${rows.join("/")} ${this.white ? "w" : "b"} ${this.castling || "-"} ${this.ep}`;
-    return createHash("sha256").update(fen).digest("hex");
+    return digest(this.pos);
   }
 }
 
@@ -176,7 +127,7 @@ async function play(game, script) {
   let ply = 0;
   const send = async (secret, entry) => {
     seq++;
-    const res = await api("POST", `/v2/games/${game.gameId}/events`, { secret, body: { v: "2.0", seq, ply, hash: board.digest(), ...entry } });
+    const res = await api("POST", `/v2/games/${game.gameId}/events`, { secret, body: { v: "2.0", seq, ply, hash: await board.digest(), ...entry } });
     expectStatus(res, [201], `${entry.kind} ${entry.uci ?? ""}`);
   };
   for (const [i, uci] of script.moves.entries()) {
@@ -203,10 +154,170 @@ const health = expectStatus(await api("GET", "/health"), [200], "health");
 if (!health.majors?.includes(2)) throw new Error(`${origin} does not serve protocol v2: ${JSON.stringify(health)}`);
 console.log(`${origin}: protocol ${health.protocol}, commit ${health.commit}`);
 
-for (let i = 0; i < count; i++) {
-  const script = GAMES[i % GAMES.length];
-  const game = i % 2 === 0 ? await startByCode() : await startByMatch();
-  const ended = await play(game, script);
-  console.log(`${i + 1}. ${script.name} (${game.how}): ${JSON.stringify(ended)}`);
+if (web) {
+  await playWeb();
+} else {
+  for (let i = 0; i < count; i++) {
+    const script = GAMES[i % GAMES.length];
+    const game = i % 2 === 0 ? await startByCode() : await startByMatch();
+    const ended = await play(game, script);
+    console.log(`${i + 1}. ${script.name} (${game.how}): ${JSON.stringify(ended)}`);
+  }
 }
 console.log("Each Game enters the Public Log under today's UTC date, served once the day is sealed at 00:05 UTC.");
+
+// ---- The web client plays one Seat ------------------------------------------------------------
+
+/** A localStorage stand-in. */
+function memoryStorage() {
+  const map = new Map();
+  return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) };
+}
+
+/** The script's own Seat: reads the Game, replays it, and appends the next entry of [kind]. */
+async function scriptAppend(gameId, secret, kind, extra = {}) {
+  const read = expectStatus(await api("GET", `/v2/games/${gameId}/events?since=0`, { secret }), [200], "read");
+  const board = new Board();
+  for (const e of read.entries) if (e.kind === "move") board.apply(e.uci);
+  let ply = read.latestPly;
+  if (kind === "move") {
+    board.apply(extra.uci);
+    ply++;
+  }
+  const body = { v: "2.0", seq: read.latestSeq + 1, ply, kind, hash: extra.hash ?? (await board.digest()), ...extra };
+  return api("POST", `/v2/games/${gameId}/events`, { secret, body });
+}
+
+function check(condition, what) {
+  if (!condition) throw new Error(`web client: ${what}`);
+}
+
+async function playWeb() {
+  const client = new Client({ base: origin, storage: memoryStorage() });
+  const days = TIME_CONTROL.days;
+
+  /** The web client creates a Game as [side]; the script redeems the code. */
+  async function webCreates(side) {
+    let made = await client.create(side, days);
+    while (made.refused === "rate_limited") {
+      console.log("  rate_limited: waiting 60 s");
+      await sleep(60000);
+      made = await client.create(side, days);
+    }
+    check(made.game, `create: ${JSON.stringify(made)}`);
+    const secret = token();
+    expectStatus(await api("POST", `/v2/invites/${encodeURIComponent(made.game.inviteCode)}/redeem`, { body: { v: "2.0", seatSecret: secret } }), [200], "redeem");
+    const view = await client.refresh(made.game.gameId);
+    check(view.status === "active", `the Game did not start: ${view.status}`);
+    return { gameId: made.game.gameId, secret, how: `the web client shared code ${made.game.inviteCode}` };
+  }
+
+  /** The script creates a Game as [side]; the web client enters the code. */
+  async function scriptCreates(side) {
+    const created = expectStatus(await api("POST", "/v2/games", { body: { v: "2.0", side, timeControl: TIME_CONTROL, invite: "code" } }), [201], "create");
+    const taken = await client.redeem(created.inviteCode.toLowerCase().replace("-", " "));
+    check(taken.game, `redeem: ${JSON.stringify(taken)}`);
+    await client.refresh(created.gameId);
+    return { gameId: created.gameId, secret: created.seatSecret, how: `the web client entered code ${created.inviteCode}` };
+  }
+
+  /** Plays [moves] alternately: the web client's on its side, the script's on the other. */
+  async function moves(game, webSide, list, { last = {} } = {}) {
+    for (const [i, uci] of list.entries()) {
+      const side = i % 2 === 0 ? "white" : "black";
+      const final = i === list.length - 1;
+      if (side === webSide) {
+        await client.refresh(game.gameId);
+        const view = await client.move(game.gameId, uci, final && last.webOffersDraw ? { offerDraw: true } : {});
+        check(!view.refused && !view.halt && view.pending.length === 0, `${uci}: ${JSON.stringify(view.refused ?? view.halt ?? view.pending)}`);
+      } else {
+        const extra = final && last.end ? { end: true, result: last.end } : {};
+        expectStatus(await scriptAppend(game.gameId, game.secret, "move", { uci, ...extra }), [201], `move ${uci}`);
+      }
+    }
+    return client.refresh(game.gameId);
+  }
+
+  const results = [];
+  const report = (name, game, view) => {
+    console.log(`${results.length + 1}. ${name} (${game.how}): ${view.log?.result ? `${view.log.result.text} by ${view.log.result.reason}` : view.status}${view.halt ? `, halted: ${view.halt.reason}` : ""}`);
+    results.push(name);
+  };
+
+  // 1. Scholar's mate, the web client White: its own last Move carries end and result.
+  {
+    const game = await webCreates("white");
+    const view = await moves(game, "white", GAMES[1].moves);
+    check(view.ended?.reason === "final-move" && view.ended.result === "1-0" && view.log.result.reason === "checkmate", JSON.stringify(view.ended));
+    report("Scholar's mate, mated by the web client", game, view);
+  }
+
+  // 2. Fool's mate, the web client Black.
+  {
+    const game = await scriptCreates("white");
+    const view = await moves(game, "black", GAMES[0].moves);
+    check(view.ended?.reason === "final-move" && view.ended.result === "0-1", JSON.stringify(view.ended));
+    report("Fool's mate, mated by the web client", game, view);
+  }
+
+  // 3. The script ends a Game with its Move, checked by the web client: Scholar's mate, the script White.
+  {
+    const game = await scriptCreates("white");
+    const view = await moves(game, "black", GAMES[1].moves, { last: { end: "1-0" } });
+    check(view.log.result?.text === "1-0" && !view.halt, JSON.stringify(view.halt ?? view.log.result));
+    report("Scholar's mate, mated by the script, checked by the web client", game, view);
+  }
+
+  // 4. Draw offers: the web client offers with its Move, the script declines; the script offers, the web client accepts.
+  {
+    const game = await webCreates("white");
+    let view = await moves(game, "white", ["d2d4", "d7d5", "c2c4"], { last: { webOffersDraw: true } });
+    check(view.openDraw === "white", `the web client's draw offer is not open: ${view.openDraw}`);
+    expectStatus(await scriptAppend(game.gameId, game.secret, "drawDecline"), [201], "drawDecline");
+    view = await client.refresh(game.gameId);
+    check(view.openDraw === null, "the declined offer is still open");
+    expectStatus(await scriptAppend(game.gameId, game.secret, "move", { uci: "e7e6" }), [201], "move e7e6");
+    await client.refresh(game.gameId);
+    await client.move(game.gameId, "b1c3");
+    expectStatus(await scriptAppend(game.gameId, game.secret, "move", { uci: "g8f6" }), [201], "move g8f6");
+    expectStatus(await scriptAppend(game.gameId, game.secret, "drawOffer"), [201], "drawOffer");
+    view = await client.refresh(game.gameId);
+    check(view.openDraw === "black", "the script's offer is not open");
+    view = await client.acceptDraw(game.gameId);
+    check(view.ended?.reason === "agreement" && view.log.result.text === "1/2-1/2", JSON.stringify(view.ended));
+    report("Draw offered and declined, then offered and accepted", game, view);
+  }
+
+  // 5. The web client resigns; the script offers a rematch and the web client accepts it.
+  {
+    const game = await scriptCreates("white");
+    await moves(game, "black", GAMES[2].moves.slice(0, 4));
+    let view = await client.resign(game.gameId);
+    check(view.ended?.reason === "resignation" && view.ended.side === "black" && view.log.result.text === "1-0", JSON.stringify(view.ended));
+    const next = expectStatus(await api("POST", "/v2/games", { body: { v: "2.0", side: "black", timeControl: TIME_CONTROL, invite: "token" } }), [201], "rematch create");
+    expectStatus(await scriptAppend(game.gameId, game.secret, "rematchOffer", { rematch: { gameId: next.gameId, joinToken: next.joinToken } }), [201], "rematchOffer");
+    view = await client.refresh(game.gameId);
+    check(view.rematch?.offeredBy === "white", "the rematch offer was not seen");
+    const accepted = await client.acceptRematch(game.gameId);
+    check(accepted.game?.gameId === next.gameId && accepted.game.side === "white", JSON.stringify(accepted));
+    view = await client.refresh(game.gameId);
+    check(view.rematch.answer === "accept", "the rematch was not answered");
+    const fresh = await client.refresh(next.gameId);
+    check(fresh.status === "active" && fresh.yourMove, "the rematch Game did not start with the web client to move");
+    report("Resigned by the web client, then a rematch accepted", game, view);
+    // The rematch: the script resigns at once (no Move: it never enters the Public Log).
+    expectStatus(await scriptAppend(next.gameId, next.seatSecret, "resign"), [201], "resign");
+  }
+
+  // 6. A Move whose hash disagrees with the web client's digest stops the Game as Out of sync.
+  {
+    const game = await webCreates("white");
+    await moves(game, "white", ["e2e4"]);
+    expectStatus(await scriptAppend(game.gameId, game.secret, "move", { uci: "e7e5", hash: "0".repeat(64) }), [201], "move e7e5");
+    const view = await client.refresh(game.gameId);
+    check(view.halt?.reason === "out-of-sync", `not stopped: ${JSON.stringify(view.halt)}`);
+    report("A wrong hash stops the Game as Out of sync", game, view);
+    expectStatus(await scriptAppend(game.gameId, game.secret, "resign"), [201], "resign");
+  }
+  console.log(`web client: ${results.length} Games passed`);
+}

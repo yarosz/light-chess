@@ -1,0 +1,538 @@
+{
+  "about": "Games every client replays with its own rules core (docs/protocol.md, ADR 0002): from start (FEN), each ply's UCI Move, its SAN, the canonical FEN after it (en passant square only when a capture is legal, castling in KQkq order) and that Position's digest; then the automatic end the rules impose after the last Move (checkmate, stalemate, insufficient, repetition, fifty-move, or null) and its Result. time: the Result when ranOut lets its Deadline pass in fen (the lone-king rule, V4). Written by scripts/relay-game-vectors.mjs; checked by GameVectorsTest (Kotlin) and scripts/relay-play-test.mjs (browser).",
+  "games": [
+    {
+      "name": "castling both ways: SAN O-O and O-O-O, rights dropped in KQkq order",
+      "start": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "startDigest": "05bd4852088c5cfdb74e9b435432b63d6699f8e7502ddb7f44235aa0b1953c6c",
+      "plies": [
+        {
+          "uci": "e2e4",
+          "san": "e4",
+          "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+          "digest": "1d280bf6dbcdb7864b15a27d022ddffd9c93d74f003e0b4531a9f5570cdea709"
+        },
+        {
+          "uci": "e7e5",
+          "san": "e5",
+          "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+          "digest": "d356039df0c365fc2ba0daad0886a95bed391864715d74589519d8cb4d94b5fb"
+        },
+        {
+          "uci": "g1f3",
+          "san": "Nf3",
+          "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+          "digest": "a8d5998865a9743f0e1b90e78e602a005c5e964363ff0ebb83bf35d33f4c6bd3"
+        },
+        {
+          "uci": "b8c6",
+          "san": "Nc6",
+          "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+          "digest": "3b994defadf48bfb8f463ab02c4587b0e05332a7afeffc79903cea58d27b90b2"
+        },
+        {
+          "uci": "f1c4",
+          "san": "Bc4",
+          "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+          "digest": "3f14009766c2959c45a4f33c2564efa614fc53ac7b1ec77e6908a6919b1fcca2"
+        },
+        {
+          "uci": "d7d6",
+          "san": "d6",
+          "fen": "r1bqkbnr/ppp2ppp/2np4/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4",
+          "digest": "b9446450a94c63c9399f4c09badcd007385562742229f38285065567146f344b"
+        },
+        {
+          "uci": "e1g1",
+          "san": "O-O",
+          "fen": "r1bqkbnr/ppp2ppp/2np4/4p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 1 4",
+          "digest": "432e2f6bb121361ea82b07c8ce775b0b2fbe698b67e6ef1a72fc4913bfef2955"
+        },
+        {
+          "uci": "c8g4",
+          "san": "Bg4",
+          "fen": "r2qkbnr/ppp2ppp/2np4/4p3/2B1P1b1/5N2/PPPP1PPP/RNBQ1RK1 w kq - 2 5",
+          "digest": "13fc549cb34c91e71e0fb36b0dde6c6a4f56e99e260f51a95c29b53c5f2b274b"
+        },
+        {
+          "uci": "d2d3",
+          "san": "d3",
+          "fen": "r2qkbnr/ppp2ppp/2np4/4p3/2B1P1b1/3P1N2/PPP2PPP/RNBQ1RK1 b kq - 0 5",
+          "digest": "5eeed734420bdd9c839608815021b30c95fc0255122febe07ab5237bdf1949ea"
+        },
+        {
+          "uci": "d8d7",
+          "san": "Qd7",
+          "fen": "r3kbnr/pppq1ppp/2np4/4p3/2B1P1b1/3P1N2/PPP2PPP/RNBQ1RK1 w kq - 1 6",
+          "digest": "e405b30e80c8e3f27ba5f6aef714773dbe6ce37285dfb115dd18053f226bad81"
+        },
+        {
+          "uci": "b1c3",
+          "san": "Nc3",
+          "fen": "r3kbnr/pppq1ppp/2np4/4p3/2B1P1b1/2NP1N2/PPP2PPP/R1BQ1RK1 b kq - 2 6",
+          "digest": "0cbd0838cfb62ac261f7733c3e5aac17973a6635352db691082ca2353023a3c3"
+        },
+        {
+          "uci": "e8c8",
+          "san": "O-O-O",
+          "fen": "2kr1bnr/pppq1ppp/2np4/4p3/2B1P1b1/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 3 7",
+          "digest": "8f0174c59e12909000348c2541b64eaeed8d0f3df04c9011947448ae1630657e"
+        }
+      ],
+      "end": null,
+      "result": null
+    },
+    {
+      "name": "after e4 no pawn can take en passant, so no square is written; after d5 beside e5 one can, so d6 is",
+      "start": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "startDigest": "05bd4852088c5cfdb74e9b435432b63d6699f8e7502ddb7f44235aa0b1953c6c",
+      "plies": [
+        {
+          "uci": "e2e4",
+          "san": "e4",
+          "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+          "digest": "1d280bf6dbcdb7864b15a27d022ddffd9c93d74f003e0b4531a9f5570cdea709"
+        },
+        {
+          "uci": "g8f6",
+          "san": "Nf6",
+          "fen": "rnbqkb1r/pppppppp/5n2/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 2",
+          "digest": "a3d41d2bf38b872d94f367fe83b14feeaadaab48c923b7ff75edd0d3ecaf92e6"
+        },
+        {
+          "uci": "e4e5",
+          "san": "e5",
+          "fen": "rnbqkb1r/pppppppp/5n2/4P3/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2",
+          "digest": "99e56c2ff94848a463fe33fd46ea65daa46c366c7c021e12e805cce892130d7f"
+        },
+        {
+          "uci": "d7d5",
+          "san": "d5",
+          "fen": "rnbqkb1r/ppp1pppp/5n2/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3",
+          "digest": "7e419b78e8bb508ef87d2ea3360672e780ae975753ffcdbee6f0b0b5d9d791f7"
+        }
+      ],
+      "end": null,
+      "result": null
+    },
+    {
+      "name": "en passant taken: the captured pawn leaves its own square",
+      "start": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "startDigest": "05bd4852088c5cfdb74e9b435432b63d6699f8e7502ddb7f44235aa0b1953c6c",
+      "plies": [
+        {
+          "uci": "e2e4",
+          "san": "e4",
+          "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+          "digest": "1d280bf6dbcdb7864b15a27d022ddffd9c93d74f003e0b4531a9f5570cdea709"
+        },
+        {
+          "uci": "g8f6",
+          "san": "Nf6",
+          "fen": "rnbqkb1r/pppppppp/5n2/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 2",
+          "digest": "a3d41d2bf38b872d94f367fe83b14feeaadaab48c923b7ff75edd0d3ecaf92e6"
+        },
+        {
+          "uci": "e4e5",
+          "san": "e5",
+          "fen": "rnbqkb1r/pppppppp/5n2/4P3/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2",
+          "digest": "99e56c2ff94848a463fe33fd46ea65daa46c366c7c021e12e805cce892130d7f"
+        },
+        {
+          "uci": "d7d5",
+          "san": "d5",
+          "fen": "rnbqkb1r/ppp1pppp/5n2/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3",
+          "digest": "7e419b78e8bb508ef87d2ea3360672e780ae975753ffcdbee6f0b0b5d9d791f7"
+        },
+        {
+          "uci": "e5d6",
+          "san": "exd6",
+          "fen": "rnbqkb1r/ppp1pppp/3P1n2/8/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 3",
+          "digest": "e71b4f18fc59c1ff942187691586cf2de83d29dc6da799556abda04def674b4c"
+        }
+      ],
+      "end": null,
+      "result": null
+    },
+    {
+      "name": "an en passant capture that would expose the king is not legal, so the square is not written",
+      "start": "8/8/8/K2p3r/8/8/4P3/7k w - - 0 1",
+      "startDigest": "ce6e64711318543fe9f959624b49ca2f984455fb991e7d51c703c0dace4d7c1f",
+      "plies": [
+        {
+          "uci": "e2e4",
+          "san": "e4",
+          "fen": "8/8/8/K2p3r/4P3/8/8/7k b - - 0 1",
+          "digest": "9acd67d82cdf0dcef32069115ce14bfd1fb3473a8b3bf62f329ab865e0d7bd49"
+        }
+      ],
+      "end": null,
+      "result": null
+    },
+    {
+      "name": "repetition through an en passant square no pawn can take: the third occurrence draws",
+      "start": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "startDigest": "05bd4852088c5cfdb74e9b435432b63d6699f8e7502ddb7f44235aa0b1953c6c",
+      "plies": [
+        {
+          "uci": "e2e4",
+          "san": "e4",
+          "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+          "digest": "1d280bf6dbcdb7864b15a27d022ddffd9c93d74f003e0b4531a9f5570cdea709"
+        },
+        {
+          "uci": "g8f6",
+          "san": "Nf6",
+          "fen": "rnbqkb1r/pppppppp/5n2/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 2",
+          "digest": "a3d41d2bf38b872d94f367fe83b14feeaadaab48c923b7ff75edd0d3ecaf92e6"
+        },
+        {
+          "uci": "g1f3",
+          "san": "Nf3",
+          "fen": "rnbqkb1r/pppppppp/5n2/8/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 2 2",
+          "digest": "f3dfc5675769e6a9b35b3170003ab886d12cf96490eb08d44ec3e88cb55b29f5"
+        },
+        {
+          "uci": "f6g8",
+          "san": "Ng8",
+          "fen": "rnbqkbnr/pppppppp/8/8/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 3 3",
+          "digest": "d5204d34b3e31f93ef2c9bb6a5ffe7277da7d3fd1e6260b23323cc0bd6af5df7"
+        },
+        {
+          "uci": "f3g1",
+          "san": "Ng1",
+          "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 4 3",
+          "digest": "1d280bf6dbcdb7864b15a27d022ddffd9c93d74f003e0b4531a9f5570cdea709"
+        },
+        {
+          "uci": "g8f6",
+          "san": "Nf6",
+          "fen": "rnbqkb1r/pppppppp/5n2/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 5 4",
+          "digest": "a3d41d2bf38b872d94f367fe83b14feeaadaab48c923b7ff75edd0d3ecaf92e6"
+        },
+        {
+          "uci": "g1f3",
+          "san": "Nf3",
+          "fen": "rnbqkb1r/pppppppp/5n2/8/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 6 4",
+          "digest": "f3dfc5675769e6a9b35b3170003ab886d12cf96490eb08d44ec3e88cb55b29f5"
+        },
+        {
+          "uci": "f6g8",
+          "san": "Ng8",
+          "fen": "rnbqkbnr/pppppppp/8/8/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 7 5",
+          "digest": "d5204d34b3e31f93ef2c9bb6a5ffe7277da7d3fd1e6260b23323cc0bd6af5df7"
+        },
+        {
+          "uci": "f3g1",
+          "san": "Ng1",
+          "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 8 5",
+          "digest": "1d280bf6dbcdb7864b15a27d022ddffd9c93d74f003e0b4531a9f5570cdea709"
+        }
+      ],
+      "end": "repetition",
+      "result": "1/2-1/2"
+    },
+    {
+      "name": "a Position with a legal en passant capture is not a repetition of the same pieces without it: the draw comes at ply 13, not 12",
+      "start": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "startDigest": "05bd4852088c5cfdb74e9b435432b63d6699f8e7502ddb7f44235aa0b1953c6c",
+      "plies": [
+        {
+          "uci": "e2e4",
+          "san": "e4",
+          "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+          "digest": "1d280bf6dbcdb7864b15a27d022ddffd9c93d74f003e0b4531a9f5570cdea709"
+        },
+        {
+          "uci": "g8f6",
+          "san": "Nf6",
+          "fen": "rnbqkb1r/pppppppp/5n2/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 1 2",
+          "digest": "a3d41d2bf38b872d94f367fe83b14feeaadaab48c923b7ff75edd0d3ecaf92e6"
+        },
+        {
+          "uci": "e4e5",
+          "san": "e5",
+          "fen": "rnbqkb1r/pppppppp/5n2/4P3/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2",
+          "digest": "99e56c2ff94848a463fe33fd46ea65daa46c366c7c021e12e805cce892130d7f"
+        },
+        {
+          "uci": "d7d5",
+          "san": "d5",
+          "fen": "rnbqkb1r/ppp1pppp/5n2/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3",
+          "digest": "7e419b78e8bb508ef87d2ea3360672e780ae975753ffcdbee6f0b0b5d9d791f7"
+        },
+        {
+          "uci": "g1f3",
+          "san": "Nf3",
+          "fen": "rnbqkb1r/ppp1pppp/5n2/3pP3/8/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 3",
+          "digest": "65da07d523e614e923e413e78650bd7cefb38f4e4bd995e427dbccdb65fe0fcd"
+        },
+        {
+          "uci": "f6g8",
+          "san": "Ng8",
+          "fen": "rnbqkbnr/ppp1pppp/8/3pP3/8/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 4",
+          "digest": "8c28f36f347f4b7974621d6bb1497e83ad2d068f32069fe3502b6479461626ff"
+        },
+        {
+          "uci": "f3g1",
+          "san": "Ng1",
+          "fen": "rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR b KQkq - 3 4",
+          "digest": "28bc34e4710a40268b54084d6e3a30e39d402db702d269cc4673ffa204cad1b4"
+        },
+        {
+          "uci": "g8f6",
+          "san": "Nf6",
+          "fen": "rnbqkb1r/ppp1pppp/5n2/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq - 4 5",
+          "digest": "8e8cc89d48f37befb447826b4d9f5da6bff5d0bb2572cdb4f31a73e0f537dcfc"
+        },
+        {
+          "uci": "g1f3",
+          "san": "Nf3",
+          "fen": "rnbqkb1r/ppp1pppp/5n2/3pP3/8/5N2/PPPP1PPP/RNBQKB1R b KQkq - 5 5",
+          "digest": "65da07d523e614e923e413e78650bd7cefb38f4e4bd995e427dbccdb65fe0fcd"
+        },
+        {
+          "uci": "f6g8",
+          "san": "Ng8",
+          "fen": "rnbqkbnr/ppp1pppp/8/3pP3/8/5N2/PPPP1PPP/RNBQKB1R w KQkq - 6 6",
+          "digest": "8c28f36f347f4b7974621d6bb1497e83ad2d068f32069fe3502b6479461626ff"
+        },
+        {
+          "uci": "f3g1",
+          "san": "Ng1",
+          "fen": "rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR b KQkq - 7 6",
+          "digest": "28bc34e4710a40268b54084d6e3a30e39d402db702d269cc4673ffa204cad1b4"
+        },
+        {
+          "uci": "g8f6",
+          "san": "Nf6",
+          "fen": "rnbqkb1r/ppp1pppp/5n2/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq - 8 7",
+          "digest": "8e8cc89d48f37befb447826b4d9f5da6bff5d0bb2572cdb4f31a73e0f537dcfc"
+        },
+        {
+          "uci": "g1f3",
+          "san": "Nf3",
+          "fen": "rnbqkb1r/ppp1pppp/5n2/3pP3/8/5N2/PPPP1PPP/RNBQKB1R b KQkq - 9 7",
+          "digest": "65da07d523e614e923e413e78650bd7cefb38f4e4bd995e427dbccdb65fe0fcd"
+        }
+      ],
+      "end": "repetition",
+      "result": "1/2-1/2"
+    },
+    {
+      "name": "a rook taken on its own square loses that castling right",
+      "start": "r3k2r/8/8/8/8/8/8/R3K2B w Qkq - 0 1",
+      "startDigest": "2951cddf4bad6085d489f4ff61dd3a5d21642ad5446459a7cc49ef01ca4a20c2",
+      "plies": [
+        {
+          "uci": "h1a8",
+          "san": "Bxa8",
+          "fen": "B3k2r/8/8/8/8/8/8/R3K3 b Qk - 0 1",
+          "digest": "5ff3f7e8a9b2d35f3c8199414654cc8428b03183a6d2a7b10885208852990c43"
+        },
+        {
+          "uci": "e8g8",
+          "san": "O-O",
+          "fen": "B4rk1/8/8/8/8/8/8/R3K3 w Q - 1 2",
+          "digest": "b2f8e681f56a4a0ab894af6c750dc250af7d2e9919c81fd7cd0c5f4f99b2f21b"
+        }
+      ],
+      "end": null,
+      "result": null
+    },
+    {
+      "name": "promotion and under-promotion",
+      "start": "8/1P3k2/8/8/8/8/5p2/K7 w - - 0 1",
+      "startDigest": "9ca5abaf20594cbc00e47e298926045db579048ea9a0ec786cc15bd7fd12f54c",
+      "plies": [
+        {
+          "uci": "b7b8q",
+          "san": "b8=Q",
+          "fen": "1Q6/5k2/8/8/8/8/5p2/K7 b - - 0 1",
+          "digest": "5808244f2f083931f6ff5ea06049b6afe454a97e012d1f2cd24b591369c80075"
+        },
+        {
+          "uci": "f2f1n",
+          "san": "f1=N",
+          "fen": "1Q6/5k2/8/8/8/8/8/K4n2 w - - 0 2",
+          "digest": "92d57a65ef5c536840d15d1739f1e2625ea1f855a9ac21942bc0dd9faabed7e9"
+        }
+      ],
+      "end": null,
+      "result": null
+    },
+    {
+      "name": "checkmate ends the Game: Fool's mate",
+      "start": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "startDigest": "05bd4852088c5cfdb74e9b435432b63d6699f8e7502ddb7f44235aa0b1953c6c",
+      "plies": [
+        {
+          "uci": "f2f3",
+          "san": "f3",
+          "fen": "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1",
+          "digest": "70b6742d72f7032b9f9ca45ff2982e00ab03c5daf4600d5d7d2de4a1aaad8f94"
+        },
+        {
+          "uci": "e7e5",
+          "san": "e5",
+          "fen": "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2",
+          "digest": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc"
+        },
+        {
+          "uci": "g2g4",
+          "san": "g4",
+          "fen": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2",
+          "digest": "0114e3e8d2a2faa653c031cb917dd8e08ead22655a0bd0f5db08219bd53636fb"
+        },
+        {
+          "uci": "d8h4",
+          "san": "Qh4#",
+          "fen": "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",
+          "digest": "23ff3b6bfe6931fbff0ea255b6271107bbec4f914d198115b87c87ffc0950f43"
+        }
+      ],
+      "end": "checkmate",
+      "result": "0-1"
+    },
+    {
+      "name": "stalemate",
+      "start": "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1",
+      "startDigest": "7187c658e5529a7501ff3a6c734a94cd77fb8bc1fb5c5eac9a31e2d3105e72d8",
+      "plies": [
+        {
+          "uci": "g6h6",
+          "san": "Kh6",
+          "fen": "7k/5Q2/7K/8/8/8/8/8 b - - 1 1",
+          "digest": "bef12dacd4a22d8c6e21bbe1b8ed45fc849d3223bc2f7d702ea6fb0a75fe4d23"
+        }
+      ],
+      "end": "stalemate",
+      "result": "1/2-1/2"
+    },
+    {
+      "name": "the 50-move rule draws at a halfmove clock of 100",
+      "start": "8/8/4k3/8/8/4K3/8/7R w - - 98 80",
+      "startDigest": "0ad2373a88155dddae68d146fa7f54cef76f3e9c93b9035b63633769b17dbb9d",
+      "plies": [
+        {
+          "uci": "h1h2",
+          "san": "Rh2",
+          "fen": "8/8/4k3/8/8/4K3/7R/8 b - - 99 80",
+          "digest": "9dfbb24d1455c0abbd162cebbc7432d5e496ff880885bcb37758aca3cd598192"
+        },
+        {
+          "uci": "e6e7",
+          "san": "Ke7",
+          "fen": "8/4k3/8/8/8/4K3/7R/8 w - - 100 81",
+          "digest": "ea9f918f1b77d6dc24a1c8f0b7a3b0995429da60a850ed33eb18f553940b683a"
+        }
+      ],
+      "end": "fifty-move",
+      "result": "1/2-1/2"
+    },
+    {
+      "name": "checkmate on the Move that reaches the 50-move limit is still checkmate",
+      "start": "7k/8/6K1/8/8/8/8/R7 w - - 99 90",
+      "startDigest": "17faf0b6c8aa1c4e76faca3a05034bcd156409b25e5bc3300450d3a977be16eb",
+      "plies": [
+        {
+          "uci": "a1a8",
+          "san": "Ra8#",
+          "fen": "R6k/8/6K1/8/8/8/8/8 b - - 100 90",
+          "digest": "ed4b828ad16c2fccaf11ba27d7db48ea535a0d42a3b8cb56f015632a5d629787"
+        }
+      ],
+      "end": "checkmate",
+      "result": "1-0"
+    },
+    {
+      "name": "a capture that leaves king and bishop against king is a draw",
+      "start": "8/8/4k3/8/3r4/8/3B4/4K2B b - - 0 1",
+      "startDigest": "6f84dc2c8d028c816825422aaf4fc4c30e9c1a8e95818d0d81290bad9fe6ba6d",
+      "plies": [
+        {
+          "uci": "d4d2",
+          "san": "Rxd2",
+          "fen": "8/8/4k3/8/8/8/3r4/4K2B w - - 0 2",
+          "digest": "3a659afdfe4608280f8a282684e45fe0c8a9c92a0d9abf43336a3b16917176ad"
+        },
+        {
+          "uci": "e1d2",
+          "san": "Kxd2",
+          "fen": "8/8/4k3/8/8/8/3K4/7B b - - 0 2",
+          "digest": "2cb3636e587e4808406f33d33d8729746dd42c9ab9575b2ead89d905ec316210"
+        }
+      ],
+      "end": "insufficient",
+      "result": "1/2-1/2"
+    },
+    {
+      "name": "a capture that leaves only bishops, all on one shade, is a draw",
+      "start": "8/8/4k3/8/5b2/8/3n4/2B1K3 w - - 0 1",
+      "startDigest": "5b0b5afd7d8766798340e7144829aa962222d2a0dedd89ce6a3f0328f504fd97",
+      "plies": [
+        {
+          "uci": "c1d2",
+          "san": "Bxd2",
+          "fen": "8/8/4k3/8/5b2/8/3B4/4K3 b - - 0 1",
+          "digest": "0dda310de250ea3069dcdf7a166181bd36a7bdc22ee1c2999297b91608385a6a"
+        }
+      ],
+      "end": "insufficient",
+      "result": "1/2-1/2"
+    },
+    {
+      "name": "bishops on both shades: the Game goes on",
+      "start": "8/8/4k3/8/2b5/8/3B4/4K2B w - - 0 1",
+      "startDigest": "2fa009ade9244830a3c00807a78d7e3651452ad427340983b5fe1ad76e4ed8ca",
+      "plies": [
+        {
+          "uci": "d2c3",
+          "san": "Bc3",
+          "fen": "8/8/4k3/8/2b5/2B5/8/4K2B b - - 1 1",
+          "digest": "fd74d12032078a111e2901d1d984e779b90586977c042d54cc7d391ad6984544"
+        },
+        {
+          "uci": "c4d5",
+          "san": "Bd5",
+          "fen": "8/8/4k3/3b4/8/2B5/8/4K2B w - - 2 2",
+          "digest": "792c8138a4a42e4e4e92c04752900349fc436fe7ae5d940ffd337abd6a195b7d"
+        },
+        {
+          "uci": "h1d5",
+          "san": "Bxd5+",
+          "fen": "8/8/4k3/3B4/8/2B5/8/4K3 b - - 0 2",
+          "digest": "d211da2799d8c34e6372d78b1c2f2b01bf71cab8f8acc50f06dc07db6e78cc1a"
+        }
+      ],
+      "end": null,
+      "result": null
+    }
+  ],
+  "time": [
+    {
+      "name": "the side that ran out loses",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "ranOut": "white",
+      "result": "0-1"
+    },
+    {
+      "name": "against a lone king, running out is a draw",
+      "fen": "8/8/4k3/8/8/8/4P3/4K3 w - - 0 1",
+      "ranOut": "white",
+      "result": "1/2-1/2"
+    },
+    {
+      "name": "a lone king running out still loses: only the winner's material counts",
+      "fen": "8/8/4k3/8/8/8/4P3/4K3 b - - 0 1",
+      "ranOut": "black",
+      "result": "1-0"
+    },
+    {
+      "name": "king and two knights cannot force mate but are not a lone king: a win (the exact case only)",
+      "fen": "8/8/4k3/8/8/8/3NN3/4K3 b - - 0 1",
+      "ranOut": "black",
+      "result": "1-0"
+    }
+  ]
+}

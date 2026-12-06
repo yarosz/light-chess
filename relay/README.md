@@ -27,9 +27,11 @@ Result. Each Game is pinned to the major it was created with.
 | `src/secrets.ts` | Seat secrets, join tokens and Invite Codes. |
 | `src/page.ts` | The page's response headers (`PAGE_HEADERS`). |
 | `public/` | The public page, served as Workers static assets (`GET /`), and `_headers`, which gives every file the page's headers. |
+| `public/chess.js` | The browser's chess rules: legal Moves, SAN, canonical FEN and the digest, the automatic ends and the Result on time. The Log page and the web client use it; `protocol/vectors/games.json` holds it to the Tool's rules core. `src/` never imports it (`scripts/boundary-check.sh`, ADR 0002). |
+| `public/play/` | The web client at `/play`, hidden (decision log PV57; see "The web client"). |
 | `public/merkle.js` | A Log Day's Merkle root and inclusion proofs (RFC 6962), the one copy that the page, `src/log.ts` and `scripts/verify-log.mjs` import (`tsconfig.json` sets `allowJs` for it). |
 | `public/favicon.ico` | The page's icon, the header's mark at 32x32, written by `scripts/relay-favicon.py` (`--check` in CI). |
-| `scripts/play-games.mjs` | Plays real v2 Games end to end against a Relay (see below). |
+| `scripts/play-games.mjs` | Plays real v2 Games end to end against a Relay (see below); with `--web`, the web client plays one Seat. |
 | `scripts/dev-config.mjs` | Writes the config `npm run dev` runs (see "Renaming the Worker"). |
 | `test/` | Vitest suites that run inside workerd through `@cloudflare/vitest-pool-workers`: the v1 suites at the top, one v2 suite per section in `test/v2/`. |
 | `wrangler.jsonc` | The Worker, its Durable Objects and migrations, crons, rate limits, and `env.staging`. |
@@ -42,7 +44,8 @@ client; any client that passes the vectors in `protocol/` could play at https://
 
 These would move to ChessFax's own repository: `relay/` (the Worker, its tests and the page in
 `relay/public/`), `protocol/` with `docs/protocol.md`, `scripts/verify-log.mjs`,
-`scripts/relay-smoke.mjs`, `scripts/relay-page-test.mjs`, and the `relay` and `log-witness`
+`scripts/relay-smoke.mjs`, `scripts/relay-page-test.mjs`, `scripts/relay-play-test.mjs`,
+`scripts/relay-game-vectors.mjs`, and the `relay` and `log-witness`
 workflows. `tool/` stays here, and would take `protocol/` from ChessFax's repository.
 `scripts/boundary-check.sh` keeps the two apart until then: nothing under `relay/` (or those
 scripts) reads `tool/`, nothing under `tool/` reads `relay/`, and both read `protocol/`. It runs in
@@ -64,9 +67,40 @@ that community's log.
 
 No tenant may be named play, www, api, staging, status, admin, mail, docs, help, blog, dev, test,
 app, cdn, assets, log, relay or light (Light has given no permission for its name), or any name
-starting with "chessfax". The list is `RESERVED_NAMES` in `src/community.ts`, with a test. A web
-client for a laptop would have its primary address at https://chessfax.com/play, on the same origin
-as the API, so it needs no CORS; play.chessfax.com may later redirect there.
+starting with "chessfax". The list is `RESERVED_NAMES` in `src/community.ts`, with a test. The web
+client lives at https://chessfax.com/play, on the same origin as the API, so it needs no CORS;
+play.chessfax.com may later redirect there.
+
+## The web client
+
+`public/play/` is a browser client for Correspondence Games over protocol v2, the second client after
+the Tool (decision log PV57). It is **hidden**: nothing links to it, the page carries
+`<meta name="robots" content="noindex, nofollow">`, `_headers` sends `X-Robots-Tag: noindex, nofollow`
+on `/play` and `/play/*`, and `robots.txt` doesn't exist (a `Disallow` would publish the path and stop
+crawlers from reading the `noindex`). It is not announced.
+
+It does what the protocol asks of a phone: Share or enter a code, Moves, "Send and offer draw", draw
+answers, resign, the Result of a Game lost on time sent as a `timeResult`, rematches, and the Log code
+at the end. Find an opponent and Contacts are not in it. A phone's `contactOffer` is accepted and
+ignored.
+
+- `play/game-log.js` checks every entry as the Tool's `GameLog` does: legal Move, digest, `end` and
+  `result`, the draw and rematch rules, the time loss with the lone-king rule. Any refusal stops the
+  Game as Out of sync.
+- `play/client.js` speaks the protocol with no DOM: each chosen Seat secret is saved before its request
+  (W9), each Game has one pending queue (C8), and every action and poll runs through `Client.run`, one
+  at a time, as the Tool's `locked` does.
+- `play/play.js` draws the page. It reads the Game every 10 seconds while visible and every 2 minutes
+  while hidden. A browser can't send the Seat secret on the live socket's upgrade, so the page has no
+  presence.
+- Games and Seat secrets are kept in `localStorage` under `chessfax-play`. Clearing site data loses them,
+  with no recovery (E6).
+
+Tests: `node scripts/relay-play-test.mjs` checks the vectors, `GameLog`, the client against a fake Relay,
+and that the page stays hidden. `node scripts/play-games.mjs --web http://127.0.0.1:8787` runs the web
+client's own module against a local Relay for six Games. Both run in the `relay` workflow. For a
+two-player Game in a browser, open `http://127.0.0.1:8787/play/` and `http://localhost:8787/play/`.
+They are two origins, so each has its own `localStorage`.
 
 ## Local development
 
@@ -225,6 +259,10 @@ data. Production's Public Log starts empty, and nothing is played on it.
 node scripts/play-games.mjs http://127.0.0.1:8787 4
 node scripts/play-games.mjs https://chessfax-staging.<subdomain>.workers.dev 8
 ```
+
+With `--web` (local or staging only), the web client's `public/play/client.js` plays one Seat of six
+Games by Invite Code: a mate given, a mate received and checked, a draw declined then accepted, a
+resignation then an accepted rematch, and a wrong hash that must stop the Game as Out of sync.
 
 It plays N fixed short Games (Fool's mate and Scholar's mate ended by the mating Move with `end` and
 `result`, a resignation, a draw by agreement), alternating Share or enter a code and Find an

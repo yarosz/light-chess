@@ -11,19 +11,24 @@
 # `../relay`, `"relay"` or `"relay/...` from the Tool side (tests run in tool/, so a read of the repo
 # root starts with `../`). Comments and prose may name the other side; a read may not.
 #
+# Also checks ADR 0002's line inside ChessFax: the Worker (relay/src/) knows no chess, so no file there
+# imports the browser's rules (relay/public/chess.js) or the web client (relay/public/play/). The page and
+# the Worker share only public/merkle.js (decision log PV57).
+#
 # Also checks that every copy of the EFF word list is protocol/'s, byte for byte (the phone's asset
 # and the page's file; LogCodeTest and scripts/relay-page-test.mjs check the same on each side).
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
 relay_out='(\.\./)+tool([/"'"'"'`]|$)|["'"'"'`]tool["'"'"'`/]'
+worker_chess='public/(chess\.js|play/)|\.\./public/(chess|play)\b|["'"'"'`]\./(chess|play)'
 tool_out='(\.\./)+relay([/"'"'"'`]|$)|["'"'"'`]relay["'"'"'`]|["'"'"'`]relay/(src|public|test|scripts|wrangler|package)'
 
 # Prints file:line:text for every non-comment line of the given files matching the pattern.
 crossings() {  # pattern, files...
   local pattern=$1; shift
   [ $# -eq 0 ] && return 0
-  grep -nE "$pattern" "$@" 2>/dev/null | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(//|\*|/\*|#|<!--)' || true
+  grep -HnE "$pattern" "$@" 2>/dev/null | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(//|\*|/\*|#|<!--)' || true
 }
 
 code_files() {  # git ls-files args -> the files worth reading (no lock files, images or word lists)
@@ -37,12 +42,16 @@ if [ "${1:-}" = "--self-test" ]; then
   printf '%s\n' 'import x from "../../tool/src/main/assets/x.txt?raw";' >"$dir/b.ts"
   printf '%s\n' '// tool/src/main/kotlin/... is where the shades come from' 'const ok = "toolbar";' >"$dir/c.js"
   printf '%s\n' 'val wrangler = File("../relay/wrangler.jsonc").readText()' >"$dir/d.kt"
+  printf '%s\n' 'import { legalMoves } from "../public/chess.js";' >"$dir/f.ts"
+  printf '%s\n' 'import { merkleLevels } from "../public/merkle.js";' '// public/chess.js is the browser'"'"'s rules' >"$dir/g.ts"
   printf '%s\n' 'val defs = setOf("relay/RelayTransport.kt")' '/** Close codes from relay/src/game.ts. */' 'package com.yarosz.chess.relay' >"$dir/e.kt"
   fail=0
   [ "$(crossings "$relay_out" "$dir/a.mjs" "$dir/b.ts" | wc -l)" -eq 2 ] || { echo "self-test: a relay-side read of tool/ went unnoticed" >&2; fail=1; }
   [ -z "$(crossings "$relay_out" "$dir/c.js")" ] || { echo "self-test: a comment or a word was taken for a read" >&2; fail=1; }
   [ "$(crossings "$tool_out" "$dir/d.kt" | wc -l)" -eq 1 ] || { echo "self-test: a Tool-side read of relay/ went unnoticed" >&2; fail=1; }
   [ -z "$(crossings "$tool_out" "$dir/e.kt")" ] || { echo "self-test: the Tool's own relay package was taken for a read" >&2; fail=1; }
+  [ "$(crossings "$worker_chess" "$dir/f.ts" | wc -l)" -eq 1 ] || { echo "self-test: the Worker importing the browser's rules went unnoticed" >&2; fail=1; }
+  [ -z "$(crossings "$worker_chess" "$dir/g.ts")" ] || { echo "self-test: merkle.js or a comment was taken for the browser's rules" >&2; fail=1; }
   [ "$fail" = 0 ] && echo "boundary: self-test ok"
   exit "$fail"
 fi
@@ -65,10 +74,19 @@ if [ -n "$found" ]; then
   status=1
 fi
 
+worker_files=()
+while IFS= read -r f; do worker_files+=("$f"); done < <(code_files relay/src)
+found=$(crossings "$worker_chess" ${worker_files[@]+"${worker_files[@]}"})
+if [ -n "$found" ]; then
+  echo "boundary: the Worker reads the browser's rules or the web client (ADR 0002: the Relay knows no chess):" >&2
+  echo "$found" >&2
+  status=1
+fi
+
 source=protocol/eff_short_wordlist_1.txt
 for copy in tool/src/main/assets/logcode/eff_short_wordlist_1.txt relay/public/eff_short_wordlist_1.txt; do
   cmp -s "$source" "$copy" || { echo "boundary: $copy is not $source, byte for byte" >&2; status=1; }
 done
 
-[ "$status" = 0 ] && echo "boundary: ${#relay_files[@]} relay-side and ${#tool_files[@]} Tool-side files read only their own side and protocol/; the word list copies match protocol/"
+[ "$status" = 0 ] && echo "boundary: ${#relay_files[@]} relay-side and ${#tool_files[@]} Tool-side files read only their own side and protocol/; relay/src/ imports no chess rules; the word list copies match protocol/"
 exit "$status"

@@ -445,3 +445,5 @@ Reach
 # how its last Move is marked. UI vocabulary: "board" names the view on screen, as BoardTopBar does.
 FriendBoard
 LastMoveMark
+# The web client (PV57): the heading of the privacy paragraph proposed for its announcement. Copy, not a term.
+Playing in a browser

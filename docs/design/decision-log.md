@@ -2493,3 +2493,36 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   and hidden, and shows only on staging and local hosts, where it holds the sample switch. The owner
   chose "LightChess" after being told the name puts Light's name in the product's name beside the
   notice that Light does not make or endorse it; the notice's wording is unchanged.
+
+## The web client at /play, hidden (coordinator for the owner, 2026-12-06)
+- PV57 RULING (pending the owner's confirmation; the owner asked for the work, hidden, and the
+  coordinator took the recommended option on each choice below while the owner was away): ChessFax
+  gets a second client, a browser page at https://chessfax.com/play (`relay/public/play/`), for
+  Correspondence Games over protocol v2 with no protocol change. It is hidden: no link from any page,
+  `noindex, nofollow` in the page and in `X-Robots-Tag` (`relay/public/_headers`), no `robots.txt`
+  (a Disallow would publish the path, and a crawler that obeyed it would never see the `noindex`),
+  not announced. In: Share or enter a code, Moves, "Send and offer draw", draw answers, resign, the
+  Result of a Game lost on time (`timeResult`), rematches, the Log code. Out: Find an opponent (a web
+  Ticket would pair with phones: the owner's call), Contacts (parked, PV10), presence. Choices:
+  - Live updates by polling `GET events` (10 s visible, 2 min hidden), because a browser can't set
+    `Authorization` on a WebSocket upgrade. Alternative: a protocol 2.x minor with the secret in
+    `Sec-WebSocket-Protocol`.
+  - Seats in `localStorage` (key `chessfax-play`): a days-per-Move Game outlives a tab. Clearing site
+    data loses the Seat, with no recovery (E6); the page says so where a Game starts. Alternative:
+    `sessionStorage`, unfit for Correspondence.
+  - One browser rules module: `relay/public/chess.js` (the Log page's, extended with canonical FEN,
+    the digest and the end rules). ADR 0002 stays true for the Worker: `scripts/boundary-check.sh`
+    fails if `relay/src/` imports it or `public/play/`. `protocol/vectors/games.json` (15 Games ply
+    by ply, 4 time cases) is checked by the browser (`scripts/relay-play-test.mjs`) and by the Tool
+    (`GameVectorsTest`). Alternative: a second copy in `play/`.
+  - No third-party chess library; the code is GPL-3.0-or-later like `relay/`; nothing loads from
+    another host.
+  - The notice before a Game, adapted from PV49 because the page isn't the Tool: "Online games are
+    public. Each finished game's moves and result are published on ChessFax (chessfax.com), without
+    names or the time of day."
+  - docs/privacy.md is unchanged while the page is hidden (naming it there would announce it). Before
+    any announcement it gains, in the owner's wording, a paragraph like: "**Playing in a browser.**
+    ChessFax's web page keeps your Games, and the secret that proves your side, in your browser's
+    storage for that site. Clearing the site's data deletes them, and they can't be recovered. The
+    page contacts the relay only while it is open: every 10 seconds while you look at it, every 2
+    minutes while it is in the background. Everything else above applies to Games played there."
