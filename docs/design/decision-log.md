@@ -2446,3 +2446,26 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   (Log code number and entry hash, grouped by the code's first word; first Moves with their counts),
   which anyone can rebuild from the log to check them. The page then reads one group's file and the
   days it names, never every day.
+
+## Merkle day records and a restarted Public Log (owner, 2026-12-06)
+- PV47 RULING (owner, 2026-12-06), ADR 0007: a day record listed every Entry Hash of its day, so
+  showing that one Game is in a day needed the whole day (about 2 MB at 30,000 Games a day), and
+  search read the whole log (PV46's Open). The owner approved ADR 0007: "we could essentially
+  'start' the relay after we establish the merkle root... we dont ever need to show the old one".
+  Resolves PV46's Open together with `/v2/find` (ADR 0007 section 3, the next PR). Now:
+  - A day record is `{"day","prev","count","root"}`. `root` is the RFC 6962 Merkle Tree Hash
+    (SHA-256) of the day's Entry Hashes in ascending order; `count` includes redacted entries. The
+    Fingerprint is still `sha256hex` of the canonical record, and `prev` still chains the days.
+  - An inclusion proof (RFC 6962's audit path, about log2(count) hashes) shows one entry is in a
+    day without the rest of it. `GET /v2/log/{day}/{h}` serves one entry with its position, proof
+    and the day's record and Fingerprint. `GET /v2/log` gives each day's `prev` and `root`, so the
+    chain is checked with no entries.
+  - RFC 6962 is used unchanged, so its published test vectors check the code, and its split rule
+    duplicates no leaf.
+  - The log restarts: the Commons' `PublicLog` is the Durable Object `log-2`, whose first day is
+    the deploy's UTC day. The first log (Durable Object `log`, 2026-12-04 and 2026-12-05, no
+    entries) is never served or sealed again; its witness files stay on `log-witness`. This was
+    possible only because no Game had entered the log; once one has, a format change starts at a
+    cutover day instead (ADR 0005: the log is permanent).
+  - The page, the Worker and `scripts/verify-log.mjs` share one Merkle implementation,
+    `relay/public/merkle.js`. The witness workflow still writes one Fingerprint per day.
