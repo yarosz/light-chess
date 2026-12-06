@@ -649,8 +649,16 @@ In order of how much each would tell us for its cost. None is scheduled.
 
 ## 17. Sources
 
-Read on 2026-12-06. eprint.iacr.org refused automated downloads of its PDFs, so the copy read is
-named where it differs.
+Read on 2026-12-06. eprint.iacr.org refused automated downloads of its PDFs, and that was not
+worked around, so the copy read is named where it differs.
+
+- Checked against the full text: every claim about CMZ14, Lox, BBA+, the two IETF drafts, RFC 9496
+  and Hidden Elo.
+- Checked against a draft, not the published version: the claims about the Signal paper (its
+  2019-12-06 draft), with the curve and libraries read from Signal's source code.
+- Checked against an abstract or a secondary source only: Orrù's paper (abstract; the names µCMZ
+  and µBBS and Lox's adoption come from another paper that cites it), Blömer et al. (abstract and
+  one author's dissertation), and the two anonymous-reputation references (bibliographic records).
 
 - M. Chase, S. Meiklejohn, G. Zaverucha. Algebraic MACs and keyed-verification anonymous
   credentials. ACM CCS 2014. https://eprint.iacr.org/2013/516. Read: the full version hosted by
