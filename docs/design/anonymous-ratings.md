@@ -825,8 +825,27 @@ above). At 44 ms each that is about 6.2 s at the Ticket and 4.1 s at the end, 10
 40 times the Mac figure. It uses no heap and under about 1 kB of stack. One multiplication is
 longer than one frame at 30 frames a second, so a client would do one per frame behind a progress
 display. micro-ecc has no precomputed table for the base point; a library that has one, and
-multiplying several points at once, would cut the total by a factor not measured here. The first
-hardware revision (the Cortex-M7 of section 11) was not measured.
+multiplying several points at once, would cut the total. The first hardware revision (the
+Cortex-M7 of section 11) was not measured.
+
+A second run the same day, on the same device, measured that. `classify.mjs` in the spike sorts the
+233 multiplications: 141 are of a point known before any Game (G, H and five points the Relay
+publishes), 17 have a multiplier below 65,536, and 75 are of a point that is new in each request.
+
+| Method | One multiplication | One Game |
+|---|---|---|
+| micro-ecc 1.1 (the first run) | 44.3 ms | 10.3 s |
+| p256-m | 49.5 ms | not better |
+| BearSSL, 31-bit code | 35.9 ms | about 8 s |
+| P256-Cortex-M4 (hand-written assembly, MIT licence) | 6.7 ms | about 1.6 s |
+| The same, with a stored table for each of the seven known points | 1.7 to 2.3 ms for those points | about 0.6 to 0.8 s |
+
+The stored table was written for the run: 65 rows of 8 points, 33 kB a point, built in 29 ms, so
+233 kB for seven. Computing two products in one pass took 8.4 ms against 13 for the two apart. The
+table code and the combined pass are not constant time; the Playdate session estimates 10 to 20 per
+cent more to make them so, not measured. The figure for the 17 small multipliers is an estimate.
+So on this device the arithmetic is under a second a Game with code of our own on an existing
+library, and about 1.6 s with the library alone.
 
 ## 18. Sources
 
