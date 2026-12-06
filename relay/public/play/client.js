@@ -66,6 +66,18 @@ export class Client {
     this.data = this.store.load();
     /** gameId -> the latest read: { log, read, offset }, kept in memory only. */
     this.views = new Map();
+    this.queue_ = Promise.resolve();
+  }
+
+  /**
+   * Runs [f] after every call run() was given before it has finished, as the Tool's `locked`: a read
+   * that started before a Move was sent must not finish after it and put back the log without it.
+   * The page sends every action and every poll through here.
+   */
+  run(f) {
+    const next = this.queue_.then(() => f());
+    this.queue_ = next.catch(() => {});
+    return next;
   }
 
   save() {

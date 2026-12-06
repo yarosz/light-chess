@@ -405,6 +405,35 @@ await check("Client: an entry the rules refuse stops the Game as Out of sync, an
   assert.deepEqual(await black.move(id, "e7e5"), { refused: "out-of-sync" });
 });
 
+await check("Client: run() keeps a read that started before a Move from putting back the log without it", async () => {
+  const { relay, white, id } = await twoPlayers();
+  // Hold the next read until the Move has been stored, as a slow poll would be.
+  const fetch = relay.fetch;
+  let release;
+  const held = new Promise((r) => (release = r));
+  let first = true;
+  relay.fetch = async (url, init) => {
+    if (init.method === "GET" && first) {
+      first = false;
+      const answer = await fetch(url, init);
+      await held;
+      return answer;
+    }
+    const answer = await fetch(url, init);
+    if (init.method === "POST") setTimeout(release, 0);
+    return answer;
+  };
+  white.fetch = relay.fetch;
+  const poll = white.run(() => white.refresh(id));
+  const moved = white.run(() => white.move(id, "e2e4"));
+  setTimeout(release, 50); // with run() the Move waits for the read, so nothing else would release it
+  await poll;
+  const view = await moved;
+  assert.equal(view.log.ply, 1);
+  assert.equal(white.view(id).log.ply, 1, "the Move is still in the log after both finish");
+  assert.equal(white.view(id).yourMove, false);
+});
+
 await check("Client: at most 5 Games at once, open invites included; cancel frees a slot", async () => {
   const relay = fakeRelay();
   const client = new Client({ base: "https://chessfax.test", fetch: relay.fetch, storage: memoryStorage() });

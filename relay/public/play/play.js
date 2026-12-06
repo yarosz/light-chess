@@ -393,7 +393,7 @@ async function act(f) {
   busy = true;
   note("");
   try {
-    const out = await f();
+    const out = await client.run(f);
     if (out?.refused) note(refusal(out.refused));
     else if (out?.game?.rolledBack) note("The other side acted first, so your last action was not sent.");
   } finally {
@@ -424,9 +424,11 @@ async function tick() {
   clearTimeout(timer);
   if (!busy) {
     try {
-      await client.syncSeats();
-      if (current) await client.refresh(current);
-      else for (const g of client.games()) if (!g.halt && (g.status !== "closed" || !client.views.get(g.gameId))) await client.refresh(g.gameId);
+      await client.run(async () => {
+        await client.syncSeats();
+        if (current) await client.refresh(current);
+        else for (const g of client.games()) if (!g.halt && (g.status !== "closed" || !client.views.get(g.gameId))) await client.refresh(g.gameId);
+      });
     } finally {
       if (!busy) render();
     }

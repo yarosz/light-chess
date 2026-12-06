@@ -46,7 +46,8 @@ main.play { max-width: 1080px; }
 .invite, .logcode { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; margin: 14px 0; }
 .invite p, .logcode p { margin: 0 0 6px; }
 .bigcode { font-family: var(--mono); font-size: 24px; letter-spacing: 0.06em; }
-.moves { margin: 8px 0 18px; padding-left: 2.2em; font-variant-numeric: tabular-nums; columns: 2; column-gap: 24px; }
-.moves li { white-space: pre; }
-.moves li.none { list-style: none; margin-left: -2.2em; }
+.gmoves { margin: 8px 0 18px; padding-left: 2.2em; font-variant-numeric: tabular-nums; columns: 2; column-gap: 24px; }
+.gmoves li { white-space: pre; }
+.gmoves li.none { list-style: none; margin-left: -2.2em; }
+a.what { text-decoration: none; }
 .forget { color: var(--soft); font-size: 13px; }
