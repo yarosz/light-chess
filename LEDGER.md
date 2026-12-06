@@ -584,8 +584,9 @@ After 0.5.0: the follow-ups in STATUS. Also open, unscheduled:
    (MIT) stays the fallback.
 5. DONE (2026-12-05, decision log PV44): "Update Chess" and the waiting Move. A NEEDS_UPDATE stop
    now records the Tool's version (`Halt.toolVersion`); a Tool of another version lifts it on load,
-   reads the Game again and sends its Pending Entry (`UpdateChessTest`). Emulator check by the owner
-   still to do.
+   reads the Game again and sends its Pending Entry (`UpdateChessTest`). Checked on the emulator
+   against a local Relay: stopped, still stopped after a relaunch of the same version with no request,
+   and resumed with the Move stored after an install with another version.
 
 ## Open outside questions (none blocks development)
 - Light: will they sign a GPLv3 Tool; is production push live for Tools; is an alert or badge method
