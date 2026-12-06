@@ -3,8 +3,11 @@
 //
 //   node scripts/relay-page-test.mjs                       run the assertions
 //   node scripts/relay-page-test.mjs --serve <name> [port]  serve relay/public with the fixture <name>
-//                                                          (unpublished, empty, three-days, tampered, mixed, busy)
+//                                                          (unpublished, empty, quiet, three-days, tampered, mixed, busy)
 //                                                          on 127.0.0.1
+//   node scripts/relay-page-test.mjs --samples [--check]   write relay/public/sample/<name>.json from the
+//                                                          fixtures the page's ?sample= reads, or check them
+//                                                          (full = busy, short = three-days, empty, lone-king)
 //
 // The checks marked "(browser)" load the page in headless Chrome (CHROME, or the usual install paths)
 // with --dump-dom and read what it drew. Without Chrome they are skipped, except under CI, where
@@ -17,7 +20,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -28,7 +31,8 @@ const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "relay", "pub
 const { replay, startPosition, legalMoves, playMove } = await import(join(PUBLIC, "chess.js"));
 const { verifyDay, expectedDay, readEntry, dayFigures, ZERO, openingOf } = await import(join(PUBLIC, "log.js"));
 const { boardSvg } = await import(join(PUBLIC, "board.js"));
-const { latestHeading, figureList, readHash, logFailure, dayFailure, parseSan, findByMoves, findByCode } = await import(join(PUBLIC, "page.js"));
+const { latestHeading, figureList, readHash, logFailure, dayFailure, parseSan, findByMoves, findByCode, SAMPLES, FILE_SAMPLES, showsSampleSwitch, sampleHref, sampleOf } = await import(join(PUBLIC, "page.js"));
+const { hugeSample } = await import(join(PUBLIC, "sample.js"));
 const { WORDLIST_FILE, WORDLIST_SHA256, parseWordList, logCode, codeNumber, digits, readCode, suggest, SPACE } = await import(join(PUBLIC, "logcode.js"));
 
 const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
@@ -80,6 +84,10 @@ const FIXTURES = {
   unpublished: () => ({ log: null, records: {} }),
   "before-heartbeat": () => ({ log: { first: null, latest: null, days: [] }, records: {} }),
   empty: () => seal("2026-12-04", []),
+  // The log as production first served it: one sealed day, no Games yet.
+  quiet: () => seal("2026-12-04", [{ day: "2026-12-04", entries: [] }]),
+  // One day, one Game: a draw on time against a lone king.
+  loneKing: () => seal("2026-12-03", [{ day: "2026-12-03", entries: [loneKing] }]),
   "three-days": () =>
     seal("2026-12-01", [
       { day: "2026-12-01", entries: [fools, castles] },
@@ -124,6 +132,27 @@ const FIXTURES = {
   },
 };
 
+/** The page's sample files (?sample=<name>): each fixture's log and day records, as served. */
+const SAMPLE_DIR = join(PUBLIC, "sample");
+const SAMPLE_FIXTURES = { full: "busy", short: "three-days", empty: "empty", "lone-king": "loneKing" };
+const sampleJson = (name) => JSON.stringify(FIXTURES[SAMPLE_FIXTURES[name]]()) + "\n";
+
+/** Writes the sample files, or with [check] lists those that differ from the fixtures. */
+async function samples(check) {
+  const stale = [];
+  if (!check) await mkdir(SAMPLE_DIR, { recursive: true });
+  for (const name of FILE_SAMPLES) {
+    const file = join(SAMPLE_DIR, `${name}.json`);
+    if (check) {
+      const shipped = await readFile(file, "utf8").catch(() => null);
+      if (shipped !== sampleJson(name)) stale.push(`relay/public/sample/${name}.json`);
+    } else {
+      await writeFile(file, sampleJson(name));
+    }
+  }
+  return stale;
+}
+
 function perft(pos, depth) {
   if (depth === 0) return 1;
   let n = 0;
@@ -139,7 +168,7 @@ async function test() {
     console.log(`ok - ${name}`);
   };
 
-  await check("the footer says ChessFax is independent of Light; the panel names the Tool Library and the repository", async () => {
+  await check("the footer says ChessFax is independent of Light; the panel opens with ChessFax and the repository", async () => {
     const html = (await readFile(join(PUBLIC, "index.html"), "utf8")).replace(/\s+/g, " ");
     const footer = html.match(/<footer class="pagefoot">(.*?)<\/footer>/)?.[1] ?? "";
     assert.ok(footer.includes(INDEPENDENT), "the footer's independence sentence");
@@ -147,9 +176,54 @@ async function test() {
     assert.equal(html.split(INDEPENDENT).length - 1, 1, "the sentence is in the footer only");
     assert.ok(!/approved/i.test(html), "the page never says approved");
     const about = html.match(/<aside [^>]*id="about"[^>]*>(.*?)<\/aside>/)?.[1] ?? "";
-    const library = "Chess, the client for the Light Phone III, is a Tool in Light's Tool Library; its source and releases are at <a href=\"https://github.com/yarosz/light-chess\">github.com/yarosz/light-chess</a>.";
-    assert.ok(about.includes(library), "the panel's Tool Library line");
+    // The owner's opening (three paragraphs, verbatim): what ChessFax is, and where the Tool's source is.
+    const opening = about.match(/<h2>What is this\?<\/h2>(.*?)<h3>/)?.[1] ?? "";
+    assert.equal((opening.match(/<p>/g) ?? []).length, 3, "three opening paragraphs");
+    assert.ok(opening.startsWith(" <p>ChessFax is a relay and public archive for correspondence chess played on the Light Phone III."), "the panel opens with what ChessFax is");
+    assert.ok(opening.includes('<a href="https://github.com/yarosz/light-chess">github.com/yarosz/light-chess</a>'), "the opening links the repository");
+    assert.ok(opening.includes("the Game ID is replaced with its SHA-256 hash"), "and says how the Game ID is published");
     assert.ok(html.includes("<title>ChessFax: Public Log</title>") && html.includes('<link rel="icon" href="favicon.ico"'));
+  });
+
+  await check("the page's sample files match the fixtures, and the switch shows on staging only", async () => {
+    assert.deepEqual(SAMPLES, ["full", "short", "empty", "lone-king", "huge"]);
+    assert.deepEqual(FILE_SAMPLES, Object.keys(SAMPLE_FIXTURES));
+    assert.equal(sampleOf("?sample"), "full");
+    assert.equal(sampleOf("?sample="), "full");
+    assert.equal(sampleOf("?q=e4&sample=lone-king"), "lone-king");
+    assert.equal(sampleOf("?sample=busy"), null, "only the plain names");
+    assert.equal(sampleOf("?q=e4"), null);
+    assert.deepEqual(await samples(true), [], "run: node scripts/relay-page-test.mjs --samples");
+    assert.ok(showsSampleSwitch("chessfax-staging.example.workers.dev"));
+    assert.ok(showsSampleSwitch("localhost") && showsSampleSwitch("127.0.0.1"));
+    for (const host of ["chessfax.com", "chess-relay.yarosz.com", "xchessfax-staging.example"]) assert.ok(!showsSampleSwitch(host), host);
+    assert.equal(sampleHref("https://chessfax.com/?sample=short&q=e4#2026-12-01", null), "/?q=e4");
+    assert.equal(sampleHref("https://chessfax.com/?sample=huge", "full"), "/?sample");
+    assert.equal(sampleHref("https://chessfax.com/", "lone-king"), "/?sample=lone-king");
+    assert.equal(sampleHref("https://chessfax.com/?sample", null), "/");
+  });
+
+  await check("the huge sample, built small, is sealed as the Relay seals: every day verifies", async () => {
+    const { log, records } = await hugeSample({ days: 10, last: "2026-12-04", seed: 7 });
+    assert.equal(log.days.length, 10);
+    assert.equal(log.first, "2026-11-25");
+    assert.equal(log.days.at(-1).count, 80, "the last day has 80 Games");
+    let before = ZERO;
+    for (const [i, d] of log.days.entries()) {
+      const v = await verifyDay(records[d.day], d, before, expectedDay(log, i));
+      assert.ok(v.ok, `${d.day} verifies`);
+      before = d.fingerprint;
+    }
+    // One entry's hash, recomputed here from hand-written canonical JSON with node:crypto.
+    const e = records["2026-12-04"].entries[0];
+    const tc = e.timeControl.kind === "live" ? `{"kind":"live","base":${e.timeControl.base},"increment":${e.timeControl.increment}}` : `{"kind":"correspondence","days":${e.timeControl.days}}`;
+    const json = `{"game":"${e.game}","timeControl":${tc},"moves":[${e.moves.map((m) => `"${m}"`).join(",")}],"days":[${e.days.join(",")}],"endDay":${e.endDay},"ending":"${e.ending}","result":"${e.result}"}`;
+    assert.equal(sha(json), e.h);
+    const read = Object.values(records).flatMap((r) => r.entries.map(readEntry));
+    assert.ok(read.every((x) => !x.game.error), "every Game replays to its end");
+    assert.ok(read.every((x) => x.days.every((n, k) => k === 0 || n >= x.days[k - 1]) && x.endDay >= x.days.at(-1)), "day numbers never go back");
+    const again = await hugeSample({ days: 10, last: "2026-12-04", seed: 7 });
+    assert.equal(again.log.days.at(-1).fingerprint, log.days.at(-1).fingerprint, "the same seed, the same sample");
   });
 
   await check("SAN of 1. f3 e5 2. g4 Qh4#, checkmate by the queen", () => {
@@ -353,9 +427,12 @@ async function test() {
     assert.deepEqual(figureList(f).map(([value, label]) => [value, label]), [
       ["0", "Games yesterday"],
       ["0", "Moves yesterday"],
-      ["none", "days per Game"],
-      ["none", "by checkmate"],
+      ["—", "days per Game"],
+      ["—", "by checkmate"],
     ]);
+    const oneDay = dayFigures([readEntry(agreed)]);
+    assert.equal(oneDay.daysPerGame, 1);
+    assert.deepEqual(figureList(oneDay)[2].slice(0, 2), ["1", "day per Game"], "one day, singular");
     assert.equal(figureList(dayFigures([readEntry(fools)]), "on 3 Dec")[0][1], "Game on 3 Dec");
     const three = FIXTURES["three-days"]().log;
     assert.equal(latestHeading(three, new Date("2026-12-04T00:10:00Z")).title, "Yesterday, 3 Dec 2026");
@@ -459,11 +536,15 @@ async function test() {
     console.log("skip - the browser checks: no Chrome found (set CHROME)");
     return results;
   }
-  const page = async (fixture, query = "") => {
+  // [host] loads the page under another name (mapped to 127.0.0.1); the paths it asked for are kept.
+  let seen = [];
+  const page = async (fixture, query = "", { host = "127.0.0.1" } = {}) => {
     const server = await serve(fixture, 0, true);
     try {
-      return await browser(`http://127.0.0.1:${server.address().port}/${query}`);
+      const rules = host === "127.0.0.1" ? [] : [`--host-resolver-rules=MAP ${host} 127.0.0.1`];
+      return await browser(`http://${host}:${server.address().port}/${query}`, rules);
     } finally {
+      seen = server.seen;
       server.close();
     }
   };
@@ -485,7 +566,7 @@ async function test() {
 
   await check("(browser) no banned words in the page's copy", async () => {
     const banned = /\b(permanent\w*|forever|remov\w*|delet\w*|request\w*|the day after|contact\w*|redact\w*|stays|who holds)\b/i;
-    const states = [["busy", "?about=1"], ["three-days", "?about=1#2026-12-03"], ["unpublished", ""], ["empty", ""], ["before-heartbeat", ""], ["busy", "?code=ebay%20paper%20spout"], ["busy", "?q=e4"]];
+    const states = [["busy", "?about=1"], ["three-days", "?about=1#2026-12-03"], ["unpublished", ""], ["empty", ""], ["quiet", ""], ["before-heartbeat", ""], ["busy", "?code=ebay%20paper%20spout"], ["busy", "?q=e4"]];
     for (const [fixture, query] of states) {
       const html = await page(fixture, query);
       const copy = text(html) + " " + attrs(html);
@@ -495,6 +576,64 @@ async function test() {
       assert.ok(text(footer).includes(INDEPENDENT), `${fixture}${query}: the footer says ChessFax is independent of Light`);
     }
     assert.match(await page("three-days", "#2026-12-03"), /Moves not shown/, "a redacted entry still shows as such");
+  });
+
+  await check("(browser) a log with no Games yet says so; one day draws the calendar, labelled, but no chart", async () => {
+    const html = await page("quiet");
+    assert.match(html, /<p class="note" id="note" aria-live="polite">No Games in the log yet\. Each online Game is added after it ends\.<\/p>/);
+    assert.ok(html.includes("No Games to replay yet."), "the caption under the board");
+    assert.ok(!html.includes("Pick a Game to replay it."));
+    assert.match(html, /<div class="viewer none" id="viewer">/, "the board is dimmed");
+    assert.match(html, /<p class="lbl callbl" id="calLabel">Days sealed<\/p>\s*<div class="calwrap" id="cal" style="[^"]*">/, "the calendar, labelled, for one sealed day");
+    assert.ok(!html.includes('class="spark"'), "no Games-per-day chart");
+    assert.match(html, /<b>—<\/b><span>days per Game<\/span>/);
+    assert.ok(!/<b>none<\/b>/.test(html));
+    const busy = await page("busy");
+    assert.match(busy, /<p class="note" id="note" aria-live="polite" hidden="">/, "with Games, no note");
+    assert.match(busy, /class="spark"/);
+    assert.match(busy, /<div class="calwrap" id="cal" style="[^"]*">/, "the calendar, shown");
+    assert.match(busy, /<div class="viewer" id="viewer">/);
+    assert.match(busy, /<div class="games more" id="games">/, "a long list fades at its foot");
+  });
+
+  await check("(browser) ?sample= shows a sample with a banner and never asks the Relay", async () => {
+    // Served by the "unpublished" fixture: the Relay has no log, so anything shown comes from the sample.
+    const html = await page("unpublished", "?sample&check=1");
+    assert.match(html, /<div class="samplebar" id="samplebar" role="status">Sample data, not real Games\. <a id="sampleLeave" href="\/\?check=1">Leave the sample<\/a><\/div>/);
+    assert.match(html, /<body class="sample/);
+    assert.match(html, /70\/70 days match/, "Check runs on the sample's own Fingerprints");
+    assert.match(html, /<b>107<\/b><span>Games, all time<\/span>/);
+    assert.ok(seen.includes("/sample/full.json"), "the sample file was read");
+    assert.deepEqual(seen.filter((p) => p === "/health" || p.startsWith("/v")), [], "no Relay request");
+    const lone = await page("unpublished", "?sample=lone-king");
+    assert.match(lone, /Draw: time ran out against a lone king/);
+    const off = await page("busy", "?sample=busy");
+    assert.match(off, /id="samplebar" role="status" hidden/, "an unknown sample is ignored");
+    assert.ok(seen.includes("/v2/log"), "and the real log is read");
+  });
+
+  await check("(browser) ?sample=huge builds two years in the browser, and they verify", async () => {
+    const t = Date.now();
+    const html = await page("unpublished", "?sample=huge&check=1");
+    const took = Date.now() - t;
+    assert.match(html, /<b>730<\/b><span>days sealed<\/span>/);
+    assert.match(html, /<b>25350<\/b><span>Games, all time<\/span>/);
+    assert.match(html, /<b>80<\/b><span>Games (yesterday|on 4 Dec)<\/span>/, "the last day's 80 Games");
+    assert.match(html, /730\/730 days match/, "Check over every built day");
+    assert.deepEqual(seen.filter((p) => p === "/health" || p.startsWith("/v") || p.startsWith("/sample/")), [], "nothing fetched for it");
+    assert.ok(took < 20000, `built and checked in ${took} ms`);
+  });
+
+  await check("(browser) the sample switch shows on staging and this machine, never on production", async () => {
+    const local = await page("busy", "?sample=short");
+    assert.ok(local.includes('<p class="samples" id="samples">Sample: <a href="/">Off</a> / <a href="/?sample">Full</a> / <b aria-current="page">Short</b> / <a href="/?sample=empty">Empty</a> / <a href="/?sample=lone-king">Lone king</a> / <a href="/?sample=huge">Huge</a></p>'), "the switch, in the owner's words");
+    const staging = await page("busy", "", { host: "chessfax-staging.example.test" });
+    assert.match(staging, /id="samples"/, "on a staging host");
+    for (const host of ["chessfax.test", "chess-relay.example.test"]) {
+      const prod = await page("busy", "?sample", { host });
+      assert.ok(!/id="samples"|Sample: /.test(prod), `no switch on ${host}`);
+      assert.match(prod, /<div class="samplebar" id="samplebar" role="status">/, `the parameter still works on ${host}`);
+    }
   });
 
   await check("(browser) Check turns every day green on the busy fixture", async () => {
@@ -572,10 +711,10 @@ async function chrome() {
   const paths = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"];
   const bin = paths.find((p) => p && existsSync(p));
   if (!bin) return null;
-  return (url) =>
+  return (url, extra = []) =>
     new Promise((resolve, reject) => {
       const profile = mkdtempSync(join(tmpdir(), "relay-page-"));
-      const args = ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`, "--virtual-time-budget=10000", "--dump-dom", url];
+      const args = ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`, "--virtual-time-budget=10000", ...extra, "--dump-dom", url];
       if (process.platform === "linux") args.unshift("--no-sandbox");
       execFile(bin, args, { maxBuffer: 32 << 20, timeout: 90000 }, (err, stdout) => {
         rmSync(profile, { recursive: true, force: true });
@@ -599,7 +738,7 @@ function kiwipete() {
   return { board, white: side === "w", castling, ep: ep === "-" ? -1 : 0, halfmove: 0 };
 }
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8", ".json": "application/json" };
 
 async function serve(name, port, quiet = false) {
   const { log, records, wordList = (bytes) => bytes } = FIXTURES[name]();
@@ -607,8 +746,10 @@ async function serve(name, port, quiet = false) {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body));
   };
+  const seen = [];
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, "http://x").pathname;
+    seen.push(path);
     if (path === "/health") return json(res, 200, { status: "ok", protocol: "2.0", majors: [1, 2], commit: "fda93c1e0c2d4b6a8e0f1a2b3c4d5e6f7a8b9c0d" });
     if (path === "/v2/log") return log ? json(res, 200, log) : json(res, 404, { error: "not_found" });
     const day = path.match(/^\/v2\/log\/(\d{4}-\d{2}-\d{2})$/);
@@ -624,13 +765,26 @@ async function serve(name, port, quiet = false) {
       json(res, 404, { error: "not_found" });
     }
   });
+  server.seen = seen;
   await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));
   if (!quiet) console.log(`serving ${name} on http://127.0.0.1:${server.address().port}/`);
   return server;
 }
 
 const args = process.argv.slice(2);
-if (args[0] === "--serve") {
+if (args[0] === "--huge-timing") {
+  // By hand: how long the 730-day sample takes to build here, in Node (the browser is similar).
+  const t = Date.now();
+  const { log } = await hugeSample();
+  console.log(`huge: ${log.days.length} days, ${log.days.reduce((s, d) => s + d.count, 0)} Games, ${Date.now() - t} ms, heap ${Math.round(process.memoryUsage().heapUsed / 1e6)} MB`);
+} else if (args[0] === "--samples") {
+  const stale = await samples(args[1] === "--check");
+  if (stale.length) {
+    console.error(`relay-page: stale samples (run node scripts/relay-page-test.mjs --samples): ${stale.join(", ")}`);
+    process.exit(1);
+  }
+  console.log(args[1] === "--check" ? "relay-page: samples match the fixtures" : `relay-page: wrote ${FILE_SAMPLES.length} samples`);
+} else if (args[0] === "--serve") {
   if (!FIXTURES[args[1]]) throw new Error(`fixture is one of ${Object.keys(FIXTURES).join(", ")}`);
   await serve(args[1], Number(args[2] ?? 8787));
 } else {

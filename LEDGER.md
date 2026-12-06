@@ -5,13 +5,16 @@
 The service's name is ChessFax, and its address is https://chessfax.com. Chess 0.7.0 ships it
 (`RelayConfig.URL`). https://chess-relay.yarosz.com stays bound and served indefinitely for 0.6.x
 phones and old links. The page's footer says ChessFax is an independent project, not made or
-endorsed by Light (owner wording), and links the owner's "buy me a coffee"; its panel says Chess is a
-Tool in Light's Tool Library and links the repository.
+endorsed by Light (owner wording), and links the owner's "buy me a coffee"; its panel opens with the
+owner's three paragraphs (ChessFax is a relay and public archive; LightChess has no accounts; what
+enters the log) and links the repository.
 
 LIVE ADDRESSES
 - https://chessfax.com and https://chess-relay.yarosz.com: both custom domains of the production
-  Worker. Until the production rename below runs, that Worker is `chess-relay`; after it, `chessfax`.
-  chessfax.com was bound through the Cloudflare API on 2026-12-05 and serves the same Relay (health,
+  Worker `chessfax`. The production move is DONE (2026-12-05, about 14:00 UTC): `chessfax` deployed
+  from d6a0b55 by relay/README.md "Renaming the Worker", both domains moved to it, and the old
+  `chess-relay` deleted. Moving a custom domain that is already attached to another Worker needs
+  `override_existing_origin: true` in the PUT (now in the README's runbook). chessfax.com was bound through the Cloudflare API on 2026-12-05 and serves the same Relay (health,
   page, 426 on plain HTTP and the v1 smoke check passed).
 - Staging: the Worker `chessfax-staging` on the account's workers.dev subdomain (URL in the
   dashboard; not written here because the subdomain carries the account name). Moved from
@@ -21,18 +24,30 @@ LIVE ADDRESSES
   and its cron ran every 5 minutes. `chess-relay-staging` was then deleted (it owned nothing).
 
 NEXT (the coordinator, by hand)
-- Production rename: relay/README.md "Renaming the Worker", from a commit on main that holds this
-  change. Never by a `relay-v*` tag: the deploy job refuses to run until `chessfax` and
-  `chessfax-staging` exist. `chess-relay.yarosz.com` is bound by the maintainer's infrastructure
-  code, which must name the `chessfax` Worker afterwards, or it will put the domain back on a
+- Production rename: DONE (above). `chess-relay.yarosz.com` is bound by the maintainer's
+  infrastructure code, which must name the `chessfax` Worker, or it will put the domain back on a
   Worker that no longer exists.
 - Analytics Engine datasets are now `chessfax` and `chessfax_staging`, started fresh; `chess_relay`
   and `chess_relay_staging` hold only the hours before and expire after 3 months.
 
+PAGE SAMPLES (owner, 2026-12-05): `?sample` (full), `=short`, `=empty`, `=lone-king` and `=huge`
+(730 days, about 25,000 Games, built in the browser) show the page over sample data with a banner and
+no Relay request. Staging and localhost show a switch in the footer; production only answers the
+unlisted parameter (relay/README.md "Sample data on the page").
+
 ACCOUNT GUARDS (recorded from the coordinator, 2026-12-05)
 - WAF rate-limiting rules: on yarosz.com for host chess-relay.yarosz.com (parked item 3 below) and the
   same on the chessfax.com zone for host chessfax.com: per IP and data center, 60 requests per 10 s,
-  Block 10 s; checked with a 90-request burst.
+  Block 10 s; checked with a 90-request burst. Since 2026-12-05 (owner) both rules match only the
+  API paths: `/v*` except `/v2/log*`, and `/health`. The page's files and log reads are not limited
+  at the WAF.
+- HTTP to HTTPS: a dynamic redirect rule on both zones (2026-12-05) sends plain HTTP for a page path
+  to https (301). API paths are left alone and keep their 426 from the Worker, which
+  `relay-smoke.mjs` checks. The page also sends `Strict-Transport-Security: max-age=31536000` (no
+  includeSubDomains, no preload). Separately, the yarosz.com zone has Cloudflare's own HSTS setting on
+  (`max-age=31536000; includeSubDomains`), so chess-relay.yarosz.com already gets that header from the
+  edge for every yarosz.com host; that zone setting is not in this repo. All of these rules live in the
+  dashboard, not in this repo.
 - Request alerts on the whole account (custom_analytics on events.workersInvocations), email only:
   "over 25K in 24h" (rolling 24 hours, checked hourly) and "over 5K per hour" (checked every 5
   minutes). Plus Cloudflare's $10 budget alert. The account is on Workers Free. Re-tune the request
@@ -148,10 +163,9 @@ PARKED FOR THE OWNER (outside tonight's authority; exact steps)
    changes for it. Before 0.7.0: release notes, an LP3 check of Play online, the README's Home screenshot
    retaken (it still shows "Play a friend"), then RELEASING.md (its new step: the Relay must list
    major 2, which it now does).
-5. Optional, from before: Always Use HTTPS/HSTS on the zone. Today plain HTTP to an API path reaches
-   the Worker and gets 426 (a page file is served by the assets, without the Worker), which
-   `relay-smoke.mjs` checks; turning HTTPS redirects on would make that check fail
-   and need a change.
+5. HTTPS: DONE 2026-12-05 without "Always Use HTTPS": a redirect rule on both zones for page paths
+   only, and HSTS on the page's files (ChessFax above). Plain HTTP to an API path still reaches the
+   Worker and gets 426, which `relay-smoke.mjs` checks.
 
 TO CONFIRM (decided overnight; each with its reason in the decision log). The list below is the
 part with product weight; every one of PV5-PV35 is marked "owner to confirm" in the decision log,
