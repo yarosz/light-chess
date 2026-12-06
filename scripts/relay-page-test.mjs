@@ -35,7 +35,8 @@ const codeVectors = JSON.parse(await readFile(join(PROTOCOL, "vectors", "log-cod
 const { replay, startPosition, legalMoves, playMove } = await import(join(PUBLIC, "chess.js"));
 const { verifyDay, expectedDay, readEntry, dayFigures, ZERO, openingOf } = await import(join(PUBLIC, "log.js"));
 const { boardSvg } = await import(join(PUBLIC, "board.js"));
-const { latestHeading, figureList, readHash, logFailure, dayFailure, parseSan, findByMoves, findByCode, SAMPLES, FILE_SAMPLES, showsSampleSwitch, sampleHref, sampleOf } = await import(join(PUBLIC, "page.js"));
+const { num } = await import(join(PUBLIC, "parts.js"));
+const { latestHeading, figureList, searchKind, readHash, logFailure, dayFailure, parseSan, findByMoves, findByCode, SAMPLES, FILE_SAMPLES, showsSampleSwitch, sampleHref, sampleOf } = await import(join(PUBLIC, "page.js"));
 const { hugeSample } = await import(join(PUBLIC, "sample.js"));
 const { WORDLIST_FILE, WORDLIST_SHA256, parseWordList, logCode, codeNumber, digits, readCode, suggest, SPACE } = await import(join(PUBLIC, "logcode.js"));
 
@@ -128,7 +129,7 @@ const FIXTURES = {
       const entries = Array.from({ length: n }, (_, j) => {
         const [moves, ending, result] = pool[Math.floor(rnd() * pool.length)];
         const dayOf = moves.map((_, k) => 1 + Math.floor(k / 3));
-        return entry({ id: `${day}-${j}`, days: [1, 3, 7][j % 3], moves, dayOf, endDay: dayOf[dayOf.length - 1] + 1, ending, result });
+        return entry({ id: `${day}-${j}`, days: [1, 3, 7][j % 3], moves, dayOf, endDay: dayOf[dayOf.length - 1] + (ending === "final-move" ? 0 : 1), ending, result });
       });
       days.push({ day, entries });
     }
@@ -517,6 +518,11 @@ async function test() {
   await check("find by first Moves, in the page's own reading of SAN", () => {
     assert.deepEqual(parseSan("1. e4 e5 2. Nf3+ Nc6!?"), ["e4", "e5", "Nf3", "Nc6"]);
     assert.deepEqual(parseSan("1...e5"), ["e5"]);
+    // One search box: Moves have a digit or castling; Log code words have neither.
+    for (const t of ["e4", "1. f3 e5", "Nf3", "O-O", "o-o-o"]) assert.equal(searchKind(t), "moves", t);
+    assert.deepEqual([0, 999, 1000, 25350, 1234567].map(num), ["0", "999", "1,000", "25,350", "1,234,567"]);
+    for (const t of ["scale ritzy wasp", "SCALE, RITZY", "yo-yo", "e"]) assert.equal(searchKind(t), "code", t);
+    assert.equal(searchKind("  "), null);
     const { records } = FIXTURES["three-days"]();
     const all = Object.values(records).flatMap((r) => r.entries.map((e) => ({ entry: readEntry(e), day: r.day })));
     assert.deepEqual(findByMoves(all, ["f3", "e5", "g4", "Qh4"]).map((it) => it.entry.h), [fools.h], "no check mark needed");
@@ -623,8 +629,8 @@ async function test() {
     const t = Date.now();
     const html = await page("unpublished", "?sample=huge&check=1");
     const took = Date.now() - t;
-    assert.match(html, /<b>730<\/b><span>days sealed<\/span>/);
-    assert.match(html, /<b>25350<\/b><span>Games, all time<\/span>/);
+    assert.match(html, /<b>730<\/b><span>days<\/span>/, "the strip says days; Days sealed labels the calendar");
+    assert.match(html, /<b>25,350<\/b><span>Games, all time<\/span>/, "with a thousands separator");
     assert.match(html, /<b>80<\/b><span>Games (yesterday|on 4 Dec)<\/span>/, "the last day's 80 Games");
     assert.match(html, /730\/730 days match/, "Check over every built day");
     assert.deepEqual(seen.filter((p) => p === "/health" || p.startsWith("/v") || p.startsWith("/sample/")), [], "nothing fetched for it");
@@ -645,7 +651,7 @@ async function test() {
 
   await check("(browser) Check turns every day green on the busy fixture", async () => {
     const html = await page("busy", "?check=1");
-    assert.equal(count(html, /<div data-day="[^"]+"[^>]*class="ok"/g), 70, "every Fingerprint");
+    assert.equal(count(html, /<div data-day="[^"]+"[^>]*class="(?:sel )?ok"/g), 70, "every Fingerprint");
     assert.equal(count(html, /<button type="button" data-day="[^"]+"[^>]*class="ok"/g), 70, "every day of the calendar");
     assert.equal(count(html, /class="bad"/g), 0);
     assert.match(html, /70\/70 days match/);
@@ -655,7 +661,7 @@ async function test() {
     const html = await page("tampered", "?check=1");
     assert.match(html, /<div data-day="2026-12-01"[^>]*class="bad"/, "its Fingerprint chip");
     assert.match(html, /<button type="button" data-day="2026-12-01"[^>]*class="bad"/, "its calendar day");
-    assert.equal(count(html, /<div data-day="[^"]+"[^>]*class="ok"/g), 2, "the other two days still match");
+    assert.equal(count(html, /<div data-day="[^"]+"[^>]*class="(?:sel )?ok"/g), 2, "the other two days still match");
     assert.match(html, /2\/3 days match/);
     const day = await page("tampered", "#2026-12-01");
     assert.match(day, /Entry does not match/, "the changed entry is marked in the day's list");
@@ -664,24 +670,26 @@ async function test() {
   await check("(browser) a word list with another SHA-256 gives no Log codes", async () => {
     const html = await page("bad-wordlist", "?about=1#2026-12-01");
     assert.match(html, /<p class="fcap bad-c" id="wlnote" role="status">The word list could not be read\.<\/p>/);
-    assert.match(html, /<input id="code"[^>]*disabled/);
-    const listed = /&lt;br&gt;Log code: /;
-    assert.ok(!listed.test(html), "no entry lists a code");
+    assert.ok(!/<input id="q"[^>]*disabled/.test(html), "the search box still finds Moves");
+    const listed = /Log code <span class="code">/;
+    assert.ok(!listed.test(html), "no Game shows a code");
     assert.match(html, /<dd id="sCode"><\/dd>/, "nor the panel's sample");
     const good = await page("three-days", "#2026-12-01");
     assert.match(good, /id="wlnote" role="status" hidden/);
-    assert.match(good, listed, "with the list, entries do");
+    assert.match(good, listed, "with the list, the Game shown does");
   });
 
   await check("(browser) find by first Moves and by Log code", async () => {
     const q = await page("busy", "?q=1.%20f3%20e5");
-    assert.match(q, /<b id="dayName">f3 e5<\/b><span id="dayCount" aria-live="polite">\d+ Games?<\/span>/);
+    assert.match(q, /<b id="dayName">\d+ Games?<\/b><span id="dayCount" aria-live="polite"><\/span>/, "the heading counts; the Moves are in the box");
     assert.ok(count(q, /Barnes Opening/g) > 1);
     const target = readEntry(FIXTURES.busy().records["2026-12-03"].entries[0]);
     const code = logCode(target.gameHash, words);
     const c = await page("busy", `?code=${encodeURIComponent(code.toUpperCase().replace(/ /g, ", "))}`);
-    assert.ok(c.includes(`<b id="dayName">${code}</b>`), "the typed code, normalised");
-    assert.ok(c.includes(`Log code: ${code}`), "the matching entry, listed with its code");
+    assert.match(c, /<b id="dayName">\d+ Games?<\/b>/, "the heading counts, not the code again");
+    assert.ok(c.includes(`Log code <span class="code">${code}</span>`), "the matching Game, replayed with its code");
+    const older = await page("busy", `?code=${encodeURIComponent(code)}`);
+    assert.ok(older.includes(`Log code <span class="code">${code}</span>`), "?code= still works");
   });
 
   await check("(browser) the replay's caption shows the Game's Log code", async () => {
@@ -690,11 +698,28 @@ async function test() {
     const html = await page("three-days", `#2026-12-03/${scandi.h.slice(0, 12)}`);
     const status = html.slice(html.indexOf('id="status"'), html.indexOf('id="moves"'));
     assert.ok(status.includes("Lost on time"), "the Scandinavian is the Game shown");
-    assert.ok(status.includes(`<span class="code" data-tip="Log code">${code}</span>`), `its code ${code}`);
+    assert.ok(status.includes(`<span>Log code <span class="code">${code}</span></span>`), `its code ${code}, labelled`);
+    assert.ok(status.includes("<span>7 days per move</span>") || /<span>\d+ days? per move<\/span>/.test(status), "and its time control");
     const vector = sha("Vq3kR8wLx2NfT6yHc0PzaJ");
     assert.equal(logCode(vector, words), "ebay paper spout", "the code comes from the vector-checked function");
     const bad = await page("bad-wordlist", `#2026-12-03/${scandi.h.slice(0, 12)}`);
     assert.ok(!bad.includes('class="code"'), "no code without a checked word list");
+  });
+
+  await check("(browser) no hover text on rows, days, figures or the chart; rows show their Move count", async () => {
+    const html = await page("busy");
+    const main = html.slice(html.indexOf("<main>"), html.indexOf("</main>"));
+    const tipped = [...main.matchAll(/<(\w+)[^>]*data-tip=/g)].map((m) => m[0].slice(0, 60));
+    assert.deepEqual(tipped.filter((t) => !t.startsWith('<p class="lbl"')), [], "only the Fingerprints label keeps one");
+    assert.ok(!/class="sfig" tabindex/.test(main), "figures are not Tab stops");
+    assert.match(main, /class="spark"/, "the Games-per-day chart stays");
+    assert.match(main, /<small>\d+ Moves? · \d+ days?<\/small>/, "Move count and days on a row");
+    assert.match(main, /<button type="button" class="link ok-c" data-fp="2026-12-03">verified<\/button>/, "verified goes to the day's Fingerprint");
+    assert.match(main, /<div data-day="2026-12-03" role="button" tabindex="0" aria-label="3 Dec 2026, 6 Games, Fingerprint [0-9a-f]{64}" class="sel"/, "the day shown, outlined");
+    assert.match(main, /<p class="fpline" id="fpline">3 Dec 2026: Fingerprint <code>[0-9a-f]{64}<\/code>, day before <code>[0-9a-f]{64}<\/code><\/p>/, "its Fingerprints in full");
+    assert.ok(!/Runs in your browser/.test(main), "no privacy note on the search box");
+    assert.equal(count(main, /<input id="q"/g), 1, "one search box");
+    assert.equal(count(main, /<input id="code"/g), 0);
   });
 
   await check("(browser) a live Game replays without day labels", async () => {
