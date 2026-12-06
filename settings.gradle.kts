@@ -47,7 +47,7 @@ project(":sdk:ui").projectDir = file("light-sdk/sdk/ui")
 include(":sdk:client")
 project(":sdk:client").projectDir = file("light-sdk/sdk/client")
 
-// Since light-sdk v0.4.2 the server and emulator check Tool signatures through these.
+// Since light-sdk v0.3.0 the server and emulator check Tool signatures through these.
 include(":sdk:digest")
 project(":sdk:digest").projectDir = file("light-sdk/sdk/digest")
 
