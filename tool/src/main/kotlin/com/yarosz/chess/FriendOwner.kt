@@ -293,6 +293,12 @@ class FriendOwner(
     /** Withdraws the Ticket, or drops one that expired. */
     fun cancelFind(done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.cancelFind() }
 
+    /** Accepts the Ticket's Offer (PV51); [done] gets the Game, or [com.yarosz.chess.correspondence.Refusal.OFFER_GONE] while the Ticket still waits. */
+    fun acceptOffer(done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.acceptOffer() }
+
+    /** Declines the Ticket's Offer (PV51): the Ticket keeps waiting at its own days. */
+    fun declineOffer() = run(null, notify = false) { correspondence.declineOffer() }
+
     /**
      * Reads the open Ticket now: Find an opponent on screen does, every [TICKET_POLL_MS] (PV28). It
      * never opens a Ticket, and while a cancel waits it sends the cancel ([Correspondence.readTicket]).

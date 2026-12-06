@@ -1,4 +1,4 @@
-# Relay protocol, v1.0 and v2.0
+# Relay protocol, v1.0 and v2.1
 
 The contract between the Chess Tool and the Relay (ADR 0002). The Relay keeps each Correspondence
 Game's Game Events in order, stamps them with its own time, and passes them between the two Seats.
@@ -11,6 +11,8 @@ with it keeps speaking it. v2.0 is the protocol of new Games from the Play onlin
 Time Control, losing on time without a claim (ADR 0006), Find an opponent, Contacts, and the Public
 Log (ADR 0005). The "Conventions", "Versions", "Errors" and "Endpoints" sections apply to both. The
 "v1.0" section is unchanged from the v1.0 spec. The "v2.0" section says what v2.0 changes and adds.
+v2.1 adds one thing to v2.0, the Offer of Find an opponent (see "Offers (2.1)") [PV51]; a 2.0 phone
+never sees or sends it.
 
 The implementation is `relay/` (a Cloudflare Worker with one SQLite-backed Durable Object per
 Game, and in v2.0 three singleton Durable Objects: `Heartbeat`, `Matchmaker` and `PublicLog`). The
@@ -108,8 +110,9 @@ Every error has one shape:
 | 409 | `game_not_over` | A `rematchOffer` on an open log, or (v2) a `timeResult` on a log open before its Deadline. |
 | 409 | `log_full` | The Game already holds 2,000 entries (only `move`, `drawOffer` and `drawDecline`). |
 | 409 | `time_up` | v2: the side to move's Deadline has passed, so the Game is lost on time. Adds `deadline` and `side` (the side that ran out). |
-| 409 | `ticket_matched` | v2: cancel came too late, the Ticket is already matched. Adds, inside `error`, the matched answer's `status`, `gameId`, `side`, `timeControl`, `startedAt` and `serverTime`. |
+| 409 | `ticket_matched` | v2: cancel (or, 2.1, an accept) came too late, the Ticket is already matched. Adds, inside `error`, the matched answer's `status`, `gameId`, `side`, `timeControl`, `startedAt` and `serverTime`. |
 | 409 | `contact_already_offered` | v2: this Seat has already sent its `contactOffer` in this Game. |
+| 409 | `offer_gone` | 2.1: no Ticket waits at the accepted Offer's Time Control any more (matched, cancelled or expired). The Ticket still waits on its own. |
 | 413 | `body_too_large` | The request body is over 4,096 bytes. |
 | 426 | `upgrade_required` | The request came over plain HTTP (use HTTPS), or the live endpoint needs a WebSocket upgrade. Sends `Upgrade`. |
 | 429 | `rate_limited` | Too many invite redemptions, Games created or Tickets from this address. Sends `Retry-After`. |
@@ -141,6 +144,7 @@ A v2 request never gets `claim_too_early`: v2 has no `claim` kind.
 | `POST /v2/match` | none, rate-limited | Find an opponent: open a Ticket, or read it again. |
 | `GET /v2/match` | the Ticket's seat secret | The Ticket's state. |
 | `DELETE /v2/match` | the Ticket's seat secret | Cancel a waiting Ticket. |
+| `POST /v2/match/accept` | the Ticket's seat secret | 2.1: accept an Offer, taking a Ticket waiting at another Time Control. |
 | `PUT /v2/contact-invites/{id}` | none, rate-limited | Open a Contact Invite at a derived id. |
 | `GET /v2/contact-invites/{id}` | none | Read an open Contact Invite. |
 | `POST /v2/contact-invites/{id}/redeem` | none | Take the other Seat of a Contact Invite. |
@@ -152,7 +156,7 @@ A v2 request never gets `claim_too_early`: v2 has no `claim` kind.
 ### `GET /health`
 
 ```json
-{ "status": "ok", "protocol": "2.0", "majors": [1, 2], "commit": "9f2c1e0…" }
+{ "status": "ok", "protocol": "2.1", "majors": [1, 2], "commit": "9f2c1e0…" }
 ```
 
 `majors` lists every major the Relay serves [E9, C7]. `protocol` is the highest version it serves.
@@ -801,6 +805,7 @@ request to be paired, keyed by the SHA-256 of the seat secret the phone chose fo
 - Otherwise the Relay opens a Ticket. If 1,000 Tickets are already waiting: `429 matchmaker_full`
   with `Retry-After: 60` [PV12]. If a waiting Ticket has the same `timeControl`, the two are paired
   at once.
+- 2.1: a `waiting` answer to `POST` may carry an `offer` (see "Offers (2.1)").
 
 Answers, both `200`:
 
@@ -848,6 +853,58 @@ Cancelling and pairing are serialised by the Matchmaker, so exactly one wins:
   secret may open a new Ticket.
 - One Ticket per seat-secret hash. The Relay can't tell that two Tickets come from one phone. A phone
   holds at most one Ticket, and a waiting Ticket counts toward its 5 Games [E7].
+
+#### Offers (2.1) [PV51]
+
+With few players, two phones waiting at different days per Move never meet. An **Offer** tells the
+phone that just asked that a Ticket waits at another Time Control, and lets it play there instead. It
+goes only to the arriving phone: the waiting phone gets exactly the Game it asked for and is never
+asked anything.
+
+A `waiting` answer to `POST /v2/match` (a new Ticket, or the repeat of one still waiting) carries
+`offer` when some other Ticket waits at another `timeControl`. It names the oldest such Ticket's:
+
+```json
+{ "status": "waiting", "ticketExpiresAt": 1790604800000, "offer": { "timeControl": { "kind": "correspondence", "days": 3 } } }
+```
+
+- The Ticket is opened as usual either way; the Offer is in addition to it.
+- `GET /v2/match` never carries `offer`, so a phone already waiting is never asked.
+- With no Ticket waiting at another Time Control, the answer is 2.0's, with no `offer` key.
+- An Offer says only that someone waits at that Time Control, nothing about them. It is advisory: the
+  Ticket it names may be matched, cancelled or expire before the phone answers.
+- A 2.0 phone ignores `offer`, as it ignores any field it doesn't know ("Versions"), and goes on
+  waiting at its own Time Control.
+
+##### `POST /v2/match/accept`
+
+With `Authorization: Bearer <seatSecret>` (the waiting Ticket's; `401 bad_seat_secret` if missing or
+malformed, as for `GET`), and the body:
+
+```json
+{ "v": "2.1", "timeControl": { "kind": "correspondence", "days": 3 } }
+```
+
+The Matchmaker serialises this with every other request, so it acts on one state:
+
+- The Ticket waits, and a Ticket waits at `timeControl`: the oldest such Ticket is taken, first in,
+  first out, as a pairing would (it need not be the one the Offer named). This Ticket becomes the
+  matched one on `timeControl`, in place, so a Seat never holds two Tickets. `200` with the matched
+  answer, as `POST /v2/match`'s. The waiting phone reads an ordinary match on its own Time Control.
+  The Game is pinned to the waiting Ticket's `v` (it is the older Ticket, "Pairing").
+- No Ticket waits at `timeControl` any more: `409 offer_gone`. This Ticket keeps waiting on its own
+  Time Control. Of two phones accepting the last Ticket at a Time Control at once, exactly one gets the
+  Game and the other `offer_gone`.
+- The Ticket is already matched at `timeControl` (a repeat after a lost answer): `200` with the same
+  matched answer [W9].
+- The Ticket was matched on its own Time Control first: `409 ticket_matched` with the matched
+  answer's fields, as for `DELETE`.
+- No Ticket: `404 ticket_not_found`. `timeControl` equal to the Ticket's own: `400 bad_request`.
+- Not rate-limited, as `GET` and `DELETE` aren't: it needs a waiting Ticket's secret, and a Ticket is
+  matched once. `v` must be of major 2, as in every v2 body.
+
+A cross-matched Game is an ordinary Game on one Time Control, the waiting Ticket's. Nothing in the
+Game, its log entries or the Public Log says it began with an Offer.
 
 ### Contacts
 
@@ -1248,11 +1305,12 @@ failure never fails a request. Workers observability stays off [H8].
   `indexes = [route]`. `major` is `"v1"`, `"v2"` or `"-"` (for `/health`, the page and unknown
   paths). The status class is `"1xx"` (a `/live` upgrade), `"2xx"`, `"3xx"`, `"4xx"` or `"5xx"`.
 - Route names: `health`, `page`, `games_create`, `invite_redeem`, `game_join`, `invite_cancel`,
-  `events_read`, `events_append`, `sync`, `live`, `match_open`, `match_read`, `match_cancel`,
+  `events_read`, `events_append`, `sync`, `live`, `match_open`, `match_read`, `match_cancel`, `match_accept`,
   `contact_invite_open`, `contact_invite_read`, `contact_invite_redeem`, `contact_invite_cancel`,
   `log_index`, `log_day`, `log_entry`, and `unknown` for a path that matches no route.
 - One data point per event, `blobs = [event]`, `doubles = [1]`, `indexes = [event]`:
-  `game_created`, `invite_redeemed`, `match_waiting`, `match_paired`, `game_ended:<reason>` (the
+  `game_created`, `invite_redeemed`, `match_waiting`, `match_paired`, `match_offered`, `match_offer_taken`,
+  `match_offer_gone` (2.1, PV51), `game_ended:<reason>` (the
   `ended.reason`), `log_day_sealed`.
 - No address, Seat, seat secret, Game id, Ticket or contact id is ever written.
 - No endpoint or page reads Analytics Engine; its data and timestamps stay with the operator.

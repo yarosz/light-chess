@@ -187,6 +187,24 @@ object UiCopy {
     /** "Days per move · 3", under Find an opponent's waiting line. */
     fun daysRow(days: Int) = "$DAYS_PER_MOVE · $days"
 
+    /**
+     * An Offer (PV51, coordinator's draft, owner to confirm): no one else waits at the user's days, and
+     * someone waits at [other]. "No one else is waiting at 1 day per move. Someone is waiting at 3 days."
+     */
+    fun offer(own: Int, other: Int) = "No one else is waiting at ${dayCount(own)} per move. Someone is waiting at ${dayCount(other)}."
+
+    /** The Offer's accept row: "Play at 3 days per move". */
+    fun playAt(days: Int) = "Play at ${dayCount(days)} per move"
+
+    /** The Offer's decline row: "Keep waiting at 1 day". */
+    fun keepWaitingAt(days: Int) = "Keep waiting at ${dayCount(days)}"
+
+    /** An accepted Offer that came too late (`offer_gone`): the Ticket still waits at its own days. */
+    const val OFFER_GONE = "No one is waiting there now"
+
+    /** "1 day", "3 days". */
+    private fun dayCount(days: Int) = if (days == 1) "1 day" else "$days days"
+
     /** Share or enter a code's row that opens Join game, where a friend's code is typed (LD2). */
     const val JOIN_GAME = "Join game"
     const val DAYS_PER_MOVE = "Days per move"
@@ -347,6 +365,7 @@ object UiCopy {
         Refusal.TICKET_EXPIRED -> NO_OPPONENT
         Refusal.ALREADY_MATCHED -> "Opponent found"
         Refusal.MATCHMAKER_FULL -> "Try again in a minute"
+        Refusal.OFFER_GONE -> OFFER_GONE
     }
 
     private const val MINUTE_MS = 60_000L

@@ -3,7 +3,7 @@
 // the Public Log, matchmaking and contacts.
 
 /** The highest version the Relay speaks. */
-export const PROTOCOL = "2.0";
+export const PROTOCOL = "2.1";
 /** Every major the Relay serves; /health lists them (E9). */
 export const MAJORS: readonly number[] = [1, 2];
 
@@ -152,7 +152,8 @@ export type ErrorCode =
   | "contact_already_offered"
   | "ticket_not_found"
   | "ticket_matched"
-  | "matchmaker_full";
+  | "matchmaker_full"
+  | "offer_gone";
 
 const STATUS: Record<ErrorCode, number> = {
   bad_request: 400,
@@ -186,6 +187,7 @@ const STATUS: Record<ErrorCode, number> = {
   ticket_not_found: 404,
   ticket_matched: 409,
   matchmaker_full: 429,
+  offer_gone: 409,
 };
 
 /** An HTTP status and a JSON body: what every Relay operation returns, over RPC or HTTP. */
@@ -395,6 +397,12 @@ export function parseMatch(body: unknown, pathMajor: number): { v: string; timeC
   const v = checkVersion(o.v, pathMajor);
   const timeControl = parseTimeControl(o.timeControl);
   return { v, timeControl, seatSecret: parseSeatSecret(o.seatSecret) };
+}
+
+/** `POST /v2/match/accept` (2.1, PV51): the Offer's Time Control; the Ticket's secret is the bearer. */
+export function parseAccept(body: unknown, pathMajor: number): { v: string; timeControl: TimeControl } {
+  const o = asObject(body);
+  return { v: checkVersion(o.v, pathMajor), timeControl: parseTimeControl(o.timeControl) };
 }
 
 /** `PUT /v2/contact-invites/{id}`: the creator chooses its own seat secret, so a retry is idempotent. */

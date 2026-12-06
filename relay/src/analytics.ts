@@ -20,6 +20,7 @@ export type RouteName =
   | "match_open"
   | "match_read"
   | "match_cancel"
+  | "match_accept"
   | "contact_invite_open"
   | "contact_invite_read"
   | "contact_invite_redeem"
@@ -34,6 +35,9 @@ export type AnalyticsEvent =
   | "invite_redeemed"
   | "match_waiting"
   | "match_paired"
+  | "match_offered"
+  | "match_offer_taken"
+  | "match_offer_gone"
   | `game_ended:${EndReason}`
   | "log_day_sealed";
 

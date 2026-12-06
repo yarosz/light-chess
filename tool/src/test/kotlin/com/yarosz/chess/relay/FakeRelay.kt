@@ -260,6 +260,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
                 else -> cancelTicket(bearer(request))
             }
         }
+        if (major >= 2) Regex("^/match/accept$").matchEntire(rest)?.let { methods("POST"); return acceptOffer(bearer(request), body(request), major) }
         fail("not_found")
     }
 
@@ -621,7 +622,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     // ---- The Matchmaker (v2) ------------------------------------------------------------------
 
-    private class FakeTicket(val days: Int, val v: String, val expiresAt: Long, var gameId: String? = null, var side: Side? = null, var startedAt: Long? = null)
+    private class FakeTicket(var days: Int, val v: String, val expiresAt: Long, var gameId: String? = null, var side: Side? = null, var startedAt: Long? = null)
 
     private val tickets = LinkedHashMap<String, FakeTicket>()
 
@@ -640,23 +641,56 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         }
     }
 
+    /** The oldest waiting Ticket at [days] (first in, first out: [tickets] keeps opening order), or null. */
+    private fun oldestWaiting(days: Int): Map.Entry<String, FakeTicket>? =
+        tickets.entries.firstOrNull { (_, t) -> t.gameId == null && now < t.expiresAt && t.days == days }
+
+    /** A `waiting` answer to POST with the 2.1 Offer: the oldest Ticket waiting at other days (PV51). */
+    private fun offering(t: FakeTicket): JsonObject {
+        val body = ticketBody(t)
+        if (t.gameId != null || !offers) return body
+        val other = tickets.values.firstOrNull { it.gameId == null && now < it.expiresAt && it.days != t.days } ?: return body
+        return JsonObject(body + ("offer" to buildJsonObject { timeControl(2, other.days) }))
+    }
+
+    /** Whether this Relay speaks 2.1 (PV51): a 2.0 Relay answers with no Offer and has no accept. */
+    var offers = true
+
     private fun match(o: JsonObject, major: Int): RelayResponse {
         val v = checkVersion(o["v"], major)
         val secret = seatSecret(o)
-        tickets[secret]?.takeIf { it.gameId != null || now < it.expiresAt }?.let { return ok(ticketBody(it)) }
+        tickets[secret]?.takeIf { it.gameId != null || now < it.expiresAt }?.let { return ok(offering(it)) }
         val days = days(o, major)
-        val waiting = tickets.entries.firstOrNull { (_, t) -> t.gameId == null && now < t.expiresAt && t.days == days }
+        val waiting = oldestWaiting(days)
         val ticket = FakeTicket(days, v, now + TICKET_TTL)
         tickets[secret] = ticket
-        if (waiting != null) {
-            val (otherSecret, other) = waiting
-            val gameId = hex("unique:${random.nextLong()}")
-            val otherSide = if (random.nextBoolean()) Side.WHITE else Side.BLACK
-            val game = Stored(other.v, gameId, now, days, otherSide, mutableMapOf(otherSide to otherSecret, otherSide.opponent to secret), null, startedAt = now, deleteAt = now + RETENTION)
-            games[gameId] = game
-            other.gameId = gameId; other.side = otherSide; other.startedAt = now
-            ticket.gameId = gameId; ticket.side = otherSide.opponent; ticket.startedAt = now
+        if (waiting != null) pair(waiting, secret, ticket, days)
+        return ok(offering(ticket))
+    }
+
+    private fun pair(waiting: Map.Entry<String, FakeTicket>, secret: String, ticket: FakeTicket, days: Int) {
+        val (otherSecret, other) = waiting
+        val gameId = hex("unique:${random.nextLong()}")
+        val otherSide = if (random.nextBoolean()) Side.WHITE else Side.BLACK
+        val game = Stored(other.v, gameId, now, days, otherSide, mutableMapOf(otherSide to otherSecret, otherSide.opponent to secret), null, startedAt = now, deleteAt = now + RETENTION)
+        games[gameId] = game
+        other.gameId = gameId; other.side = otherSide; other.startedAt = now
+        ticket.days = days; ticket.gameId = gameId; ticket.side = otherSide.opponent; ticket.startedAt = now
+    }
+
+    /** `POST /v2/match/accept` (2.1, PV51), as matchmaker.ts `accept()`. */
+    private fun acceptOffer(secret: String, o: JsonObject, major: Int): RelayResponse {
+        if (!offers) fail("not_found")
+        checkVersion(o["v"], major)
+        val days = days(o, major)
+        val ticket = tickets[secret]?.takeIf { it.gameId != null || now < it.expiresAt } ?: fail("ticket_not_found")
+        if (ticket.gameId != null) {
+            if (ticket.days == days) return ok(ticketBody(ticket))
+            fail("ticket_matched", extra = ticketBody(ticket).filterKeys { it != "status" })
         }
+        if (ticket.days == days) fail("bad_request")
+        val waiting = oldestWaiting(days) ?: fail("offer_gone")
+        pair(waiting, secret, ticket, days)
         return ok(ticketBody(ticket))
     }
 
@@ -715,7 +749,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             "rematch_answered" to 409, "claim_too_early" to 409, "draw_already_offered" to 409, "no_draw_offer" to 409,
             "game_not_over" to 409, "log_full" to 409, "body_too_large" to 413, "upgrade_required" to 426, "rate_limited" to 429,
             "unsupported_time_control" to 400, "ticket_not_found" to 404, "time_up" to 409, "ticket_matched" to 409,
-            "contact_already_offered" to 409, "matchmaker_full" to 429,
+            "contact_already_offered" to 409, "matchmaker_full" to 429, "offer_gone" to 409,
         )
     }
 }

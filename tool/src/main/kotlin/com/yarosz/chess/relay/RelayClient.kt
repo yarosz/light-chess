@@ -102,7 +102,15 @@ class RelayClient(private val transport: RelayTransport) {
     suspend fun cancelTicket(seatSecret: String): RelayReply<TicketCancelled> =
         call(RelayRequest("DELETE", "${Major.V2.path}/match", secret(seatSecret)), TicketCancelled.serializer())
 
-    /** A Ticket body as a [Ticket], or no answer the phone can use when it is neither. */
+    /**
+     * Accepts an Offer (2.1, PV51): [seatSecret]'s waiting Ticket takes a Ticket waiting at
+     * [timeControl]. `409 offer_gone` when none waits any more, and the Ticket still waits; a repeat
+     * after a stored accept answers the same Game.
+     */
+    suspend fun acceptOffer(seatSecret: String, timeControl: TimeControl.Correspondence): RelayReply<Ticket> =
+        post("${Major.V2.path}/match/accept", secret(seatSecret), AcceptOffer(Protocol.OFFER_VERSION, timeControl), AcceptOffer.serializer(), TicketBody.serializer()).ticket()
+
+    /** A Ticket body as a [Ticket], or no answer the phone can use when it is neither. An Offer of a Time Control this phone doesn't know is dropped. */
     private fun RelayReply<TicketBody>.ticket(): RelayReply<Ticket> {
         val b = when (this) {
             is RelayReply.Ok -> value
@@ -110,7 +118,7 @@ class RelayClient(private val transport: RelayTransport) {
             is RelayReply.Unreachable -> return this
         }
         val ticket = when (b.status) {
-            "waiting" -> b.ticketExpiresAt?.let { Ticket.Waiting(it) }
+            "waiting" -> b.ticketExpiresAt?.let { Ticket.Waiting(it, b.offer?.timeControl as? TimeControl.Correspondence) }
             "matched" -> {
                 val gameId = b.gameId?.takeIf(Protocol::isGameId)
                 if (gameId != null && b.side != null && b.timeControl != null && b.startedAt != null) {

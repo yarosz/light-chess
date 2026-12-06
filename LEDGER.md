@@ -587,6 +587,12 @@ After 0.5.0: the follow-ups in STATUS. Also open, unscheduled:
    reads the Game again and sends its Pending Entry (`UpdateChessTest`). Checked on the emulator
    against a local Relay: stopped, still stopped after a relaunch of the same version with no request,
    and resumed with the Move stored after an install with another version.
+6. IN REVIEW (2026-12-06, decision log PV51, branch feat/cross-match): Find an opponent offers the
+   arriving player another Time Control someone waits at (protocol 2.1, `offer` and
+   `POST /v2/match/accept`). Relay and phone tested in workerd and on the JVM only, not yet on the
+   emulator or deployed. Owner to confirm: the copy, and which Time Control an Offer names when
+   several wait (now the oldest Ticket's). Either may ship first: a 2.0 Relay sends no Offer, so the
+   phone never sends the accept to it, and Chess 0.7.0 ignores the Offer.
 
 ## Open outside questions (none blocks development)
 - Light: will they sign a GPLv3 Tool; is production push live for Tools; is an alert or badge method

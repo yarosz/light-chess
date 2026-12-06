@@ -24,6 +24,7 @@ import {
   TOKEN,
   fail,
   ok,
+  parseAccept,
   parseAppend,
   parseContactInvite,
   parseCreate,
@@ -77,6 +78,7 @@ const ROUTES: Route[] = [
       DELETE: { name: "match_cancel", handler: cancelTicket },
     },
   },
+  { pattern: /^\/match\/accept$/, majors: V2, methods: { POST: { name: "match_accept", handler: acceptOffer } } },
   {
     pattern: /^\/contact-invites\/([^/]+)$/,
     majors: V2,
@@ -397,6 +399,16 @@ async function readTicket(request: Request, env: Env): Promise<Response> {
 
 async function cancelTicket(request: Request, env: Env): Promise<Response> {
   return respond(await matchmaker(env, request).cancel(await ticketHash(request)));
+}
+
+/**
+ * Accepts an Offer (2.1, PV51). Not rate-limited, as `GET` and `DELETE` aren't: it needs a waiting
+ * Ticket's 256-bit secret, opened under the limit, and each Ticket is matched at most once.
+ */
+async function acceptOffer(request: Request, env: Env, major: number): Promise<Response> {
+  const seatHash = await ticketHash(request);
+  const req = parseAccept(await body(request), major);
+  return respond(await matchmaker(env, request).accept(seatHash, req.timeControl));
 }
 
 // ---- v2: Contact Invites ----------------------------------------------------------------------
