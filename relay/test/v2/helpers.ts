@@ -98,7 +98,7 @@ export const meta = (gameId: string) =>
   );
 
 export const heartbeat = () => env.HEARTBEAT.getByName("heartbeat");
-export const publicLog = () => env.PUBLIC_LOG.getByName("log");
+export const publicLog = () => env.PUBLIC_LOG.getByName("log-2");
 export const matchmaker = () => env.MATCHMAKER.getByName("matchmaker");
 
 /** Replaces every beat with [beats]. */
