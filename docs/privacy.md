@@ -1,7 +1,7 @@
 # Chess privacy
 
-Approved by the maintainer, 2026-12-04, revised by them the same day and again on 2026-12-06. It covers Chess from 0.6.2
-on and replaces the statement of 2026-09-28, which said nothing was shared.
+Approved by the maintainer, 2026-12-04, revised by them the same day and again on 2026-12-06. It
+covers Chess from 0.6.2 on and replaces the statement of 2026-09-28, which said nothing was shared.
 
 Chess has no accounts. It doesn't ask for your name, email or phone number.
 
