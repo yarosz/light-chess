@@ -13,9 +13,9 @@
 // with --dump-dom and read what it drew. Without Chrome they are skipped, except under CI, where
 // they fail.
 //
-// The fixtures' Entry Hashes and Fingerprints are computed here with node:crypto from hand-written
-// canonical JSON (brief section 4), not with the page's own code, so the page's verification is checked
-// against an independent reading of the format.
+// The fixtures' Entry Hashes, Merkle roots and Fingerprints are computed here with node:crypto from
+// hand-written canonical JSON and RFC 6962's rules (docs/protocol.md, "The Public Log"), not with the
+// page's own code, so the page's verification is checked against an independent reading of the format.
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -41,6 +41,24 @@ const { hugeSample } = await import(join(PUBLIC, "sample.js"));
 const { WORDLIST_FILE, WORDLIST_SHA256, parseWordList, logCode, codeNumber, digits, readCode, readCodeStart, suggest, SPACE } = await import(join(PUBLIC, "logcode.js"));
 
 const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
+
+/** RFC 6962's Merkle Tree Hash of Entry Hashes [hashes] (hex), with node:crypto: leaves 0x00 || h, nodes 0x01 || l || r. */
+function mth(hashes) {
+  const hash = (...parts) => createHash("sha256").update(Buffer.concat(parts)).digest();
+  const tree = (leaves) => {
+    if (leaves.length === 1) return leaves[0];
+    let k = 1;
+    while (k * 2 < leaves.length) k *= 2;
+    return hash(Buffer.of(1), tree(leaves.slice(0, k)), tree(leaves.slice(k)));
+  };
+  return hashes.length ? tree(hashes.map((h) => hash(Buffer.of(0), Buffer.from(h, "hex")))).toString("hex") : sha("");
+}
+
+/** A day record's Fingerprint, from hand-written canonical JSON. */
+const dayFingerprint = (day, prev, hashes) => {
+  const root = mth(hashes);
+  return { root, fingerprint: sha(`{"day":"${day}","prev":"${prev}","count":${hashes.length},"root":"${root}"}`) };
+};
 // The owner's literal words (decision log PV40): the page's footer must carry them.
 const INDEPENDENT = "ChessFax is an independent project, not made or endorsed by Light, the company that makes the Light Phone III. Light Phone is a trademark of Light.";
 
@@ -62,9 +80,10 @@ function seal(first, days) {
   let prev = ZERO;
   for (const { day, entries } of days) {
     const hashes = entries.map((e) => e.h).sort();
-    const fingerprint = sha(`{"day":"${day}","prev":"${prev}","entries":[${hashes.map((h) => `"${h}"`).join(",")}]}`);
-    records[day] = { day, prev, fingerprint, entries: [...entries].sort((a, b) => (a.h < b.h ? -1 : 1)) };
-    listing.push({ day, count: entries.length, fingerprint });
+    const { root, fingerprint } = dayFingerprint(day, prev, hashes);
+    const count = entries.length;
+    records[day] = { day, prev, count, root, fingerprint, entries: [...entries].sort((a, b) => (a.h < b.h ? -1 : 1)) };
+    listing.push({ day, prev, count, root, fingerprint });
     prev = fingerprint;
   }
   return { log: { first, latest: listing.length ? listing[listing.length - 1].day : null, days: listing }, records };
@@ -311,10 +330,11 @@ async function test() {
     assert.equal((await verifyDay(swapped, log.days[1], log.days[0].fingerprint)).fingerprint, false);
   });
 
-  // A day served with [entries] in the given order, its Fingerprint taken over that order, and its listing row.
+  // A day served with [entries] in the given order, its root and Fingerprint taken over that order, and its listing row.
   const served = (day, prev, entries) => {
-    const fingerprint = sha(`{"day":"${day}","prev":"${prev}","entries":[${entries.map((e) => `"${e.h}"`).join(",")}]}`);
-    return { record: { day, prev, fingerprint, entries }, listed: { day, count: entries.length, fingerprint } };
+    const { root, fingerprint } = dayFingerprint(day, prev, entries.map((e) => e.h));
+    const count = entries.length;
+    return { record: { day, prev, count, root, fingerprint, entries }, listed: { day, prev, count, root, fingerprint } };
   };
 
   await check("entries out of ascending order of hash do not match", async () => {
@@ -347,6 +367,32 @@ async function test() {
     assert.equal(v.ok, false);
   });
 
+  await check("RFC 6962 roots: the page's merkle.js and this file's node:crypto reading agree, 0 to 17 entries", async () => {
+    const { merkleRoot, EMPTY_ROOT } = await import(join(PUBLIC, "merkle.js"));
+    assert.equal(mth([]), EMPTY_ROOT);
+    for (let n = 0; n <= 17; n++) {
+      const hashes = Array.from({ length: n }, (_, k) => sha(`entry ${k}`)).sort();
+      assert.equal(await merkleRoot(hashes), mth(hashes), `${n} entries`);
+    }
+  });
+
+  await check("a root or count that does not match the entries served does not match", async () => {
+    const { log, records } = FIXTURES["three-days"]();
+    const day = records["2026-12-03"];
+    // A dropped entry: the served root is the sealed one, the entries no longer give it.
+    const dropped = { ...day, entries: day.entries.slice(1) };
+    const v = await verifyDay(dropped, log.days[2], log.days[1].fingerprint);
+    assert.equal(v.root, false);
+    assert.equal(v.fingerprint, false);
+    assert.equal(v.ok, false);
+    const recounted = { ...day, count: 2 };
+    const w = await verifyDay(recounted, log.days[2], log.days[1].fingerprint);
+    assert.equal(w.root, false);
+    assert.equal(w.ok, false);
+    const otherRoot = { ...log.days[2], root: log.days[1].root };
+    assert.equal((await verifyDay(day, otherRoot, log.days[1].fingerprint)).listed, false);
+  });
+
   await check("a count or Fingerprint the listing disagrees on does not match", async () => {
     const { log, records } = FIXTURES["three-days"]();
     const v = await verifyDay(records["2026-12-03"], { ...log.days[2], count: 2 }, log.days[1].fingerprint);
@@ -365,13 +411,17 @@ async function test() {
     const [first, second] = entryVector.days;
     assert.equal(first.prev, ZERO);
     assert.equal(sha(first.canonical), first.fingerprint);
-    const record = { day: first.day, prev: first.prev, fingerprint: first.fingerprint, entries: [e] };
-    const v = await verifyDay(record, { day: first.day, count: 1, fingerprint: first.fingerprint }, ZERO);
+    assert.deepEqual(dayFingerprint(first.day, first.prev, first.entries), { root: first.root, fingerprint: first.fingerprint });
+    assert.deepEqual(dayFingerprint(second.day, second.prev, second.entries), { root: second.root, fingerprint: second.fingerprint });
+    const { day: d1, prev: p1, count: c1, root: r1, fingerprint: f1 } = first;
+    const record = { day: d1, prev: p1, count: c1, root: r1, fingerprint: f1, entries: [e] };
+    const v = await verifyDay(record, { day: d1, prev: p1, count: c1, root: r1, fingerprint: f1 }, ZERO);
     assert.deepEqual(v.entries, ["verified"]);
     assert.equal(v.computed, first.fingerprint);
     assert.ok(v.ok);
-    const empty = { day: second.day, prev: second.prev, fingerprint: second.fingerprint, entries: [] };
-    const w = await verifyDay(empty, { day: second.day, count: 0, fingerprint: second.fingerprint }, first.fingerprint);
+    const { day: d2, prev: p2, count: c2, root: r2, fingerprint: f2 } = second;
+    const empty = { day: d2, prev: p2, count: c2, root: r2, fingerprint: f2, entries: [] };
+    const w = await verifyDay(empty, { day: d2, prev: p2, count: c2, root: r2, fingerprint: f2 }, first.fingerprint);
     assert.equal(w.computed, second.fingerprint);
     assert.ok(w.ok);
   });
