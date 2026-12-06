@@ -2477,3 +2477,10 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   log shows roughly when it was played." Ships in 0.7.0. Why: the statement and the page said "the
   day after it ends", and a Game lost on time with no `timeResult` appears up to 3 days later; the
   owner accepted naming it ("That's fine honestly").
+
+## About names ChessFax (owner, 2026-12-06)
+- PV49 RULING (owner, 2026-12-06; AMENDS PV1): the privacy line (`UiCopy.PRIVACY_FRIENDS`, on About
+  and in Play online's Menu) says where Games are published: "Chess will publish each finished game's
+  moves and result on ChessFax (chessfax.com), without names or the time of day." The rest of PV1's
+  wording is unchanged. Ships in 0.7.0. Why: since the service was named (PV40) only
+  docs/privacy.md said where the log is; the phone said Games are published but not where.
