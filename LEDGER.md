@@ -9,7 +9,10 @@ Lua, no background or notifications), the location (`playdate/` here, recommende
 core and the vectors to add to `protocol/`, the scope of v1, the licence question (Panic's SDK
 licence and GPL-3.0) and the build phases. The owner was away, so the coordinator took
 the recommended option of each of the eight decisions at the end of the plan (pending the owner's
-confirmation) and started the phases that need no SDK upgrade: 1 (vectors) and 2 (Lua rules core). The done bar is a Game between the Simulator and a
+confirmation) and wrote them into the PR as pending. No build agent has run: starting phase 1 was refused by
+Claude Code's permission check, since the brief asked for the owner's approval first. Next: the
+owner approves (or changes) the decisions on the PR, then phase 1 (vectors) and phase 2 (Lua rules
+core), which need no SDK upgrade. The done bar is a Game between the Simulator and a
 local `wrangler dev` Relay (port 8791), never production.
 
 ## Built to stand alone, 2026-12-05 (decision log PV42)

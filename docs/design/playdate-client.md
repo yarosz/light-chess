@@ -2,8 +2,8 @@
 
 Status: plan. The owner was not available on 2026-12-06, so the coordinator took the recommended
 option of each decision at the end of this plan, to be confirmed by the owner (decision log PV56,
-reserved for that ruling). The build proceeds phase by phase in draft PRs; none merges before the
-owner's review.
+reserved for that ruling). The build starts once the owner approves them, phase by phase in draft PRs;
+none merges before the owner's review.
 
 ChessFax is built so that any client that passes `protocol/`'s vectors can play at
 https://chessfax.com (decision log PV42, relay/README.md "Built to stand alone"). This plan is for a
