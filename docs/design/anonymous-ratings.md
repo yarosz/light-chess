@@ -13,7 +13,8 @@ Working words. This file needs words the glossary does not have, and none of the
 CONTEXT.md unless something here is built. "Online rating", or "rating" where no other is meant, is
 a strength number from online Games, as opposed to the Player Rating, which is from Puzzles.
 "Range" is a slice of that rating, such as 1600 to 1699 (not a Band, which is a slice of the
-Pack). "Elo" and "Glicko" name formulas. "Stake" is an amount subtracted from the online rating
+Pack). "Elo" and "Glicko" name formulas. "Referee" is a part
+that checks entries against a game's rules (section 5.8). "Stake" is an amount subtracted from the online rating
 when a Ticket is opened and added back later (section 5.4).
 
 ## 1. The question
@@ -56,7 +57,9 @@ question would be:
   starting over with a new credential, and it does not stop one person playing two credentials
   against each other. Nothing in this design stops those.
 - The Relay accepts a Result from the phone that ends the Game (ADR 0002). Once a rating depends on
-  Results, something that knows chess has to check them. That is the one place the design would
+  Results, something that knows chess has to check them. A referee that the Relay calls and does
+  not contain would do it, would let clients of any make play each other fairly, and would leave
+  room for another game (section 5.8). That is the one place the design would
   change an existing ADR.
 - The phone-side arithmetic is less of a risk than the sketch said: Light's dependency allowlist
   includes Bouncy Castle, which has the group arithmetic for the P-256 curve. No plain-Kotlin curve
@@ -379,8 +382,13 @@ Options:
 - C. Rate only endings the Relay can see without chess: resignation, a draw by agreement, and time
   without the lone-king case. A Game that ends in checkmate would be unrated, which is not a
   rating system.
+- D. A referee the Relay calls for the Game's rules, on every entry or on a dispute (section
+  5.8). It refuses a false Result before the Game closes, so nothing false reaches the Public Log.
+  B checks afterwards and protects ratings only.
 
-A lets a loser block every loss and C leaves most Games unrated, so B is what remains. It delays
+A lets a loser block every loss and C leaves most Games unrated, so B and D remain. D is the
+fuller answer and the larger change. B is the smaller one, and the rest of this paragraph is
+about B. It delays
 the request at the end of a Game until the Game's Log Day is sealed: the next day, or up to 3 days
 later for a Game Lost on time (PV37). Still to define under B: what happens to both stakes when the
 checker finds the stated Result false, and when a Game Lost on time enters the log with no phone's
@@ -388,6 +396,101 @@ Result (PV37's plain projection).
 
 Games started by an Invite Code or a Contact Invite would stay unrated. Two players who arrange a
 Game can arrange its Result.
+
+### 5.8 A referee that the Relay calls and does not contain
+
+Added 2026-12-06, from the owner's questions on this exploration: with a web client, a Playdate
+client and the LP3, how do all of them play each other fairly while the Relay stays agnostic, and
+could the Relay carry another game, such as Go?
+
+Fairness cannot come from knowing which client is on the other side. A credential shows that the
+Relay issued something to its holder, not what code the holder runs. A browser client is under its
+user's control, any secret in an open-source client can be copied out of it, and hardware proof
+failed on a second LP3 (section 3). So clients cannot be separated by a signature. Fairness has to
+come from checking what a client sends, whoever wrote it.
+
+Chess has no hidden information, so a client can misbehave in three ways:
+
+- It sends an illegal Move or states a Result the Position does not have. A check against the
+  rules catches this.
+- It stops playing. Losing on time handles this (ADR 0006).
+- Its user takes a computer's advice. Nothing here detects that, in any client, the LP3 included.
+
+Today each phone checks the other's entries with its own rules core, and the Relay acts on what
+it cannot check. Two cases follow from docs/protocol.md; neither has been tried against the Relay:
+
+- The false Result of section 5.7.
+- An illegal Move. The Relay stores it. The other phone stops the Game as Out of Sync and sends
+  nothing more, so its own Deadline passes and it is the Seat that is Lost on time. With ratings,
+  that is a way to win.
+
+The shape that keeps the Relay agnostic:
+
+- A Game names its rules (`"chess"`, later perhaps `"go"`), as it names a Time Control, and a
+  client refuses a Game whose rules it does not know.
+- A rules module answers one question: given the entries so far and a new one, is the new one
+  allowed, and has the Game ended, with what Result? It is a pure function with no storage and no
+  network.
+- The Relay keeps its present work: order, time, Seats and the Public Log. ADR 0002 would be
+  amended from "the Relay knows no chess" to "the Relay has no rules of its own; it refuses what
+  the Game's rules module refuses". The phones still derive every Result themselves.
+- Any game in which both players see everything fits, Go included (its count at the end needs
+  both players to agree which stones are dead, which is an agreement like a draw by agreement). A
+  game with hidden information does not fit: the referee would have to see what is hidden.
+
+When the module runs. Three choices:
+
+1. On every entry, as it arrives. An illegal entry is refused and never stored. The Relay would
+   keep each Game's current Position beside its entries, so one check is one Move from a known
+   Position. [estimate] That is well under a millisecond; the CPU limit is not the obstacle. The
+   cost is the one ADR 0002 names: a second implementation of the rules sits where every Move
+   passes, and a fault in it refuses a legal Move and stalls a Game between two honest phones.
+2. Only when a phone disputes. Every Move is already checked on a device: the opponent's, whose
+   interest is opposed to the mover's. A phone that finds a bad entry sends a dispute in place of
+   stopping silently, and only then does the referee look at that Game and rule: the entry stands,
+   or it is struck out and the Seat that sent it loses the Game. The Relay does no rules work on
+   an ordinary Move. This does not need either client to be honest. It needs the harmed side to
+   object, and that side has every reason to. If both sides are dishonest together, no honest
+   player is harmed, and what remains is an arranged Result (section 9).
+3. Once, when a Game closes, by replaying it. This catches everything before the Game enters the
+   Public Log, at one replay per Game, but an illegal Move in the middle is found only at the end.
+
+Choice 2 can be made cheap with what the protocol already has. Every entry carries the digest of
+the Position after it, and a phone that sends its next Move has accepted every entry before it. So
+only the latest entry can be in dispute, and the Position before it is agreed. The disputing phone
+sends that Position; the referee checks that it hashes to the digest both phones accepted, and
+then checks one Move. A claim that depends on earlier Positions (repetition, the 50-move rule)
+needs the whole Game replayed.
+
+A false dispute has to cost something, or a losing player would dispute every Move to delay. The
+referee's ruling settles each one quickly, and the credential can record it (below).
+
+One implementation of the rules. The page already has chess rules in JavaScript with legal Moves,
+checkmate, stalemate and the draw rules (`relay/public/chess.js`), written to replay Log Entries.
+Two ways to keep a referee and the phones in agreement:
+
+- Hold both to the same perft counts and test vectors, shared through `protocol/`.
+- Compile the Kotlin rules core for the Relay and the web client, since it is pure Kotlin with no
+  Android imports. Then there is one implementation. Not tried: whether it compiles for those
+  targets and fits a Worker's size and start-up limits.
+
+A module could be published as one file whose hash the Witness records, so that anyone replays a
+Log Entry with the same rules the referee used.
+
+Conduct in the credential. This is where the credential comes back, for conduct and not for
+client identity. Beside the rating it could carry two more hidden numbers: Games finished, and
+disputes the referee decided against the holder. The same use-and-reissue that adds a Game's
+rating change adds these. A Ticket could then prove "no more than one such dispute in my last 50
+Games" without showing the numbers, and the Matchmaker could pair such Tickets with each other
+first. A faulty or hostile client would come to be paired with others like it, whichever device
+it runs on, and the Relay would still not know whose it is. The limits of section 9 apply:
+starting over clears the record, so a new credential would have to count as unproven, not as
+clean.
+
+Not solved by any of this: a proof, made on the device, that a Move is legal, which the Relay
+would verify without running rules. Such proofs exist for general programs. Making one takes far
+more work than a phone without native code can do per Move, and verifying one costs the Relay
+more than checking a chess Move directly. It offers nothing here.
 
 ## 6. How it would fit the protocol
 
@@ -585,6 +688,7 @@ Could credentials and pairwise Contacts share machinery?
 | The arithmetic might have to be written in plain Kotlin. | Bouncy Castle is on Light's allowlist and has P-256 arithmetic. ristretto255 is the choice that would need new curve code (10). |
 | The abandoned Game ends by time, and the new credential records the loss. | True only if the loss is subtracted before the Game, because a player who abandons never asks for a new credential (5.4). |
 | (Not mentioned.) | The Relay takes Results on a phone's word. Rated Results need a check that knows chess (5.7). |
+| (Not mentioned.) | An illegal Move makes the other Seat lose on time, by the protocol text; not tried (5.8). |
 | (Not mentioned.) | One person can play two credentials against each other (9). |
 | (Not mentioned.) | Checking a proof probably exceeds the CPU a Workers Free request gets (6). |
 
@@ -610,6 +714,8 @@ demonstration until someone outside has reviewed it.
    cryptography does, and whether delayed requests help (5.4).
 10. The issuer key: rotation, and what a compromised key means (every rating can be forged; no
     Game or Seat is exposed).
+11. The referee: on every entry or on a dispute, one rules implementation or two held to shared
+    vectors, and what a dispute costs the side that loses it (5.8).
 
 ## 15. What a thesis would measure
 
