@@ -33,10 +33,14 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -571,6 +575,64 @@ class FriendOwnerTest {
         assertNull(board.lastMove)
         assertEquals(LastMoveMark.PLAYED, board.mark)
         assertEquals(emptyList(), relay.entries(id).filter { it.kind == "move" }, "the Move was never stored")
+    }
+
+    /** Resumes a coroutine on the thread that resumed it, at once: a collector on it sees every state a flow takes, none conflated. */
+    private object Inline : CoroutineDispatcher() {
+        override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+    }
+
+    @Test
+    fun `a sent Move stays on the board in every state from Send to stored, through a failed send (PV43)`() = runBlocking<Unit> {
+        val id = friendStarted()
+        val owner = reachOwner { true }
+        val vm = FriendGameViewModel(owner, id)
+        val start = owner.state.value.game(id)!!.log!!.game.position
+        val e4 = start.moveFromUci("e2e4")!!
+        val after = start.play(e4).fen
+
+        // Every state the owner publishes, with the board the screen draws from it.
+        val seen = mutableListOf<Pair<FriendState, FriendBoard>>()
+        val watcher = CoroutineScope(Inline).launch(start = CoroutineStart.UNDISPATCHED) {
+            owner.state.collect { s -> seen += s to vm.board(s.game(id)!!, s) }
+        }
+        try {
+            owner.choose(id, e4)
+            val fromChosen = seen.size - 1
+            assertEquals(after, seen[fromChosen].second.position.fen)
+
+            // No connection: the Move becomes the Pending Entry.
+            transport.offline = true
+            owner.send(id)
+            assertNotNull(owner.state.value.game(id)!!.pending, "saved to send later")
+            // ChessFax answers 503: still waiting.
+            transport.offline = false
+            transport.outage = RelayResponse(503, "Service Unavailable", null)
+            owner.retry(id)
+            assertNotNull(owner.state.value.game(id)!!.pending)
+            assertEquals("Saved · will send", FriendStrip.of(owner.state.value.game(id)!!, relay.now, reach = owner.state.value.reach).status)
+            // ChessFax answers: the Relay stores it.
+            transport.outage = null
+            owner.retry(id)
+            assertNull(owner.state.value.game(id)!!.pending)
+            assertEquals(listOf("e2e4"), relay.entries(id).map { it.uci })
+
+            val states = seen.drop(fromChosen)
+            for ((i, pair) in states.withIndex()) {
+                val (s, board) = pair
+                assertEquals(after, board.position.fen, "state $i of ${states.size}: sending=${s.sending}, chosen=${s.chosen}, pending=${s.game(id)?.pending?.uci}")
+                assertEquals(e4, board.lastMove, "state $i")
+                val stored = s.game(id)!!.log!!.game.ply == 1
+                assertEquals(if (stored) LastMoveMark.PLAYED else LastMoveMark.UNSENT, board.mark, "state $i")
+            }
+            // The run went through each state the test is about.
+            assertTrue(states.any { (s, _) -> id in s.sending && id in s.chosen }, "Sending, with the chosen Move")
+            assertTrue(states.any { (s, _) -> id !in s.sending && s.game(id)!!.pending != null }, "Saved · will send")
+            assertTrue(states.any { (s, _) -> id in s.sending && s.game(id)!!.pending != null }, "Retry, sending the Pending Entry")
+            assertTrue(states.last().first.game(id)!!.log!!.game.ply == 1, "stored")
+        } finally {
+            watcher.cancel()
+        }
     }
 
     @Test
