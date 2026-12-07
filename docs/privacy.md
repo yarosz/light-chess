@@ -29,10 +29,16 @@ https://chess-relay.yarosz.com, the same relay). What the relay stores, what it 
 address and what Cloudflare keeps are in ChessFax's privacy statement,
 https://github.com/chessfax/relay/blob/main/docs/privacy.md.
 
-Chess contacts the relay only while you have an online Game, or when you create or enter a code.
-While a Game waits on your opponent, it checks about once an hour, even when Chess is closed.
+**On your phone.** You can give your opponent a name in Chess, like "Morphy". It is saved only on
+your phone and is never sent to the relay or to your opponent. For each online Game, Chess stores a
+secret on your phone that proves which side it plays.
 
-Nothing is sold or used for ads or tracking. The relay's code is open source at https://github.com/chessfax/relay.
+Chess contacts the relay only while you have an online Game, or when you create or enter a code or
+look for an opponent. While a Game waits on your opponent, it checks about once an hour, even when
+Chess is closed.
+
+Nothing is sold or used for ads or tracking. The relay's code is open source at
+https://github.com/chessfax/relay.
 
 Questions: open an issue at https://github.com/yarosz/light-chess/issues. To report a security
 problem, use the private reporting form on the repository's Security tab.

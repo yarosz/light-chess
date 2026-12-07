@@ -445,3 +445,5 @@ Reach
 # how its last Move is marked. UI vocabulary: "board" names the view on screen, as BoardTopBar does.
 FriendBoard
 LastMoveMark
+# The privacy statement's bold labels: headings of docs/privacy.md, not domain terms.
+On your phone
