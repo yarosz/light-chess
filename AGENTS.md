@@ -75,6 +75,10 @@ out of type names.
   Light's SDK libraries also merge INTERNET, CAMERA and others into the APK's manifest;
   `scripts/release-check.sh apk` pins that set.
   Puzzles and Games against the computer never open a connection.
+- Test builds (debug, benchmark) and test scripts (`play-games.mjs`, `relay-smoke.mjs`) use the
+  staging Relay, `https://staging.chessfax.com`, or a local `wrangler dev`. Production
+  (`https://chessfax.com`), whose Public Log is permanent, is only for release builds and the
+  owner's famous Games (decision log PV58; `BoundaryTest` holds the builds to it).
 - `tool/build.gradle.kts` excludes ML Kit, Play services, Firebase, Data Transport and CameraX,
   which `sdk:ui` brings only for `LightQrCodeScanner` (decision log T1). Never call the scanner: it
   would crash. `ToolMetadataTest` and `scripts/release-check.sh apk` keep the stack out of the APK.

@@ -2,27 +2,30 @@
 // Checks a deployed Relay the way a 0.6.x phone uses it (protocol v1), and that it runs the
 // expected commit. Needs Node 20 or later and nothing else.
 //
-//   node scripts/relay-smoke.mjs <base URL> [--commit <sha>] [--full]
+//   node scripts/relay-smoke.mjs [base URL] [--commit <sha>] [--full]
 //
+// The base URL defaults to staging, https://staging.chessfax.com, every test's target (PV58).
 // Without --full it creates one v1 Game and cancels its invite, which deletes it at once: the only
-// check safe on production. With --full (only against a workers.dev or local address) it plays a v1
-// Game between two Seats: redeem, two Moves, an early claim refused, resign.
+// check safe on production. With --full (only against staging, a workers.dev or a local address) it
+// plays a v1 Game between two Seats: redeem, two Moves, an early claim refused, resign.
 
 import { randomBytes } from "node:crypto";
 
+const STAGING = "https://staging.chessfax.com";
 const args = process.argv.slice(2);
-const base = (args[0] ?? "").replace(/\/+$/, "");
 const commitAt = args.indexOf("--commit");
 const expectedCommit = commitAt >= 0 ? args[commitAt + 1] : null;
 const full = args.includes("--full");
-if (!base || (commitAt >= 0 && !expectedCommit)) {
-  console.error("usage: node scripts/relay-smoke.mjs <base URL> [--commit <sha>] [--full]");
+const positional = args.filter((a, i) => !a.startsWith("--") && !(commitAt >= 0 && i === commitAt + 1));
+const base = (positional[0] ?? STAGING).replace(/\/+$/, "");
+if (!URL.canParse(base) || (commitAt >= 0 && !expectedCommit)) {
+  console.error("usage: node scripts/relay-smoke.mjs [base URL] [--commit <sha>] [--full]   (default base URL: " + STAGING + ")");
   process.exit(2);
 }
-const host = new URL(base).hostname.replace(/\.$/, "");
-const playable = host.endsWith(".workers.dev") || ["localhost", "127.0.0.1", "[::1]"].includes(host);
+const host = new URL(base).hostname.replace(/\.$/, "").toLowerCase();
+const playable = host === new URL(STAGING).hostname || host.endsWith(".workers.dev") || ["localhost", "127.0.0.1", "[::1]"].includes(host);
 if (full && !playable) {
-  console.error("--full plays a Game: only against a workers.dev or local Relay, never production");
+  console.error("--full plays a Game: only against staging, a workers.dev or a local Relay, never production");
   process.exit(2);
 }
 

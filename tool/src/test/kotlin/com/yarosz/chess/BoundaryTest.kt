@@ -1,11 +1,14 @@
 package com.yarosz.chess
 
 import com.yarosz.chess.relay.RelayConfig
+import com.yarosz.chess.relay.TestRelay
 import java.io.File
+import java.net.URI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.Assume.assumeTrue
 
 /**
  * Two boundaries, held on the source (replacing v3 PR 1's NoNetworkYetTest):
@@ -103,6 +106,58 @@ class BoundaryTest {
         // The Relay's tests hold wrangler.jsonc to the same file: no workers_dev, no routes, the address named.
         val commons = Regex(""""address":\s*"([^"]+)"""").find(File("../protocol/commons.json").readText())?.groupValues?.get(1)
         assertEquals(commons, RelayConfig.URL, "protocol/commons.json names the address the Tool ships")
+    }
+
+    @Test
+    fun `a debug build talks to staging or a local Worker, never production or RelayConfig_URL (PV58)`() {
+        // Unit tests compile against their variant's BuildConfig: under testDebugUnitTest this is what a
+        // debug APK resolves. testReleaseUnitTest sees release's, which is RelayConfig.URL by design.
+        assumeTrue("the debug variant's BuildConfig", BuildConfig.BUILD_TYPE == "debug")
+        val url = RelayConfig.url
+        assertTrue(TestRelay.allows(url), "a debug build resolves to $url, outside the test Relay rule")
+        assertTrue(url != RelayConfig.URL, "a debug build never falls back to the committed URL")
+    }
+
+    @Test
+    fun `the build script's test Relay rule refuses production and anything but staging or a local Worker (PV58)`() {
+        val build = File("build.gradle.kts").readText()
+        // TestRelay runs the script's own pattern and isTestRelay, word for word; Gradle applies it to
+        // a debug build's -Prelay.url and to benchmark's staging.
+        assertTrue(TestRelay.RULE in build, "tool/build.gradle.kts's isTestRelay is TestRelay.RULE")
+        assertTrue("""val stagingRelay = "$STAGING"""" in build)
+        val accepted = listOf(
+            STAGING, "http://10.0.2.2:8787", "http://10.0.2.2", "http://127.0.0.1:8787", "http://localhost:8787",
+        )
+        for (url in accepted) assertTrue(TestRelay.allows(url), "refused $url")
+        val refused = listOf(
+            "https://chessfax.com", "https:///chessfax.com", "https://x.chessfax.com", "https://club.chessfax.com",
+            "https://chess-relay.yarosz.com", "https://example.com", "http://staging.chessfax.com",
+            "https://staging.chessfax.com.example.com", "https://staging.chessfax.com:443",
+            "https://staging.chessfax.com/v2", "https://staging.chessfax.com@chessfax.com",
+            "https://chessfax.com#staging.chessfax.com", "http://10.0.2.2.example.com", "http://127.0.0.1@chessfax.com",
+            "https://10.0.2.2:8787", "", "staging.chessfax.com",
+        )
+        for (url in refused) assertFalse(TestRelay.allows(url), "allowed $url")
+        // Three slashes: no host at all, though OkHttp would still reach chessfax.com.
+        assertEquals(null, URI("https:///chessfax.com").host)
+
+        // Release keeps defaultConfig's empty RELAY_URL, so it talks to RelayConfig.URL (W8, what Light
+        // builds); debug defaults to staging and refuses anything isTestRelay refuses; benchmark is staging.
+        val defaultConfig = build.substringAfter("defaultConfig {").substringBefore("buildTypes {")
+        assertTrue("""buildConfigField("String", "RELAY_URL", "\"\"")""" in defaultConfig)
+        val debug = build.substringAfter("debug {").substringBefore("release {")
+        assertTrue("""?: stagingRelay""" in debug)
+        assertTrue("""require(isTestRelay(relayUrl))""" in debug)
+        assertTrue("""buildConfigField("String", "RELAY_URL", "\"${'$'}relayUrl\"")""" in debug)
+        val release = build.substringAfter("release {").substringBefore("create(\"benchmark\")")
+        assertFalse("RELAY_URL" in release, "release sets no RELAY_URL of its own")
+        val benchmark = build.substringAfter("create(\"benchmark\") {").substringBefore("buildFeatures {")
+        assertTrue("""buildConfigField("String", "RELAY_URL", "\"${'$'}stagingRelay\"")""" in benchmark)
+    }
+
+    private companion object {
+        /** Staging's custom domain (PV58), bound to the chessfax-staging Worker. */
+        const val STAGING = "https://staging.chessfax.com"
     }
 
     @Test

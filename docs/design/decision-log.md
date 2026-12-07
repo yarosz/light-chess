@@ -899,6 +899,8 @@ Rulings the log didn't make, each the one most consistent with it, taken while b
   (LightSdkApplication launches it on Dispatchers.Main), so the first screen could miss the override.
   Cleartext: `src/debug/AndroidManifest.xml` merges a network security config allowing 10.0.2.2 and
   127.0.0.1 only; `OkHttpTransport` accepts http:// only to those and localhost (`RelayConfig.allowed`).
+  AMENDED by PV58 (2026-12-06): debug's `RELAY_URL` is staging when `-Prelay.url` is absent, and
+  benchmark's is staging; only release keeps defaultConfig's `""`.
 - Y4 W8's release check is its own step, `scripts/release-check.sh relay` (in `all`), not part of
   `apk`: lighttool.toml declares INTERNET now (W1) while the URL stays empty until the deploy, so
   `apk` (which pins INTERNET as declared) passes and `relay` refuses the release until the URL is set.
@@ -1129,6 +1131,8 @@ feat/v3; main's M4 above (a v2 review fix) reached main first, so they are M5 an
   on `/health` answering there as well as on `release-check.sh relay` (RELEASING.md).
   AMENDED by PV40 (2026-12-05): the address the Tool ships from 0.7.0 is `https://chessfax.com`;
   this one stays served for 0.6.x, and the Worker is renamed `chessfax`.
+  AMENDED by PV58 (2026-12-06): only release uses the committed URL. A debug build without
+  `-Prelay.url`, and every benchmark build, use staging, `https://staging.chessfax.com`.
 
 ## Captured Pieces under the board (owner, 2026-09-29)
 - P3 RULING, from the owner's review of a mock-up drawn on the LP3's layout: every board in a Game
@@ -2493,3 +2497,38 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   and hidden, and shows only on staging and local hosts, where it holds the sample switch. The owner
   chose "LightChess" after being told the name puts Light's name in the product's name beside the
   notice that Light does not make or endorse it; the notice's wording is unchanged.
+
+## Test Games go to staging, at staging.chessfax.com (owner, 2026-12-06)
+- PV58 RULING (owner, 2026-12-06; AMENDS W11, Y3): every test Game goes to the staging Relay. The
+  owner: "can we make that the default for all testing? game logs go to staging with the exception
+  of our famous games easter egg?" Production's Public Log on chessfax.com is permanent (ADR 0005),
+  so it gets only real players' Games and the famous Games the owner plays on purpose, on Light-signed
+  release builds.
+  - Staging's address is `https://staging.chessfax.com`, a custom domain bound in the Cloudflare
+    dashboard to the `chessfax-staging` Worker, like chessfax.com (wrangler.jsonc keeps no routes).
+    The owner chose it over committing the workers.dev address, which carries the account name, and
+    over a setting kept on each machine. "staging" is a reserved name (PV42), so no tenant can take it.
+  - Only release, the build Light makes, talks to `RelayConfig.URL` (`https://chessfax.com`): its
+    `BuildConfig.RELAY_URL` stays defaultConfig's `""`. Debug builds default to staging, and their
+    `-Prelay.url` may name a local Worker; Gradle refuses any other URL, production included
+    (chessfax.com, any `<name>.chessfax.com` but staging, chess-relay.yarosz.com). Benchmark builds
+    use staging.
+    One rule, the narrow one (review of PR 82): a test build's Relay is staging or a local Worker
+    (`http://` to 127.0.0.1, localhost or 10.0.2.2, with an optional port), nothing else. It lives
+    once, as `testRelayPattern` and `isTestRelay` in `tool/build.gradle.kts`, which travels with
+    `tool/` into Light's builder (a root `buildSrc` would not); `isTestRelay` also requires a host
+    that `java.net.URI` parses, so `https:///chessfax.com` is refused. The tests read that line and
+    run it (`TestRelay` in tool/src/test): `BoundaryTest` runs the script's own pattern over
+    production, look-alike and three-slash URLs, finds the script's `isTestRelay` word for word, and
+    checks that a debug build resolves to a URL the rule allows and that the build script gives release
+    no `RELAY_URL` of its own (the debug check is skipped under `testReleaseUnitTest`).
+    `RelayEndToEndTest` (`-Drelay.e2e`) and `SecondPhoneTest` (`-Drelay.phone`), which play real
+    Games, refuse any URL the rule refuses. `ToolMetadataTest` and
+    `scripts/release-check.sh relay` (W8) still read the committed `RelayConfig.URL`, unchanged.
+  - `relay/scripts/play-games.mjs` and `scripts/relay-smoke.mjs` default to staging, and still refuse
+    production (relay-smoke without `--full` creates and cancels one v1 Game, which never enters the
+    log, so it stays allowed there). `--full` now accepts staging.chessfax.com. The relay workflow's
+    post-deploy check uses staging.chessfax.com instead of the workers.dev address it read from
+    wrangler's output.
+  - Not changed: the Relay itself. The page's sample switch still shows only on hostnames starting
+    `chessfax-staging.` and on localhost, so not on staging.chessfax.com.
