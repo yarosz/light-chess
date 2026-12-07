@@ -16,7 +16,8 @@ import org.junit.Assume.assumeTrue
  * Relay (decision log W10's "one two-phone Game in bad weather"). It runs the same [Correspondence]
  * and [RelayClient] over OkHttp as the phone, keeps its files in `-Drelay.phone.dir`, and runs the
  * `;`-separated commands of `-Drelay.phone.cmd`, then writes what it holds to `last.txt` there.
- * Skipped unless `-Drelay.phone=<Relay URL>` is given; never in CI.
+ * Skipped unless `-Drelay.phone=<Relay URL>` is given; never in CI. The URL must be a local Worker or
+ * staging, which a debug build on the emulator talks to by default, never production ([TestRelay], PV58).
  *
  *     ./gradlew :tool:testDebugUnitTest --tests '*SecondPhoneTest' -Drelay.phone=http://127.0.0.1:8787 \
  *       -Drelay.phone.dir=/tmp/phone -Drelay.phone.cmd="redeem ABCD-EFGH; sync"
@@ -29,8 +30,9 @@ class SecondPhoneTest {
 
     @Test
     fun run() {
-        val url = System.getProperty("relay.phone")
-        assumeTrue("set -Drelay.phone=<Relay URL> to run the second phone", !url.isNullOrEmpty())
+        val property = System.getProperty("relay.phone")
+        assumeTrue("set -Drelay.phone=<Relay URL> to run the second phone", !property.isNullOrEmpty())
+        val url = TestRelay.require(property!!, "relay.phone")
         val dir = File(checkNotNull(System.getProperty("relay.phone.dir")) { "set -Drelay.phone.dir" })
         val c = Correspondence(RelayClient(OkHttpTransport(url)), CorrespondenceStore(dir))
         val out = StringBuilder()

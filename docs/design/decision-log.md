@@ -2510,10 +2510,20 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     over a setting kept on each machine. "staging" is a reserved name (PV42), so no tenant can take it.
   - Only release, the build Light makes, talks to `RelayConfig.URL` (`https://chessfax.com`): its
     `BuildConfig.RELAY_URL` stays defaultConfig's `""`. Debug builds default to staging, and their
-    `-Prelay.url` may name a local Worker; Gradle refuses one that names production (chessfax.com,
-    any `<name>.chessfax.com` but staging, chess-relay.yarosz.com). Benchmark builds use staging.
-    `BoundaryTest` holds both: the debug variant resolves to staging or a local Worker, never to
-    production, and the build script gives release no `RELAY_URL` of its own. `ToolMetadataTest` and
+    `-Prelay.url` may name a local Worker; Gradle refuses any other URL, production included
+    (chessfax.com, any `<name>.chessfax.com` but staging, chess-relay.yarosz.com). Benchmark builds
+    use staging.
+    One rule, the narrow one (review of PR 82): a test build's Relay is staging or a local Worker
+    (`http://` to 127.0.0.1, localhost or 10.0.2.2, with an optional port), nothing else. It lives
+    once, as `testRelayPattern` and `isTestRelay` in `tool/build.gradle.kts`, which travels with
+    `tool/` into Light's builder (a root `buildSrc` would not); `isTestRelay` also requires a host
+    that `java.net.URI` parses, so `https:///chessfax.com` is refused. The tests read that line and
+    run it (`TestRelay` in tool/src/test): `BoundaryTest` runs the script's own pattern over
+    production, look-alike and three-slash URLs, finds the script's `isTestRelay` word for word, and
+    checks that a debug build resolves to a URL the rule allows and that the build script gives release
+    no `RELAY_URL` of its own (the debug check is skipped under `testReleaseUnitTest`).
+    `RelayEndToEndTest` (`-Drelay.e2e`) and `SecondPhoneTest` (`-Drelay.phone`), which play real
+    Games, refuse any URL the rule refuses. `ToolMetadataTest` and
     `scripts/release-check.sh relay` (W8) still read the committed `RelayConfig.URL`, unchanged.
   - `relay/scripts/play-games.mjs` and `scripts/relay-smoke.mjs` default to staging, and still refuse
     production (relay-smoke without `--full` creates and cancels one v1 Game, which never enters the

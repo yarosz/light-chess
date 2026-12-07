@@ -30,12 +30,11 @@ LIVE ADDRESSES
 - Staging: https://staging.chessfax.com, a custom domain bound in the dashboard to the Worker
   `chessfax-staging` (2026-12-06, PV58); it also answers on the account's workers.dev subdomain, not
   written here because it carries the account name. Every test Game goes there: debug and benchmark
-  builds default to it (a debug build's `-Prelay.url` may name a local Worker, never production),
+  builds default to it (a debug build's `-Prelay.url` may name a local Worker, nothing else),
   and so do `play-games.mjs` and `relay-smoke.mjs`. Production gets only real players' Games and
   the owner's famous Games, on Light-signed release builds. Its page's sample switch still keys on a
   `chessfax-staging.` hostname, so it doesn't show on staging.chessfax.com (a Relay change, not made).
-  Moved from
-  `chess-relay-staging` on 2026-12-05 by the v3 transfer migration, as the rehearsal for production:
+  The Worker was moved from `chess-relay-staging` on 2026-12-05 by the v3 transfer migration, as the rehearsal for production:
   every Durable Object namespace id unchanged, `/v2/log` and the 2026-12-04 Log Day byte-identical
   before and after (Fingerprint 32d1646c...), `verify-log.mjs` and `relay-smoke.mjs --full` passed,
   and its cron ran every 5 minutes. `chess-relay-staging` was then deleted (it owned nothing).

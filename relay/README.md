@@ -221,11 +221,11 @@ places together.
 
 Every test Game goes to staging or a local `wrangler dev` (decision log PV58): debug and benchmark
 builds of the Tool talk to https://staging.chessfax.com (a debug build's `-Prelay.url` may name a
-local Worker, never production), and `scripts/play-games.mjs` and `scripts/relay-smoke.mjs` default
-to it. Production's Public Log is permanent and gets only real players' Games, played on Light-signed
-release builds, the only builds that talk to https://chessfax.com; among them the famous Games the
-owner plays on purpose. Staging carries real v2 Games played by `scripts/play-games.mjs`, so the page
-can be reviewed with data.
+local Worker, nothing else; `-Drelay.e2e` and `-Drelay.phone` take only staging or a local Worker
+too), and `scripts/play-games.mjs` and `scripts/relay-smoke.mjs` default to it. Production's Public Log is
+permanent and gets only real players' Games, played on Light-signed release builds, the only builds
+that talk to https://chessfax.com; among them the famous Games the owner plays on purpose. Staging
+carries real v2 Games played by `scripts/play-games.mjs`, so the page can be reviewed with data.
 
 ## Playing Games against a Relay
 

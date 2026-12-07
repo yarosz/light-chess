@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -9,14 +11,13 @@ plugins {
 
 // The staging Relay (decision log PV58): every build but release talks to it, so a test Game never
 // enters production's Public Log, which is permanent. Release, the build Light makes and signs, talks
-// to RelayConfig.URL, production. No test build may name production: chessfax.com, a tenant at
-// <name>.chessfax.com, or chess-relay.yarosz.com, kept for 0.6.x phones (PV40).
+// to RelayConfig.URL, production. A test build's Relay is staging or a local Worker, nothing else:
+// testRelayPattern is the one rule, and the tests that play Games (RelayEndToEndTest, SecondPhoneTest)
+// and BoundaryTest read this very line and run it (tool/src/test/.../relay/TestRelay.kt).
 val stagingRelay = "https://staging.chessfax.com"
-fun isProductionRelay(url: String): Boolean {
-    val host = url.substringAfter("://").substringBefore('/').substringBefore(':').trimEnd('.').lowercase()
-    if (host == stagingRelay.substringAfter("://")) return false
-    return host == "chessfax.com" || host.endsWith(".chessfax.com") || host == "chess-relay.yarosz.com"
-}
+val testRelayPattern = """https://staging\.chessfax\.com|http://(127\.0\.0\.1|localhost|10\.0\.2\.2)(:[0-9]{1,5})?"""
+fun isTestRelay(url: String): Boolean =
+    !runCatching { URI(url).host }.getOrNull().isNullOrEmpty() && Regex(testRelayPattern).matches(url)
 
 android {
     compileSdk = rootProject.ext["compileSdk"] as Int
@@ -49,11 +50,8 @@ android {
             // production (PV58). It goes into the debug variant's generated BuildConfig only; release
             // never reads it. src/debug's network security config allows the local cleartext.
             val relayUrl = providers.gradleProperty("relay.url").orNull?.trimEnd('/') ?: stagingRelay
-            require(relayUrl.matches(Regex("""https://[A-Za-z0-9.:/_-]+|http://(127\.0\.0\.1|localhost|10\.0\.2\.2)(:\d+)?"""))) {
-                "relay.url must be https://..., or http:// to 127.0.0.1, localhost or 10.0.2.2, got $relayUrl"
-            }
-            require(!isProductionRelay(relayUrl)) {
-                "relay.url names the production Relay, whose Public Log is permanent: test builds use $stagingRelay or a local Worker (PV58)"
+            require(isTestRelay(relayUrl)) {
+                "relay.url must be $stagingRelay or a local Worker (http:// to 127.0.0.1, localhost or 10.0.2.2, with an optional port), never production, whose Public Log is permanent (PV58); got $relayUrl"
             }
             buildConfigField("String", "RELAY_URL", "\"$relayUrl\"")
         }
@@ -80,6 +78,7 @@ android {
             buildConfigField("int", "BENCH_RUNS", runs)
             buildConfigField("String", "BENCH_ID", "\"$id\"")
             // Not the build Light makes, so not production's Relay either (PV58).
+            require(isTestRelay(stagingRelay))
             buildConfigField("String", "RELAY_URL", "\"$stagingRelay\"")
         }
     }
