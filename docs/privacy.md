@@ -74,6 +74,8 @@ Cloudflare (`relay/` in this repository). The service is called ChessFax, at htt
   entry, so the record can show that an IP address used a particular Game. The record is a sample.
   At the relay's present traffic it holds every request or every second one. Cloudflare keeps it for
   31 days, by Cloudflare's documentation, and the developer can see it in Cloudflare's dashboard.
+  The developer looks at this record only to investigate abuse of the relay or a fault in it. If
+  that changes, this statement will say so first.
 - Cloudflare also blocks an IP address that sends more than 60 requests in 10 seconds, and it
   records the IP address of each request it blocks. Cloudflare's documentation gives 31 days for
   that record too.
