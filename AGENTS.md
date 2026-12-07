@@ -50,11 +50,11 @@ out of type names.
   `release-check.sh` with `release-drive.py` (RELEASING.md), `vendor-pirarucu.py` (with
   `pirarucu-parity/`), `build-book.sh` (with `book-build/`) and `polyglot-random64.sh` (docs/book.md),
   `bench.sh`, `bench-report.py` and `bench-test.sh` (bench.sh against a fake adb);
-  `scripts/emulator/` builds and checks the Chess AVD.
+  `karballo-anchor/` builds Karballo (MIT) as the reference opponent of the opt-in Level calibration
+  (docs/levels.md), outside the Tool build; `scripts/emulator/` builds and checks the Chess AVD.
 - `relay/`: ChessFax, the relay (a Cloudflare Worker; relay/README.md). `protocol/`: the contract both
   sides read (word list, test vectors, limits). `scripts/boundary-check.sh` (`mise run boundary`, run by
   CI) fails if `relay/` reads `tool/` or `tool/` reads `relay/`: share through `protocol/`.
-- `spikes/`: throwaway engine experiments (Pirarucu, Karballo). Not part of the Tool build.
 - `mise.toml`, `.mise/tasks/ui`: toolchain and commands; run `mise tasks`.
 
 ## Platform rules (enforced by Light's build plugin)

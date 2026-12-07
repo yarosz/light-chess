@@ -1,0 +1,3 @@
+# flatten.sh makes both: the Karballo clone and the flattened engine source.
+/karballo/
+/flat/engine/src/

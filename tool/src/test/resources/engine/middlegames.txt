@@ -1,5 +1,6 @@
 # 40 middlegame Positions (moves 10-34) for the Level blunder profile (LevelCalibrationTest), spread
-# evenly over the Karballo spike's head-to-head games (spikes/karballo/flat/fens.txt).
+# evenly over the Karballo spike's head-to-head games (spikes/karballo/flat/fens.txt in the git
+# history; deleted on 2026-12-06 with the rest of the engine comparison).
 r2q1rk1/1pp3pp/p1p1bpn1/4p3/1P2P3/2NPRN2/P1P2PPP/1R1Q2K1 w - - 1 13
 r6k/2p3pp/2p2pn1/1q2p3/3PP1b1/1NP1R3/3N1PPP/1Q4K1 w - - 6 25
 1k1r1bnr/1pp4p/p1p1qpp1/4p3/P1N1P3/3P2QP/1PP2PP1/R1B2RK1 w - - 0 13

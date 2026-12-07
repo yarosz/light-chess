@@ -1,5 +1,10 @@
 # Ledger
 
+## No `spikes/` folder, 2026-12-06
+
+The Pirarucu spike and the Karballo engine comparison are deleted. The Level calibration's Karballo
+line server is now `scripts/karballo-anchor/` (its README has the build commands).
+
 ## Built to stand alone, 2026-12-05 (decision log PV42)
 
 `protocol/` holds what the Tool and the relay both read (the EFF word list, the digest, Log Entry
@@ -536,9 +541,10 @@ LAST SESSION: 2026-12-04, night (protocol v2 built, merged and deployed; MORNING
   the A1 filter leaves short are filled from R1.4's filter (13,264 Puzzles, counted per Band in the
   manifest): a ruling for the next product review. Loader: `tool/src/main/kotlin/com/yarosz/chess/
   puzzles/` (`Pack`, `Puzzle`); `CommittedPackTest` parses every Puzzle with the rules core.
-- Engine spikes: `spikes/pirarucu` (viable, ~3050 CCRL, 1.85M nps on a Mac core) and
-  `spikes/karballo` (viable, ~400 Elo weaker, 1.5/20 head-to-head). Pirarucu is the v2 engine;
-  Karballo is the fallback for a fully MIT Tool.
+- Engine spikes (deleted 2026-12-06; in the git history under `spikes/`, results in the decision
+  log): Pirarucu (viable, ~3050 CCRL, 1.85M nps on a Mac core) and Karballo (viable, ~400 Elo
+  weaker, 1.5/20 head-to-head). Pirarucu is the v2 engine; Karballo is the fallback for a fully MIT
+  Tool. What the Level calibration uses of the Karballo spike is now `scripts/karballo-anchor/`.
 - Release: `RELEASING.md` (checklist), `scripts/release-check.sh` (`scan`, `apk`, `run`,
   `upgrade REF`) driving the emulator through `scripts/release-drive.py`, `docs/release-notes/`.
   The scan takes private patterns from a file outside the repo (`RELEASE_SCAN_PRIVATE`). About's
@@ -576,7 +582,7 @@ LAST SESSION: 2026-12-04, night (protocol v2 built, merged and deployed; MORNING
   ThinkTime), `engine/LevelPlayer.kt` (the pick, seeded per Game and Ply; MoveNow;
   `LevelMove.trueScore` for G1), `EngineHost.play`. Calibration: `LevelCalibrationTest`
   (`-Dcalibrate=blunders,random,ladder,anchor`), `scripts/level-elo.py`, Karballo line server
-  `spikes/karballo/flat/serve`. Values, tables and method: `docs/levels.md` and decision log
+  `scripts/karballo-anchor/flat/serve`. Values, tables and method: `docs/levels.md` and decision log
   "v2 PR 3". No Elo labels: neither Karballo nor Stockfish's UCI_Elo (`-Dcalibrate=stockfish`,
   decision log "Stockfish calibration (2026-09-29)") gives a consistent fit.
 - Licence: GPL-3.0-or-later, relicensable later. Outside code needs a copyright assignment

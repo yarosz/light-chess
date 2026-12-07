@@ -138,6 +138,7 @@ and makes the attempt unrated. Glicko: 1500, RD 500, min 45, vol 0.09, provision
   hardware keys (R1.9: wheel only), shared rules core for v3 (R1.1).
 
 ## Pirarucu spike (facts, 2026-09-27; scratch in now spikes/pirarucu)
+(Note, 2026-12-06: `spikes/pirarucu` was deleted; it is in the git history.)
 - VIABLE. Commit 987dd02 (v3.4.0, 2020). pirarucu-common builds unchanged on Kotlin 2.3.20 (no flags).
   The Light plugin's own scan logic, copied verbatim: 0 violations (original and flattened; the jvm
   module has 3, so the scanner works).
@@ -296,6 +297,8 @@ default Think time).
   that vendors Pirarucu stays GPLv3 as a whole.
 
 ## Karballo spike (facts, 2026-09-27; spikes/karballo)
+(Note, 2026-12-06: the engine comparison in `spikes/karballo` was deleted; it is in the git history.
+The flattened Karballo and its line server moved to `scripts/karballo-anchor/`.)
 - Viable with work: no expect/actual; 0 plugin-scan violations (the scanner misses a bare
   `javaClass`, a light-sdk gap to report, which must come from the maintainer personally); 15
   lowercase fixes; perft exact.
@@ -494,7 +497,8 @@ nikonoel has no licence; TWIC is personal use only: all rejected.
   match runner in the Tool's test source set (`LevelCalibrationTest`, `-Dcalibrate=...`), our rules
   core as referee, fresh engines per Game, seeded and node-based, so every run replays. A self-play
   ladder (80 Games per pair), a gauntlet against Karballo's limiter (the spike's flattened Karballo
-  behind a line server, `spikes/karballo/flat/serve`, in its own process), a blunder profile (40
+  behind a line server, `spikes/karballo/flat/serve`, in its own process; since 2026-12-06 at
+  `scripts/karballo-anchor/flat/serve`), a blunder profile (40
   middlegames × 5 seeds, judged at depth 12), and Level 1 against a random mover.
 - Measured: ladder gaps +436 to +636 (span ~3,450); gauntlet gaps +164 to +394 (span ~2,020);
   cp loss 131/61/59/32/26/17/13/11, blunders per 40 7.4/3.2/2.2/0.6/0.6/0/0/0; Level 1 38.5/40 against
