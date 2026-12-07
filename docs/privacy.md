@@ -90,7 +90,8 @@ Nothing is sold or used for ads or tracking. The relay's code is open source in 
 
 ## For players in the EU and the UK
 
-This section gives what the GDPR (Article 13) asks a notice to say. It is not legal advice.
+If you are in the EU or the UK, data protection law (the GDPR) gives you the right to know the
+following.
 
 - **Who is responsible.** Nicolas Yarosz, the developer of Chess, who runs the relay. To ask about
   your data privately, write to privacy@chessfax.com, which Cloudflare forwards to the developer.
