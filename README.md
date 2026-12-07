@@ -46,7 +46,7 @@ _Home, a Puzzle with its Hint, and a live Game with a friend. Taken on a Light P
   GAME replaces a Game in progress at once, and the old one goes to Games, unfinished. A Game
   in progress is kept when you leave, and Games lists your last 50 finished ones to look back
   through.
-- **Play online.** The first time it opens, a notice says that online Games are public, with OK.
+- **Play online.** The first time it opens, a notice says who receives your IP address and that online Games are published, with OK.
   The page lists Find an opponent, Share or enter a code, then your Games. Find an opponent: choose
   1, 3 or 7 days per Move, then FIND OPPONENT; you play whoever else asks for the same days per
   Move, and the page waits with CANCEL until someone does (a request expires after 7 days). Share or
@@ -102,8 +102,9 @@ against the computer never leave this phone: the Puzzles and the opening Book sh
 the computer thinks on the phone itself, and your rating, Games and history stay in the Tool's own
 storage. The Android permissions its package lists come from Light's SDK; Chess itself declares only
 INTERNET, for online Games (ADR 0004), and POST_NOTIFICATIONS, to say on the phone that an online Game
-needs you. The full statement is [docs/privacy.md](docs/privacy.md); see
-also [SECURITY.md](SECURITY.md).
+needs you. What Chess does is in [docs/privacy.md](docs/privacy.md), and what ChessFax does with
+what it receives is in [its statement](https://github.com/chessfax/relay/blob/main/docs/privacy.md);
+see also [SECURITY.md](SECURITY.md).
 
 ## Credits
 

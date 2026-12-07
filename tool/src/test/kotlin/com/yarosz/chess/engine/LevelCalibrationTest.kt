@@ -15,7 +15,7 @@ import kotlin.test.Test
  *   judged by the engine at depth 12 (`calibrate.seeds` picks per Position, default 5).
  * - `ladder`: each Level against the next, 40 Games (20 openings, colours swapped).
  * - `random`: Level 1 against a random mover, 40 Games.
- * - `anchor`: Levels against Karballo's Elo limiter; needs `-Dcalibrate.karballo=<spike serve bin>`
+ * - `anchor`: Levels against Karballo's Elo limiter; needs `-Dcalibrate.karballo=<serve bin>`
  *   and plays `calibrate.elos` (default 500,1000,1500) against the Levels in `calibrate.levels`.
  * - `stockfish`: Levels against Stockfish's UCI_Elo limiter (see [stockfish]); skipped when no
  *   `stockfish` is on PATH (`calibrate.stockfish=<bin>` names one), 1M nodes per Move unless
@@ -106,7 +106,7 @@ class LevelCalibrationTest {
 
     private fun anchor() {
         val bin = System.getProperty("calibrate.karballo")
-        assumeTrue("set -Dcalibrate.karballo=<spikes/karballo/flat serve bin>", bin != null && File(bin).canExecute())
+        assumeTrue("set -Dcalibrate.karballo=<scripts/karballo-anchor/flat serve bin>", bin != null && File(bin).canExecute())
         val nodes = System.getProperty("calibrate.karballo.nodes")?.toInt() ?: KARBALLO_NODES
         val elos = System.getProperty("calibrate.elos")?.split(',')?.map { it.trim().toInt() } ?: listOf(500, 1000, 1500)
         for (elo in elos) {

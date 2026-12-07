@@ -41,9 +41,9 @@ run = "scripts/ci.sh"
 description = "List possible new domain terms since the last domain-pass/* tag (advisory; AGENTS.md)"
 run = "scripts/domain-drift.sh"
 
-[tasks.boundary]
-description = "The Tool and the relay read only their own side and protocol/; the word list copies match protocol/ (PV42)"
-run = ["scripts/boundary-check.sh --self-test", "scripts/boundary-check.sh"]
+[tasks.protocol]
+description = "protocol/ is chessfax/protocol at the tag in PROTOCOL_VERSION"
+run = "scripts/protocol-check.sh"
 
 [tasks.light-build]
 description = "Build the committed HEAD the way Light's release builder does (optional arg: SDK dir)"

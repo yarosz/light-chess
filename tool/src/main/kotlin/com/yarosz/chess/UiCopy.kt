@@ -116,7 +116,7 @@ object UiCopy {
     const val REPLACE_NOTE = "Your current Game will be saved to Games as unfinished."
 
     /** The Tool's version; `ToolMetadataTest` holds it equal to `versionName` in `tool/lighttool.toml`. */
-    const val VERSION = "0.7.0"
+    const val VERSION = "0.7.1"
     const val SOURCE = "github.com/yarosz/light-chess"
 
     /**
@@ -159,10 +159,11 @@ object UiCopy {
 
     // Playing a friend (v3 PR 2: W1, W2, W4, W6, W10). Shown only once the Relay URL is set (W8).
 
-    /** The privacy line once the Relay URL is set (W1, ADR 0004; replaced 2026-12-04 by the public-Games stance, docs/privacy.md; ChessFax named by PV49). */
-    const val PRIVACY_FRIENDS = "Online games are public. Chess will publish each finished game's moves and result " +
-        "on ChessFax (chessfax.com), without names or the time of day. Chess has no accounts and doesn't ask for your name, email or phone number. " +
-        "Puzzles and games against the computer are never sent anywhere."
+    /** The privacy line once the Relay URL is set (W1, ADR 0004; replaced 2026-12-04 by the public-Games stance, docs/privacy.md; ChessFax named by PV49; 0.7.1 says who receives the IP address, owner 2026-12-07). */
+    const val PRIVACY_FRIENDS = "Online games go through a server run by Chess's developer, on Cloudflare. " +
+        "Like any server, it receives your IP address. Cloudflare keeps a record of addresses for at least a month. " +
+        "Chess uses your address only in scrambled form to limit abuse, and can't recover it after a day. " +
+        "Finished games are published at chessfax.com without names, with the privacy statement."
     /** Home's row and the page it opens (owner, 2026-12-04: one Play online path, LEDGER "Who sees a Game"). */
     const val PLAY_ONLINE = "Play online"
 

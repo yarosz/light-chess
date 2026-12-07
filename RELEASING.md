@@ -53,7 +53,11 @@ Release PR (version bump, notes, and the `light-sdk` submodule at Light's newest
 - [ ] `scripts/release-check.sh relay`: `tool/lighttool.toml` declares INTERNET (ADR 0004), so
       `RelayConfig.URL` must name the deployed Relay over HTTPS; it fails while the URL is empty (W8).
       The script doesn't reach the Relay: also check that `curl https://chessfax.com/health`
-      answers `{"status":"ok",...}` (W11, relay/README.md "Deploying").
+      answers `{"status":"ok",...}` (W11, chessfax/relay README.md "Deploying"). Only a release build talks
+      to `RelayConfig.URL`; debug and benchmark builds talk to staging,
+      `https://staging.chessfax.com` (PV58, `BoundaryTest`). Test online Games on those, or with
+      chessfax/relay's `node scripts/play-games.mjs` (staging by default): production's Public Log is permanent,
+      for real players' Games and the owner's famous Games played on Light's signed release.
 - [ ] Release order for protocol v2: the deployed Relay must serve major 2 before any Chess that
       creates v2 Games is submitted to Light. `scripts/release-check.sh relay` reads the major this
       build creates new Games on (`Major.CURRENT` in `relay/Protocol.kt`) and, for 2, prints the
@@ -66,7 +70,8 @@ Release PR (version bump, notes, and the `light-sdk` submodule at Light's newest
 - [ ] `scripts/release-check.sh run`: the minified release (dev-signed, emulator only) opens, solves a
       Puzzle and shows About with the Pack's dump date, and the Tool's uid shows no network traffic.
       R8 must not strip what kotlinx-serialization needs: the save file and the Pack manifest are read
-      through it.
+      through it. This dev-signed release talks to production, as Light's does: play no online Game
+      on it (PV58).
 - [ ] `scripts/release-check.sh upgrade vX.Y.Z-1` (the previous release tag): that build with two
       solved Puzzles, then this one installed over it. The Player Rating, Missed and the rated history
       must be unchanged.

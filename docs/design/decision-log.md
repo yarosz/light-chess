@@ -1,5 +1,12 @@
 # Settled decisions (running log; newest round last)
 
+ChessFax moved to its own repositories on 2026-12-06. https://github.com/chessfax/relay
+`docs/decision-log.md` holds copies, ids unchanged, of: every section holding a PV ruling; the
+sections "Branch C: v3 network", "Relay build decisions", "Relay edge-case rulings", "The Relay's
+address" (W11) and "Relay limits and plain HTTP"; and W1, W7, W8, W9 and W10 from "v3 PR 2 (expert
+rulings)" (chessfax/relay#2). Everything here stays here. New rulings about ChessFax are recorded
+there, from PV60 on.
+
 ## Round 1 (expert rulings, 2026-09-27)
 - R1.1 Rules core: our own pure-Kotlin core, built for correctness and a clean domain model, not
   speed. Immutable Position values; legal movegen, SAN/FEN, repetition, 50-move rule, insufficient
@@ -140,6 +147,7 @@ and makes the attempt unrated. Glicko: 1500, RD 500, min 45, vol 0.09, provision
   hardware keys (R1.9: wheel only), shared rules core for v3 (R1.1).
 
 ## Pirarucu spike (facts, 2026-09-27; scratch in now spikes/pirarucu)
+(Note, 2026-12-06: `spikes/pirarucu` was deleted; it is in the git history.)
 - VIABLE. Commit 987dd02 (v3.4.0, 2020). pirarucu-common builds unchanged on Kotlin 2.3.20 (no flags).
   The Light plugin's own scan logic, copied verbatim: 0 violations (original and flattened; the jvm
   module has 3, so the scanner works).
@@ -298,6 +306,8 @@ default Think time).
   that vendors Pirarucu stays GPLv3 as a whole.
 
 ## Karballo spike (facts, 2026-09-27; spikes/karballo)
+(Note, 2026-12-06: the engine comparison in `spikes/karballo` was deleted; it is in the git history.
+The flattened Karballo and its line server moved to `scripts/karballo-anchor/`.)
 - Viable with work: no expect/actual; 0 plugin-scan violations (the scanner misses a bare
   `javaClass`, a light-sdk gap to report, which must come from the maintainer personally); 15
   lowercase fixes; perft exact.
@@ -496,7 +506,8 @@ nikonoel has no licence; TWIC is personal use only: all rejected.
   match runner in the Tool's test source set (`LevelCalibrationTest`, `-Dcalibrate=...`), our rules
   core as referee, fresh engines per Game, seeded and node-based, so every run replays. A self-play
   ladder (80 Games per pair), a gauntlet against Karballo's limiter (the spike's flattened Karballo
-  behind a line server, `spikes/karballo/flat/serve`, in its own process), a blunder profile (40
+  behind a line server, `spikes/karballo/flat/serve`, in its own process; since 2026-12-06 at
+  `scripts/karballo-anchor/flat/serve`), a blunder profile (40
   middlegames × 5 seeds, judged at depth 12), and Level 1 against a random mover.
 - Measured: ladder gaps +436 to +636 (span ~3,450); gauntlet gaps +164 to +394 (span ~2,020);
   cp loss 131/61/59/32/26/17/13/11, blunders per 40 7.4/3.2/2.2/0.6/0.6/0/0/0; Level 1 38.5/40 against
@@ -903,6 +914,8 @@ Rulings the log didn't make, each the one most consistent with it, taken while b
   (LightSdkApplication launches it on Dispatchers.Main), so the first screen could miss the override.
   Cleartext: `src/debug/AndroidManifest.xml` merges a network security config allowing 10.0.2.2 and
   127.0.0.1 only; `OkHttpTransport` accepts http:// only to those and localhost (`RelayConfig.allowed`).
+  AMENDED by PV58 (2026-12-06): debug's `RELAY_URL` is staging when `-Prelay.url` is absent, and
+  benchmark's is staging; only release keeps defaultConfig's `""`.
 - Y4 W8's release check is its own step, `scripts/release-check.sh relay` (in `all`), not part of
   `apk`: lighttool.toml declares INTERNET now (W1) while the URL stays empty until the deploy, so
   `apk` (which pins INTERNET as declared) passes and `relay` refuses the release until the URL is set.
@@ -1133,6 +1146,8 @@ feat/v3; main's M4 above (a v2 review fix) reached main first, so they are M5 an
   on `/health` answering there as well as on `release-check.sh relay` (RELEASING.md).
   AMENDED by PV40 (2026-12-05): the address the Tool ships from 0.7.0 is `https://chessfax.com`;
   this one stays served for 0.6.x, and the Worker is renamed `chessfax`.
+  AMENDED by PV58 (2026-12-06): only release uses the committed URL. A debug build without
+  `-Prelay.url`, and every benchmark build, use staging, `https://staging.chessfax.com`.
 
 ## Captured Pieces under the board (owner, 2026-09-29)
 - P3 RULING, from the owner's review of a mock-up drawn on the LP3's layout: every board in a Game
@@ -2560,3 +2575,47 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     same spacing, so its line and four switches show above Continue (281 dp). `OnlinePagesFitTest`
     measures both with `StripFitTest`'s Akkurat proxy. The other option, LightOS `Paragraph` (15.9
     sp), would leave 100 dp spare but set the notice smaller than every other page's text.
+
+## The Public Log page: who makes this, in the panel (2026-12-06)
+- PV50 RULING (owner, 2026-12-06): the footer's two lines (ChessFax is independent of Light; the
+  coffee link) ran together with the page above them. They move to the end of "What is this?",
+  under "Who makes this", and the second line names the Tool "LightChess" with a link to its
+  repository: "LightChess is free. If you enjoy it, you can buy me a coffee." The footer stays empty
+  and hidden, and shows only on staging and local hosts, where it holds the sample switch. The owner
+  chose "LightChess" after being told the name puts Light's name in the product's name beside the
+  notice that Light does not make or endorse it; the notice's wording is unchanged.
+
+## Test Games go to staging, at staging.chessfax.com (owner, 2026-12-06)
+- PV58 RULING (owner, 2026-12-06; AMENDS W11, Y3): every test Game goes to the staging Relay. The
+  owner: "can we make that the default for all testing? game logs go to staging with the exception
+  of our famous games easter egg?" Production's Public Log on chessfax.com is permanent (ADR 0005),
+  so it gets only real players' Games and the famous Games the owner plays on purpose, on Light-signed
+  release builds.
+  - Staging's address is `https://staging.chessfax.com`, a custom domain bound in the Cloudflare
+    dashboard to the `chessfax-staging` Worker, like chessfax.com (wrangler.jsonc keeps no routes).
+    The owner chose it over committing the workers.dev address, which carries the account name, and
+    over a setting kept on each machine. "staging" is a reserved name (PV42), so no tenant can take it.
+  - Only release, the build Light makes, talks to `RelayConfig.URL` (`https://chessfax.com`): its
+    `BuildConfig.RELAY_URL` stays defaultConfig's `""`. Debug builds default to staging, and their
+    `-Prelay.url` may name a local Worker; Gradle refuses any other URL, production included
+    (chessfax.com, any `<name>.chessfax.com` but staging, chess-relay.yarosz.com). Benchmark builds
+    use staging.
+    One rule, the narrow one (review of PR 82): a test build's Relay is staging or a local Worker
+    (`http://` to 127.0.0.1, localhost or 10.0.2.2, with an optional port), nothing else. It lives
+    once, as `testRelayPattern` and `isTestRelay` in `tool/build.gradle.kts`, which travels with
+    `tool/` into Light's builder (a root `buildSrc` would not); `isTestRelay` also requires a host
+    that `java.net.URI` parses, so `https:///chessfax.com` is refused. The tests read that line and
+    run it (`TestRelay` in tool/src/test): `BoundaryTest` runs the script's own pattern over
+    production, look-alike and three-slash URLs, finds the script's `isTestRelay` word for word, and
+    checks that a debug build resolves to a URL the rule allows and that the build script gives release
+    no `RELAY_URL` of its own (the debug check is skipped under `testReleaseUnitTest`).
+    `RelayEndToEndTest` (`-Drelay.e2e`) and `SecondPhoneTest` (`-Drelay.phone`), which play real
+    Games, refuse any URL the rule refuses. `ToolMetadataTest` and
+    `scripts/release-check.sh relay` (W8) still read the committed `RelayConfig.URL`, unchanged.
+  - `relay/scripts/play-games.mjs` and `scripts/relay-smoke.mjs` default to staging, and still refuse
+    production (relay-smoke without `--full` creates and cancels one v1 Game, which never enters the
+    log, so it stays allowed there). `--full` now accepts staging.chessfax.com. The relay workflow's
+    post-deploy check uses staging.chessfax.com instead of the workers.dev address it read from
+    wrangler's output.
+  - Not changed: the Relay itself. The page's sample switch still shows only on hostnames starting
+    `chessfax-staging.` and on localhost, so not on staging.chessfax.com.

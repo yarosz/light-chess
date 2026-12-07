@@ -242,7 +242,7 @@ _Avoid_: Chess Relay (as a name), Chessfax, Chess Fax
 The default community at https://chessfax.com: one Public Log with its day chain, and one
 Matchmaker pool. Every Game and every request is in the Commons today (`community(url)` in the
 Relay). A tenant, a group with its own log, day chain and pool at `<name>.chessfax.com`, is a
-direction, not built, and no tenant may take a reserved name (relay/README.md "Built to stand
+direction, not built, and no tenant may take a reserved name (chessfax/relay README.md "Built to stand
 alone", PV42).
 _Avoid_: public server, main server
 
@@ -280,7 +280,7 @@ _Avoid_: ping (a ping is the live socket's message), tick
 **Outage Grace**:
 The time added to a Deadline for every Heartbeat gap during the turn or soon after it, so that an
 outage of the Relay never makes a player lose on time.
-_Avoid_: extension (alone, in prose; docs/protocol.md's `extension` is its variable), grace period
+_Avoid_: extension (alone, in prose; protocol/protocol.md's `extension` is its variable), grace period
 
 **Timeout Claim**:
 In a v1 Correspondence Game, the Game Event by which the side not to move, once the Deadline has

@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * The Log code (decision log PV39, docs/protocol.md "Log code"): three words of the EFF short word
+ * The Log code (decision log PV39, protocol/protocol.md "Log code"): three words of the EFF short word
  * list 1 from the first 40 bits of a Log Entry's `game`. The vectors and the word list are protocol/'s,
  * which the public page passes too.
  */

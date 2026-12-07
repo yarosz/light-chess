@@ -16,6 +16,26 @@ Owner to confirm: the reminder times (a quarter left and 4 hours before), the de
 Game over), the coordinator's copy for the events other than a Move, and the Notifications page's
 line. Device check still owed: both one-time pages on the LP3 without scrolling.
 
+## ChessFax leaves light-chess, 2026-12-06
+
+ChessFax now lives in https://github.com/chessfax: `relay` (the Worker, its page, its scripts and
+workflows, ADRs 0002 and 0004 to 0007, its rulings and its privacy statement, AGPL-3.0-or-later)
+and `protocol` (the protocol and vectors, MIT). This repository keeps a copy of chessfax/protocol in
+`protocol/` at the tag in `PROTOCOL_VERSION`, checked by `scripts/protocol-check.sh` in place of the
+boundary check, and keeps stubs where the ADRs and docs/protocol.md were. The `log-witness` branch
+here stays as the record of the days witnessed before the move; chessfax/relay carries the same
+history on its own `log-witness` branch and continues it. Production runs chessfax/relay 55cff23
+since 2026-12-07 04:23 UTC (deployed by hand, staging first), at both addresses: it carries phase 1
+of the address privacy work (chessfax/relay#1) and serves the page from chessfax/relay#3, whose
+witness-branch link points at chessfax/relay. That deploy was the condition for removing this
+repository's `log-witness` workflow. The decision log's header lists exactly which rulings were
+copied.
+
+## No `spikes/` folder, 2026-12-06
+
+The Pirarucu spike and the Karballo engine comparison are deleted. The Level calibration's Karballo
+line server is now `scripts/karballo-anchor/` (its README has the build commands).
+
 ## Built to stand alone, 2026-12-05 (decision log PV42)
 
 `protocol/` holds what the Tool and the relay both read (the EFF word list, the digest, Log Entry
@@ -30,8 +50,9 @@ only (relay/README.md "Built to stand alone"). `docs/protocol.md` stayed in `doc
 
 The service's name is ChessFax, and its address is https://chessfax.com. Chess 0.7.0 ships it
 (`RelayConfig.URL`). https://chess-relay.yarosz.com stays bound and served indefinitely for 0.6.x
-phones and old links. The page's footer says ChessFax is an independent project, not made or
-endorsed by Light (owner wording), and links the owner's "buy me a coffee"; its panel opens with the
+phones and old links. The page's "What is this?" panel ends with "Who makes this": ChessFax is an
+independent project, not made or endorsed by Light (owner wording), and LightChess, linked to the
+repository, is free, with the owner's "buy me a coffee" (PV50); the panel opens with the
 owner's three paragraphs (ChessFax is a relay and public archive; LightChess has no accounts; what
 enters the log) and links the repository.
 
@@ -42,9 +63,14 @@ LIVE ADDRESSES
   `chess-relay` deleted. Moving a custom domain that is already attached to another Worker needs
   `override_existing_origin: true` in the PUT (now in the README's runbook). chessfax.com was bound through the Cloudflare API on 2026-12-05 and serves the same Relay (health,
   page, 426 on plain HTTP and the v1 smoke check passed).
-- Staging: the Worker `chessfax-staging` on the account's workers.dev subdomain (URL in the
-  dashboard; not written here because the subdomain carries the account name). Moved from
-  `chess-relay-staging` on 2026-12-05 by the v3 transfer migration, as the rehearsal for production:
+- Staging: https://staging.chessfax.com, a custom domain bound in the dashboard to the Worker
+  `chessfax-staging` (2026-12-06, PV58); it also answers on the account's workers.dev subdomain, not
+  written here because it carries the account name. Every test Game goes there: debug and benchmark
+  builds default to it (a debug build's `-Prelay.url` may name a local Worker, nothing else),
+  and so do `play-games.mjs` and `relay-smoke.mjs`. Production gets only real players' Games and
+  the owner's famous Games, on Light-signed release builds. Its page's sample switch still keys on a
+  `chessfax-staging.` hostname, so it doesn't show on staging.chessfax.com (a Relay change, not made).
+  The Worker was moved from `chess-relay-staging` on 2026-12-05 by the v3 transfer migration, as the rehearsal for production:
   every Durable Object namespace id unchanged, `/v2/log` and the 2026-12-04 Log Day byte-identical
   before and after (Fingerprint 32d1646c...), `verify-log.mjs` and `relay-smoke.mjs --full` passed,
   and its cron ran every 5 minutes. `chess-relay-staging` was then deleted (it owned nothing).
@@ -115,9 +141,9 @@ LIVE NOW
   v2 Games will enter it. The real cron seal had not run when this was written (only the heartbeat
   cron was seen firing); check that https://chess-relay.yarosz.com/v2/log lists 2026-12-04.
 - Staging (renamed `chessfax-staging` on 2026-12-05, ChessFax above): the Worker
-  `chess-relay-staging` on the account's workers.dev subdomain (its URL is in
-  the Cloudflare dashboard, Workers and Pages; it is not written here because the subdomain carries
-  the account name). It runs the same commit and holds 10 v2 Games played by
+  `chess-relay-staging` on the account's workers.dev subdomain (since 2026-12-06 also
+  https://staging.chessfax.com, PV58 and LIVE ADDRESSES above; the workers.dev URL is not written
+  here because the subdomain carries the account name). It runs the same commit and holds 10 v2 Games played by
   `relay/scripts/play-games.mjs` (checkmates, a resignation, draws by agreement; half by code, half by
   Find an opponent), due to be sealed into its 2026-12-04 day at 00:05 UTC on 2026-12-05: the page
   to review with data, once that seal has run.
@@ -163,8 +189,10 @@ PARKED FOR THE OWNER (outside tonight's authority; exact steps)
    `chessfax_staging` on 2026-12-05: ChessFax above.)
 2. Deploys from CI: create a Cloudflare API token (dashboard, My Profile, API Tokens, template "Edit
    Cloudflare Workers", scoped to this one account), then `gh secret set CLOUDFLARE_API_TOKEN` and
-   `gh secret set CLOUDFLARE_ACCOUNT_ID` in this repo. A signed tag `relay-v*` on main then deploys
-   staging, checks it, deploys production and checks it (`.github/workflows/relay.yml`). Without the
+   `gh secret set CLOUDFLARE_ACCOUNT_ID` in https://github.com/chessfax/relay (since 2026-12-06 the
+   Relay and its `relay` workflow live there, not here). A signed tag `relay-v*` on chessfax/relay's
+   main then deploys staging, checks it, deploys production and checks it
+   (chessfax/relay `.github/workflows/relay.yml`). Without the
    secrets the tag's deploy job warns and deploys nothing (seen on `relay-v2.0.0`). Each deploy needs
    a new tag name.
 3. Abuse protection from "Strangers": DONE 2026-12-05 (owner OK, set through the Cloudflare API; it
@@ -220,6 +248,26 @@ including the protocol details PV16-PV22, PV24-PV26, PV28 and PV31.
 - The page's copy (relay/public/index.html), reviewed against PV1-PV4 but not by the owner.
 
 OPEN, NOT BLOCKING
+- Owner's list, after 0.7.0 (owner, 2026-12-06). Today a Game whose opponent vanished just ends on
+  time after its Days per Move, and nothing reaches the owner about it, or about Relay errors:
+  1. An Analytics Engine event of its own for a Game closed by time with no Move (today it counts
+     as an ordinary `game_ended:time`).
+  2. A Cloudflare email alert on the Worker's errors (a rise in 5xx answers); today's alerts watch
+     only request volume and the $10 budget.
+  3. A contact line on the ChessFax page, so players can report a problem; today only GitHub
+     issues exist.
+  4. Feature request (owner, 2026-12-06): Find an opponent splits a sparse pool three ways (1, 3 or
+     7 days per Move), so two waiting players with different choices never meet. Offer a cross-match.
+     Suggested shape: offer it only to the arriving player ("No one is waiting at 1 day per Move.
+     Someone is waiting at 3 days. Play at 3 days?"); accepting takes the waiting Ticket, whose
+     player gets exactly what they chose and is never asked. Two arrivals accepting one Ticket: the
+     Matchmaker Durable Object serializes them, one wins, the other sees "That player was just
+     matched" and keeps waiting at their own choice. Offering to both players instead leaves the
+     slower one with a vanished offer to explain. Needs a protocol change (the Matchmaker's answer
+     names another waiting time control) and an ADR-sized look at C6/matchmaking.
+  Also: relay/README.md's dev instructions say `/__scheduled` triggers the seal, but it ignores a
+  time; `cdn-cgi/handler/scheduled?cron=5+0+*+*+*&time=<ms>` seals as of that time (checked
+  2026-12-06 in a local rehearsal of the first Game).
 - Heartbeat spot check (ADR 0006): an abandoned 1-day v2 Game on staging has its Deadline at
   13:36 UTC on 2026-12-05. It should close by time from its alarm and appear in staging's
   2026-12-05 day (sealed 00:05 UTC on 2026-12-06) with ending "time".
@@ -527,9 +575,10 @@ LAST SESSION: 2026-12-04, night (protocol v2 built, merged and deployed; MORNING
   the A1 filter leaves short are filled from R1.4's filter (13,264 Puzzles, counted per Band in the
   manifest): a ruling for the next product review. Loader: `tool/src/main/kotlin/com/yarosz/chess/
   puzzles/` (`Pack`, `Puzzle`); `CommittedPackTest` parses every Puzzle with the rules core.
-- Engine spikes: `spikes/pirarucu` (viable, ~3050 CCRL, 1.85M nps on a Mac core) and
-  `spikes/karballo` (viable, ~400 Elo weaker, 1.5/20 head-to-head). Pirarucu is the v2 engine;
-  Karballo is the fallback for a fully MIT Tool.
+- Engine spikes (deleted 2026-12-06; in the git history under `spikes/`, results in the decision
+  log): Pirarucu (viable, ~3050 CCRL, 1.85M nps on a Mac core) and Karballo (viable, ~400 Elo
+  weaker, 1.5/20 head-to-head). Pirarucu is the v2 engine; Karballo is the fallback for a fully MIT
+  Tool. What the Level calibration uses of the Karballo spike is now `scripts/karballo-anchor/`.
 - Release: `RELEASING.md` (checklist), `scripts/release-check.sh` (`scan`, `apk`, `run`,
   `upgrade REF`) driving the emulator through `scripts/release-drive.py`, `docs/release-notes/`.
   The scan takes private patterns from a file outside the repo (`RELEASE_SCAN_PRIVATE`). About's
@@ -567,7 +616,7 @@ LAST SESSION: 2026-12-04, night (protocol v2 built, merged and deployed; MORNING
   ThinkTime), `engine/LevelPlayer.kt` (the pick, seeded per Game and Ply; MoveNow;
   `LevelMove.trueScore` for G1), `EngineHost.play`. Calibration: `LevelCalibrationTest`
   (`-Dcalibrate=blunders,random,ladder,anchor`), `scripts/level-elo.py`, Karballo line server
-  `spikes/karballo/flat/serve`. Values, tables and method: `docs/levels.md` and decision log
+  `scripts/karballo-anchor/flat/serve`. Values, tables and method: `docs/levels.md` and decision log
   "v2 PR 3". No Elo labels: neither Karballo nor Stockfish's UCI_Elo (`-Dcalibrate=stockfish`,
   decision log "Stockfish calibration (2026-09-29)") gives a consistent fit.
 - Licence: GPL-3.0-or-later, relicensable later. Outside code needs a copyright assignment

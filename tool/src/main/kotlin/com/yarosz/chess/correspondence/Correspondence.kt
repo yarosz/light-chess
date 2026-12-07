@@ -101,7 +101,7 @@ data class SyncReport(
 )
 
 /**
- * The phone's side of every Correspondence Game (ADR 0002, docs/protocol.md "What the phone does
+ * The phone's side of every Correspondence Game (ADR 0002, protocol/protocol.md "What the phone does
  * with this"): invites, the user's entries, and syncing with the Relay. Pure Kotlin over a
  * [RelayClient] and a [CorrespondenceStore]; no UI, no Android.
  *
@@ -163,7 +163,7 @@ class Correspondence(
     val ticket: OpenTicket? get() = data.ticket
 
     /** Whether the one-time notice that online Games are public has been shown (PV1). */
-    val noticeShown: Boolean get() = data.noticeShown
+    val noticeShown: Boolean get() = data.noticeVersion >= NOTICE_VERSION
 
     fun game(gameId: String): CorrespondenceGame? = data.game(gameId)
 
@@ -374,7 +374,7 @@ class Correspondence(
 
     /** The one-time notice that online Games are public has been shown (PV1): it never shows again. */
     suspend fun noticeSeen(): Delivery = locked {
-        if (!data.noticeShown) save(data.copy(noticeShown = true))
+        if (!noticeShown) save(data.copy(noticeShown = true, noticeVersion = NOTICE_VERSION))
         Delivery.Done(null)
     }
 
@@ -985,3 +985,6 @@ class Correspondence(
         const val MAX_LABEL = 16
     }
 }
+
+/** The online notice's version: 1 said Games are public (0.7.0), 2 says who receives the IP address (0.7.1). */
+const val NOTICE_VERSION = 2

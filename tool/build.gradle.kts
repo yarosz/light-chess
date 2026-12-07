@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,6 +8,16 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.light.sdk)
 }
+
+// The staging Relay (decision log PV58): every build but release talks to it, so a test Game never
+// enters production's Public Log, which is permanent. Release, the build Light makes and signs, talks
+// to RelayConfig.URL, production. A test build's Relay is staging or a local Worker, nothing else:
+// testRelayPattern is the one rule, and the tests that play Games (RelayEndToEndTest, SecondPhoneTest)
+// and BoundaryTest read this very line and run it (tool/src/test/.../relay/TestRelay.kt).
+val stagingRelay = "https://staging.chessfax.com"
+val testRelayPattern = """https://staging\.chessfax\.com|http://(127\.0\.0\.1|localhost|10\.0\.2\.2)(:[0-9]{1,5})?"""
+fun isTestRelay(url: String): Boolean =
+    !runCatching { URI(url).host }.getOrNull().isNullOrEmpty() && Regex(testRelayPattern).matches(url)
 
 android {
     compileSdk = rootProject.ext["compileSdk"] as Int
@@ -25,20 +37,21 @@ android {
         minSdk = rootProject.ext["minSdk"] as Int
         targetSdk = rootProject.ext["targetSdk"] as Int
 
-        // The Relay's URL is RelayConfig.URL, committed (W8). Only a debug build may point elsewhere.
+        // Empty here, so release talks to RelayConfig.URL, committed (W8). Debug and benchmark set
+        // their own below, staging by default, and never production (PV58).
         buildConfigField("String", "RELAY_URL", "\"\"")
     }
 
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("lightsdkDev")
-            // -Prelay.url=<url> points a debug build at another Relay, such as a local `wrangler dev`
-            // Worker reached from the emulator as http://10.0.2.2:8787 (W8). It goes into the debug
-            // variant's generated BuildConfig only; release, the build Light makes, never reads it.
-            // src/debug's network security config allows the cleartext for the local addresses.
-            val relayUrl = providers.gradleProperty("relay.url").orNull?.trimEnd('/') ?: ""
-            require(relayUrl.isEmpty() || relayUrl.matches(Regex("""https://[A-Za-z0-9.:/_-]+|http://(127\.0\.0\.1|localhost|10\.0\.2\.2)(:\d+)?"""))) {
-                "relay.url must be https://..., or http:// to 127.0.0.1, localhost or 10.0.2.2, got $relayUrl"
+            // Staging, unless -Prelay.url=<url> points the build at another Relay, such as a local
+            // `wrangler dev` Worker reached from the emulator as http://10.0.2.2:8787 (W8). Never
+            // production (PV58). It goes into the debug variant's generated BuildConfig only; release
+            // never reads it. src/debug's network security config allows the local cleartext.
+            val relayUrl = providers.gradleProperty("relay.url").orNull?.trimEnd('/') ?: stagingRelay
+            require(isTestRelay(relayUrl)) {
+                "relay.url must be $stagingRelay or a local Worker (http:// to 127.0.0.1, localhost or 10.0.2.2, with an optional port), never production, whose Public Log is permanent (PV58); got $relayUrl"
             }
             buildConfigField("String", "RELAY_URL", "\"$relayUrl\"")
         }
@@ -64,6 +77,9 @@ android {
             require(id.matches(Regex("[A-Za-z0-9_-]*"))) { "bench.id must be letters, digits, _ or -" }
             buildConfigField("int", "BENCH_RUNS", runs)
             buildConfigField("String", "BENCH_ID", "\"$id\"")
+            // Not the build Light makes, so not production's Relay either (PV58).
+            require(isTestRelay(stagingRelay))
+            buildConfigField("String", "RELAY_URL", "\"$stagingRelay\"")
         }
     }
 
@@ -87,7 +103,7 @@ android {
             providers.systemProperty("bench.runs").orNull?.let { runs -> it.systemProperty("bench.runs", runs) }
             // -Dcalibrate=<modes> runs the Level calibration (LevelCalibrationTest, docs/levels.md).
             // -Dcorrespondence.seeds=<n> runs more seeds of CorrespondencePropertyTest; -Drelay.e2e=<url>
-            // runs RelayEndToEndTest against a local Worker (relay/README.md); -Drelay.phone=<url> with
+            // runs RelayEndToEndTest against a local Worker (chessfax/relay README.md); -Drelay.phone=<url> with
             // relay.phone.dir and relay.phone.cmd runs SecondPhoneTest, a second phone against the emulator.
             for (key in listOf("correspondence.seeds", "relay.e2e", "relay.phone", "relay.phone.dir", "relay.phone.cmd", "calibrate", "calibrate.threads", "calibrate.rounds", "calibrate.karballo", "calibrate.karballo.nodes", "calibrate.levels", "calibrate.set", "calibrate.seeds", "calibrate.elos", "calibrate.stockfish", "calibrate.stockfish.nodes", "calibrate.plan", "calibrate.pgn", "calibrate.firstRound")) {
                 providers.systemProperty(key).orNull?.let { value -> it.systemProperty(key, value) }

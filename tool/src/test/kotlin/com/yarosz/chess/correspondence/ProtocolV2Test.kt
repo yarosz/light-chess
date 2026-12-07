@@ -36,7 +36,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 
 /**
- * Protocol v2 on the phone (docs/protocol.md "v2.0"): the typed Time Control, losing on time from
+ * Protocol v2 on the phone (protocol/protocol.md "v2.0"): the typed Time Control, losing on time from
  * `ended` and `time_up` with no claim, `result` on the final Move, Find an opponent, the one-time
  * notice, and the Games an older Chess created, which keep speaking v1.
  */
@@ -721,6 +721,20 @@ class ProtocolV2Test {
         done(a.c.noticeSeen())
         a.restart()
         assertTrue(a.c.noticeShown)
+    }
+
+    @Test
+    fun `a phone that saw the 0_7_0 notice sees the changed notice once`() = runBlocking<Unit> {
+        val dir = Files.createTempDirectory("v070").toFile()
+        try {
+            val file = java.io.File(CorrespondenceStore.noBackupDir(dir).also { it.mkdirs() }, CorrespondenceStore.FILE)
+            file.writeText("""{"schemaVersion":1,"games":[],"clockOffset":0,"seats":[],"noticeShown":true}""")
+            val data = assertNotNull(CorrespondenceStore(CorrespondenceStore.noBackupDir(dir)).load())
+            assertTrue(data.noticeShown)
+            assertTrue(data.noticeVersion < NOTICE_VERSION, "0.7.0's notice was version 1 or unrecorded")
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test

@@ -206,7 +206,7 @@ own process and never enters the Tool's build or the repo.
   mover), `anchor` (against Karballo), `stockfish` (against Stockfish's limiter; skipped when no
   `stockfish` is on PATH). `calibrate.set=3=1000/3/80;...` tries other settings without editing
   `Level`.
-- Karballo runs in its own process: `spikes/karballo/flat/serve`, a line server over the spike's
+- Karballo runs in its own process: `scripts/karballo-anchor/flat/serve`, a line server over a
   flattened Karballo (MIT, commit a709a7e), 300K nodes per Move unless `calibrate.karballo.nodes`
   says otherwise. Karballo stays out of the Tool's build.
 - Tuning: first a node-only chain (N = 1) and a margin-only chain at a fixed budget, to see what each
@@ -218,10 +218,13 @@ To rerun (about 40 minutes on an M3 Pro with 10 threads):
 ```sh
 ./gradlew :tool:testDebugUnitTest --tests com.yarosz.chess.engine.LevelCalibrationTest --rerun \
   -Dcalibrate=blunders,random,ladder -Dcalibrate.rounds=2 -Dcalibrate.threads=10
-# Karballo anchor: flatten the spike (spikes/karballo/README.md), then
-#   gradle -p spikes/karballo/flat :serve:installDist
+# Karballo anchor: build its line server first (scripts/karballo-anchor/README.md). Give the test
+# an absolute path: it runs in tool/, and it is skipped when the path names no executable file.
+sh scripts/karballo-anchor/flatten.sh
+./gradlew -p scripts/karballo-anchor/flat :serve:installDist
 ./gradlew :tool:testDebugUnitTest --tests com.yarosz.chess.engine.LevelCalibrationTest --rerun \
-  -Dcalibrate=anchor -Dcalibrate.karballo=spikes/karballo/flat/serve/build/install/serve/bin/serve \
+  -Dcalibrate=anchor \
+  -Dcalibrate.karballo="$PWD/scripts/karballo-anchor/flat/serve/build/install/serve/bin/serve" \
   -Dcalibrate.elos=500,1000 -Dcalibrate.levels=1-3
 python3 scripts/level-elo.py --only anchor    # or --only ladder
 ```

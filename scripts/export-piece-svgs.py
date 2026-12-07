@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Export the Tool's pieces as one SVG sprite for the Relay's public page (relay/public).
+"""Export the Tool's pieces as one SVG sprite for the Relay's public page (chessfax/relay, public/).
 
-    scripts/export-piece-svgs.py           write relay/public/pieces.svg
-    scripts/export-piece-svgs.py --check   exit 1 if the committed sprite differs from what art/pieces gives
+    scripts/export-piece-svgs.py <relay checkout>           write <relay checkout>/public/pieces.svg
+    scripts/export-piece-svgs.py <relay checkout> --check   exit 1 if that sprite differs from what art/pieces gives
 
 It reads art/pieces through scripts/build-pieces.py's own parser (read_paths, recolour), the code that
 writes the Tool's PieceVectors.kt, so the page draws the same flattened paths in the same order as the
@@ -16,7 +16,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "relay" / "public" / "pieces.svg"
 SET = "geometric"
 
 spec = importlib.util.spec_from_file_location("build_pieces", ROOT / "scripts" / "build-pieces.py")
@@ -75,15 +74,19 @@ def generate():
 def main():
     text = generate()
     assert text.count("<symbol ") == 12 + len(bp.CAPTURABLE), "twelve pieces and the captured-black twins"
+    args = [a for a in sys.argv[1:] if a != "--check"]
+    if len(args) != 1:
+        sys.exit("usage: scripts/export-piece-svgs.py <chessfax/relay checkout> [--check]")
+    OUT = Path(args[0]).resolve() / "public" / "pieces.svg"
     if "--check" in sys.argv[1:]:
         if not OUT.exists() or OUT.read_text() != text:
-            print(f"export-piece-svgs: {OUT.relative_to(ROOT)} is stale; run scripts/export-piece-svgs.py", file=sys.stderr)
+            print(f"export-piece-svgs: {OUT} is stale; run scripts/export-piece-svgs.py", file=sys.stderr)
             sys.exit(1)
         print("export-piece-svgs: up to date")
         return
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(text)
-    print(f"export-piece-svgs: wrote {OUT.relative_to(ROOT)} ({len(text)} bytes)")
+    print(f"export-piece-svgs: wrote {OUT} ({len(text)} bytes)")
 
 
 if __name__ == "__main__":
