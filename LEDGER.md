@@ -1,6 +1,6 @@
 # Ledger
 
-## ChessFax leaves light-chess, 2026-12-06 (draft)
+## ChessFax leaves light-chess, 2026-12-06
 
 ChessFax now lives in https://github.com/chessfax: `relay` (the Worker, its page, its scripts and
 workflows, ADRs 0002 and 0004 to 0007, its rulings and its privacy statement, AGPL-3.0-or-later)
@@ -8,14 +8,12 @@ and `protocol` (the protocol and vectors, MIT). This repository keeps a copy of 
 `protocol/` at the tag in `PROTOCOL_VERSION`, checked by `scripts/protocol-check.sh` in place of the
 boundary check, and keeps stubs where the ADRs and docs/protocol.md were. The `log-witness` branch
 here stays as the record of the days witnessed before the move; chessfax/relay carries the same
-history on its own `log-witness` branch and continues it. Production is unchanged: it still runs
-ae86046 from this repository, deployed by hand. Phase 1 of the address privacy work is draft
-chessfax/relay#1.
-
-This PR (#86) merges only after production serves the page from chessfax/relay#3, whose
-witness-branch link points at chessfax/relay: merging removes this repository's `log-witness`
-workflow, and until that deploy the live page still links this repository's branch. Until then both
-witness workflows keep running. The decision log's header lists exactly which rulings were copied.
+history on its own `log-witness` branch and continues it. Production runs chessfax/relay 55cff23
+since 2026-12-07 04:23 UTC (deployed by hand, staging first), at both addresses: it carries phase 1
+of the address privacy work (chessfax/relay#1) and serves the page from chessfax/relay#3, whose
+witness-branch link points at chessfax/relay. That deploy was the condition for removing this
+repository's `log-witness` workflow. The decision log's header lists exactly which rulings were
+copied.
 
 ## No `spikes/` folder, 2026-12-06
 
