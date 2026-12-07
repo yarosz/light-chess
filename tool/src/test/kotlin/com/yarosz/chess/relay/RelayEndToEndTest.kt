@@ -23,7 +23,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 
 /**
- * The Kotlin client against the real Worker, run locally (relay/README.md, "End-to-end test"):
+ * The Kotlin client against the real Worker, run locally (chessfax/relay README.md, "End-to-end test"):
  * two phones' sync engines over [OkHttpTransport] play through `wrangler dev --local`. Skipped
  * unless `-Drelay.e2e=http://127.0.0.1:8787` names the running Worker; it never runs in CI. It plays
  * real Games, so it refuses any URL but a local Worker or staging, never production, whose Public Log

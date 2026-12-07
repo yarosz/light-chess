@@ -171,7 +171,7 @@ data class LiveConnection(val state: LiveState) {
         const val MIN_BACKOFF_MS = 1_000L
         const val MAX_BACKOFF_MS = 30_000L
 
-        /** Close codes from relay/src/game.ts. */
+        /** Close codes from chessfax/relay src/game.ts. */
         const val REPLACED = 4001
         const val DELETED = 4004
 

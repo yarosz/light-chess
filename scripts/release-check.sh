@@ -72,7 +72,7 @@ check_relay() {
   local url
   url=$(sed -nE 's/^[[:space:]]*const val URL = "(.*)"$/\1/p' tool/src/main/kotlin/com/yarosz/chess/relay/RelayConfig.kt)
   if grep -qx 'android.permission.INTERNET' <<<"$(declared_permissions)"; then
-    [ -n "$url" ] || die "relay: lighttool.toml declares INTERNET but RelayConfig.URL is empty: deploy the Relay and set it (relay/README.md)"
+    [ -n "$url" ] || die "relay: lighttool.toml declares INTERNET but RelayConfig.URL is empty: deploy the Relay and set it (chessfax/relay README.md)"
     [[ "$url" == https://* ]] || die "relay: RelayConfig.URL must be https://, got $url"
   fi
   echo "release-check: relay OK RelayConfig.URL=${url:-(empty)}, declared: $(declared_permissions | paste -sd' ' -)"

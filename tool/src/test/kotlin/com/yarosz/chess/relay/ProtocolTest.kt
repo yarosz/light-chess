@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 class ProtocolTest {
 
     private val json = Protocol.json
-    private val doc = File("../docs/protocol.md").readText()
+    private val doc = File("../protocol/protocol.md").readText()
 
     private fun minified(text: String) = json.parseToJsonElement(text).toString()
 
@@ -233,7 +233,7 @@ class ProtocolTest {
         assertTrue("""{ "type": "ping" }""" in doc)
         assertEquals(minified("""{ "type": "ping" }"""), LiveFrame.PING)
         assertTrue(LiveFrame.PING.toByteArray().size <= 256)
-        // protocol/limits.json, which the Relay's tests hold relay/src/protocol.ts to (PV42).
+        // protocol/limits.json, which the Relay's tests hold chessfax/relay src/protocol.ts to (PV42).
         val limits = json.parseToJsonElement(File("../protocol/limits.json").readText()).jsonObject
         assertEquals(256, limits.getValue("maxWsMessageBytes").jsonPrimitive.int)
         assertEquals(10_000, limits.getValue("presenceTimeoutMs").jsonPrimitive.int, "the 10 s the grace and G3 follow")

@@ -1,5 +1,10 @@
 # Settled decisions (running log; newest round last)
 
+ChessFax moved to its own repositories on 2026-12-06: the rulings about the Relay and the protocol
+(the PV series, and the Relay's W, L and network rulings) are copied in
+https://github.com/chessfax/relay `docs/decision-log.md`, and new ones are recorded there. Rulings
+about the Tool stay here.
+
 ## Round 1 (expert rulings, 2026-09-27)
 - R1.1 Rules core: our own pure-Kotlin core, built for correctness and a clean domain model, not
   speed. Immutable Position values; legal movegen, SAN/FEN, repetition, 50-move rule, insufficient

@@ -242,7 +242,7 @@ _Avoid_: Chess Relay (as a name), Chessfax, Chess Fax
 The default community at https://chessfax.com: one Public Log with its day chain, and one
 Matchmaker pool. Every Game and every request is in the Commons today (`community(url)` in the
 Relay). A tenant, a group with its own log, day chain and pool at `<name>.chessfax.com`, is a
-direction, not built, and no tenant may take a reserved name (relay/README.md "Built to stand
+direction, not built, and no tenant may take a reserved name (chessfax/relay README.md "Built to stand
 alone", PV42).
 _Avoid_: public server, main server
 

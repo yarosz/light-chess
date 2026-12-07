@@ -1,5 +1,17 @@
 # Ledger
 
+## ChessFax leaves light-chess, 2026-12-06 (draft)
+
+ChessFax now lives in https://github.com/chessfax: `relay` (the Worker, its page, its scripts and
+workflows, ADRs 0002 and 0004 to 0007, its rulings and its privacy statement, AGPL-3.0-or-later)
+and `protocol` (the protocol and vectors, MIT). This repository keeps a copy of chessfax/protocol in
+`protocol/` at the tag in `PROTOCOL_VERSION`, checked by `scripts/protocol-check.sh` in place of the
+boundary check, and keeps stubs where the ADRs and docs/protocol.md were. The `log-witness` branch
+here stays as the record of the days witnessed before the move; chessfax/relay carries the same
+history on its own `log-witness` branch and continues it. Production is unchanged: it still runs
+ae86046 from this repository, deployed by hand. Phase 1 of the address privacy work is draft
+chessfax/relay#1.
+
 ## No `spikes/` folder, 2026-12-06
 
 The Pirarucu spike and the Karballo engine comparison are deleted. The Level calibration's Karballo
