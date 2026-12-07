@@ -191,6 +191,11 @@ everything else, and every release build, must be HTTPS.
   write yesterday's summary and delete that day's per-source counts. Each runs even when the
   other fails, and the cron then reports the failure.
 
+The summary's `sources` and `topShare` are approximate. When Cloudflare evicts `AddressKey` during a
+day, its key changes, so one source is counted under more than one key that day. The summary then
+overstates `sources` and understates `topShare`, most at low traffic, when the object is evicted
+most often.
+
 The Workers Free plan allows 5 Cron Triggers per account; production and staging use 4. On
 2026-12-05 another Worker's cron, the account's fifth, was removed, so the account had 4 in use.
 Count the account's schedules before adding a cron, and remove an old Worker's before deploying its
