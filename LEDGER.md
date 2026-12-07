@@ -112,8 +112,8 @@ LIVE NOW
   That deploy happened later on 2026-12-04 (the Update bullet above): production runs 591d2a2, with
   PR 55's Relay change (the `timeResult` kind and the Public Log's 3-day wait for it).
 - Main also holds the phone side (#53): Play online with Find an opponent and Share or enter a code,
-  typed Time Control, losing on time, the one-time notice. It is not released and not submitted to
-  Light.
+  typed Time Control, losing on time, the one-time notice. It shipped in 0.7.0 (SUBMITTED: 0.7.0
+  below).
 
 MERGED TONIGHT: #51 ADRs 0005 and 0006, the v2 spec, glossary (ca1c4f7); #52 Relay v2 (6d4f2fa);
 #50 the page with the Tool's board (35ba735); #53 the phone side (72cae9d); #48 the deploy and
@@ -164,16 +164,9 @@ PARKED FOR THE OWNER (outside tonight's authority; exact steps)
    (a per-day publish cap would bound it), and the account's 5 Cron Triggers are all in use (4 by
    the Relay, 1 by another Worker; that one was removed on 2026-12-05). The same rule now guards
    chessfax.com (ChessFax above).
-4. Light: 0.6.2 was submitted to Light on 2026-12-04 as Version 11, built from fda93c1, and is
-   pending Light's approval. 0.7.0 (Play online, protocol v2) follows it and is what the public sees
-   first. Log codes are merged (PV39, PR 58, e013e92), so 0.7.0's phone side is complete. 0.7.0
-   waits for the page redesign PR (it finds a Game by its Log code, with the same algorithm and
-   vectors) and the outage wording PR (PV41: a waiting Move reads "Saved · sends when ChessFax
-   answers", never "Not sent") to merge, and the waiting-Move PR (PV43: a sent Move that waits stays
-   on the board, marked as not sent); page deploys are independent of the phone release, so nothing on the phone
-   changes for it. Before 0.7.0: release notes, an LP3 check of Play online, the README's Home screenshot
-   retaken (it still shows "Play a friend"), then RELEASING.md (its new step: the Relay must list
-   major 2, which it now does).
+4. Light: DONE 2026-12-06. 0.7.0 (Play online, protocol v2) was submitted as Version 12 from
+   592061e on light-sdk v0.4.2 and was in beta the same day (SUBMITTED: 0.7.0 below). 0.6.2
+   (Version 11, fda93c1) was never moved to beta: Version 12 replaced it before Light acted on it.
 5. HTTPS: DONE 2026-12-05 without "Always Use HTTPS": a redirect rule on both zones for page paths
    only, and HSTS on the page's files (ChessFax above). Plain HTTP to an API path still reaches the
    Worker and gets 426, which `relay-smoke.mjs` checks.
@@ -247,7 +240,7 @@ OPEN, NOT BLOCKING
   or citing a builder report had no second check. Row times are when the row was written, a few
   minutes after the event.
 
-STATUS: 0.6.2 submitted to Light as Version 11 from fda93c1 (2026-12-04, pending Light's approval); released v0.6.1 (#44, Version 10 pending Light's approval) and before it v0.1.0 (Puzzles), v0.2.0 (the computer), v0.3.0 (Play a friend), v0.3.1 (the v3
+STATUS: 0.7.0 submitted to Light as Version 12 from 592061e (2026-12-06, SDK 0.4.2, in beta the same day; tag v0.7.0); 0.6.2 submitted as Version 11 from fda93c1 (2026-12-04, replaced by Version 12 before Light moved it to beta); released v0.6.1 (#44, Version 10 pending Light's approval) and before it v0.1.0 (Puzzles), v0.2.0 (the computer), v0.3.0 (Play a friend), v0.3.1 (the v3
 review follow-ups, L1-L5, W12/W13), v0.4.0 (#29: Navigation D and layout E, N1-N23 and E1-E15;
 the Puzzles page; Captured Pieces from each edge; no coordinate on a marked square, K1; the
 computer's Move slides in once), v0.4.1 (#32: ML Kit and its Google dependencies left out of the
@@ -288,6 +281,16 @@ reopens the editor with the code kept. Found on the emulator: v0.2.15's fallback
 result before it pops itself, so nothing may navigate inside `onResult` (worth telling Light; the
 maintainer's to post). Checked on two emulators over the deployed Relay: a code joined through the
 new editor, then 1. f3 e5 2. g4 Qh4#, every Move pushed live, both Results right.
+SUBMITTED: 0.7.0 went to Light's Tool Library on 2026-12-06: build 88c35aff from 592061e (#73, signed
+tag v0.7.0, GitHub Release) succeeded in 6 min 11 s (08:12:52 to 08:19:03 UTC) as Version 12 on SDK
+0.4.2 (min LightOS 568). The changelog is one line: Play a friend is now Play online; Find an opponent
+at 1, 3 or 7 days per Move, or a code; a finished online Game shows a Log code that finds it at
+chessfax.com. Light's signed APK (v3 signature, O=Light, CN=com.yarosz.chess, plus a source stamp):
+light-trust.json gitCommit 592061e, versionCode 12, buildId 88c35aff, sdkGitRef f43c5f5 (v0.4.2); its
+707 shared entries are byte-identical to `mise run light-build`'s APK of the same commit. By the
+same day Light had moved Version 12 to beta (the Tool stays "beta", approved). Both test LP3s run
+Light's signed 0.7.0; the Immortal Game, played on them through Find an opponent, is the first entry
+of production's Public Log (Log Day 2026-12-06, sealed 2026-12-07 00:05 UTC, `verify-log.mjs` OK).
 SUBMITTED: 0.6.1 went to Light's Tool Library on 2026-12-03: build db7d3d48 from fc7a23c (tag
 v0.6.1) succeeded in 6 min 34 s as Version 10 (SDK 0.2.15, pending Light's approval), changelog =
 docs/release-notes/0.6.1.md (210 characters). Light's signed APK matches our build entry for entry
