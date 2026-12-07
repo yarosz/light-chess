@@ -18,7 +18,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /**
- * An in-memory Relay that follows docs/protocol.md 1.0 and 2.0 the way relay/src does (game.ts,
+ * An in-memory Relay that follows protocol/protocol.md 1.0 and 2.0 the way chessfax/relay src/ does (game.ts,
  * index.ts, protocol.ts): the same routes, checks, error codes and bookkeeping, with a clock the test
  * moves ([now]). It knows no chess, like the real one. On v2 it ends a Game whose Deadline has passed
  * (`time_up`, `ended`), with [extension] standing for Outage Grace, and runs the Matchmaker
@@ -42,7 +42,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     var majors = listOf(1, 2)
 
-    /** Outage Grace added to every v2 Deadline (the heartbeat's gaps, docs/protocol.md "Losing on time"). */
+    /** Outage Grace added to every v2 Deadline (the heartbeat's gaps, protocol/protocol.md "Losing on time"). */
     var extension = 0L
 
     /** How many times each error code was answered. */

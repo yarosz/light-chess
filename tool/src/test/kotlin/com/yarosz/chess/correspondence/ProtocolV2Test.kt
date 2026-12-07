@@ -36,7 +36,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 
 /**
- * Protocol v2 on the phone (docs/protocol.md "v2.0"): the typed Time Control, losing on time from
+ * Protocol v2 on the phone (protocol/protocol.md "v2.0"): the typed Time Control, losing on time from
  * `ended` and `time_up` with no claim, `result` on the final Move, Find an opponent, the one-time
  * notice, and the Games an older Chess created, which keep speaking v1.
  */

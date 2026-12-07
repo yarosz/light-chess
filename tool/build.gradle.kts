@@ -103,7 +103,7 @@ android {
             providers.systemProperty("bench.runs").orNull?.let { runs -> it.systemProperty("bench.runs", runs) }
             // -Dcalibrate=<modes> runs the Level calibration (LevelCalibrationTest, docs/levels.md).
             // -Dcorrespondence.seeds=<n> runs more seeds of CorrespondencePropertyTest; -Drelay.e2e=<url>
-            // runs RelayEndToEndTest against a local Worker (relay/README.md); -Drelay.phone=<url> with
+            // runs RelayEndToEndTest against a local Worker (chessfax/relay README.md); -Drelay.phone=<url> with
             // relay.phone.dir and relay.phone.cmd runs SecondPhoneTest, a second phone against the emulator.
             for (key in listOf("correspondence.seeds", "relay.e2e", "relay.phone", "relay.phone.dir", "relay.phone.cmd", "calibrate", "calibrate.threads", "calibrate.rounds", "calibrate.karballo", "calibrate.karballo.nodes", "calibrate.levels", "calibrate.set", "calibrate.seeds", "calibrate.elos", "calibrate.stockfish", "calibrate.stockfish.nodes", "calibrate.plan", "calibrate.pgn", "calibrate.firstRound")) {
                 providers.systemProperty(key).orNull?.let { value -> it.systemProperty(key, value) }

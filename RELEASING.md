@@ -53,10 +53,10 @@ Release PR (version bump, notes, and the `light-sdk` submodule at Light's newest
 - [ ] `scripts/release-check.sh relay`: `tool/lighttool.toml` declares INTERNET (ADR 0004), so
       `RelayConfig.URL` must name the deployed Relay over HTTPS; it fails while the URL is empty (W8).
       The script doesn't reach the Relay: also check that `curl https://chessfax.com/health`
-      answers `{"status":"ok",...}` (W11, relay/README.md "Deploying"). Only a release build talks
+      answers `{"status":"ok",...}` (W11, chessfax/relay README.md "Deploying"). Only a release build talks
       to `RelayConfig.URL`; debug and benchmark builds talk to staging,
       `https://staging.chessfax.com` (PV58, `BoundaryTest`). Test online Games on those, or with
-      `node relay/scripts/play-games.mjs` (staging by default): production's Public Log is permanent,
+      chessfax/relay's `node scripts/play-games.mjs` (staging by default): production's Public Log is permanent,
       for real players' Games and the owner's famous Games played on Light's signed release.
 - [ ] Release order for protocol v2: the deployed Relay must serve major 2 before any Chess that
       creates v2 Games is submitted to Light. `scripts/release-check.sh relay` reads the major this

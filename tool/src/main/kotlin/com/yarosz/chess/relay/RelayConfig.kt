@@ -5,7 +5,7 @@ import com.yarosz.chess.BuildConfig
 /**
  * Where the Relay is (W8, W11). Light builds releases from the public commit, so the deployed Relay's
  * root URL is a committed constant: `https://chessfax.com`, ChessFax's address, a custom domain of the
- * Worker on a zone the maintainer owns (relay/README.md "Deploying", decision log PV40). 0.6.x shipped
+ * Worker on a zone the maintainer owns (chessfax/relay README.md "Deploying", decision log PV40). 0.6.x shipped
  * `https://chess-relay.yarosz.com`, which stays served. A Game's identity holds no host, so a Game
  * started at the old address continues at this one. Only release builds use it: every other build
  * talks to staging ([url], PV58). With it set, Play a friend is on in every

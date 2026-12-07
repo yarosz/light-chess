@@ -52,9 +52,13 @@ out of type names.
   `bench.sh`, `bench-report.py` and `bench-test.sh` (bench.sh against a fake adb);
   `karballo-anchor/` builds Karballo (MIT) as the reference opponent of the opt-in Level calibration
   (docs/levels.md), outside the Tool build; `scripts/emulator/` builds and checks the Chess AVD.
-- `relay/`: ChessFax, the relay (a Cloudflare Worker; relay/README.md). `protocol/`: the contract both
-  sides read (word list, test vectors, limits). `scripts/boundary-check.sh` (`mise run boundary`, run by
-  CI) fails if `relay/` reads `tool/` or `tool/` reads `relay/`: share through `protocol/`.
+- `protocol/`: a copy of https://github.com/chessfax/protocol (the protocol, word list, test vectors,
+  limits) at the tag in `PROTOCOL_VERSION`; the Tool's tests read it. Never edit it here: change
+  chessfax/protocol, tag it, copy the tag in. `scripts/protocol-check.sh` (`mise run protocol`, run by
+  CI) fails if the copy differs from the tag. ChessFax, the relay, is https://github.com/chessfax/relay;
+  the Tool reads nothing from it but `protocol/`. The Relay's page draws the pieces from a sprite
+  exported from `art/pieces/`: a change to a piece also needs a chessfax/relay PR that reruns
+  `scripts/export-piece-svgs.py <relay checkout>`; the `ci` workflow checks the sprite still matches.
 - `mise.toml`, `.mise/tasks/ui`: toolchain and commands; run `mise tasks`.
 
 ## Platform rules (enforced by Light's build plugin)
@@ -75,7 +79,7 @@ out of type names.
   Light's SDK libraries also merge INTERNET, CAMERA and others into the APK's manifest;
   `scripts/release-check.sh apk` pins that set.
   Puzzles and Games against the computer never open a connection.
-- Test builds (debug, benchmark) and test scripts (`play-games.mjs`, `relay-smoke.mjs`) use the
+- Test builds (debug, benchmark) and test scripts (chessfax/relay's `play-games.mjs` and `relay-smoke.mjs`) use the
   staging Relay, `https://staging.chessfax.com`, or a local `wrangler dev`. Production
   (`https://chessfax.com`), whose Public Log is permanent, is only for release builds and the
   owner's famous Games (decision log PV58; `BoundaryTest` holds the builds to it).

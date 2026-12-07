@@ -23,7 +23,7 @@ sealed interface RelayReply<out T> {
 }
 
 /**
- * The Relay's endpoints (docs/protocol.md "Endpoints"), typed. Every call returns a [RelayReply] and
+ * The Relay's endpoints (protocol/protocol.md "Endpoints"), typed. Every call returns a [RelayReply] and
  * never throws for anything the network or the Relay does. A call about a Game goes to its pinned
  * [Major]'s path; an [Append] names its major in its `v`. The live WebSocket (`/live`) is
  * [OkHttpLiveConnector]'s.

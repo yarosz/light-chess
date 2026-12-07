@@ -61,7 +61,7 @@ class GameLog private constructor(
 ) {
     val latestSeq: Long get() = entries.size.toLong()
 
-    /** The log takes only the rematch kinds once the Game has a Result (docs/protocol.md "After the end"). */
+    /** The log takes only the rematch kinds once the Game has a Result (protocol/protocol.md "After the end"). */
     val closed: Boolean get() = game.isOver
 
     /** v2: the Result a `timeResult` entry reported for a Game lost on time (PV36), or null while none is stored. */
