@@ -37,14 +37,17 @@ check_apk() {
   badging=$("$aapt" dump badging "$apk")
   grep -q "^package: name='$pkg' versionCode='[0-9]*' versionName='[0-9.]*'" <<<"$badging" \
     || die "badging: $(head -1 <<<"$badging")"
-  # lighttool.toml declares INTERNET, for the Relay only (ADR 0004, ToolMetadataTest); the manifest merger
-  # adds those of Light's SDK and its libraries (OkHttp adds INTERNET too; sdk:ui's own manifest CAMERA,
-  # for its QR scanner). Both sets are pinned here, so that any new permission fails the check.
-  local declared sdk_permissions="android.permission.ACCESS_NETWORK_STATE android.permission.CAMERA
+  # lighttool.toml declares INTERNET, for the Relay only (ADR 0004, ToolMetadataTest), and POST_NOTIFICATIONS,
+  # for the background sync's one notification (PV52); the manifest merger adds those of Light's SDK and its
+  # libraries (OkHttp adds INTERNET too; sdk:ui's own manifest CAMERA, for its QR scanner). Both sets are
+  # pinned here, so that any new permission fails the check.
+  local declared pinned sdk_permissions="android.permission.ACCESS_NETWORK_STATE android.permission.CAMERA
 android.permission.FOREGROUND_SERVICE android.permission.INTERNET android.permission.RECEIVE_BOOT_COMPLETED
-android.permission.VIBRATE android.permission.WAKE_LOCK $pkg.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-  declared=$(declared_permissions)
-  [ "$declared" = "android.permission.INTERNET" ] || die "lighttool.toml declares \"$declared\", pinned: android.permission.INTERNET"
+android.permission.VIBRATE android.permission.WAKE_LOCK $pkg.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+android.permission.POST_NOTIFICATIONS"
+  pinned="android.permission.INTERNET android.permission.POST_NOTIFICATIONS"
+  declared=$(declared_permissions | paste -sd' ' -)
+  [ "$declared" = "$pinned" ] || die "lighttool.toml declares \"$declared\", pinned: $pinned"
   local found extra
   found=$(grep "^uses-permission:" <<<"$badging" | sed -E "s/.*name='([^']+)'.*/\1/" | sort)
   extra=$(comm -23 <(echo "$found") <(tr ' ' '\n' <<<"$sdk_permissions" | grep . | sort))

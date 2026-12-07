@@ -1,0 +1,413 @@
+package com.yarosz.chess
+
+import com.yarosz.chess.correspondence.CorrespondenceGame
+import com.yarosz.chess.correspondence.CorrespondenceStore
+import com.yarosz.chess.correspondence.OpenTicket
+import com.yarosz.chess.correspondence.Stage
+import com.yarosz.chess.relay.EntryKind
+import com.yarosz.chess.relay.Protocol
+import com.yarosz.chess.rules.Result
+import com.yarosz.chess.rules.WinReason
+import com.yarosz.chess.rules.san
+import java.io.File
+import java.io.IOException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * The groups of what Chess notifies, one switch each on the Notifications page (PV52): LightOS has no
+ * per-Tool settings. [on] is the default. Game over starts off: it asks nothing of the user, and
+ * attention is a precious commodity (owner to confirm).
+ */
+enum class NotificationGroup(val on: Boolean) {
+    /** The opponent's Move, a code joined, Match found. */
+    MOVES(true),
+
+    /** A draw offer, a rematch offer. */
+    OFFERS(true),
+
+    /** A Game the user didn't end: the opponent resigned or mated, or time ran out. */
+    ENDINGS(false),
+
+    /** Deadline Reminders (CONTEXT.md). */
+    REMINDERS(true),
+}
+
+/** What one Game's notification is about (PV52), each in a [group]. */
+enum class NotificationKind(val group: NotificationGroup) {
+    MOVE(NotificationGroup.MOVES),
+    JOINED(NotificationGroup.MOVES),
+    MATCH_FOUND(NotificationGroup.MOVES),
+    DRAW_OFFER(NotificationGroup.OFFERS),
+    REMATCH_OFFER(NotificationGroup.OFFERS),
+    GAME_OVER(NotificationGroup.ENDINGS),
+    REMINDER(NotificationGroup.REMINDERS),
+}
+
+/** One Game's news that the user hasn't seen: its kind and the notification's two lines when it is the only one. */
+@Serializable
+data class Unseen(val kind: NotificationKind, val title: String, val text: String)
+
+/** The Deadline Reminder last given for a Game: at [ply], the [step]th of [NotificationRules.reminderTimes]. */
+@Serializable
+data class Reminded(val ply: Int, val step: Int)
+
+/** The notification's two lines, as `notifications.post` takes them. */
+data class NotificationText(val title: String, val text: String)
+
+/**
+ * What the notifications remember between runs (PV52), in `notifications.json` beside the Games in
+ * `no_backup` (a restored backup must not replay old news). No secret and nothing sent anywhere.
+ */
+@Serializable
+data class NotificationData(
+    /** Per Game, the newest news the user hasn't seen; seeing a Game's list or board clears it. */
+    val unseen: Map<String, Unseen> = emptyMap(),
+    val reminded: Map<String, Reminded> = emptyMap(),
+    /** The switches the user changed from their [NotificationGroup.on]. */
+    val switches: Map<NotificationGroup, Boolean> = emptyMap(),
+    /**
+     * The one-time Notifications page after Play online's notice was shown and Continue pressed (PV52,
+     * owner 2026-12-06): it isn't shown again. Missing from an older file (0.7.0 had none), so an
+     * upgrader who accepted the notice sees the page once.
+     */
+    val setupShown: Boolean = false,
+    /** The lines posted now, so the same news is never posted twice; null with none posted. */
+    val posted: String? = null,
+) {
+    fun isOn(group: NotificationGroup): Boolean = switches[group] ?: group.on
+
+    fun encode(): String = json.encodeToString(serializer(), this)
+
+    companion object {
+        private val json = Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+            encodeDefaults = true
+        }
+
+        fun decode(text: String): NotificationData? = runCatching { json.decodeFromString(serializer(), text) }.getOrNull()
+    }
+}
+
+/** [NotificationData] in [SaveFile] in [dir] (`no_backup` on the phone, [CorrespondenceStore.noBackupDir]). */
+class NotificationStore(dir: File) {
+    private val file = SaveFile(dir.also { it.mkdirs() }, FILE, NotificationData::encode, NotificationData::decode)
+
+    fun load(): NotificationData? = file.load()
+
+    fun save(data: NotificationData) = file.save(data)
+
+    companion object {
+        const val FILE = "notifications.json"
+    }
+}
+
+/**
+ * The rules of Chess's notifications (PV52), pure: what news a sync brought, when a Deadline Reminder
+ * is due, the copy for one Game or several, and how often the background sync runs.
+ */
+object NotificationRules {
+    private const val HOUR_MS = 3_600_000L
+
+    /** The last Deadline Reminder: this long before the Deadline (decided by the coordinator, owner to confirm). */
+    const val LAST_REMINDER_MS = 4 * HOUR_MS
+
+    /**
+     * What changed between [before] (with its Ticket [beforeTicket]) and [after] that the user would want to
+     * hear of, per Game: the newest thing only. A change the user made (their own Move, resignation or
+     * code typed) is no news, nor is any Stopped Game.
+     */
+    fun news(before: List<CorrespondenceGame>, beforeTicket: OpenTicket?, after: List<CorrespondenceGame>): Map<String, Unseen> {
+        val out = LinkedHashMap<String, Unseen>()
+        for (game in after) {
+            if (game.halt != null) continue
+            val old = before.firstOrNull { it.gameId == game.gameId }
+            val news = if (old == null) matched(game, beforeTicket) else changed(old, game)
+            if (news != null) out[game.gameId] = news
+        }
+        return out
+    }
+
+    /** A Game that wasn't there: the Matchmaker paired the Ticket the phone held. A code the user typed made the others. */
+    private fun matched(game: CorrespondenceGame, ticket: OpenTicket?): Unseen? {
+        if (ticket?.open != true || ticket.secret != game.seat.secret) return null
+        return Unseen(NotificationKind.MATCH_FOUND, UiCopy.MATCH_FOUND, UiCopy.matchFound(game.label, game.seat.side))
+    }
+
+    private fun changed(old: CorrespondenceGame, game: CorrespondenceGame): Unseen? {
+        val log = game.log ?: return null
+        val opponent = game.seat.side.opponent
+        val arrived = game.entries.drop(old.entries.size).filter { it.side == opponent }
+        if (game.stage == Stage.OVER && old.stage != Stage.OVER) {
+            val result = log.game.result
+            val onTime = result is Result.Win && result.by == WinReason.TIME
+            val closer = game.entries.lastOrNull { it.entryKind != EntryKind.TIME_RESULT }
+            // The user's own claim (v1) or entry ended it; time running out ends it by itself (v2).
+            if (closer?.side == game.seat.side && closer.entryKind == EntryKind.CLAIM) return null
+            if (!onTime && arrived.none { it.entryKind != EntryKind.TIME_RESULT }) return null
+            return Unseen(NotificationKind.GAME_OVER, UiCopy.GAME_OVER, UiCopy.gameOver(game.label, result, game.seat.side))
+        }
+        val rematch = log.rematch
+        if (arrived.any { it.entryKind == EntryKind.REMATCH_OFFER } && rematch?.offeredBy == opponent && rematch.accepted == null) {
+            return Unseen(NotificationKind.REMATCH_OFFER, UiCopy.REMATCH_OFFERED_TITLE, UiCopy.offeredRematch(game.label))
+        }
+        if (log.game.openDrawOffer == opponent && old.log?.game?.openDrawOffer != opponent) {
+            return Unseen(NotificationKind.DRAW_OFFER, UiCopy.DRAW_OFFERED, UiCopy.offeredDraw(game.label))
+        }
+        if (game.yourMove && arrived.any { it.entryKind == EntryKind.MOVE }) {
+            val played = log.game.positions.dropLast(1).lastOrNull()?.let { before -> log.game.moves.lastOrNull()?.let(before::san) }
+            return Unseen(NotificationKind.MOVE, UiCopy.YOUR_MOVE, played?.let { UiCopy.played(game.label, it) } ?: UiCopy.joined(game.label))
+        }
+        // The code was joined, and the opponent hasn't moved yet (that would be their Move, above).
+        if (old.stage == Stage.WAITING && game.stage != Stage.WAITING) {
+            return Unseen(NotificationKind.JOINED, if (game.yourMove) UiCopy.YOUR_MOVE else UiCopy.GAME_STARTED, UiCopy.joined(game.label))
+        }
+        return null
+    }
+
+    /**
+     * The Time Left at which a Game of [daysPerMove] reminds the user to move, latest last: when a quarter
+     * of the time is left, and [LAST_REMINDER_MS] before the Deadline. The quarter is left out when it
+     * would come within as long again of the last (1 day per Move: 6 hours and 4). Decided by the
+     * coordinator, owner to confirm.
+     */
+    fun reminderTimes(daysPerMove: Int): List<Long> {
+        val quarter = daysPerMove * Protocol.DAY_MS / 4
+        return if (quarter >= 2 * LAST_REMINDER_MS) listOf(quarter, LAST_REMINDER_MS) else listOf(LAST_REMINDER_MS)
+    }
+
+    /**
+     * The Deadline Reminder due for [game] at [now] (the Relay's time), given the one last given, or
+     * null: only on the user's Move, before the Deadline, once per step and Move. A step passed while
+     * none ran (the phone off) gives only the latest one.
+     */
+    fun reminderDue(game: CorrespondenceGame, now: Long, last: Reminded?): Reminded? {
+        if (!game.yourMove) return null
+        val deadline = game.deadline ?: return null
+        val left = deadline - now
+        if (left <= 0) return null
+        val ply = game.log?.game?.ply ?: return null
+        val times = reminderTimes(game.daysPerMove)
+        val step = times.indices.lastOrNull { left <= times[it] } ?: return null
+        val given = last?.takeIf { it.ply == ply }?.step ?: -1
+        return if (step > given) Reminded(ply, step) else null
+    }
+
+    /** When [game]'s next Deadline Reminder falls (the Relay's time), or null when none is left to give. */
+    fun nextReminderAt(game: CorrespondenceGame, last: Reminded?): Long? {
+        if (!game.yourMove) return null
+        val deadline = game.deadline ?: return null
+        val ply = game.log?.game?.ply ?: return null
+        val given = last?.takeIf { it.ply == ply }?.step ?: -1
+        return reminderTimes(game.daysPerMove).withIndex().firstOrNull { it.index > given }?.let { deadline - it.value }
+    }
+
+    /**
+     * The notification for [unseen]: one Game's own lines, or "Your move" and "N games" for several
+     * (owner, 2026-12-03). Null with nothing unseen: the notification is cancelled.
+     */
+    fun lines(unseen: Map<String, Unseen>): NotificationText? = when (unseen.size) {
+        0 -> null
+        1 -> unseen.values.single().let { NotificationText(it.title, it.text) }
+        else -> NotificationText(UiCopy.YOUR_MOVE, UiCopy.games(unseen.size))
+    }
+
+    /**
+     * How often the background sync runs (adaptive cadence, owner 2026-12-03), or null for not at all: the
+     * fastest any Game asks for. A Game waiting on the opponent asks by how long ago the opponent last
+     * did something ([interval]); a waiting Ticket asks for the fastest, 15 minutes; with [reminders]
+     * on, a Game on the user's Move asks by how soon its next Deadline Reminder falls, so it is given
+     * at most one interval late.
+     */
+    fun cadence(games: List<CorrespondenceGame>, ticket: OpenTicket?, now: Long, reminders: Boolean, reminded: Map<String, Reminded> = emptyMap()): Duration? {
+        val asks = mutableListOf<Duration>()
+        if (ticket?.open == true) asks += FASTEST
+        for (game in games) {
+            if (game.waitingOnOpponent) asks += interval(now - lastHeard(game))
+            if (reminders) nextReminderAt(game, reminded[game.gameId])?.let { asks += interval(it - now) }
+        }
+        return asks.minOrNull()
+    }
+
+    /** 15 minutes, 30, 1 hour or 3 by [ms] (since the opponent's last Move, or until a reminder). */
+    fun interval(ms: Long): Duration = when {
+        ms < HOUR_MS -> FASTEST
+        ms < 6 * HOUR_MS -> 30.minutes
+        ms < 24 * HOUR_MS -> 1.hours
+        else -> 3.hours
+    }
+
+    /** How long an Invite Code lasts (48 hours, C3): an open invite was made this long before it expires. */
+    private const val INVITE_MS = 48 * HOUR_MS
+
+    /** LightWork's minimum, and a waiting Ticket's. */
+    val FASTEST: Duration = 15.minutes
+
+    /** When the other Seat last added to [game]'s log, else when the Game started or its invite was made. */
+    private fun lastHeard(game: CorrespondenceGame): Long {
+        val opponent = game.seat.side.opponent
+        game.entries.lastOrNull { it.side == opponent }?.let { return it.serverTime }
+        game.startedAt?.let { return it }
+        return game.invite?.let { it.expiresAt - INVITE_MS } ?: game.serverTime
+    }
+
+    /**
+     * Whether Continue on the one-time Notifications page asks for POST_NOTIFICATIONS: not granted, and
+     * some group is on in [switches] (PV52, owner 2026-12-06). With every group off, never.
+     */
+    fun shouldAsk(switches: Map<NotificationGroup, Boolean>, granted: Boolean): Boolean =
+        !granted && switches.values.any { it }
+}
+
+/** The Tool's one notification (light-sdk `notifications.post` and `cancel`), a seam so the rules run on the JVM. */
+interface Notifier {
+    /** POST_NOTIFICATIONS is granted (light-sdk `canPostNotifications`). */
+    fun granted(): Boolean
+
+    fun post(lines: NotificationText)
+
+    fun cancel()
+}
+
+/**
+ * Chess's notifications in this process (PV52), one per [FriendOwner]: it hears every change to the
+ * Games ([record]), keeps what the user hasn't seen, and posts it only from the background sync
+ * ([show]); a Play online list or board on screen ([attend]) clears it. Thread-safe: the screens, the
+ * jobs and OkHttp's threads all reach it. [games] and [ticket] are the Games as loaded, before any sync.
+ */
+class NotificationCenter(
+    private val store: NotificationStore?,
+    private val notifier: Notifier,
+    games: List<CorrespondenceGame>,
+    ticket: OpenTicket?,
+) {
+    private val datas = MutableStateFlow(store?.load() ?: NotificationData())
+
+    /** The switches and the rest, for the Notifications page. */
+    val data: StateFlow<NotificationData> = datas
+
+    private val asks = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Emits when a screen should ask LightOS for POST_NOTIFICATIONS ([setup], [askAgain]). */
+    val asking: SharedFlow<Unit> = asks
+
+    private var previous = games
+    private var previousTicket = ticket
+    private val attending = HashSet<Any>()
+
+    val remindersOn: Boolean get() = datas.value.isOn(NotificationGroup.REMINDERS)
+
+    val reminded: Map<String, Reminded> get() = datas.value.reminded
+
+    /**
+     * The Games as they are now, at [now] (the Relay's time): news since the last call and any Deadline
+     * Reminder due join what is unseen, in the groups switched on. With a list or board on screen, the
+     * user sees it there instead.
+     */
+    @Synchronized
+    fun record(games: List<CorrespondenceGame>, ticket: OpenTicket?, now: Long) {
+        val data = datas.value
+        val news = NotificationRules.news(previous, previousTicket, games).filterValues { data.isOn(it.kind.group) }
+        previous = games
+        previousTicket = ticket
+        val unseen = LinkedHashMap(data.unseen)
+        unseen.putAll(news)
+        val reminded = data.reminded.filterKeys { id -> games.any { it.gameId == id } }.toMutableMap()
+        for (game in games) {
+            val due = NotificationRules.reminderDue(game, now, reminded[game.gameId]) ?: continue
+            reminded[game.gameId] = due
+            val deadline = game.deadline ?: continue
+            if (data.isOn(NotificationGroup.REMINDERS)) {
+                unseen[game.gameId] = Unseen(NotificationKind.REMINDER, UiCopy.YOUR_MOVE, UiCopy.reminder(game.label, deadline - now))
+            }
+        }
+        unseen.keys.retainAll(games.filter { it.halt == null }.map { it.gameId }.toSet())
+        if (attending.isNotEmpty()) unseen.clear()
+        save(data.copy(unseen = unseen, reminded = reminded))
+    }
+
+    /**
+     * Posts what is unseen, or cancels the notification when nothing is, unless that is what shows
+     * already or a list or board is on screen. The background sync calls it; a screen never does.
+     */
+    @Synchronized
+    fun show() {
+        if (attending.isNotEmpty()) return
+        val data = datas.value
+        val lines = NotificationRules.lines(data.unseen)
+        val shown = lines?.let { "${it.title}\n${it.text}" }
+        if (shown == data.posted) return
+        if (lines == null) {
+            notifier.cancel()
+        } else {
+            if (!notifier.granted()) return
+            notifier.post(lines)
+        }
+        save(data.copy(posted = shown))
+    }
+
+    /**
+     * The Play online list or a Game's board, [key], is on screen with the Tool in front ([on]), or left
+     * it. On screen, the user sees every Game's news there: it is cleared, and the notification with it.
+     */
+    @Synchronized
+    fun attend(key: Any, on: Boolean) {
+        if (!on) {
+            attending.remove(key)
+            return
+        }
+        attending.add(key)
+        val data = datas.value
+        if (data.posted != null) notifier.cancel()
+        save(data.copy(unseen = emptyMap(), posted = null))
+    }
+
+    /** The Tool left the screen: nothing of Play online shows any more. */
+    @Synchronized
+    fun pause() = attending.clear()
+
+    /**
+     * Continue on the one-time Notifications page (PV52, owner 2026-12-06): saves [switches], marks the
+     * page shown, and asks for POST_NOTIFICATIONS if some group is on and it isn't granted.
+     */
+    @Synchronized
+    fun setup(switches: Map<NotificationGroup, Boolean>) {
+        val data = datas.value
+        val on = NotificationGroup.entries.associateWith { switches[it] ?: data.isOn(it) }
+        save(data.copy(switches = on, setupShown = true, unseen = data.unseen.filterValues { on.getValue(it.kind.group) }))
+        if (NotificationRules.shouldAsk(on, notifier.granted())) asks.tryEmit(Unit)
+    }
+
+    /** "Allow notifications" on the Notifications page: the user asks, so it asks again. */
+    fun askAgain() {
+        asks.tryEmit(Unit)
+    }
+
+    fun granted(): Boolean = notifier.granted()
+
+    /** A switch on the Notifications page. A group turned off drops its news now. */
+    @Synchronized
+    fun set(group: NotificationGroup, on: Boolean) {
+        val data = datas.value
+        save(data.copy(switches = data.switches + (group to on), unseen = if (on) data.unseen else data.unseen.filterValues { it.kind.group != group }))
+    }
+
+    private fun save(next: NotificationData) {
+        if (next == datas.value) return
+        datas.value = next
+        try {
+            store?.save(next)
+        } catch (e: IOException) {
+            // Kept in memory: at worst, after a kill, news is posted twice or a reminder given again.
+        }
+    }
+}

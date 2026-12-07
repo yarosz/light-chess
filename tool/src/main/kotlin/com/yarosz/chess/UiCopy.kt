@@ -116,7 +116,7 @@ object UiCopy {
     const val REPLACE_NOTE = "Your current Game will be saved to Games as unfinished."
 
     /** The Tool's version; `ToolMetadataTest` holds it equal to `versionName` in `tool/lighttool.toml`. */
-    const val VERSION = "0.7.1"
+    const val VERSION = "0.7.2"
     const val SOURCE = "github.com/yarosz/light-chess"
 
     /**
@@ -320,6 +320,73 @@ object UiCopy {
 
     /** A Play a friend row (W6): "ABCD · Your move · 2d". */
     fun friendRow(label: String, state: String) = "$label · $state"
+
+    // ---- Notifications (PV52): LightOS shows a title and a line, one notification for Chess ----
+
+    /** Several Games with news: "Your move" over "2 games" (owner, 2026-12-03). */
+    fun games(count: Int) = "$count games"
+
+    /** The opponent's Move: "Your move" over "ABCD played Nf3" (owner, 2026-12-03). */
+    fun played(label: String, san: String) = "$label played $san"
+
+    fun offeredDraw(label: String) = "$label offered a draw"
+
+    const val REMATCH_OFFERED_TITLE = "Rematch offered"
+
+    fun offeredRematch(label: String) = "$label offered a rematch"
+
+    /** A code joined: "Your move" (or "Game started" when the opponent moves first) over "ABCD joined". */
+    const val GAME_STARTED = "Game started"
+
+    fun joined(label: String) = "$label joined"
+
+    /** Find an opponent paired a Ticket while its page was closed: "Match found" over "ABCD · You play Black". */
+    const val MATCH_FOUND = "Match found"
+
+    fun matchFound(label: String, side: Side) = friendRow(label, "You play ${sideName(side)}")
+
+    /** A Game the user didn't end: "Game over" over "ABCD · You won by resignation" (the strip's Result, W4). */
+    const val GAME_OVER = "Game over"
+
+    fun gameOver(label: String, result: Result?, userSide: Side) = friendRow(label, friendResult(result, userSide))
+
+    /** A Deadline Reminder: "Your move" over "ABCD · 4h left". */
+    fun reminder(label: String, left: Long) = friendRow(label, "${timeLeft(left)} left")
+
+    /** The Notifications page (PV52), from the end of Play online: one switch per group. */
+    const val NOTIFICATIONS = "Notifications"
+    const val ON = "On"
+    const val OFF = "Off"
+
+    fun groupName(group: NotificationGroup) = when (group) {
+        NotificationGroup.MOVES -> "Moves"
+        NotificationGroup.OFFERS -> "Offers"
+        NotificationGroup.ENDINGS -> GAME_OVER
+        NotificationGroup.REMINDERS -> "Reminders"
+    }
+
+    /** A switch's row: "Moves · On". */
+    fun switchRow(group: NotificationGroup, on: Boolean) = friendRow(groupName(group), if (on) ON else OFF)
+
+    /** What each group covers, under its row. */
+    fun groupNote(group: NotificationGroup) = when (group) {
+        NotificationGroup.MOVES -> "Your opponent moved, joined your code, or Find an opponent paired you."
+        NotificationGroup.OFFERS -> "A draw or a rematch is offered."
+        NotificationGroup.ENDINGS -> "A game ended by your opponent, or on time."
+        NotificationGroup.REMINDERS -> "Your move, a quarter of its time left and 4 hours before it runs out."
+    }
+
+    /** With POST_NOTIFICATIONS not granted: a row that asks LightOS again. */
+    const val ALLOW_NOTIFICATIONS = "Allow notifications"
+
+    /**
+     * The one-time Notifications page after Play online's notice (PV52, owner 2026-12-06): what Chess
+     * will notify about, over the four switches, three lines on the LP3 (`OnlinePagesFitTest`).
+     */
+    const val NOTIFICATIONS_SETUP = "Chess can tell you when it's your move or you get an offer, and before your time runs out."
+
+    /** The one-time Notifications page's button: saves the switches, and asks LightOS if one is on. */
+    const val CONTINUE = "Continue"
 
     /** A Games row for a Correspondence Game (W5): "2026.09.28 · ABCD · Won". */
     fun friendGamesRow(date: String, label: String, result: Result?, userSide: Side): String =

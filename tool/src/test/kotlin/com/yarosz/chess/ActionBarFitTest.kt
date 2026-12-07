@@ -43,11 +43,12 @@ class ActionBarFitTest {
     /**
      * One button is centred across the whole bar (the SDK pads it by 0), kept 16 dp clear of each edge,
      * the back arrow's inset: New game's Start game (LD2); the friend New
-     * game's Create code and Sending, the invite page's Cancel and Retry, and Join game's Join (LD3).
+     * game's Create code and Sending, the invite page's Cancel and Retry, Join game's Join (LD3), and
+     * Play online's one-time OK and Continue (PV52).
      */
     @Test
     fun aLoneButtonFitsTheBar() {
-        val lone = listOf(UiCopy.START_GAME, UiCopy.CREATE_CODE, UiCopy.SENDING, UiCopy.CANCEL, UiCopy.RETRY, UiCopy.JOIN)
+        val lone = listOf(UiCopy.START_GAME, UiCopy.CREATE_CODE, UiCopy.SENDING, UiCopy.CANCEL, UiCopy.RETRY, UiCopy.JOIN, UiCopy.OK, UiCopy.CONTINUE)
         for (label in lone) {
             val w = buttonWidth(ActionBarLayout.label(label))
             assertTrue(w <= width - 2 * EDGE, "\"$label\" is $w dp")

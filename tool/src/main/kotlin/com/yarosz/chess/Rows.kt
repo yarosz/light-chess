@@ -26,11 +26,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
+import com.thelightphone.sdk.ui.designVerticalPxToSp
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.board.PieceVectors
 import com.yarosz.chess.board.StripButton
+import com.yarosz.chess.board.StripLayout
 import com.yarosz.chess.rules.Game
 import com.yarosz.chess.rules.Piece
 import com.yarosz.chess.rules.Side
@@ -171,6 +173,34 @@ fun MenuLine(text: String, lighten: Boolean = false) {
         variant = LightTextVariant.Copy,
         lighten = lighten,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+    )
+}
+
+/**
+ * Play online's one-time pages (the notice, PV1 and PV49, and the Notifications page, PV52): the
+ * page's `Copy` text at its usual size and margins, with lines set closer, so the whole notice fits
+ * the LP3 above its OK without scrolling (owner, 2026-12-06; `OnlinePagesFitTest`).
+ */
+object NoticeLayout {
+    /** LightOS `Copy`: 30 design px, as every page line ([StripLayout.COPY_DESIGN_PX]). */
+    const val DESIGN_PX = StripLayout.COPY_DESIGN_PX
+
+    /** 1.25 em between lines, LightOS's own for `Paragraph` and `Subheading`, where `Copy` has 1.5. */
+    const val LINE_HEIGHT = 1.25f
+
+    /** A page line's margins ([MenuLine]). */
+    val PADDING_H: Dp = 24.dp
+    val PADDING_V: Dp = 8.dp
+}
+
+/** A paragraph of a one-time page, in [NoticeLayout]. */
+@Composable
+fun NoticeLine(text: String) {
+    LightText(
+        text = text,
+        variant = LightTextVariant.Copy,
+        lineHeight = (NoticeLayout.DESIGN_PX * NoticeLayout.LINE_HEIGHT).designVerticalPxToSp(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = NoticeLayout.PADDING_H, vertical = NoticeLayout.PADDING_V),
     )
 }
 
