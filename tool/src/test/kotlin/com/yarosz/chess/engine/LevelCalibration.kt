@@ -99,7 +99,7 @@ object LevelCalibration {
     }
 
     /**
-     * Karballo's Elo limiter, from the spike's line server (spikes/karballo/flat/serve), in its own
+     * Karballo's Elo limiter, from its line server (scripts/karballo-anchor/flat/serve), in its own
      * process: Karballo is MIT and stays out of the Tool's build. [elo] 0 = full strength.
      */
     class KarballoSide(bin: String, private val elo: Int, private val nodes: Int, seed: Long) : Player {

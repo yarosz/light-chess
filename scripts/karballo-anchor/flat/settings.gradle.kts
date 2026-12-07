@@ -1,4 +1,4 @@
 pluginManagement { repositories { gradlePluginPortal(); mavenCentral() } }
 dependencyResolutionManagement { repositories { mavenCentral() } }
-rootProject.name = "karballo-flat"
+rootProject.name = "karballo-anchor"
 include("engine", "serve")
