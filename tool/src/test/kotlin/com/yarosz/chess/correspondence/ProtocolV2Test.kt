@@ -724,6 +724,20 @@ class ProtocolV2Test {
     }
 
     @Test
+    fun `a phone that saw the 0_7_0 notice sees the changed notice once`() = runBlocking<Unit> {
+        val dir = Files.createTempDirectory("v070").toFile()
+        try {
+            val file = java.io.File(CorrespondenceStore.noBackupDir(dir).also { it.mkdirs() }, CorrespondenceStore.FILE)
+            file.writeText("""{"schemaVersion":1,"games":[],"clockOffset":0,"seats":[],"noticeShown":true}""")
+            val data = assertNotNull(CorrespondenceStore(CorrespondenceStore.noBackupDir(dir)).load())
+            assertTrue(data.noticeShown)
+            assertTrue(data.noticeVersion < NOTICE_VERSION, "0.7.0's notice was version 1 or unrecorded")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `a file Chess 0_6_2 wrote still reads, its Games on v1`() = runBlocking<Unit> {
         val id = "c".repeat(64)
         val after = Position.START.play(Position.START.moveFromUci("e2e4")!!).digest

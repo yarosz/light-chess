@@ -379,9 +379,12 @@ Start game
 
 # The public-Games stance (decision log PV1, 2026-12-04): "online" is the owner's UI word for every
 # Correspondence Game, and "accounts" is what Chess doesn't have.
-Online games are public. Chess will publish each finished game's moves and result
-on ChessFax (chessfax.com), without names or the time of day. Chess has no accounts and doesn't ask for your name, email or phone number.
-Puzzles and games against the computer are never sent anywhere.
+# 0.7.1's notice (owner's wording, 2026-12-07): "server" is the plain word a player knows for the
+# Relay, and "record" is Cloudflare's request record, not a Log Entry.
+Online games go through a server run by Chess's developer, on Cloudflare.
+Like any server, it receives your IP address. Cloudflare keeps a record of addresses for at least a month.
+Chess uses your address only in scrambled form to limit abuse, and can't recover it after a day.
+Finished games are published at chessfax.com without names, with the privacy statement.
 Online Games are public
 How online Games work
 
