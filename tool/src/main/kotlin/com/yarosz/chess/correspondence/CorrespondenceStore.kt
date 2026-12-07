@@ -22,6 +22,8 @@ data class CorrespondenceData(
     val ticket: OpenTicket? = null,
     /** The one-time notice that online Games are public was shown when Play online first opened (PV1). */
     val noticeShown: Boolean = false,
+    /** The version of that notice last shown: a changed notice ([NOTICE_VERSION]) shows once more. */
+    val noticeVersion: Int = 0,
 ) {
     fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
 
