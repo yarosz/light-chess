@@ -9,9 +9,9 @@ correspondence, a few days per Move: a friend with a code, or an opponent Chess 
 account and nothing tracked. Online Games are public: moves and results only, never names.
 Puzzles and Games against the computer never leave the phone.
 
-> **Status: 0.7.0. Puzzles (v1), playing the computer (v2) and playing online by correspondence
-> (v3) are done. Light has reviewed and accepted Chess. It is not listed by Light yet.** A Light
-> Phone III Tool built on [Light's SDK](https://github.com/lightphone/light-sdk).
+> **Status: 0.7.1, in Light's Tool Library. Puzzles (v1), playing the computer (v2) and playing
+> online by correspondence (v3) are done.** A Light Phone III Tool built on
+> [Light's SDK](https://github.com/lightphone/light-sdk).
 
 Questions or bugs: https://github.com/yarosz/light-chess/issues
 
@@ -64,7 +64,9 @@ _Home, a Puzzle with its Hint, and a live Game with a friend. Taken on a Light P
 
 ## Install
 
-- **From Light's Tool directory**, once Chess is listed there. This is the way for everyone.
+- **From Light's Tool Library.** Add Chess to your phone from the Tool Library at
+  [dashboard.thelightphone.com](https://dashboard.thelightphone.com). This is the way for everyone:
+  Light builds and signs it from this repository's code.
 - **For tinkerers, a dev-signed build over adb.** Your Light Phone III needs developer mode and
   Allowed tools set to "All tools". Build and install it yourself:
 
@@ -76,7 +78,7 @@ _Home, a Puzzle with its Hint, and a live Game with a friend. Taken on a Light P
   ```
 
   A dev-signed build is signed with the SDK's public development key, not Light's. To move to the
-  Light-signed build later, uninstall the dev-signed one first; that deletes your rating and history.
+  Tool Library's build later, uninstall the dev-signed one first; that deletes your rating and history.
 
 ## Build
 
