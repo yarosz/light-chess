@@ -1,5 +1,16 @@
 # Ledger
 
+
+## IP addresses, phase 1, 2026-12-06 (decision log PV59)
+
+The Relay keys its limits by an HMAC of the grouped address under a key held only in memory by the
+`AddressKey` Durable Object (relay/src/address-key.ts, migration v4); docs/privacy.md says what the
+Relay and Cloudflare do with addresses. Not deployed: the next `relay-v*` deploy carries it, and the
+statement is true only from that deploy. The "Remove visitor IP headers" test was not run: staging
+(staging.chessfax.com) is on the production zone chessfax.com, and the setting applies to the whole
+zone. Phases 2 to 4 (ids out of request paths, the first-open notice, a public check of what runs)
+are not started.
+
 ## Built to stand alone, 2026-12-05 (decision log PV42)
 
 `protocol/` holds what the Tool and the relay both read (the EFF word list, the digest, Log Entry

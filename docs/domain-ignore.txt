@@ -445,3 +445,11 @@ Reach
 # how its last Move is marked. UI vocabulary: "board" names the view on screen, as BoardTopBar does.
 FriendBoard
 LastMoveMark
+# The privacy statement's bold labels (decision log PV59): headings of docs/privacy.md, not domain terms.
+On your phone
+The public log
+Who is responsible
+Who receives it
+Your IP address
+Your rights
+What Cloudflare keeps
