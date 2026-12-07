@@ -34,8 +34,8 @@ Cloudflare (`relay/` in this repository). The service is called ChessFax, at htt
 - Each phone proves which side it plays with a secret only that phone holds. The relay keeps only a
   scrambled (hashed) copy. A rematch offer's one-time join code is kept unscrambled in the old Game
   until that Game is deleted.
-- You can give your opponent a name in Chess, like "Dad". It is saved only on your phone and is never
-  sent to the relay or to your opponent.
+- You can give your opponent a name in Chess, like "Morphy". It is saved only on your phone and is
+  never sent to the relay or to your opponent.
 - Invite codes work once and expire after 48 hours.
 - The relay deletes each Game 30 days after the last move or other action in it, and an unused invite
   48 hours after it was made. Deleting a Game doesn't take it out of the log.
@@ -52,7 +52,9 @@ Cloudflare (`relay/` in this repository). The service is called ChessFax, at htt
   moment in the last 30 days. Data the relay deletes can be restored for 30 days after it is
   deleted.
 
-**Your IP address.** Like any server, the relay receives your phone's IP address with every request.
+**Your IP address.** This section is about online Games only. Puzzles and Games against the computer
+never contact the relay, so no server receives your address from them. Like any server, the relay
+receives your phone's IP address with every request.
 
 - When you create a Game, enter a code, or look for an opponent (**Find an opponent**), the relay
   uses your address to limit how often that can be done. It first scrambles the address with a
@@ -68,13 +70,13 @@ Cloudflare (`relay/` in this repository). The service is called ChessFax, at htt
 
 **What Cloudflare keeps.** The relay runs on Cloudflare, which carries every request to it.
 
-- Cloudflare keeps a record of the requests to chessfax.com and chess-relay.yarosz.com. The record
-  holds each request's IP address, time and path. The path can name a Game, an invite code or a log
-  entry, so the record can show that an IP address used a particular Game. The record is a sample.
-  At the relay's present traffic it holds every request or every second one. Cloudflare keeps it for
-  31 days, by Cloudflare's documentation, and the developer can see it in Cloudflare's dashboard.
-  The developer looks at this record only to investigate abuse of the relay or a fault in it. If
-  that changes, this statement will say so first.
+- Cloudflare keeps a record of the requests to chessfax.com and chess-relay.yarosz.com (the address
+  Chess 0.6.x uses). The record holds each request's IP address, time and path. The path can name a
+  Game, an invite code or a log entry, so the record can show that an IP address used a particular
+  Game. The record is a sample. At the relay's present traffic it holds every request or every
+  second one. Cloudflare keeps it for 31 days, by Cloudflare's documentation, and the developer can
+  see it in Cloudflare's dashboard. The developer looks at this record only to investigate abuse of
+  the relay or a fault in it. If that changes, this statement will say so first.
 - Cloudflare also blocks an IP address that sends more than 60 requests in 10 seconds, and it
   records the IP address of each request it blocks. Cloudflare's documentation gives 31 days for
   that record too.
