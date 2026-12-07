@@ -4,7 +4,7 @@ import com.yarosz.chess.relay.Major
 import com.yarosz.chess.rules.sha256Hex
 
 /**
- * Log codes (CONTEXT.md, decision log PV39, docs/protocol.md "Log code"): three words that find a
+ * Log codes (CONTEXT.md, decision log PV39, protocol/protocol.md "Log code"): three words that find a
  * finished Game's Log Entry in the Public Log. A presentation of the entry's `game`, the SHA-256 of
  * the gameId, and never sent: the first 40 bits of `game`, modulo 1296^3, written in base 1296 as
  * three indices into the EFF short word list 1. It is a label, not a secret.

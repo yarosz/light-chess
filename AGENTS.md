@@ -56,7 +56,9 @@ out of type names.
   limits) at the tag in `PROTOCOL_VERSION`; the Tool's tests read it. Never edit it here: change
   chessfax/protocol, tag it, copy the tag in. `scripts/protocol-check.sh` (`mise run protocol`, run by
   CI) fails if the copy differs from the tag. ChessFax, the relay, is https://github.com/chessfax/relay;
-  the Tool reads nothing from it but `protocol/`.
+  the Tool reads nothing from it but `protocol/`. The Relay's page draws the pieces from a sprite
+  exported from `art/pieces/`: a change to a piece also needs a chessfax/relay PR that reruns
+  `scripts/export-piece-svgs.py <relay checkout>`; the `ci` workflow checks the sprite still matches.
 - `mise.toml`, `.mise/tasks/ui`: toolchain and commands; run `mise tasks`.
 
 ## Platform rules (enforced by Light's build plugin)

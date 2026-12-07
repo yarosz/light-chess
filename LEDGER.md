@@ -12,6 +12,11 @@ history on its own `log-witness` branch and continues it. Production is unchange
 ae86046 from this repository, deployed by hand. Phase 1 of the address privacy work is draft
 chessfax/relay#1.
 
+This PR (#86) merges only after production serves the page from chessfax/relay#3, whose
+witness-branch link points at chessfax/relay: merging removes this repository's `log-witness`
+workflow, and until that deploy the live page still links this repository's branch. Until then both
+witness workflows keep running. The decision log's header lists exactly which rulings were copied.
+
 ## No `spikes/` folder, 2026-12-06
 
 The Pirarucu spike and the Karballo engine comparison are deleted. The Level calibration's Karballo
@@ -170,8 +175,10 @@ PARKED FOR THE OWNER (outside tonight's authority; exact steps)
    `chessfax_staging` on 2026-12-05: ChessFax above.)
 2. Deploys from CI: create a Cloudflare API token (dashboard, My Profile, API Tokens, template "Edit
    Cloudflare Workers", scoped to this one account), then `gh secret set CLOUDFLARE_API_TOKEN` and
-   `gh secret set CLOUDFLARE_ACCOUNT_ID` in this repo. A signed tag `relay-v*` on main then deploys
-   staging, checks it, deploys production and checks it (`.github/workflows/relay.yml`). Without the
+   `gh secret set CLOUDFLARE_ACCOUNT_ID` in https://github.com/chessfax/relay (since 2026-12-06 the
+   Relay and its `relay` workflow live there, not here). A signed tag `relay-v*` on chessfax/relay's
+   main then deploys staging, checks it, deploys production and checks it
+   (chessfax/relay `.github/workflows/relay.yml`). Without the
    secrets the tag's deploy job warns and deploys nothing (seen on `relay-v2.0.0`). Each deploy needs
    a new tag name.
 3. Abuse protection from "Strangers": DONE 2026-12-05 (owner OK, set through the Cloudflare API; it

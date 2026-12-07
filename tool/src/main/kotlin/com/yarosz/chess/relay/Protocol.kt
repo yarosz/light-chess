@@ -24,7 +24,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 /**
- * The Relay's wire protocol, versions 1.0 and 2.0 (docs/protocol.md, ADR 0002): constants, every
+ * The Relay's wire protocol, versions 1.0 and 2.0 (protocol/protocol.md, ADR 0002): constants, every
  * request and response body, and the error codes. Pure Kotlin, no network: [RelayClient] sends these
  * through a [RelayTransport].
  *
@@ -452,7 +452,7 @@ data class ErrorDetail(
 @Serializable
 data class ErrorBody(val error: ErrorDetail)
 
-/** The Relay's error codes (docs/protocol.md "Errors"). Phones branch on these only; [UNKNOWN] is one from a later version. */
+/** The Relay's error codes (protocol/protocol.md "Errors"). Phones branch on these only; [UNKNOWN] is one from a later version. */
 enum class ErrorCode(val wire: String) {
     BAD_REQUEST("bad_request"),
     UNSUPPORTED_VERSION("unsupported_version"),

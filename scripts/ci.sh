@@ -104,7 +104,7 @@ if [ "$docs_only" = 1 ]; then
   note "emulator: not applicable (docs-only change)"
 else
   # Fast first: protocol/ is the pinned chessfax/protocol tag.
-  scripts/protocol-check.sh >/dev/null || fail_ctx emulator "protocol check"
+  out=$(scripts/protocol-check.sh 2>&1) || { echo "$out" >&2; fail_ctx emulator "protocol check"; }
   note "protocol: protocol/ is chessfax/protocol $(cat PROTOCOL_VERSION)"
   ./gradlew -q --console=plain :tool:testDebugUnitTest || fail_ctx emulator "unit tests"
   tests=$(cat tool/build/test-results/testDebugUnitTest/*.xml | grep -oE '<testsuite [^>]*tests="[0-9]+"' | grep -oE 'tests="[0-9]+"' | grep -oE '[0-9]+' | paste -sd+ - | bc)

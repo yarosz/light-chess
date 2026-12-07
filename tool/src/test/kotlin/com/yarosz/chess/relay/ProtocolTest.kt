@@ -12,7 +12,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The codec against docs/protocol.md: its examples as golden JSON, and its tables of codes and kinds. */
+/** The codec against protocol/protocol.md: its examples as golden JSON, and its tables of codes and kinds. */
 class ProtocolTest {
 
     private val json = Protocol.json
@@ -20,7 +20,7 @@ class ProtocolTest {
 
     private fun minified(text: String) = json.parseToJsonElement(text).toString()
 
-    // ---- Golden bodies, copied from docs/protocol.md ------------------------------------------
+    // ---- Golden bodies, copied from protocol/protocol.md ------------------------------------------
 
     @Test
     fun `the entry example reads`() {

@@ -1,9 +1,11 @@
 # Settled decisions (running log; newest round last)
 
-ChessFax moved to its own repositories on 2026-12-06: the rulings about the Relay and the protocol
-(the PV series, and the Relay's W, L and network rulings) are copied in
-https://github.com/chessfax/relay `docs/decision-log.md`, and new ones are recorded there. Rulings
-about the Tool stay here.
+ChessFax moved to its own repositories on 2026-12-06. https://github.com/chessfax/relay
+`docs/decision-log.md` holds copies, ids unchanged, of: every section holding a PV ruling; the
+sections "Branch C: v3 network", "Relay build decisions", "Relay edge-case rulings", "The Relay's
+address" (W11) and "Relay limits and plain HTTP"; and W1, W7, W8, W9 and W10 from "v3 PR 2 (expert
+rulings)" (chessfax/relay#2). Everything here stays here. New rulings about ChessFax are recorded
+there, from PV60 on.
 
 ## Round 1 (expert rulings, 2026-09-27)
 - R1.1 Rules core: our own pure-Kotlin core, built for correctness and a clean domain model, not

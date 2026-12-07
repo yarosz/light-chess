@@ -101,7 +101,7 @@ data class SyncReport(
 )
 
 /**
- * The phone's side of every Correspondence Game (ADR 0002, docs/protocol.md "What the phone does
+ * The phone's side of every Correspondence Game (ADR 0002, protocol/protocol.md "What the phone does
  * with this"): invites, the user's entries, and syncing with the Relay. Pure Kotlin over a
  * [RelayClient] and a [CorrespondenceStore]; no UI, no Android.
  *

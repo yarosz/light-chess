@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
- * Every error code of docs/protocol.md, answered to each kind of request the sync engine makes,
+ * Every error code of protocol/protocol.md, answered to each kind of request the sync engine makes,
  * and what the phone does with it. The fake Relay answers everything else honestly.
  */
 class ErrorCodeTest {

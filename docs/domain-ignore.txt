@@ -204,14 +204,14 @@ GameReviewViewModel
 Flip board
 You lost by checkmate
 
-# Relay wire protocol (docs/protocol.md): transport vocabulary for a Seat's credential, the rules
+# Relay wire protocol (protocol/protocol.md): transport vocabulary for a Seat's credential, the rules
 # core's Position.digest as sent on the wire, and a presence state inside Live. Candidates for the
 # glossary at the v3 domain pass.
 seat secret
 digest
 here
 
-# v3 PR 1, the correspondence client: the Relay's wire protocol (docs/protocol.md) as Kotlin types.
+# v3 PR 1, the correspondence client: the Relay's wire protocol (protocol/protocol.md) as Kotlin types.
 # Transport and wire vocabulary; the domain words they carry (Relay, Seat, Invite Code, Rematch) are
 # in CONTEXT.md. An "entry" is one Game Event (or rematch entry) as the Relay stores it in a log.
 Protocol
@@ -353,7 +353,7 @@ BarLayout
 MenuMarkPainter
 
 # v3 PR 3, the live socket (decision log U1-U6): transport vocabulary around the glossary's Live.
-# The wire messages (docs/protocol.md "/live": presence, entry, error), the socket seam and its
+# The wire messages (protocol/protocol.md "/live": presence, entry, error), the socket seam and its
 # OkHttp implementation, the pure connection state machine and the process's one owner of it.
 Bearer $seatSecret
 LiveCommand
@@ -389,7 +389,7 @@ How online Games work
 JoinStep
 
 # Protocol v2 (decision log PV5-PV31, 2026-12-04): the spec's own vocabulary, defined where it is
-# used in docs/protocol.md and the ADRs. Wire and verifier detail, not words a player meets.
+# used in protocol/protocol.md and the ADRs. Wire and verifier detail, not words a player meets.
 Closed by time
 contact secret
 Daily Matchmaker summary
