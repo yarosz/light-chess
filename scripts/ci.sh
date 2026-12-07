@@ -53,7 +53,7 @@ while IFS= read -r f; do
   case "$f" in
     tool/*|light-sdk*|scripts/*|*.gradle.kts|gradle*|mise.toml|.github/workflows/*) docs_only=0 ;;
     # The unit tests read the protocol's tables (ProtocolTest), so the spec is not docs-only.
-    docs/protocol.md) docs_only=0 ;;
+    protocol/*|PROTOCOL_VERSION) docs_only=0 ;;
     *.md|docs/*|.github/PULL_REQUEST_TEMPLATE*|.github/ISSUE_TEMPLATE/*) ;;
     *) docs_only=0 ;;
   esac
