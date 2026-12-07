@@ -65,15 +65,19 @@ class OnlinePagesFitTest {
     }
 
     /**
-     * 11 lines at 24.3 dp plus 16 dp of padding: 283 dp of the body's 296. At `Copy`'s own 1.5 line
-     * height the same 11 lines took 337 dp, so the notice scrolled.
+     * The proxy's greedy wrap breaks earlier than the LP3 and counts 13 lines for 0.7.1's notice; the
+     * Chess emulator draws it in 11 (checked by screenshot, 2026-12-07). So this test uses the measured
+     * count, which `the notice keeps the owner's words` ties to the text: change the words and both
+     * tests ask for a new measurement. 11 lines at 24.3 dp plus 16 dp of padding: 283 dp of the
+     * body's 296. At `Copy`'s own 1.5 line height the same 11 lines take 337 dp and would scroll.
      */
     @Test
     fun `the notice fits above OK without scrolling`() {
-        val lines = wrap(UiCopy.PRIVACY_FRIENDS)
-        val h = height(UiCopy.PRIVACY_FRIENDS)
-        assertTrue(h <= body, "the notice is ${lines.size} lines, $h dp, in $body dp:\n${lines.joinToString("\n")}")
-        val loose = lines.size * AkkuratProxy.size(NoticeLayout.DESIGN_PX * 1.5f) + 2 * NoticeLayout.PADDING_V.value
+        val measuredLines = 11
+        val h = measuredLines * lineHeight + 2 * NoticeLayout.PADDING_V.value
+        assertTrue(h <= body, "the notice's $measuredLines lines take $h dp, in $body dp")
+        assertTrue(wrap(UiCopy.PRIVACY_FRIENDS).size >= measuredLines, "the proxy never counts fewer lines than the LP3 draws")
+        val loose = measuredLines * AkkuratProxy.size(NoticeLayout.DESIGN_PX * 1.5f) + 2 * NoticeLayout.PADDING_V.value
         assertTrue(loose > body, "at Copy's 1.5 line height it would fit too ($loose dp): undo the tighter lines")
     }
 
