@@ -22,12 +22,7 @@ enum class Route(val method: String, val path: String, val v: String? = Protocol
     MATCH_READ("GET", "/v3/match", null),
     MATCH_CANCEL("POST", "/v3/match/cancel"),
 
-    /**
-     * The Switch (PV61) on v3: chessfax/relay PR 18's shape, with the Ticket's bearer and a body of
-     * `v` and `timeControl`, answering as `POST /v2/match/switch`. protocol.md v2.1.0 names it but
-     * does not list it yet; this entry is the one place its path and `v` change if the protocol's
-     * text differs.
-     */
+    /** The Switch (PV61) on v3, with the Ticket's bearer and a body of `v` and `timeControl`. */
     MATCH_SWITCH("POST", "/v3/match/switch"),
     ;
 

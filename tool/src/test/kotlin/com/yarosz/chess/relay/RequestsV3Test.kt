@@ -35,15 +35,11 @@ class RequestsV3Test {
     @Test
     fun `every route is a request of the vectors, by name, method and path`() {
         for (route in Route.entries) {
-            if ("${route.method} ${route.path}" in RequestsV3.notYetListed) continue
             val vector = assertNotNull(requests[route.wire], "${route.wire} in requests-v3.json")
             assertEquals(vector.str("method"), route.method, route.wire)
             assertEquals(vector.str("path"), route.path, route.wire)
         }
-        for (pair in RequestsV3.notYetListed) {
-            assertTrue(pair !in RequestsV3.listed, "the vectors list $pair now: take it out of RequestsV3.notYetListed")
-        }
-        assertEquals(setOf("POST /v3/match/switch"), Route.entries.map { "${it.method} ${it.path}" }.filter { it !in RequestsV3.listed }.toSet())
+        assertEquals(emptySet(), Route.entries.map { "${it.method} ${it.path}" }.filter { it !in RequestsV3.listed }.toSet())
     }
 
     @Test
