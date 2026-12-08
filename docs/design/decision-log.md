@@ -2613,6 +2613,42 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     `playOnline(unseen)`. Tests: `NotificationsTest` (the rows, Home, the list, a board, a code, a reminder, a 0.7.2 file,
     notifications off), `FriendPagesTest`, `HomeTest`.
 
+## What's new after an update (owner, 2026-12-08)
+- PV63 RULING (owner, 2026-12-08): after an update, Home shows a last row, "What's new*", after
+  About. Its asterisk keeps PV62's one meaning, news the user hasn't seen. Before, an update said
+  nothing inside Chess: the release notes lived only on Light's dashboard.
+  - Opening the row shows this release's two or three short lines on one page, in Play online's
+    notice spacing (`NoticeLine`, `OnlinePagesFitTest`), with no scrolling; back returns to Home. It
+    is a page like About: it writes no mode to `mode.txt`.
+  - Once opened, the row is gone until the next update. Never opened, it stays until the next update
+    replaces its lines. It never shows an older release's lines: `UiCopy.WHATS_NEW_VERSION` names the
+    release the lines are for, and the row shows only while it equals `UiCopy.VERSION` and that
+    version's page hasn't been opened (`WhatsNewOwner.shows`).
+  - The seen record is `whats_new.txt` in filesDir, the last version whose page was opened, saved as
+    `mode.txt` is (temp file, then rename). Not Android preferences: Chess keeps none.
+  - A fresh install shows no row; an upgrade from a version that stored nothing (0.7.2 and older)
+    does. With no record, the first read decides once: any file an earlier version left (in filesDir
+    `puzzles.json`, `games.json`, `mode.txt`; in `no_backup` `correspondence.json`,
+    `notifications.json`; each SaveFile's `.bak` too) means an upgrade, so nothing is seen and nothing
+    is written; none means a fresh install, which has seen this version. The union, because no one
+    file is promised: `mode.txt` is written only once the mode changes, the online files only with
+    Play online; `puzzles.json` is saved as soon as PuzzleOwner loads, so it is nearly always there,
+    but it is one file. Files, not directories: `no_backup` is made eagerly. That same first save of
+    `puzzles.json`, started by Home's view model, is why Home makes the owner with the screen, before
+    `willShow` and the view model reach any store: else a fresh install's own file would read as an
+    earlier version's. The background sync cannot run first on a fresh install: its LightWork jobs
+    are enqueued only by a FriendOwner, which needs Chess opened.
+  - The lines are the release notes users see on Light's dashboard (RELEASING.md). `WhatsNewTest`
+    fails when `docs/release-notes/<WHATS_NEW_VERSION>.md` is missing while that version is
+    `VERSION`, when its non-blank lines differ from `UiCopy.WHATS_NEW`, when they pass the
+    dashboard's 255 characters, or when `VERSION` is later than `WHATS_NEW_VERSION` (a release with
+    no lines), compared by number. A release PR bumps `VERSION` and writes both together.
+  - Spoken label: "What's new in this update"; the page's title is "What's new".
+  - Nothing goes in About. GitHub Releases keep the history.
+  - Code: `WhatsNewOwner`, `HomeRows.of(unseen, whatsNew)`, `HomeEntry.WHATS_NEW`,
+    `Place.WHATS_NEW`, `MenuPage.WHATS_NEW`, `UiCopy.WHATS_NEW`. Tests: `WhatsNewTest`, `HomeTest`,
+    `OnlinePagesFitTest`, `ActionBarFitTest`.
+
 ## The Public Log page: who makes this, in the panel (2026-12-06)
 - PV50 RULING (owner, 2026-12-06): the footer's two lines (ChessFax is independent of Light; the
   coffee link) ran together with the page above them. They move to the end of "What is this?",

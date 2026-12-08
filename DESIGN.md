@@ -10,8 +10,9 @@ LEFT always leaves (toward Home), RIGHT always opens this board's Menu, and a fi
 places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and Pieces".
 
 - Home (`HomeScreen`, the `@InitialScreen`): LightOS's top bar titled "Chess" with no back arrow, then
-  the five rows `HomeRows` gives (N11): "Puzzles", "Play the computer", "Play online"
-  ("Play online*" while a row of Play online has Unseen News, PV62; only with the Relay URL set), "Games", "About". Home shows no
+  the rows `HomeRows` gives (N11): "Puzzles", "Play the computer", "Play online"
+  ("Play online*" while a row of Play online has Unseen News, PV62; only with the Relay URL set), "Games", "About",
+  and after an update "What's new*" until it is opened (PV63). Home shows no
   Player Rating (Q1): the Puzzles page does. System back from Home closes Chess.
 - The Puzzles page (`MenuPage.PUZZLES`, rows from `PuzzlesRows`, N12): the top bar with the back
   arrow and the title "Puzzles", then a first row that says what it does, "Missed · 3", "Past
@@ -42,7 +43,8 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
   (so Chess opens on the board and back walks down the levels), else the computer's board or the Play
   online page (the Puzzle when the Relay URL is empty). The launch doesn't write `mode.txt`; opening
   the Puzzles page, the board, the computer's board or Play online does.
-- Depth (N16): Home; a place (the Puzzles page, the computer's board, Play online, Games, About); a
+- Depth (N16): Home; a place (the Puzzles page, the computer's board, Play online, Games, About,
+  What's new); a
   page or board over it (the Puzzle board, Missed, Past Puzzles, Player Rating, a Correspondence
   Game's board or an invite, Games Review); a detail over that (a board's Menu and its pages).
   Play the computer with no Game in progress opens the new-game page, and Start replaces it with the
@@ -51,7 +53,7 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
   over a board (`overGame` false), so nothing they open lets the computer think.
 - Every Menu page is its own screen (S3, N6): the computer's Moves and New game, a Correspondence
   Game's Moves and Rename. A second tap ("Tap again to resign") changes its row in place.
-- The wheel (N10, N20): Home's five rows fit the LP3 (40 dp top bar, 16 dp, then five 53 dp `Heading` rows in 389 dp: LD1),
+- The wheel (N10, N20): Home's rows fit the LP3 (40 dp top bar, 16 dp, then up to six 53 dp `Heading` rows, What's new included: 376 dp of 389, LD1),
   so it leaves the wheel with LightOS; it still measures, and would take the wheel if a row ever
   overflowed. So do the Puzzles page, the Player Rating page and the Puzzle board's and Games
   Review's Menus, which always fit. Missed, Past Puzzles and the Game Menus may scroll and take it
@@ -368,7 +370,7 @@ copy for the object on screen, while code names the chess state a Position.
   then" (1200), "I play often and study the game" (1600), "I play in a club or in tournaments" (2000),
   and "Skip" (1500).
 - Home (N11, Q1): the title "Chess", then "Puzzles", "Play the computer", "Play online" (or
-  "Play online*"), "Games", "About". The rows are LightOS `Heading` size (LD1), each on one line (`ActionBarFitTest`); "Play
+  "Play online*"), "Games", "About", then "What's new*" after an update (PV63; spoken "What's new in this update"). The rows are LightOS `Heading` size (LD1), each on one line (`ActionBarFitTest`); "Play
   online*" carries LightOS's asterisk while a row of Play online has Unseen News (PV62). Each page is its own
   screen, so Back, the arrow or the system's, goes from a page one level down (N16); Reset rating
   and a Missed replay go straight to the Puzzle board, over the Puzzles page.
@@ -405,6 +407,11 @@ copy for the object on screen, while code names the chess state a Position.
   - No Puzzle id since N18: "Puzzle 00sHx" over "lichess.org/training/00sHx" is the Puzzle board's
     Menu's (A9 with D7, S1). The address has its own line, since Android breaks it at a slash;
     `StripFitTest` checks that each line fits 360 dp.
+- What's new (PV63): the title "What's new", then this release's lines (`UiCopy.WHATS_NEW`, equal to
+  `docs/release-notes/<WHATS_NEW_VERSION>.md`), in Play online's notice spacing (`NoticeLine`) so they
+  fit one screen (`OnlinePagesFitTest`). The 0.7.3 lines:
+  - "Find an opponent: when no one waits at your days per move, Chess offers someone waiting at another."
+  - "An asterisk on a Play online game marks news you haven't seen. Home's Play online* follows them."
 
 ## The game screen (v2 PR 4)
 
