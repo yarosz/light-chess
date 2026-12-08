@@ -2678,10 +2678,11 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     release's notes carry its changes (0.7.5 into 0.7.6, coordinator default). Versions compare by
     number (`ReleaseVersions`), so a record naming a release outside the table still counts.
   - Opened, the row goes at once and the record becomes `VERSION`; the page keeps the releases it
-    showed for the rest of the process. A page rebuilt in a later process shows the current release.
+    showed for the rest of the process (a new process starts at Home). A record that is not a
+    version ("0.7.", a torn write) reads as no record, never a crash.
   - Copy (owner): a bug fix's line starts "Fixed a bug where ...". A privacy win goes in What's new
     even when the in-app privacy notice doesn't change. RELEASING.md carries both.
-  - Code: `ReleaseNotes`, `ReleaseVersions`, `WhatsNewOwner.unseen` and `page`,
+  - Code: `ReleaseNotes`, `ReleaseVersions` (`parse` guards the record), `WhatsNewOwner.unseen`,
     `UiCopy.whatsNewRelease`, `MenuPage.WHATS_NEW` (now scrolls). Tests: `WhatsNewTest` (a skipped
     release, never opened, a first install, an upgrade from 0.7.4 with or without a record),
     `OnlinePagesFitTest`.

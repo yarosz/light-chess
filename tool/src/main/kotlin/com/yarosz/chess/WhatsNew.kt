@@ -12,6 +12,11 @@ class ReleaseNotes(val version: String, val lines: List<String>)
 
 /** Release versions ("0.7.10" after "0.7.9"), compared number by number. */
 object ReleaseVersions : Comparator<String> {
+    private val FORM = Regex("""\d+(\.\d+)*""")
+
+    /** [text] if it is a release version: a record that isn't reads as no record, never a crash. */
+    fun parse(text: String): String? = text.trim().takeIf(FORM::matches)
+
     override fun compare(a: String, b: String): Int {
         val x = a.split('.').map(String::toInt)
         val y = b.split('.').map(String::toInt)
@@ -35,11 +40,12 @@ object ReleaseVersions : Comparator<String> {
  * of one of those files asks for [of] before it makes its store.
  */
 class WhatsNewOwner private constructor(dir: File, private val version: String, table: List<ReleaseNotes>) {
-    private val file = SaveFile(dir, FILE, { it }, { it.trim().ifEmpty { null } })
+    private val file = SaveFile(dir, FILE, { it }, ReleaseVersions::parse)
 
     /**
-     * The releases the page shows, newest first, fixed for the process so the page keeps them once
-     * opened. With no record from an upgrade, every release in the table is unseen.
+     * The releases the page shows, newest first. Fixed for the process, so the page keeps them once
+     * opened; a new process starts at Home, never on this page. With no record from an upgrade,
+     * every release in the table is unseen.
      */
     val unseen: List<ReleaseNotes>
     private val showsFlow: MutableStateFlow<Boolean>
@@ -49,9 +55,6 @@ class WhatsNewOwner private constructor(dir: File, private val version: String, 
         unseen = table.filter { ReleaseVersions.compare(it.version, version) <= 0 && (seen == null || ReleaseVersions.compare(it.version, seen) > 0) }
         showsFlow = MutableStateFlow(unseen.isNotEmpty())
     }
-
-    /** What the page shows: [unseen], or this release's own lines once a new process has seen them all. */
-    val page: List<ReleaseNotes> = unseen.ifEmpty { table.filter { it.version == version } }
 
     /** The row: some release up to [version] has lines the user hasn't opened. */
     val shows: StateFlow<Boolean> = showsFlow

@@ -87,13 +87,15 @@ class OnlinePagesFitTest {
 
     /**
      * What's new (PV63) has the top bar and no bottom bar. Several releases may scroll (PV69), but one
-     * release's lines fit above the screen's edge.
+     * release, its "Chess X.Y.Z" label (a one-line [MenuLine] at Copy's 1.5) and its lines, fits above
+     * the screen's edge.
      */
     @Test
     fun `each release on What's new fits one screen`() {
         val page = appHeight - BarLayout.topBarHeight(width.dp).value
         for (release in UiCopy.WHATS_NEW) {
-            val h = release.lines.sumOf { height(it).toDouble() }.toFloat()
+            val label = AkkuratProxy.size(NoticeLayout.DESIGN_PX * 1.5f) + 2 * NoticeLayout.PADDING_V.value
+            val h = label + release.lines.sumOf { height(it).toDouble() }.toFloat()
             assertTrue(h <= page, "${release.version}'s What's new is $h dp, in $page dp")
         }
     }

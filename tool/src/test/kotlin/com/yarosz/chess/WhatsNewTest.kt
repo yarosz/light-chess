@@ -46,7 +46,7 @@ class WhatsNewTest {
     private fun home(version: String): List<String> = rows(start(version))
 
     /** The versions the page shows after [start], top to bottom. */
-    private fun page(version: String): List<String> = start(version).page.map { it.version }
+    private fun page(version: String): List<String> = start(version).unseen.map { it.version }
 
     private fun upgraded() = PuzzleStore(filesDir).save(PuzzleData(seeded = true))
 
@@ -68,7 +68,7 @@ class WhatsNewTest {
         try {
             ModeOwner.of(filesDir).set(Mode.GAME)
             assertTrue(File(filesDir, "mode.txt").isFile, "the store wrote its file")
-            assertFalse(UiCopy.WHATS_NEW_ROW in rows(WhatsNewOwner.of(filesDir)), "read as a fresh install, before the file")
+            assertFalse(UiCopy.WHATS_NEW_ROW in home(UiCopy.VERSION), "read as a fresh install, before the file")
         } finally {
             ModeOwner.forget(filesDir)
         }
@@ -79,7 +79,7 @@ class WhatsNewTest {
         val owner = PuzzleOwner.of(filesDir, { File("src/test/resources/fixture-pack", it).readBytes() }, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
         try {
             GameOwnerTest.waitFor("puzzles.json saved") { File(filesDir, "puzzles.json").isFile }
-            assertFalse(UiCopy.WHATS_NEW_ROW in rows(WhatsNewOwner.of(filesDir)), "read as a fresh install, before the file")
+            assertFalse(UiCopy.WHATS_NEW_ROW in home(UiCopy.VERSION), "read as a fresh install, before the file")
         } finally {
             owner.close()
         }
@@ -154,14 +154,20 @@ class WhatsNewTest {
     }
 
     @Test
-    fun `a first install shows no row, and its page would hold only this release`() {
-        val owner = start("0.7.6")
-        assertFalse(UiCopy.WHATS_NEW_ROW in rows(owner))
-        assertEquals(emptyList(), owner.unseen)
-        assertEquals(listOf("0.7.6"), owner.page.map { it.version })
+    fun `a first install shows no row, and no older release ever`() {
+        assertFalse(UiCopy.WHATS_NEW_ROW in home("0.7.4"))
         upgraded()
-        assertEquals(listOf("0.7.6"), page("0.7.6"), "after a restart too")
-        assertFalse(UiCopy.WHATS_NEW_ROW in home("0.7.6"))
+        assertEquals(emptyList(), page("0.7.4"), "after a restart too")
+        assertEquals(listOf("0.7.6"), page("0.7.6"), "the next update shows only its own")
+    }
+
+    @Test
+    fun `a record that isn't a version reads as none, not a crash`() {
+        upgraded()
+        for (bad in listOf("0.7.", "abc", "0.8.0-rc1", "\u0000\u0000")) {
+            seen(bad)
+            assertEquals(listOf("0.7.6", "0.7.4", "0.7.3"), page("0.7.6"), bad)
+        }
     }
 
     @Test
@@ -194,7 +200,7 @@ class WhatsNewTest {
         val owner = start("0.7.6")
         owner.open()
         assertFalse(UiCopy.WHATS_NEW_ROW in rows(owner), "gone at once")
-        assertEquals(listOf("0.7.6", "0.7.4"), owner.page.map { it.version }, "the page still has them")
+        assertEquals(listOf("0.7.6", "0.7.4"), owner.unseen.map { it.version }, "the page still has them")
         assertEquals("0.7.6", File(filesDir, WhatsNewOwner.FILE).readText().trim())
         assertFalse(UiCopy.WHATS_NEW_ROW in home("0.7.6"), "after a restart too")
     }

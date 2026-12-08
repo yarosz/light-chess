@@ -236,6 +236,7 @@ class MenuScreen(
     private val owner: PuzzleOwner by lazy { PuzzleOwner.of(lightContext.filesDir, lightContext::readAsset) }
     private val game: GameOwner by lazy { GameOwner.of(lightContext.filesDir, lightContext::readAsset) }
     private val modes: ModeOwner by lazy { ModeOwner.of(lightContext.filesDir) }
+    private val whatsNew: WhatsNewOwner by lazy { WhatsNewOwner.of(lightContext.filesDir) }
     private val friends: FriendOwner? get() = FriendOwner.of(lightContext)
 
     /** The Log codes of finished online Games (PV39), from the Tool's word list. */
@@ -309,7 +310,7 @@ class MenuScreen(
                             val about = UiCopy.about(owner.packDate, owner.notices, friends = friendState != null)
                             for ((i, paragraph) in about.withIndex()) MenuLine(paragraph, lighten = i > 0)
                         }
-                        MenuPage.WHATS_NEW -> for (release in WhatsNewOwner.of(lightContext.filesDir).page) {
+                        MenuPage.WHATS_NEW -> for (release in whatsNew.unseen) {
                             MenuLine(UiCopy.whatsNewRelease(release.version), lighten = true)
                             for (line in release.lines) NoticeLine(line)
                         }
