@@ -228,7 +228,7 @@ object GameFlow {
     fun computerMoved(state: GameState, turn: ComputerReply, uci: String, trueScore: Int?): GameState {
         val record = state.record ?: return state
         if (state.phase != Phase.COMPUTER || record.game != turn.game) return state
-        val move = record.game.position.moveFromUci(uci) ?: return state
+        val move = record.game.position.moveFromLenientUci(uci) ?: return state
         val white = trueScore?.let { if (record.userSide == Side.BLACK) it else -it }
         return saved(state, record.withComputerMove(move, white))
     }
@@ -261,7 +261,7 @@ object GameFlow {
     fun hintFound(state: GameState, game: Game, uci: String): GameState {
         val record = state.record ?: return state
         if (!state.hintPending || record.game != game) return state
-        val move = game.position.moveFromUci(uci) ?: return state.copy(hintPending = false)
+        val move = game.position.moveFromLenientUci(uci) ?: return state.copy(hintPending = false)
         return saved(state, record.withGameHint()).copy(hint = move, hintPending = false)
     }
 

@@ -76,7 +76,7 @@ class LevelPlayer(private val engine: Engine) {
     private fun legalMoveCount(startFen: String, moves: List<String>): Int {
         var position = Position.fromFen(startFen)
         for (uci in moves) {
-            position = position.play(requireNotNull(position.moveFromUci(uci)) { "move $uci is not legal in ${position.fen}" })
+            position = position.play(requireNotNull(position.moveFromLenientUci(uci)) { "move $uci is not legal in ${position.fen}" })
         }
         return position.legalMoves.size
     }

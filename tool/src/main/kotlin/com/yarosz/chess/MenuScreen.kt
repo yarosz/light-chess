@@ -67,6 +67,9 @@ enum class MenuPage(val title: String, val scrolls: Boolean) {
     MISSED(UiCopy.MISSED, true),
     PAST_PUZZLES(UiCopy.PAST_PUZZLES, true),
     ABOUT(UiCopy.ABOUT, true),
+
+    /** This release's two or three lines, on one screen (PV63, `OnlinePagesFitTest`). */
+    WHATS_NEW(UiCopy.WHATS_NEW_TITLE, false),
     NEW_GAME(UiCopy.NEW_GAME, true),
     GAMES(UiCopy.GAMES, true),
     MOVES(UiCopy.MOVES, true),
@@ -306,6 +309,7 @@ class MenuScreen(
                             val about = UiCopy.about(owner.packDate, owner.notices, friends = friendState != null)
                             for ((i, paragraph) in about.withIndex()) MenuLine(paragraph, lighten = i > 0)
                         }
+                        MenuPage.WHATS_NEW -> for (line in UiCopy.WHATS_NEW) NoticeLine(line)
                         MenuPage.NEW_GAME -> NewGame(gameState)
                         MenuPage.GAMES -> {
                             // W5: Games against the computer and finished Correspondence Games, newest first.

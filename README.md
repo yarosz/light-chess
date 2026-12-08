@@ -9,7 +9,7 @@ correspondence, a few days per Move: a friend with a code, or an opponent Chess 
 account and nothing tracked. Online Games are public: moves and results only, never names.
 Puzzles and Games against the computer never leave the phone.
 
-> **Status: 0.7.1, in Light's Tool Library. Puzzles (v1), playing the computer (v2) and playing
+> **Status: 0.7.3, in Light's Tool Library. Puzzles (v1), playing the computer (v2) and playing
 > online by correspondence (v3) are done.** A Light Phone III Tool built on
 > [Light's SDK](https://github.com/lightphone/light-sdk).
 
@@ -26,7 +26,7 @@ _Home, a Puzzle with its Hint, and a live Game with a friend. Taken on a Light P
 ## What it does
 
 - **Home.** Chess opens where you left off, with Home underneath: Puzzles, Play the computer, Play
-  online, Games and About. "Play online*" has LightOS's asterisk while a Game on it has news you haven't seen. Puzzles opens a page of its own: continue the Puzzle on screen, Missed,
+  online, Games and About. "Play online*" has LightOS's asterisk while a Game on it has news you haven't seen. After an update, a last row, "What's new*", shows what changed until you open it. Puzzles opens a page of its own: continue the Puzzle on screen, Missed,
   Past Puzzles and your Player Rating, in parentheses until it has settled. On a board, the top bar
   says what is happening: its arrow goes back, as the phone's back does, and the three squares at
   its right open the board's Menu, with Pieces (and, for Puzzles, Difficulty). The buttons for the

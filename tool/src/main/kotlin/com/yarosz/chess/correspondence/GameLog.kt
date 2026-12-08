@@ -106,7 +106,7 @@ class GameLog private constructor(
             EntryKind.MOVE -> {
                 if (side != toMove) return invalid("$side moved on $toMove's turn")
                 val uci = entry.uci ?: return invalid("a move without uci")
-                game.position.moveFromUci(uci)?.takeIf { it.uci == uci } ?: return invalid("$uci is not a legal Move in ${game.position.fen}")
+                game.position.moveFromUci(uci) ?: return invalid("$uci is not a legal Move in ${game.position.fen}")
             }
             EntryKind.RESIGN -> Resignation(side)
             EntryKind.DRAW_OFFER -> {

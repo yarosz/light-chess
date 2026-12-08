@@ -349,9 +349,17 @@ class PuzzleOwner(
         /**
          * The process's owner of [filesDir], made the first time it is asked for. It reads the assets
          * through [readAsset] from then on, in place of the reader of the screen that asked before.
+         * [scope] is the new owner's, as in the constructor.
          */
-        fun of(filesDir: File, readAsset: (String) -> ByteArray): PuzzleOwner = synchronized(owners) {
-            owners.getOrPut(filesDir.canonicalPath) { PuzzleOwner(filesDir, readAsset) }.also { it.readAsset = readAsset }
+        fun of(
+            filesDir: File,
+            readAsset: (String) -> ByteArray,
+            scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+        ): PuzzleOwner = synchronized(owners) {
+            owners.getOrPut(filesDir.canonicalPath) {
+                WhatsNewOwner.of(filesDir) // before this store's first file: PV63
+                PuzzleOwner(filesDir, readAsset, scope)
+            }.also { it.readAsset = readAsset }
         }
     }
 }

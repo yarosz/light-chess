@@ -18,24 +18,25 @@ import com.yarosz.chess.puzzles.PuzzleState
 import com.yarosz.chess.relay.EntryKind
 
 /** Home's rows (N1, N11), in their order. */
-enum class HomeEntry { PUZZLES, PLAY_COMPUTER, PLAY_FRIEND, GAMES, ABOUT }
+enum class HomeEntry { PUZZLES, PLAY_COMPUTER, PLAY_FRIEND, GAMES, ABOUT, WHATS_NEW }
 
 /** One row of Home: its text ("Play online*" while a Game has Unseen News, LD1, PV62), its spoken label, and what it is. */
 data class HomeRow(val text: String, val entry: HomeEntry, val description: String = text)
 
 /**
  * Home's rows (N11), as pure data so `HomeTest` checks their text and order: Puzzles, Play the
- * computer, Play online (only while the Relay URL is set, W8), Games and About. Home shows no
- * Player Rating (Q1): the Puzzles page does. [unseen]: some row of Play online has Unseen News (PV62);
- * null without the Relay URL.
+ * computer, Play online (only while the Relay URL is set, W8), Games, About, and What's new after an
+ * update until it is opened ([whatsNew], PV63). Home shows no Player Rating (Q1): the Puzzles page
+ * does. [unseen]: some row of Play online has Unseen News (PV62); null without the Relay URL.
  */
 object HomeRows {
-    fun of(unseen: Boolean?): List<HomeRow> = buildList {
+    fun of(unseen: Boolean?, whatsNew: Boolean = false): List<HomeRow> = buildList {
         add(HomeRow(UiCopy.PUZZLES, HomeEntry.PUZZLES))
         add(HomeRow(UiCopy.PLAY_COMPUTER, HomeEntry.PLAY_COMPUTER))
         if (unseen != null) add(HomeRow(UiCopy.playOnline(unseen), HomeEntry.PLAY_FRIEND, UiCopy.playOnlineDescription(unseen)))
         add(HomeRow(UiCopy.GAMES, HomeEntry.GAMES))
         add(HomeRow(UiCopy.ABOUT, HomeEntry.ABOUT))
+        if (whatsNew) add(HomeRow(UiCopy.WHATS_NEW_ROW, HomeEntry.WHATS_NEW, UiCopy.WHATS_NEW_DESCRIPTION))
     }
 }
 
@@ -154,11 +155,11 @@ object PuzzlesPages {
 
 /**
  * The places and pages of Chess (N2, N16): Home is the root; a place is one step from it (the Puzzles
- * page, the computer's board, Play a friend, Games, About); a page or board one step further (the
- * Puzzle board, Missed, Past Puzzles, Player Rating, Games Review, a Correspondence Game's board);
- * and a detail over that (a board's Menu and its pages).
+ * page, the computer's board, Play a friend, Games, About, What's new); a page or board one step
+ * further (the Puzzle board, Missed, Past Puzzles, Player Rating, Games Review, a Correspondence
+ * Game's board); and a detail over that (a board's Menu and its pages).
  */
-enum class Place { HOME, PUZZLES, PUZZLE, COMPUTER, NEW_GAME, PLAY_FRIEND, PLAYER_RATING, MISSED, PAST_PUZZLES, GAMES, ABOUT }
+enum class Place { HOME, PUZZLES, PUZZLE, COMPUTER, NEW_GAME, PLAY_FRIEND, PLAYER_RATING, MISSED, PAST_PUZZLES, GAMES, ABOUT, WHATS_NEW }
 
 /** Where Chess opens and where Home's rows lead (N1, N2, N11, N16), as pure data for `HomeTest`. */
 object Navigation {
@@ -184,6 +185,7 @@ object Navigation {
         HomeEntry.PLAY_FRIEND -> Place.PLAY_FRIEND
         HomeEntry.GAMES -> Place.GAMES
         HomeEntry.ABOUT -> Place.ABOUT
+        HomeEntry.WHATS_NEW -> Place.WHATS_NEW
     }
 
     /**

@@ -77,7 +77,7 @@ class ActionBarFitTest {
     @Test
     fun homeRowsHoldOneHeadingLine() {
         val room = width - 2 * 24f
-        for (row in HomeRows.of(unseen = true)) {
+        for (row in HomeRows.of(unseen = true, whatsNew = true)) {
             val w = AkkuratProxy.width(row.text, HEADING_PX)
             assertTrue(w <= room, "\"${row.text}\" is $w dp of $room")
         }

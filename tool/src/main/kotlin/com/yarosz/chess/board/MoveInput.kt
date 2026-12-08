@@ -137,7 +137,7 @@ data class MoveInput(
         // King onto its own rook: the rules core turns it into the castling Move when that is legal (A4).
         val piece = position.pieceAt(from)
         if (piece?.type == PieceType.KING && position.pieceAt(square) == Piece.of(piece.side, PieceType.ROOK)) {
-            position.moveFromUci(from.name + square.name)?.let { return complete(it, dropped) }
+            position.moveFromLenientUci(from.name + square.name)?.let { return complete(it, dropped) }
         }
         return null
     }
