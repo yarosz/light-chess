@@ -1,5 +1,6 @@
 package com.yarosz.chess.relay
 
+import com.yarosz.chess.BuildConfig
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.TimeUnit
@@ -107,12 +108,22 @@ class OkHttpTransport(
          * a Game (an Invite Code, or a rematch's Game) may leave one unused, which expires; and the
          * live socket's upgrade spends its one-use ticket, so a repeat gets `bad_live_ticket`, which
          * the live socket takes as a failed open.
+         *
+         * Every request, the live socket's upgrade included, carries [USER_AGENT] in place of
+         * OkHttp's own (PV64).
          */
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build()) }
             .build()
+
+        /**
+         * `Chess/<versionName>`, the version from lighttool.toml through the build. The Relay counts
+         * requests per version and nothing else from it (PV64, chessfax/relay PV64).
+         */
+        const val USER_AGENT = "Chess/${BuildConfig.VERSION_NAME}"
     }
 }
 
