@@ -66,8 +66,8 @@ object UiCopy {
      */
     const val WHATS_NEW_VERSION = "0.7.3"
     val WHATS_NEW = listOf(
-        "Find an opponent can now match you with someone who chose other days per move.",
         "An asterisk marks an online game with an update: a new move, an offer, a result or a reminder.",
+        "After each update, What's new shows what changed.",
     )
 
     const val PIECES = "Pieces"
