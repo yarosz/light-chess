@@ -85,12 +85,17 @@ class OnlinePagesFitTest {
         assertTrue(loose > body, "at Copy's 1.5 line height it would fit too ($loose dp): undo the tighter lines")
     }
 
-    /** What's new (PV63) has the top bar and no bottom bar: its lines fit above the screen's edge. */
+    /**
+     * What's new (PV63) has the top bar and no bottom bar. Several releases may scroll (PV69), but one
+     * release's lines fit above the screen's edge.
+     */
     @Test
-    fun `What's new shows all its lines without scrolling`() {
+    fun `each release on What's new fits one screen`() {
         val page = appHeight - BarLayout.topBarHeight(width.dp).value
-        val h = UiCopy.WHATS_NEW.sumOf { height(it).toDouble() }.toFloat()
-        assertTrue(h <= page, "What's new is $h dp, in $page dp")
+        for (release in UiCopy.WHATS_NEW) {
+            val h = release.lines.sumOf { height(it).toDouble() }.toFloat()
+            assertTrue(h <= page, "${release.version}'s What's new is $h dp, in $page dp")
+        }
     }
 
     @Test

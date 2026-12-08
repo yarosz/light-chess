@@ -2658,6 +2658,33 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Code: `WhatsNewOwner`, `HomeRows.of(unseen, whatsNew)`, `HomeEntry.WHATS_NEW`,
     `Place.WHATS_NEW`, `MenuPage.WHATS_NEW`, `UiCopy.WHATS_NEW`. Tests: `WhatsNewTest`, `HomeTest`,
     `OnlinePagesFitTest`, `ActionBarFitTest`.
+- PV69 RULING (owner, 2026-12-08; AMENDS PV63): What's new collects. Before, only the current
+  release's lines showed (`WHATS_NEW_VERSION` had to equal `VERSION`), so a user who skipped an update
+  never saw its lines. The owner: "What's new shows what's new in both on the first app opening",
+  for 0.7.5, which is not submitted to Light, and 0.7.6, which ships instead.
+  - The page shows every release's lines newer than the last version opened (`whats_new.txt`, as in
+    PV63) and not newer than `VERSION`, newest release first, each release's lines together under a
+    lightened "Chess 0.7.6" label (coordinator default). The row shows while any are unseen.
+  - The page scrolls when the releases pass one screen, with the wheel (F3): PV63's no-scroll rule is
+    amended. One release's lines still fit one screen (`OnlinePagesFitTest`).
+  - A first install keeps PV63's rule: no row, the current release counts as seen, so only later
+    releases ever show (coordinator default).
+  - An upgrade with no record (from 0.7.2 or older, or a 0.7.3 or 0.7.4 that never opened its page)
+    has opened no page, so it shows every release in the table (coordinator default). The table
+    starts at 0.7.3, the first release with What's new.
+  - The lines live in one table, `UiCopy.WHATS_NEW`, a `ReleaseNotes` per release, newest first.
+    `WhatsNewTest` holds each to `docs/release-notes/<version>.md` and fails when `VERSION` is later
+    than the table's newest release. A release that never ships leaves the table, and the next
+    release's notes carry its changes (0.7.5 into 0.7.6, coordinator default). Versions compare by
+    number (`ReleaseVersions`), so a record naming a release outside the table still counts.
+  - Opened, the row goes at once and the record becomes `VERSION`; the page keeps the releases it
+    showed for the rest of the process. A page rebuilt in a later process shows the current release.
+  - Copy (owner): a bug fix's line starts "Fixed a bug where ...". A privacy win goes in What's new
+    even when the in-app privacy notice doesn't change. RELEASING.md carries both.
+  - Code: `ReleaseNotes`, `ReleaseVersions`, `WhatsNewOwner.unseen` and `page`,
+    `UiCopy.whatsNewRelease`, `MenuPage.WHATS_NEW` (now scrolls). Tests: `WhatsNewTest` (a skipped
+    release, never opened, a first install, an upgrade from 0.7.4 with or without a record),
+    `OnlinePagesFitTest`.
 
 ## The Public Log page: who makes this, in the panel (2026-12-06)
 - PV50 RULING (owner, 2026-12-06): the footer's two lines (ChessFax is independent of Light; the

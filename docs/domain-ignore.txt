@@ -512,8 +512,16 @@ a sync result that isn't the protocol's
 # What's new (decision log PV63): Home's row and page after an update, UI vocabulary like About; the
 # owner keeps the last version whose page was opened. The lines are the release notes (docs/release-notes).
 WhatsNewOwner
-# What's new's lines (PV63): release notes, held to docs/release-notes/<version>.md by WhatsNewTest.
-# A release replaces these with its own.
+# What's new collects (PV69): one release's notes, the order of release versions, and the page's
+# label above each release's lines. Implementation and UI vocabulary, like the release notes.
+ReleaseNotes
+ReleaseVersions
+Chess $version
+# What's new's lines (PV63, PV69): release notes, held to docs/release-notes/<version>.md by
+# WhatsNewTest. Every release in UiCopy.WHATS_NEW has its lines here; a release adds its own.
+An asterisk marks an online game with an update: a new move, an offer, a result or a reminder.
+After each update, What's new shows what changed.
+While you wait for an opponent, Chess can offer you someone already waiting at a different number of days per move.
 Find opponent opens your game on the first tap, and your opponent's move shows as soon as it's played.
 # The Referee's refusal (protocol 3.1), UI copy that DESIGN.md quotes. Listed here because the script
 # reads ChessFax's _Avoid_ word "Chessfax" without its case, so it flags the service's own name.
