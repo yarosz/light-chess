@@ -64,9 +64,9 @@ object UiCopy {
      * The release whose lines [WHATS_NEW] holds (PV63): they show only while it is [VERSION], and
      * `WhatsNewTest` holds them to `docs/release-notes/<WHATS_NEW_VERSION>.md`.
      */
-    const val WHATS_NEW_VERSION = "0.7.4"
+    const val WHATS_NEW_VERSION = "0.7.5"
     val WHATS_NEW = listOf(
-        "While you wait for an opponent, Chess can offer you someone already waiting at a different number of days per move.",
+        "Find opponent opens your game on the first tap, and your opponent's move shows as soon as it's played.",
     )
 
     const val PIECES = "Pieces"
@@ -131,7 +131,7 @@ object UiCopy {
     const val REPLACE_NOTE = "Your current Game will be saved to Games as unfinished."
 
     /** The Tool's version; `ToolMetadataTest` holds it equal to `versionName` in `tool/lighttool.toml`. */
-    const val VERSION = "0.7.4"
+    const val VERSION = "0.7.5"
     const val SOURCE = "github.com/yarosz/light-chess"
 
     /**

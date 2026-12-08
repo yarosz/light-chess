@@ -145,9 +145,9 @@ class WhatsNewTest {
 
     @Test
     fun `a user who opened the previous What's new sees the new lines after the update`() {
-        File(filesDir, WhatsNewOwner.FILE).writeText("0.7.3")
-        val owner = WhatsNewOwner.of(filesDir, "0.7.4", UiCopy.WHATS_NEW_VERSION)
-        assertEquals("0.7.4", UiCopy.WHATS_NEW_VERSION)
+        File(filesDir, WhatsNewOwner.FILE).writeText("0.7.4")
+        val owner = WhatsNewOwner.of(filesDir, "0.7.5", UiCopy.WHATS_NEW_VERSION)
+        assertEquals("0.7.5", UiCopy.WHATS_NEW_VERSION)
         assertTrue(UiCopy.WHATS_NEW_ROW in rows(owner))
         assertEquals(1, UiCopy.WHATS_NEW.size)
     }

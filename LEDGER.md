@@ -1,6 +1,6 @@
 # Ledger
 
-## The Referee's refusals, 2026-12-08 (protocol v3.1; branch referee/refusal, on PR 95; PV67 to come)
+## The Referee's refusals, 2026-12-08 (protocol v3.1; PR 101, on main with 0.7.5; decision log PV67)
 
 The Tool handles protocol 3.1's `422` `illegal_move`, `wrong_result` and `wrong_hash` on every append:
 the Pending Entry rolls back at once, with no read and no resend (`Refusal.REFEREE`,
@@ -10,6 +10,19 @@ that found it. A refused `timeResult` is dropped and never drafted again for tha
 (`timeResultRefused`, saved), so a rematch is not held behind it. The C8 rollback after a read now
 also drops a held draw offer. `protocol/` stays v3.0.0: `ProtocolTest` adds the three codes to the
 pinned Errors table meanwhile. Tests: `RefereeTest`, `ErrorCodeTest`. Not run on the emulator.
+
+## Release 0.7.5, 2026-12-08 (versionCode 17; release PR, draft, on PR 95)
+
+0.7.5 ships Play online on protocol v3 (PR 95, PV65: no id in any request path), with the Find
+opponent first-tap fix (PR 97) and the pooled-connection retry (PR 98). Its What's new line is the
+coordinator's, in `docs/release-notes/0.7.5.md` and `UiCopy.WHATS_NEW`. versionCode 17: Light's
+dashboard lists 16 (0.7.4, a31aa5c) as its newest Version. light-sdk stays at v0.4.2, Light's newest
+tag. Production serves protocol 3.0 since 2026-12-08 (`/health` majors [1, 2, 3]), the manual step
+`release-check.sh relay` prints. The checks
+and the upgrade path from v0.7.4 (a Play online Game kept and played on after the update) are in the
+release PR. Still to do, by the maintainer: merge PR 95, then this PR, tag `v0.7.5` on the merge
+commit, the GitHub Release, and "submit build" with `docs/release-notes/0.7.5.md` unshortened (PV63).
+Then an LP3 check of Light's signed build: What's new* after About, gone once opened.
 
 ## Play online on protocol v3, 2026-12-08 (decision log PV65; PR 95, on main with 0.7.4, #97, #98)
 
