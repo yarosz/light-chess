@@ -478,5 +478,5 @@ On your phone
 WhatsNewOwner
 # What's new's lines (PV63): release notes, held to docs/release-notes/<version>.md by WhatsNewTest.
 # A release replaces these with its own.
-Find an opponent: when no one waits at your days per move, Chess offers someone waiting at another.
-An asterisk on a Play online game marks news you haven't seen. Home's Play online* follows them.
+Find an opponent can now match you with someone who chose other days per move.
+An asterisk marks an online game with an update: a new move, an offer, a result or a reminder.
