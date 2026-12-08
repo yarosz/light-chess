@@ -1,13 +1,23 @@
 # Ledger
 
-## Unseen News on the rows, 2026-12-08 (decision log PV62; draft PR, for 0.7.3)
+## Release 0.7.3, 2026-12-08 (versionCode 15; release PR, draft)
+
+0.7.3 ships main at 51f435e (owner, 2026-12-08): the rows' asterisks (PR 91, PV62) and What's new
+(PR 92, PV63). The cross-match switch (PR 90) is not in it and becomes 0.7.4. versionCode 15: Light's
+dashboard lists 14 (0.7.2, 1e70e5f) as its newest Version. light-sdk stays at v0.4.2, Light's
+newest tag. The checks and the upgrade path from v0.7.2 are in the release PR. Still to do, by the
+maintainer: merge, tag `v0.7.3` on the merge commit, the GitHub Release, and "submit build" with
+the lines of `docs/release-notes/0.7.3.md` unshortened (PV63). Then an LP3 check of Light's signed
+build: What's new* after About, gone once opened.
+
+## Unseen News on the rows, 2026-12-08 (decision log PV62; in 0.7.3)
 
 Every asterisk means news the user hasn't seen (owner, option A): a Play online row reads "4576* ·
 Your move · 3d" until that Game's board shows, and Home's "Play online*" shows while any row has
 some (it no longer means "your Move", LD1). Opening the list still cancels LightOS's notification but
 leaves the rows' asterisks. Kept in `notifications.json` `unseenGames`, in every Notification Group
-(switched off or not; owner to confirm). No version bump: 0.7.3 collects this and the cross-match
-switch (PR 90; both touch `UiCopy.kt` and `FriendOwner.kt`, in different places).
+(switched off or not; owner to confirm). Ships in 0.7.3; the cross-match switch (PR 90) waits for
+0.7.4.
 
 ## Notifications, 2026-12-06 (decision log PV52; PR 75, draft)
 

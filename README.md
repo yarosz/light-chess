@@ -9,7 +9,7 @@ correspondence, a few days per Move: a friend with a code, or an opponent Chess 
 account and nothing tracked. Online Games are public: moves and results only, never names.
 Puzzles and Games against the computer never leave the phone.
 
-> **Status: 0.7.1, in Light's Tool Library. Puzzles (v1), playing the computer (v2) and playing
+> **Status: 0.7.3, in Light's Tool Library. Puzzles (v1), playing the computer (v2) and playing
 > online by correspondence (v3) are done.** A Light Phone III Tool built on
 > [Light's SDK](https://github.com/lightphone/light-sdk).
 
