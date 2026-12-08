@@ -98,12 +98,17 @@ class OkHttpTransport(
     companion object {
         private val JSON = "application/json".toMediaType()
 
-        /** Short timeouts: a background sync has minutes, and a lost response is retried anyway. */
+        /**
+         * Short timeouts: a background sync has minutes, and a lost response is retried anyway.
+         * OkHttp's retry on a connection failure stays on: a pooled connection that the Relay or the
+         * network dropped while idle fails at once, and without the retry the read that a pushed
+         * entry asks for fails with it. Every request is safe to repeat (C8, W9) except creating an
+         * Invite Code, whose repeat leaves an unused code that expires.
+         */
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(false)
             .build()
     }
 }
