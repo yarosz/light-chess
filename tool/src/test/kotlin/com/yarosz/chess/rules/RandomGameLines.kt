@@ -48,15 +48,19 @@ class RandomGameLines {
     }
 
     private fun line(seed: String, index: Int, starts: List<String>): JsonObject {
-        val random = Random("$seed:$index".hashCode())
+        val random = Random(seed.hashCode().toLong() shl 32 or index.toLong())
         val start = if (random.nextBoolean()) starts.first() else starts.random(random)
         val backAndForth = listOf(0.0, 0.0, 0.5, 0.9).random(random)
         var game = Game.of(Position.fromFen(start))
         val plies = mutableListOf<JsonObject>()
         while (true) {
-            plies += ply(game)
-            if (game.result != null || game.ply == MAX_MOVES) break
-            game += choose(game, random, backAndForth)
+            if (game.result != null || game.ply == MAX_MOVES) {
+                plies += ply(game, null)
+                break
+            }
+            val move = choose(game, random, backAndForth)
+            plies += ply(game, move)
+            game += move
         }
         return buildJsonObject {
             put("by", "light-chess rules core")
@@ -68,12 +72,15 @@ class RandomGameLines {
         }
     }
 
-    private fun ply(game: Game): JsonObject = buildJsonObject {
+    /** The Position of [game] now, and the SAN of [next], the Move played from it, if any. */
+    private fun ply(game: Game, next: Move?): JsonObject = buildJsonObject {
         val position = game.position
         put("legal", position.legalMoves.map { it.uci }.sorted().joinToString(" "))
         put("digest", position.digest)
+        put("halfmove", position.halfmoveClock)
         put("result", wire(game.result) ?: JsonNull)
         if (game.result == null) put("onTime", wire((game + LostOnTime(position.sideToMove)).result) ?: JsonNull)
+        if (next != null) put("san", position.san(next))
     }
 
     /** The mover's last Move undone, with chance [backAndForth] when legal, else a weighted pick. */

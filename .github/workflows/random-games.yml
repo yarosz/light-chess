@@ -36,4 +36,7 @@ jobs:
         with:
           node-version: "22"
       - name: Random Games, seed ${{ github.run_id }}-${{ github.run_attempt }}
-        run: scripts/random-games.sh "${{ inputs.games || '50000' }}" "${{ github.run_id }}-${{ github.run_attempt }}"
+        env:
+          SEED: ${{ github.run_id }}-${{ github.run_attempt }}
+          GAMES: ${{ inputs.games || '50000' }}
+        run: scripts/random-games.sh "$GAMES" "$SEED"

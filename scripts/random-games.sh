@@ -11,4 +11,4 @@ if [ $# -gt 0 ]; then
     -Drandom.games="$1" -Drandom.games.seed="${2:?a seed}"
 fi
 [ -s tool/build/random-games.jsonl ] || { echo "random-games: no tool/build/random-games.jsonl; run the unit tests first" >&2; exit 1; }
-node protocol/rules/check-games.mjs < tool/build/random-games.jsonl
+node protocol/rules/check-games.mjs --expect "${1:-200}" < tool/build/random-games.jsonl
