@@ -473,3 +473,10 @@ NoticeLayout
 NotificationSetup
 # The privacy statement's bold labels: headings of docs/privacy.md, not domain terms.
 On your phone
+# What's new (decision log PV63): Home's row and page after an update, UI vocabulary like About; the
+# owner keeps the last version whose page was opened. The lines are the release notes (docs/release-notes).
+WhatsNewOwner
+# What's new's lines (PV63): release notes, held to docs/release-notes/<version>.md by WhatsNewTest.
+# A release replaces these with its own.
+After each update, What's new shows what changed.
+An asterisk marks an online game with an update: a new move, an offer, a result or a reminder.

@@ -496,6 +496,7 @@ class FriendOwner(
             if (url.isEmpty()) return null
             return synchronized(owners) {
                 owners.getOrPut(filesDir.canonicalPath) {
+                    WhatsNewOwner.of(filesDir) // before this store's first file: PV63
                     val dir = CorrespondenceStore.noBackupDir(filesDir)
                     val store = CorrespondenceStore(dir)
                     val http = OkHttpTransport.defaultClient()
