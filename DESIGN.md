@@ -728,7 +728,8 @@ sees the fax numbers (protocol.md "What the Relay can and cannot learn (v3.2)").
   after "Share or enter a code", with an asterisk while a Contact is new or its invite lapsed unseen;
   only that Contact's own page clears it (PV62), never the list. At the cap of five, "Finish a game
   first" follows the Fax numbers rows, and says `"Finish a game first. Your invite to $name counts as
-  one."` while this phone's invite to a Contact, listed only on Fax numbers, holds one of the five.
+  one."` while this phone's invite to a Contact, listed only on Fax numbers, holds one of the five
+  (so do Share or enter a code, Find an opponent and New game at the cap).
 - "Fax numbers": a row per Contact by name; "Ben · Expires in 47h" while this phone's invite waits,
   "Mira · Invites you · 47h" while theirs does; then "These names stay on this phone. ChessFax never
   sees your fax numbers.", lightened. This phone's invite shows here, not among Play online's Games.

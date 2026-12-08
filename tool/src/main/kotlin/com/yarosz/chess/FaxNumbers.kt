@@ -183,7 +183,7 @@ object FaxNumbers {
     }
 
     /**
-     * Play online's and Invite's line at the cap of five: "Finish a game first", and why when this
+     * The cap of five's line on Play online and its pages: "Finish a game first", and why when this
      * phone's invite to a Contact, which Play online doesn't list, holds one of the five.
      */
     fun capLine(contacts: List<Contact>, games: List<CorrespondenceGame>): String {

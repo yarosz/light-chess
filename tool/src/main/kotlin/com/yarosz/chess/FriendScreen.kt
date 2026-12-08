@@ -417,7 +417,7 @@ class FriendScreen(
                                 FriendPage.CODE -> {
                                     MenuRow(UiCopy.CREATE_CODE, lighten = state.full) { open(FriendPage.NEW) }
                                     MenuRow(UiCopy.JOIN_GAME, lighten = state.full) { open(FriendPage.ENTER_CODE) }
-                                    if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
+                                    if (state.full) MenuLine(FaxNumbers.capLine(state.contacts, state.games), lighten = true)
                                 }
                                 FriendPage.NEW -> NewGame(state)
                                 FriendPage.MENU -> if (game != null) GameMenu(game, state, puzzles.pieceSet.collectAsState().value.takeIf { overBoard })
@@ -491,7 +491,7 @@ class FriendScreen(
                     vm.days = Protocol.DAYS_PER_MOVE[it]
                 }
                 MenuLine(UiCopy.FIND_NOTE, lighten = true)
-                val error = vm.findError ?: UiCopy.NO_OPPONENT.takeIf { state.ticket?.expired == true } ?: UiCopy.refusal(Refusal.CAP_REACHED).takeIf { state.full }
+                val error = vm.findError ?: UiCopy.NO_OPPONENT.takeIf { state.ticket?.expired == true } ?: FaxNumbers.capLine(state.contacts, state.games).takeIf { state.full }
                 if (error != null) MenuLine(error, lighten = true)
             }
         }
@@ -549,7 +549,7 @@ class FriendScreen(
         MenuChoices(listOf(UiCopy.WHITE, UiCopy.BLACK, UiCopy.RANDOM), vm.side.ordinal) { vm.side = SideChoice.entries[it] }
         MenuLine(UiCopy.DAYS_PER_MOVE)
         MenuChoices(Protocol.DAYS_PER_MOVE.map { "$it" }, Protocol.DAYS_PER_MOVE.indexOf(vm.days)) { vm.days = Protocol.DAYS_PER_MOVE[it] }
-        val error = vm.createError ?: UiCopy.refusal(Refusal.CAP_REACHED).takeIf { state.full }
+        val error = vm.createError ?: FaxNumbers.capLine(state.contacts, state.games).takeIf { state.full }
         if (error != null) MenuLine(error, lighten = true)
     }
 
