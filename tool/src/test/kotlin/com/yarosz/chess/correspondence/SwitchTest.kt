@@ -116,9 +116,10 @@ class SwitchTest {
         assertEquals(1, OpenTicket("s", 7, 9, waitingDays = listOf(1, 3)).switchDays)
         assertEquals(3, OpenTicket("s", 7, 9, waitingDays = listOf(1, 3), declinedDays = listOf(1)).switchDays)
         done(a.c.findOpponent(7))
+        relay.now += 2 * 3_600_000
         done(c.c.findOpponent(1))
         done(b.c.findOpponent(3))
-        assertEquals(listOf(7, 1), b.c.ticket!!.waitingDays, "the Relay's order: 7 days has waited longest")
+        assertEquals(listOf(7, 1), b.c.ticket!!.waitingDays, "the Relay's order: 7 days has waited two hours longest")
         assertEquals(7, b.c.ticket!!.switchDays, "first listed, though 1 day is nearer")
         done(b.c.declineSwitch(7))
         assertEquals(1, b.c.ticket!!.switchDays, "then the next after Keep waiting")
