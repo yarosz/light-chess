@@ -12,6 +12,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * What's new (PV63): Home's last row after an update, gone once opened, never on a fresh install,
@@ -32,9 +35,10 @@ class WhatsNewTest {
     /** A process starting this [version] over [filesDir]: Home's row texts, as `HomeScreen` builds them. */
     private fun home(version: String, linesVersion: String = version): List<String> {
         WhatsNewOwner.forget(filesDir)
-        val seen = WhatsNewOwner.of(filesDir, version).seen.value
-        return HomeRows.of(unseen = false, whatsNew = WhatsNewOwner.shows(seen, version, linesVersion)).map { it.text }
+        return rows(WhatsNewOwner.of(filesDir, version, linesVersion))
     }
+
+    private fun rows(owner: WhatsNewOwner) = HomeRows.of(unseen = false, whatsNew = owner.shows.value).map { it.text }
 
     private fun open(version: String) = WhatsNewOwner.of(filesDir, version).open()
 
@@ -43,6 +47,28 @@ class WhatsNewTest {
         assertFalse(UiCopy.WHATS_NEW_ROW in home("0.7.3"))
         PuzzleStore(filesDir).save(PuzzleData(seeded = true))
         assertFalse(UiCopy.WHATS_NEW_ROW in home("0.7.3"), "the files written after the first read are not an upgrade")
+    }
+
+    @Test
+    fun `a store's owner made before Home still leaves a fresh install with no row`() {
+        try {
+            ModeOwner.of(filesDir).set(Mode.GAME)
+            assertTrue(File(filesDir, "mode.txt").isFile, "the store wrote its file")
+            assertFalse(UiCopy.WHATS_NEW_ROW in home(UiCopy.VERSION), "read as a fresh install, before the file")
+        } finally {
+            ModeOwner.forget(filesDir)
+        }
+    }
+
+    @Test
+    fun `PuzzleOwner made before Home, saving puzzles json at once, still leaves a fresh install with no row`() {
+        val owner = PuzzleOwner.of(filesDir, { File("src/test/resources/fixture-pack", it).readBytes() }, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
+        try {
+            GameOwnerTest.waitFor("puzzles.json saved") { File(filesDir, "puzzles.json").isFile }
+            assertFalse(UiCopy.WHATS_NEW_ROW in home(UiCopy.VERSION), "read as a fresh install, before the file")
+        } finally {
+            owner.close()
+        }
     }
 
     @Test
@@ -65,6 +91,16 @@ class WhatsNewTest {
         File(filesDir, GameStore.FILE).delete()
         NotificationStore(CorrespondenceStore.noBackupDir(filesDir)).save(NotificationData())
         assertTrue(UiCopy.WHATS_NEW_ROW in home("0.7.3"), "notifications.json in no_backup")
+    }
+
+    @Test
+    fun `an upgrade that left only mode txt, or only a backup, shows it too`() {
+        File(filesDir, "mode.txt").writeText("GAME")
+        assertTrue(UiCopy.WHATS_NEW_ROW in home("0.7.3"), "mode.txt")
+        WhatsNewOwner.forget(filesDir)
+        File(filesDir, "mode.txt").delete()
+        File(filesDir, "puzzles.json.bak").writeText("{}")
+        assertTrue(UiCopy.WHATS_NEW_ROW in home("0.7.3"), "puzzles.json.bak")
     }
 
     @Test
@@ -93,15 +129,18 @@ class WhatsNewTest {
     fun `an older release's lines never show`() {
         PuzzleStore(filesDir).save(PuzzleData(seeded = true))
         assertFalse(UiCopy.WHATS_NEW_ROW in home("0.7.4", linesVersion = "0.7.3"), "never opened, but the lines are 0.7.3's")
-        assertFalse(WhatsNewOwner.shows(seen = "0.7.3", version = "0.7.4", linesVersion = "0.7.3"))
+        File(filesDir, WhatsNewOwner.FILE).writeText("0.7.3")
+        assertFalse(UiCopy.WHATS_NEW_ROW in home("0.7.4", linesVersion = "0.7.3"), "0.7.3's opened, 0.7.4 has none")
     }
 
     @Test
-    fun `the row shows exactly while this version's lines are unopened`() {
-        assertTrue(WhatsNewOwner.shows(seen = null, version = "0.7.3", linesVersion = "0.7.3"))
-        assertTrue(WhatsNewOwner.shows(seen = "0.7.2", version = "0.7.3", linesVersion = "0.7.3"))
-        assertFalse(WhatsNewOwner.shows(seen = "0.7.3", version = "0.7.3", linesVersion = "0.7.3"))
-        assertFalse(WhatsNewOwner.shows(seen = null, version = "0.7.2", linesVersion = "0.7.3"))
+    fun `an earlier version's record shows this version's lines, and opening them is kept`() {
+        File(filesDir, WhatsNewOwner.FILE).writeText("0.7.2")
+        val owner = WhatsNewOwner.of(filesDir, "0.7.3")
+        assertTrue(UiCopy.WHATS_NEW_ROW in rows(owner))
+        owner.open()
+        assertFalse(UiCopy.WHATS_NEW_ROW in rows(owner), "gone at once")
+        assertEquals("0.7.3", File(filesDir, WhatsNewOwner.FILE).readText().trim())
     }
 
     @Test
@@ -128,23 +167,24 @@ class WhatsNewTest {
         return parts(a).size > parts(b).size
     }
 
-    private val notes = File("../docs/release-notes/${UiCopy.WHATS_NEW_VERSION}.md")
-
-    /** The lever: a release can't ship with no lines, older lines, or lines that differ from its notes (RELEASING.md). */
+    /**
+     * The lever (RELEASING.md): a VERSION past WHATS_NEW_VERSION fails, so no release ships an older
+     * release's lines or none; a VERSION before it is a release PR's draft and passes. The notes file
+     * for WHATS_NEW_VERSION must exist, hold two or three lines within the dashboard's 255
+     * characters, and equal [UiCopy.WHATS_NEW].
+     */
     @Test
     fun `What's new is this release's notes, as Light's dashboard takes them`() {
         assertFalse(
             later(UiCopy.VERSION, UiCopy.WHATS_NEW_VERSION),
             "VERSION ${UiCopy.VERSION} has no What's new: set UiCopy.WHATS_NEW_VERSION and WHATS_NEW to its notes",
         )
-        if (UiCopy.WHATS_NEW_VERSION == UiCopy.VERSION) assertTrue(notes.isFile, "$notes is missing")
-        if (notes.isFile) {
-            val lines = notes.readLines().filter(String::isNotBlank)
-            assertEquals(lines, UiCopy.WHATS_NEW, "UiCopy.WHATS_NEW and $notes")
-            val dashboard = lines.joinToString(" ")
-            assertTrue(dashboard.length <= 255, "the notes are ${dashboard.length} characters; the dashboard takes 255")
-        }
-        assertTrue(UiCopy.WHATS_NEW.size in 1..3, "two or three short lines")
+        val notes = File("../docs/release-notes/${UiCopy.WHATS_NEW_VERSION}.md")
+        val lines = notes.readLines().filter(String::isNotBlank)
+        assertEquals(lines, UiCopy.WHATS_NEW, "UiCopy.WHATS_NEW and $notes")
+        assertTrue(lines.size in 2..3, "two or three lines in $notes")
+        val dashboard = lines.joinToString(" ")
+        assertTrue(dashboard.length <= 255, "the notes are ${dashboard.length} characters; the dashboard takes 255")
     }
 
     @Test

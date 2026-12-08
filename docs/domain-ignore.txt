@@ -476,3 +476,7 @@ On your phone
 # What's new (decision log PV63): Home's row and page after an update, UI vocabulary like About; the
 # owner keeps the last version whose page was opened. The lines are the release notes (docs/release-notes).
 WhatsNewOwner
+# What's new's lines (PV63): release notes, held to docs/release-notes/<version>.md by WhatsNewTest.
+# A release replaces these with its own.
+Find an opponent: when no one waits at your days per move, Chess offers someone waiting at another.
+An asterisk on a Play online game marks news you haven't seen. Home's Play online* follows them.

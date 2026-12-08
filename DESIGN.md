@@ -407,11 +407,9 @@ copy for the object on screen, while code names the chess state a Position.
   - No Puzzle id since N18: "Puzzle 00sHx" over "lichess.org/training/00sHx" is the Puzzle board's
     Menu's (A9 with D7, S1). The address has its own line, since Android breaks it at a slash;
     `StripFitTest` checks that each line fits 360 dp.
-- What's new (PV63): the title "What's new", then this release's lines (`UiCopy.WHATS_NEW`, equal to
-  `docs/release-notes/<WHATS_NEW_VERSION>.md`), in Play online's notice spacing (`NoticeLine`) so they
-  fit one screen (`OnlinePagesFitTest`). The 0.7.3 lines:
-  - "Find an opponent: when no one waits at your days per move, Chess offers someone waiting at another."
-  - "An asterisk on a Play online game marks news you haven't seen. Home's Play online* follows them."
+- What's new (PV63): the title "What's new", then this release's lines, in Play online's notice
+  spacing (`NoticeLine`) so they fit one screen (`OnlinePagesFitTest`). The lines live in
+  `docs/release-notes/<version>.md` and `UiCopy.WHATS_NEW`, which `WhatsNewTest` holds equal.
 
 ## The game screen (v2 PR 4)
 

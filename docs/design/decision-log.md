@@ -2624,8 +2624,9 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     replaces its lines. It never shows an older release's lines: `UiCopy.WHATS_NEW_VERSION` names the
     release the lines are for, and the row shows only while it equals `UiCopy.VERSION` and that
     version's page hasn't been opened (`WhatsNewOwner.shows`).
-  - The seen record is `whats_new.txt` in filesDir, the last version whose page was opened, saved as
-    `mode.txt` is (temp file, then rename). Not Android preferences: Chess keeps none.
+  - The seen record is `whats_new.txt` in filesDir, the last version whose page was opened, saved
+    through `SaveFile` (synced temp file, then rename, with a `.bak`). Not Android preferences: Chess
+    keeps none.
   - A fresh install shows no row; an upgrade from a version that stored nothing (0.7.2 and older)
     does. With no record, the first read decides once: any file an earlier version left (in filesDir
     `puzzles.json`, `games.json`, `mode.txt`; in `no_backup` `correspondence.json`,
@@ -2633,16 +2634,25 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     is written; none means a fresh install, which has seen this version. The union, because no one
     file is promised: `mode.txt` is written only once the mode changes, the online files only with
     Play online; `puzzles.json` is saved as soon as PuzzleOwner loads, so it is nearly always there,
-    but it is one file. Files, not directories: `no_backup` is made eagerly. That same first save of
-    `puzzles.json`, started by Home's view model, is why Home makes the owner with the screen, before
-    `willShow` and the view model reach any store: else a fresh install's own file would read as an
-    earlier version's. The background sync cannot run first on a fresh install: its LightWork jobs
-    are enqueued only by a FriendOwner, which needs Chess opened.
+    but it is one file. Files, not directories: `no_backup` is made eagerly. The list is fixed
+    history, written out by name in `WhatsNewOwner`, not the stores' constants: a file a later
+    version adds must not count.
+  - The order is structural: `PuzzleOwner.of`, `GameOwner.of`, `ModeOwner.of` and `FriendOwner.of`
+    (the only maker of the online stores, the background sync included) each ask for
+    `WhatsNewOwner.of` before making their store, so the first read precedes every file this install
+    writes, whichever owner a screen or job asks for first. Else `puzzles.json`, which PuzzleOwner
+    saves as soon as it loads, would turn every fresh install into an upgrade.
+  - A fresh install whose record fails to save (a full disk) reads as an upgrade on its next launch,
+    since its own `puzzles.json` is there by then, and shows the row once. Accepted: rare, and harmless.
+  - Android Auto Backup restores filesDir (not `no_backup`). A new phone restored from a backup made
+    by 0.7.2 or older carries that version's files and no record, so it shows the row: its data is an
+    earlier version's. A restored record carries over as it was. Both are intended.
   - The lines are the release notes users see on Light's dashboard (RELEASING.md). `WhatsNewTest`
-    fails when `docs/release-notes/<WHATS_NEW_VERSION>.md` is missing while that version is
-    `VERSION`, when its non-blank lines differ from `UiCopy.WHATS_NEW`, when they pass the
-    dashboard's 255 characters, or when `VERSION` is later than `WHATS_NEW_VERSION` (a release with
-    no lines), compared by number. A release PR bumps `VERSION` and writes both together.
+    fails when `docs/release-notes/<WHATS_NEW_VERSION>.md` is missing, when its non-blank lines
+    differ from `UiCopy.WHATS_NEW` or are not two or three, when they pass the dashboard's 255
+    characters, or when `VERSION` is later than `WHATS_NEW_VERSION` (a release with no lines),
+    compared by number. A `VERSION` before `WHATS_NEW_VERSION` is a release PR's draft and passes. A
+    release PR bumps `VERSION` and writes both together.
   - Spoken label: "What's new in this update"; the page's title is "What's new".
   - Nothing goes in About. GitHub Releases keep the history.
   - Code: `WhatsNewOwner`, `HomeRows.of(unseen, whatsNew)`, `HomeEntry.WHATS_NEW`,

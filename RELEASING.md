@@ -25,7 +25,8 @@ tagged commit on `main`, not an APK we build.
   carry over (F1). A release that leaves the Pack alone leaves that line out.
 - The dashboard's changelog may share the Tool description's 255-character limit (over it, the server
   answers 500 and the page does nothing). Keep the submitted text at most 255 characters: 0.5.1's
-  two lines (287) went in as one shortened line (227).
+  two lines (287) went in as one shortened line (227). Since PV63 the notes file is what both the
+  dashboard and What's new get, so write it within 255 and submit it unshortened (`WhatsNewTest`).
 
 ## Why we never publish our own APKs
 
@@ -79,6 +80,9 @@ Release PR (version bump, notes, and the `light-sdk` submodule at Light's newest
       offline, unsigned, minified release against the pinned SDK, with the Gradle flags Light's builder
       passes (arm64-v8a only, `toolOnly`). Uncommitted work is invisible to it.
 - [ ] Release notes: two or three lines in `docs/release-notes/X.Y.Z.md`, at most 255 characters for the dashboard.
+      The same PR sets `UiCopy.WHATS_NEW_VERSION` to X.Y.Z and `UiCopy.WHATS_NEW` to the notes' lines,
+      exactly: What's new shows them (PV63), and `WhatsNewTest` holds them equal. The lines also
+      replace the previous release's in `docs/domain-ignore.txt`.
 
 After merge and tag. These follow "Submitting Your Tool" in
 [Light's SDK README](https://github.com/lightphone/light-sdk#submitting-your-tool) (announced in
