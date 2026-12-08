@@ -113,7 +113,8 @@ class RelayClient(private val transport: RelayTransport) {
 
     /**
      * A Ticket body as a [Ticket], or no answer the phone can use when it is neither. A waiting
-     * Ticket's `waitingTimeControls` keeps only the Correspondence days this phone plays.
+     * Ticket's `waitingTimeControls` keeps only the Correspondence days this phone plays, in the
+     * Relay's offer order (the first of a repeated day stays).
      */
     private fun RelayReply<TicketBody>.ticket(): RelayReply<Ticket> {
         val b = when (this) {
@@ -126,7 +127,7 @@ class RelayClient(private val transport: RelayTransport) {
                 val days = b.waitingTimeControls.orEmpty().mapNotNull { element ->
                     (runCatching { Protocol.json.decodeFromJsonElement(TimeControl.serializer(), element) }.getOrNull() as? TimeControl.Correspondence)?.days
                 }
-                Ticket.Waiting(expiresAt, days.filter { it in Protocol.DAYS_PER_MOVE }.distinct().sorted())
+                Ticket.Waiting(expiresAt, days.filter { it in Protocol.DAYS_PER_MOVE }.distinct())
             }
             "matched" -> {
                 val gameId = b.gameId?.takeIf(Protocol::isGameId)

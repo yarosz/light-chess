@@ -640,7 +640,9 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         return buildJsonObject {
             if (t.gameId == null) {
                 put("status", "waiting"); put("ticketExpiresAt", t.expiresAt)
-                val elsewhere = olderWaiting(secret).map { it.value.days }.filter { it != t.days }.distinct().sorted()
+                // Oldest first: the Relay's offer order when the waits differ by more than an hour.
+                // The fake keeps no opening times, so it never applies the hour's tie (owner, 2026-12-08).
+                val elsewhere = olderWaiting(secret).map { it.value.days }.filter { it != t.days }.distinct()
                 if (switches && elsewhere.isNotEmpty()) {
                     put("waitingTimeControls", JsonArray(elsewhere.map { d -> buildJsonObject { put("kind", "correspondence"); put("days", d) } }))
                 }

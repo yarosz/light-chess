@@ -47,9 +47,9 @@ class SwitchTest {
 
     // ---- The field ---------------------------------------------------------------------------
 
-    /** A waiting answer as protocol/vectors/match-v2.1.json `waiting_with_others_elsewhere` gives it. */
+    /** A waiting answer as protocol/vectors/match-v2.1.json `waiting_with_others_elsewhere` gives it (offer order: 7 days waited longest). */
     private val withOthers = """{ "status": "waiting", "ticketExpiresAt": 1790604800000,
-        "waitingTimeControls": [{ "kind": "correspondence", "days": 1 }, { "kind": "correspondence", "days": 7 }] }"""
+        "waitingTimeControls": [{ "kind": "correspondence", "days": 7 }, { "kind": "correspondence", "days": 1 }] }"""
 
     private fun read(body: String): Ticket {
         val client = RelayClient { RelayResponse(200, body) }
@@ -59,7 +59,10 @@ class SwitchTest {
 
     @Test
     fun `waitingTimeControls is read when present, and absent reads as none, as from a 2_0 Relay`() {
-        assertEquals(Ticket.Waiting(1790604800000, listOf(1, 7)), read(withOthers))
+        assertEquals(Ticket.Waiting(1790604800000, listOf(7, 1)), read(withOthers), "in the Relay's offer order, not sorted")
+        val nearerFirst = """{ "status": "waiting", "ticketExpiresAt": 1790604800000,
+            "waitingTimeControls": [{ "kind": "correspondence", "days": 1 }, { "kind": "correspondence", "days": 7 }] }"""
+        assertEquals(Ticket.Waiting(1790604800000, listOf(1, 7)), read(nearerFirst))
         assertEquals(Ticket.Waiting(1790604800000), read("""{ "status": "waiting", "ticketExpiresAt": 1790604800000 }"""))
         val raw = Protocol.json.decodeFromString(TicketBody.serializer(), """{ "status": "waiting", "ticketExpiresAt": 1 }""")
         assertNull(raw.waitingTimeControls)
@@ -106,21 +109,23 @@ class SwitchTest {
     }
 
     @Test
-    fun `one Switch at a time, the nearest days first, and a declined one never again`() = runBlocking<Unit> {
+    fun `one Switch at a time, in the Relay's order, and a declined one never again`() = runBlocking<Unit> {
+        // The phone offers the list as the Relay orders it (owner, 2026-12-08), not the nearest days.
+        assertEquals(7, OpenTicket("s", 3, 9, waitingDays = listOf(7, 1)).switchDays)
         assertEquals(1, OpenTicket("s", 3, 9, waitingDays = listOf(1, 7)).switchDays)
-        assertEquals(3, OpenTicket("s", 1, 9, waitingDays = listOf(3, 7)).switchDays)
-        assertEquals(3, OpenTicket("s", 7, 9, waitingDays = listOf(1, 3)).switchDays)
+        assertEquals(1, OpenTicket("s", 7, 9, waitingDays = listOf(1, 3)).switchDays)
+        assertEquals(3, OpenTicket("s", 7, 9, waitingDays = listOf(1, 3), declinedDays = listOf(1)).switchDays)
         done(a.c.findOpponent(7))
         done(c.c.findOpponent(1))
         done(b.c.findOpponent(3))
-        assertEquals(listOf(1, 7), b.c.ticket!!.waitingDays)
-        assertEquals(1, b.c.ticket!!.switchDays)
-        done(b.c.declineSwitch(1))
-        assertEquals(7, b.c.ticket!!.switchDays)
+        assertEquals(listOf(7, 1), b.c.ticket!!.waitingDays, "the Relay's order: 7 days has waited longest")
+        assertEquals(7, b.c.ticket!!.switchDays, "first listed, though 1 day is nearer")
         done(b.c.declineSwitch(7))
+        assertEquals(1, b.c.ticket!!.switchDays, "then the next after Keep waiting")
+        done(b.c.declineSwitch(1))
         assertNull(b.c.ticket!!.switchDays)
         done(b.c.readTicket())
-        assertEquals(listOf(1, 7), b.c.ticket!!.waitingDays, "still listed by the Relay")
+        assertEquals(listOf(7, 1), b.c.ticket!!.waitingDays, "still listed by the Relay")
         assertNull(b.c.ticket!!.switchDays, "declined for this Ticket")
         b.restart()
         assertNull(b.c.ticket!!.switchDays, "declining is saved")

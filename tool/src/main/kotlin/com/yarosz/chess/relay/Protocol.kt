@@ -446,7 +446,8 @@ data class SwitchTicket(val v: String, val timeControl: TimeControl)
 sealed interface Ticket {
     /**
      * Waiting until [expiresAt]. [waitingDays] (2.1): the days per Move of the other Time Controls at
-     * which an older Ticket waits, the ones this phone may Switch to; empty from a 2.0 Relay.
+     * which an older Ticket waits, the ones this phone may Switch to, in the Relay's offer order;
+     * empty from a 2.0 Relay.
      */
     data class Waiting(val expiresAt: Long, val waitingDays: List<Int> = emptyList()) : Ticket
 

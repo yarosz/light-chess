@@ -183,8 +183,9 @@ data class OpenTicket(
     /** The Relay no longer has it (7 days without an opponent): shown once as "No opponent found", holds no slot. */
     val expired: Boolean = false,
     /**
-     * 2.1 (PV61): the days per Move at which, by the Relay's last answer, an older Ticket waits. A
-     * reading of that moment: the Ticket there may be gone by the time the user answers.
+     * 2.1 (PV61): the days per Move at which, by the Relay's last answer, an older Ticket waits, in
+     * the Relay's offer order (the longest wait first; owner, 2026-12-08). A reading of that moment:
+     * the Ticket there may be gone by the time the user answers.
      */
     val waitingDays: List<Int> = emptyList(),
     /** The days per Move the user said no to for this Ticket (PV61): never proposed again. */
@@ -203,13 +204,13 @@ data class OpenTicket(
     val unsent: Boolean get() = open && (expiresAt == null || cancelling || switchingTo != null)
 
     /**
-     * The one Switch to propose now (PV61), or null: of the days an older Ticket waits at and the
-     * user hasn't declined, the nearest to the Ticket's own (a tie goes to the shorter). Only while
-     * the Ticket waits with nothing left to send.
+     * The one Switch to propose now (PV61), or null: the first of [waitingDays], in the Relay's offer
+     * order, that the user hasn't declined. The phone keeps no order of its own (owner, 2026-12-08).
+     * Only while the Ticket waits with nothing left to send.
      */
     val switchDays: Int?
         get() = if (!open || unsent) null
-        else (waitingDays - declinedDays.toSet() - daysPerMove).minWithOrNull(compareBy({ kotlin.math.abs(it - daysPerMove) }, { it }))
+        else waitingDays.firstOrNull { it != daysPerMove && it !in declinedDays }
 
     override fun toString() =
         "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired, waiting=$waitingDays, declined=$declinedDays, switchingTo=$switchingTo)"

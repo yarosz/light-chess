@@ -213,7 +213,8 @@ _Avoid_: lobby, matcher, queue
 A waiting Ticket moving to another Time Control, at which a Ticket opened before it waits, to pair
 with that Ticket at once (protocol 2.1; chessfax/relay ADR 0008; decision log PV61). Only the later
 Ticket is offered one: the Ticket that waited first gets exactly the Time Control it chose and is
-never asked. The phone proposes one at a time; declining keeps waiting at the Ticket's own days.
+never asked. The phone proposes one at a time, in the order the Relay lists them; declining keeps
+waiting at the Ticket's own days.
 _Avoid_: cross-match (the feature request's word), Time Control change
 
 **Invite Code**:
