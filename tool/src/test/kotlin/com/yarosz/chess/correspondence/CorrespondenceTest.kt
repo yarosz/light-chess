@@ -26,9 +26,10 @@ import kotlinx.coroutines.runBlocking
 class CorrespondenceTest {
 
     private val relay = FakeRelay()
-    // The Games of 0.6.x, which stay on v1 (claims, late Moves, R3); ProtocolV2Test covers what v2 changes.
-    private val a = Phone(relay, 1, "a", major = Major.V1)
-    private val b = Phone(relay, 2, "b", major = Major.V1)
+    // Games 0.6.x created, which stay on v1 (claims, late Moves, R3), played on through /v3/ once both
+    // phones updated; ProtocolV2Test covers what v2 changes.
+    private val a = Phone(relay, 1, "a", createsOn = Major.V1)
+    private val b = Phone(relay, 2, "b", createsOn = Major.V1)
     private val offline = Weather(offline = 1.0)
 
     @AfterTest
@@ -39,7 +40,7 @@ class CorrespondenceTest {
 
     /** A Game [a] created with [side] and [b] joined; [a] has seen it start. */
     private suspend fun started(side: Side = Side.WHITE, days: Int = 3): String {
-        val invite = assertNotNull(done(a.c.createInvite(side, days)))
+        val invite = assertNotNull(done(a.createInvite(side, days)))
         done(b.c.redeemInvite(assertNotNull(invite.invite?.code)))
         a.c.syncAll()
         assertEquals(Stage.ACTIVE, a.game(invite.gameId).stage)
@@ -66,7 +67,7 @@ class CorrespondenceTest {
 
     @Test
     fun `an Invite Code starts a Game, and each Seat's secret stays in its own file`() = runBlocking<Unit> {
-        val invite = assertNotNull(done(a.c.createInvite(Side.BLACK, 7)))
+        val invite = assertNotNull(done(a.createInvite(Side.BLACK, 7)))
         assertEquals(Stage.WAITING, invite.stage)
         val code = assertNotNull(invite.invite?.code)
         assertEquals(code.take(4), invite.label)
@@ -94,7 +95,7 @@ class CorrespondenceTest {
     @Test
     fun `a code that can't be one, the phone's own, a used one and an unknown one are refused`() = runBlocking<Unit> {
         refused(b.c.redeemInvite("ABCD-EFGU"), Refusal.BAD_CODE)
-        val invite = assertNotNull(done(a.c.createInvite(Side.WHITE)))
+        val invite = assertNotNull(done(a.createInvite(Side.WHITE)))
         val code = invite.invite!!.code!!
         refused(a.c.redeemInvite(code), Refusal.NOT_ALLOWED)
         done(b.c.redeemInvite(code))
@@ -114,9 +115,9 @@ class CorrespondenceTest {
 
     @Test
     fun `five Games at once, open invites included (E7, F9)`() = runBlocking<Unit> {
-        val ids = (1..Correspondence.MAX_GAMES).map { assertNotNull(done(a.c.createInvite(Side.WHITE))).gameId }
+        val ids = (1..Correspondence.MAX_GAMES).map { assertNotNull(done(a.createInvite(Side.WHITE))).gameId }
         refused(a.c.createInvite(Side.WHITE), Refusal.CAP_REACHED)
-        val other = assertNotNull(done(b.c.createInvite(Side.WHITE)))
+        val other = assertNotNull(done(b.createInvite(Side.WHITE)))
         refused(a.c.redeemInvite(other.invite!!.code!!), Refusal.CAP_REACHED)
         done(a.c.cancelInvite(ids.first()))
         done(a.c.redeemInvite(other.invite!!.code!!))
@@ -125,12 +126,12 @@ class CorrespondenceTest {
 
     @Test
     fun `a cancel goes once the Relay confirms, waits offline, and loses to a redeem (G2)`() = runBlocking<Unit> {
-        val first = assertNotNull(done(a.c.createInvite(Side.WHITE)))
+        val first = assertNotNull(done(a.createInvite(Side.WHITE)))
         assertNull(done(a.c.cancelInvite(first.gameId)))
         assertNull(a.c.game(first.gameId))
         assertFalse(relay.exists(first.gameId))
 
-        val second = assertNotNull(done(a.c.createInvite(Side.WHITE)))
+        val second = assertNotNull(done(a.createInvite(Side.WHITE)))
         a.weather = offline
         assertTrue(queued(a.c.cancelInvite(second.gameId)).invite!!.cancelling)
         assertTrue(a.game(second.gameId).takesASlot)
@@ -140,7 +141,7 @@ class CorrespondenceTest {
         assertNull(a.c.game(second.gameId))
         assertFalse(relay.exists(second.gameId))
 
-        val third = assertNotNull(done(a.c.createInvite(Side.WHITE)))
+        val third = assertNotNull(done(a.createInvite(Side.WHITE)))
         done(b.c.redeemInvite(third.invite!!.code!!))
         val game = assertNotNull(refused(a.c.cancelInvite(third.gameId), Refusal.ALREADY_REDEEMED))
         assertEquals(Stage.ACTIVE, game.stage)
@@ -149,7 +150,7 @@ class CorrespondenceTest {
 
     @Test
     fun `an invite nobody redeems drops after 48 hours`() = runBlocking<Unit> {
-        val invite = assertNotNull(done(a.c.createInvite(Side.WHITE)))
+        val invite = assertNotNull(done(a.createInvite(Side.WHITE)))
         relay.now += FakeRelay.INVITE_TTL
         a.c.syncAll()
         assertNull(a.c.game(invite.gameId))
@@ -494,16 +495,19 @@ class CorrespondenceTest {
     }
 
     @Test
-    fun `a deleted Game is gone, and a Relay without major 1 means an update`() = runBlocking<Unit> {
+    fun `a deleted Game is gone, and a v1 Game goes on through v3 once the Relay retires major 1`() = runBlocking<Unit> {
         val id = started()
         val other = started()
         relay.delete(id)
         a.c.syncAll()
         assertEquals(HaltReason.GONE, a.game(id).halt?.reason)
         done(a.c.forget(id))
-        relay.majors = listOf(2)
+        relay.majors = listOf(2, 3)
         a.c.syncAll()
-        assertEquals(HaltReason.NEEDS_UPDATE, a.game(other).halt?.reason)
-        refused(a.c.play(other, a.move(other, "e2e4")), Refusal.NEEDS_UPDATE)
+        assertNull(a.game(other).halt, "the same Seat and the same pin, through /v3/")
+        done(a.c.play(other, a.move(other, "e2e4")))
+        b.c.syncAll()
+        assertEquals(1, b.log(other).game.ply)
+        assertEquals(Major.V1, b.game(other).major)
     }
 }

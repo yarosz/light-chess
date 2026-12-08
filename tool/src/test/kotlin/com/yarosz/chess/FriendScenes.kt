@@ -29,13 +29,13 @@ class FriendScenes {
 
     inner class Pair(val a: Phone, val b: Phone, val id: String)
 
-    private fun phone(major: Major = Major.CURRENT) = Phone(relay, ++seed, "scene$seed", major = major).also(phones::add)
+    private fun phone(createsOn: Major? = null) = Phone(relay, ++seed, "scene$seed", createsOn = createsOn).also(phones::add)
 
-    /** A started Game of [daysPerMove]: [Pair.a] White, created it; [Pair.b] redeemed it. */
-    fun started(daysPerMove: Int = 3, major: Major = Major.CURRENT): Pair = runBlocking {
-        val a = phone(major)
-        val b = phone(major)
-        val invite = checkNotNull((a.c.createInvite(Side.WHITE, daysPerMove) as Delivery.Done).game)
+    /** A started Game of [daysPerMove]: [Pair.a] White, created it (on [createsOn]'s Chess, then updated); [Pair.b] redeemed it. */
+    fun started(daysPerMove: Int = 3, createsOn: Major? = null): Pair = runBlocking {
+        val a = phone(createsOn)
+        val b = phone()
+        val invite = checkNotNull((a.createInvite(Side.WHITE, daysPerMove) as Delivery.Done).game)
         b.c.redeemInvite(checkNotNull(invite.invite?.code))
         a.c.syncAll()
         Pair(a, b, invite.gameId)
@@ -63,7 +63,7 @@ class FriendScenes {
 
     /** White's view of a v1 Game once Black let its time run out: the claim (v2 has none). */
     fun timeUp(): CorrespondenceGame = runBlocking {
-        val p = started(major = Major.V1)
+        val p = started(createsOn = Major.V1)
         p.a.c.play(p.id, p.a.move(p.id, "e2e4"))
         relay.now += 3 * Protocol.DAY_MS + 1
         p.a.c.syncAll()
@@ -89,8 +89,8 @@ class FriendScenes {
     }
 
     /** White played e4, then resigned: a finished Game with a Move, in the Public Log on v2 (PV6), with a Log code (PV39). */
-    fun finished(major: Major = Major.CURRENT): CorrespondenceGame = runBlocking {
-        val p = started(major = major)
+    fun finished(createsOn: Major? = null): CorrespondenceGame = runBlocking {
+        val p = started(createsOn = createsOn)
         p.a.c.play(p.id, p.a.move(p.id, "e2e4"))
         p.a.c.resign(p.id)
         p.a.game(p.id)

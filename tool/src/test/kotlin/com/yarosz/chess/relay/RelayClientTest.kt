@@ -16,7 +16,7 @@ import kotlinx.coroutines.runBlocking
 class RelayClientTest {
 
     private val relay = FakeRelay()
-    private val client = V1(RelayClient(relay))
+    private val client = V1(RelayClient(relay), RelayClient(OlderChess(Major.V1, relay)))
 
     private fun <T> ok(reply: RelayReply<T>): T {
         assertIs<RelayReply.Ok<T>>(reply, "$reply")
@@ -51,7 +51,7 @@ class RelayClientTest {
 
     @Test
     fun `health lists the majors`() = runBlocking<Unit> {
-        assertEquals(Health("ok", "2.0", listOf(1, 2), "fake"), ok(client.health()))
+        assertEquals(Health("ok", "3.0", listOf(1, 2, 3), "fake"), ok(client.health()))
     }
 
     @Test
@@ -134,11 +134,23 @@ class RelayClientTest {
     }
 
     @Test
-    fun `a Relay without major 1 answers unsupported_version on every endpoint`() = runBlocking<Unit> {
+    fun `a Relay that retired major 1 still serves a v1 Game through v3, with its pin`() = runBlocking<Unit> {
         val (created, white, gameId) = started()
-        relay.majors = listOf(2)
+        relay.majors = listOf(2, 3)
+        val entry = ok(client.append(gameId, white.seatSecret, Append(v = "1.0", seq = 1, ply = 1, kind = "move", uci = "e2e4", hash = after("e2e4"))))
+        assertEquals("1.0", entry.v)
+        val read = ok(client.events(gameId, created.seatSecret, 0))
+        assertEquals(listOf("1.0"), read.entries.map { it.v })
+        assertEquals("1.0", read.v)
+        assertEquals("2.0", ok(client.c.create(Side.WHITE, TimeControl.Correspondence(3), InviteKind.CODE)).v, "a new Game gets the default pin")
+    }
+
+    @Test
+    fun `a Relay before v3 answers unsupported_version on every request`() = runBlocking<Unit> {
+        val (created, white, gameId) = started()
+        relay.majors = listOf(1, 2)
         val replies = listOf(
-            client.create(Side.WHITE, 3, InviteKind.CODE),
+            client.c.create(Side.WHITE, TimeControl.Correspondence(3), InviteKind.CODE),
             client.redeem("ABCDEFGH"),
             client.join(gameId, "x".repeat(43)),
             client.cancelInvite(gameId, created.seatSecret),
@@ -149,17 +161,14 @@ class RelayClientTest {
         for (reply in replies) {
             val error = refused(reply, ErrorCode.UNSUPPORTED_VERSION)
             assertTrue(error.needsUpdate)
-            assertEquals(listOf(2), error.detail.majors)
+            assertEquals(listOf(1, 2), error.detail.majors)
         }
     }
 
     @Test
-    fun `an append to a Game pinned to another major gets version_mismatch`() = runBlocking<Unit> {
-        relay.majors = listOf(1, 2)
-        val raw = relay.handle(RelayRequest("POST", "/v2/games", body = """{"v":"2.0","side":"white","timeControl":{"kind":"correspondence","days":3}}"""))
-        val created = Protocol.json.decodeFromString(Created.serializer(), raw.body)
-        val redeemed = relay.handle(RelayRequest("POST", "/v2/invites/${created.inviteCode}/redeem", body = """{"v":"2.0","seatSecret":"${"S".repeat(43)}"}"""))
-        assertEquals(200, redeemed.status)
+    fun `an append of another pin than the Game's gets version_mismatch`() = runBlocking<Unit> {
+        val created = ok(client.c.create(Side.WHITE, TimeControl.Correspondence(3), InviteKind.CODE))
+        ok(client.redeem(checkNotNull(InviteCodes.normalize(checkNotNull(created.inviteCode)))))
         val error = refused(client.append(created.gameId, created.seatSecret, Append(v = "1.0", seq = 1, ply = 1, kind = "move", uci = "e2e4", hash = after("e2e4"))), ErrorCode.VERSION_MISMATCH)
         assertEquals("2.0", error.detail.gameV)
         assertTrue(error.needsUpdate)
@@ -190,22 +199,33 @@ class RelayClientTest {
         val seen = mutableListOf<RelayRequest>()
         val spy = V1(RelayClient { request -> seen += request; relay.handle(request) })
         val created = ok(spy.create(Side.WHITE, 3, InviteKind.CODE))
-        spy.events(created.gameId, created.seatSecret, 0)
+        ok(spy.events(created.gameId, created.seatSecret, 0))
         val read = seen.last()
-        assertEquals(created.seatSecret, read.bearer)
+        assertEquals("POST /v3/sync", "${read.method} ${read.path}")
+        assertEquals(null, read.bearer, "a sync carries each Seat's secret in its body")
         assertTrue(created.seatSecret !in read.toString())
         assertTrue(created.seatSecret !in read.path)
+        ok(spy.cancelInvite(created.gameId, created.seatSecret))
+        val cancel = seen.last()
+        assertEquals(created.seatSecret, cancel.bearer)
+        assertTrue(created.seatSecret !in cancel.toString())
+        assertTrue(created.seatSecret !in cancel.body!!)
+        assertTrue(created.gameId in cancel.body!!, "the Game id is in the body, not the path")
     }
 }
 
-/** [RelayClient] on v1, with the signatures of the 0.6.x client this test was written for: every Game here is a v1 Game. */
-private class V1(val c: RelayClient) {
+/**
+ * [RelayClient] on v1 Games, with the signatures of the 0.6.x client this test was written for: a Game
+ * here is created through [older] (as 0.6.x created it, by default), then redeemed, read and played
+ * through `/v3/`.
+ */
+private class V1(val c: RelayClient, private val older: RelayClient = c) {
     suspend fun health() = c.health()
-    suspend fun create(side: Side, days: Int, invite: InviteKind) = c.create(side, TimeControl.Correspondence(days), invite, Major.V1)
-    suspend fun redeem(code: String, seatSecret: String = SeatSecrets.fresh()) = c.redeem(code, seatSecret, Major.V1)
-    suspend fun join(gameId: String, joinToken: String, seatSecret: String = SeatSecrets.fresh()) = c.join(gameId, joinToken, seatSecret, Major.V1)
-    suspend fun cancelInvite(gameId: String, seatSecret: String) = c.cancelInvite(gameId, seatSecret, Major.V1)
-    suspend fun events(gameId: String, seatSecret: String, since: Long) = c.events(gameId, seatSecret, since, Major.V1)
+    suspend fun create(side: Side, days: Int, invite: InviteKind) = older.create(side, TimeControl.Correspondence(days), invite)
+    suspend fun redeem(code: String, seatSecret: String = SeatSecrets.fresh()) = c.redeem(code, seatSecret)
+    suspend fun join(gameId: String, joinToken: String, seatSecret: String = SeatSecrets.fresh()) = c.join(gameId, joinToken, seatSecret)
+    suspend fun cancelInvite(gameId: String, seatSecret: String) = c.cancelInvite(gameId, seatSecret)
+    suspend fun events(gameId: String, seatSecret: String, since: Long) = c.events(gameId, seatSecret, since)
     suspend fun append(gameId: String, seatSecret: String, append: Append) = c.append(gameId, seatSecret, append)
-    suspend fun sync(items: List<SyncItem>) = c.sync(items, Major.V1)
+    suspend fun sync(items: List<SyncItem>) = c.sync(items)
 }

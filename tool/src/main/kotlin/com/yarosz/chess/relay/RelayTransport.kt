@@ -14,7 +14,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 
 /**
- * One HTTPS request to the Relay: [path] from the root (`/v1/games/…/events?since=3`), the seat
+ * One HTTPS request to the Relay: [path] from the root (a [Route]'s, such as `/v3/events`), the seat
  * secret as the bearer when the request acts as a Seat, and a JSON [body]. toString leaves the
  * secret out.
  */
@@ -36,12 +36,13 @@ fun interface RelayTransport {
 }
 
 /**
- * How the phone opens a Game's live socket (`GET /v<major>/games/{gameId}/live`, C1, G3), beside
- * [RelayTransport]: a seam, so the live session is tested on the JVM against the fake Relay. [open]
- * returns at once; what happens next reaches [listener], on any thread.
+ * How the phone opens a Game's live socket (`GET /v3/live`, C1, G3), beside [RelayTransport]: a seam,
+ * so the live session is tested on the JVM against the fake Relay. [open] takes a fresh ticket from
+ * [RelayClient.liveTicket], which names the Game and the Seat, and returns at once; what happens next
+ * reaches [listener], on any thread.
  */
 fun interface LiveConnector {
-    fun open(gameId: String, seatSecret: String, major: Major, listener: LiveListener): LiveSocket
+    fun open(ticket: String, listener: LiveListener): LiveSocket
 }
 
 /** One live socket, open or opening. Both calls return at once and do nothing once it has closed. */
@@ -62,7 +63,7 @@ interface LiveListener {
 
     /**
      * No socket, or it broke: [status] is the HTTP status when the Relay answered the upgrade with a
-     * refusal (401 bad_seat_secret, 404 game_not_found, ...), null when no answer came.
+     * refusal (401 bad_live_ticket, 400 bad_request), null when no answer came.
      */
     fun onFailure(status: Int?)
 }
@@ -109,8 +110,9 @@ class OkHttpTransport(
 }
 
 /**
- * The live socket over OkHttp's WebSocket (C1, V2), with the seat secret as the bearer of the
- * upgrade request. [client] is [OkHttpTransport]'s, as it is: its connect and read timeouts bound the
+ * The live socket over OkHttp's WebSocket (C1, V2): `GET /v3/live`, offering exactly the subprotocols
+ * `chessfax.v3` and `ticket.<ticket>`, and no `Authorization` (protocol.md "The live socket (v3)").
+ * [client] is [OkHttpTransport]'s, as it is: its connect and read timeouts bound the
  * TCP connect, the TLS handshake and the wait for the 101. Once the socket is open OkHttp clears
  * them (the socket's own timeout is set to 0 on the upgrade, and the reader lifts the read timeout
  * while it waits for a frame), so a quiet socket is the session's watchdog to judge (W7, U5). The
@@ -125,8 +127,8 @@ class OkHttpLiveConnector(baseUrl: String, private val client: OkHttpClient) : L
         require(RelayConfig.allowed(root)) { "the Relay is reached over HTTPS" }
     }
 
-    override fun open(gameId: String, seatSecret: String, major: Major, listener: LiveListener): LiveSocket {
-        val request = Request.Builder().url(url(root, gameId, major)).header("Authorization", "Bearer $seatSecret").build()
+    override fun open(ticket: String, listener: LiveListener): LiveSocket {
+        val request = Request.Builder().url(url(root)).header(SUBPROTOCOLS, subprotocols(ticket)).build()
         val opened = AtomicBoolean(false)
         val socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -163,11 +165,18 @@ class OkHttpLiveConnector(baseUrl: String, private val client: OkHttpClient) : L
         private const val NORMAL = 1000
         private const val SWITCHING = 101
 
-        /** The live endpoint of [gameId] on [major] under [root]: `https://` becomes `wss://`, a local `http://` `ws://`. */
-        fun url(root: String, gameId: String, major: Major): String {
-            require(Protocol.isGameId(gameId)) { "not a Game id" }
+        private const val SUBPROTOCOLS = "Sec-WebSocket-Protocol"
+
+        /** The live endpoint under [root]: `https://` becomes `wss://`, a local `http://` `ws://`. */
+        fun url(root: String): String {
             val scheme = if (root.startsWith("https://")) "wss://" else "ws://"
-            return scheme + root.trimEnd('/').substringAfter("://") + "${major.path}/games/$gameId/live"
+            return scheme + root.trimEnd('/').substringAfter("://") + Route.LIVE.path
+        }
+
+        /** The two values the upgrade offers: the protocol's name and the ticket, as the Relay made it. */
+        fun subprotocols(ticket: String): String {
+            require(ticket.isNotEmpty() && ticket.none { it == ',' || it.isWhitespace() }) { "a ticket is one token" }
+            return "chessfax.v3, ticket.$ticket"
         }
     }
 }

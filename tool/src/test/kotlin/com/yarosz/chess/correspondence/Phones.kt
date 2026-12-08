@@ -3,10 +3,13 @@ package com.yarosz.chess.correspondence
 import com.yarosz.chess.relay.FakeRelay
 import com.yarosz.chess.relay.FlakyTransport
 import com.yarosz.chess.relay.Major
+import com.yarosz.chess.relay.OlderChess
+import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.RelayClient
 import com.yarosz.chess.relay.RelayTransport
 import com.yarosz.chess.relay.Weather
 import com.yarosz.chess.rules.Move
+import com.yarosz.chess.rules.Side
 import java.io.File
 import java.nio.file.Files
 import kotlin.random.Random
@@ -16,8 +19,20 @@ import kotlin.test.assertIs
  * One phone in a test: its own files, and a transport to the shared fake Relay whose weather the
  * test sets. [restart] is a process death: a new [Correspondence] over the same files. [skew] is how
  * far this phone's clock is ahead of the Relay's.
+ *
+ * [olderChess]: the phone is still on that Chess (1 for 0.6.x, 2 for 0.7.0) and sends every request as
+ * it did ([OlderChess]), with no weather. [createsOn]: the phone made the invites of [createInvite] on
+ * that older Chess, then updated, so a v1 Game can be started under the old protocol and played on
+ * through `/v3/`.
  */
-class Phone(val relay: FakeRelay, seed: Int, val name: String = "phone$seed", private val major: Major = Major.CURRENT, private val wrap: ((RelayTransport) -> RelayTransport)? = null) {
+class Phone(
+    val relay: FakeRelay,
+    seed: Int,
+    val name: String = "phone$seed",
+    private val olderChess: Major? = null,
+    private val createsOn: Major? = null,
+    private val wrap: ((RelayTransport) -> RelayTransport)? = null,
+) {
     val dir: File = Files.createTempDirectory("correspondence-$name").toFile()
     val transport = FlakyTransport(relay, Random(seed))
     var skew = 0L
@@ -25,7 +40,18 @@ class Phone(val relay: FakeRelay, seed: Int, val name: String = "phone$seed", pr
     var c = open()
         private set
 
-    private fun open() = Correspondence(RelayClient(wrap?.invoke(transport) ?: transport), store, major) { relay.now + skew }
+    private fun open(): Correspondence {
+        val base = olderChess?.let { OlderChess(it, relay) } ?: transport
+        return Correspondence(RelayClient(wrap?.invoke(base) ?: base), store) { relay.now + skew }
+    }
+
+    /** A new invite: through [createsOn]'s Chess, after which the phone updates ([restart]), or through this Chess. */
+    suspend fun createInvite(side: Side, days: Int = Protocol.DEFAULT_DAYS_PER_MOVE): Delivery {
+        val older = createsOn ?: return c.createInvite(side, days)
+        val made = Correspondence(RelayClient(OlderChess(older, relay)), store) { relay.now + skew }.createInvite(side, days)
+        restart()
+        return made
+    }
 
     fun restart() {
         c = open()

@@ -4,8 +4,9 @@ import com.yarosz.chess.relay.LiveConnector
 import com.yarosz.chess.relay.LiveListener
 import com.yarosz.chess.relay.LiveFrame
 import com.yarosz.chess.relay.LiveSocket
+import com.yarosz.chess.relay.LiveTicket
+import com.yarosz.chess.relay.RelayReply
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -25,6 +26,8 @@ data class LiveView(val gameId: String? = null, val open: Boolean = false, val l
  * - [pause] on any pause, from whichever screen is on top: the socket closes at once.
  * - Only a started Game that isn't Stopped gets a socket (one that is over too, so a rematch offer
  *   arrives); [reconcile], after the Games change, starts or stops it.
+ * - Every socket opens with a fresh ticket ([Correspondence.liveTicket]); [LiveConnection] decides
+ *   when, after a close or a failed open.
  * - A pushed entry, and every open, reads the Game through [Correspondence.sync]; a pushed rematch
  *   entry reads every Game ([Correspondence.syncAll]), so a rematch that started shows here at once.
  *   Nothing from the socket is applied directly. Reads of one Game never overlap: one asked for
@@ -38,7 +41,6 @@ class LiveOwner(
     private val connector: LiveConnector,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val jitter: () -> Double = { Random.nextDouble() },
     private val tickMs: Long? = TICK_MS,
     private val changed: () -> Unit = {},
 ) {
@@ -86,7 +88,7 @@ class LiveOwner(
     fun tick() = act {
         val now = clock()
         val due = closeAt
-        if (due != null && now >= due) end() else connection?.let { step(it.tick(now, jitter())) }
+        if (due != null && now >= due) end() else connection?.let { step(it.tick(now)) }
     }
 
     // ---- Inside the lock ------------------------------------------------------------------------
@@ -165,21 +167,37 @@ class LiveOwner(
         }
     }
 
+    /** Socket [generation] + 1 of [id]: a fresh ticket first, then the socket it opens. */
     private fun connect(id: String) {
-        val game = correspondence.game(id) ?: return
-        val secret = game.seat.secret
-        val major = game.major
         val mine = ++generation
         socket = null
         effects += {
-            val opened = connector.open(id, secret, major, listener(mine))
-            var stale = false
-            synchronized(lock) {
-                val state = connection?.state
-                if (mine == generation && (state is LiveState.Connecting || state is LiveState.Open)) socket = opened else stale = true
+            scope.launch {
+                val reply = correspondence.liveTicket(id)
+                act { if (mine == generation) ticketed(mine, reply) }
             }
-            if (stale) opened.close()
         }
+    }
+
+    /** The ticket for socket [mine] came back as [reply] (null: the Game is no longer on this phone). */
+    private fun ticketed(mine: Int, reply: RelayReply<LiveTicket>?) {
+        val current = connection?.takeIf { it.state is LiveState.Connecting } ?: return
+        when (reply) {
+            is RelayReply.Ok -> effects += { open(mine, reply.value.ticket) }
+            is RelayReply.Refused -> step(current.ticketRefused())
+            is RelayReply.Unreachable -> step(current.closed(clock(), null))
+            null -> step(current.stop())
+        }
+    }
+
+    private fun open(mine: Int, ticket: String) {
+        val opened = connector.open(ticket, listener(mine))
+        var stale = false
+        synchronized(lock) {
+            val state = connection?.state
+            if (mine == generation && (state is LiveState.Connecting || state is LiveState.Open)) socket = opened else stale = true
+        }
+        if (stale) opened.close()
     }
 
     private fun listener(mine: Int) = object : LiveListener {
@@ -199,11 +217,9 @@ class LiveOwner(
 
         override fun onMessage(text: String) = current { it.heard(clock(), LiveFrame.decode(text)) }
 
-        override fun onClosed(code: Int) = ended { it.closed(clock(), code, jitter()) }
+        override fun onClosed(code: Int) = ended { it.closed(clock(), code) }
 
-        override fun onFailure(status: Int?) = ended {
-            if (status == null) it.closed(clock(), null, jitter()) else it.refused(clock(), status, jitter())
-        }
+        override fun onFailure(status: Int?) = ended { it.closed(clock(), null) }
     }
 
     /** [body] reads [id] (or [ALL] Games), never two at once: one asked for during another runs after it. */

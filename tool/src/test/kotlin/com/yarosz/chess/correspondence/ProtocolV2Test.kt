@@ -135,9 +135,9 @@ class ProtocolV2Test {
     @Test
     fun `a new Game, a code and a rematch are v2, and the final Move carries its result`() = runBlocking<Unit> {
         val id = started()
-        assertEquals(Major.V2, a.game(id).major)
-        assertTrue(relay.requests.any { it.startsWith("POST /v2/games") })
-        assertTrue(relay.requests.none { it.contains("/v1/") })
+        assertEquals(Major.V2, a.game(id).major, "the Relay's default pin while it serves major 2")
+        assertTrue(relay.requests.any { it.startsWith("POST /v3/games") })
+        assertTrue(relay.requests.none { it.contains("/v1/") || it.contains("/v2/") })
         a.plays(id, "f2f3")
         b.plays(id, "e7e5")
         a.plays(id, "g2g4")
@@ -164,11 +164,12 @@ class ProtocolV2Test {
     }
 
     @Test
-    fun `a v1 Game an older Chess created still claims on v1, with late Moves accepted`() = runBlocking<Unit> {
-        val old = Phone(relay, 5, "old", major = Major.V1)
+    fun `a v1 Game Chess 0_6_x created is redeemed and played through v3, and still claims, with late Moves accepted`() = runBlocking<Unit> {
+        val old = Phone(relay, 5, "old", olderChess = Major.V1)
         try {
             val id = started(white = old, black = b, days = 1)
-            assertEquals(Major.V1, b.game(id).major, "the newer phone redeemed the old code on its own major")
+            assertEquals(Major.V1, b.game(id).major, "the code of a v1 Game seats it at once, with its own pin")
+            assertEquals(listOf("POST /v3/invites/redeem"), relay.requests.filter { "redeem" in it }, "one redeem, no retry on another major")
             old.plays(id, "e2e4")
             relay.now += day + 1
             // R3: a late Move is still accepted on v1, and nothing ends the Game but a claim.
@@ -178,46 +179,45 @@ class ProtocolV2Test {
             assertEquals(Stage.ACTIVE, b.game(id).stage)
             done(b.c.claimTimeout(id))
             assertEquals(Result.Win(Side.BLACK, WinReason.TIME), b.log(id).game.result)
-            assertTrue(relay.requests.filter { "/games/$id/" in it }.all { "/v1/" in it })
+            assertTrue(relay.entries(id).all { it.v == "1.0" }, "every entry carries the Game's pin, whoever sent it")
+            old.c.syncAll()
+            assertEquals(b.log(id).game.result, old.log(id).game.result, "Chess 0.6.x reads the Game the updated phone ended")
         } finally {
             old.clean()
         }
     }
 
     @Test
-    fun `a rematch of a v1 Game is v1, so a phone that speaks only v1 accepts it, and a v2 phone joins one on v1`() = runBlocking<Unit> {
-        val old = Phone(relay, 5, "old", major = Major.V1)
+    fun `a rematch of a v1 Game is pinned 2_0, which Chess 0_6_x can't join, and its own rematch is v1, joined through v3`() = runBlocking<Unit> {
+        val old = Phone(relay, 5, "old", olderChess = Major.V1)
         try {
             val id = started(white = old, black = b)
-            assertEquals(Major.V1, b.game(id).major)
             old.plays(id, "e2e4")
             b.c.syncAll()
             done(b.c.resign(id))
             old.c.syncAll()
             done(b.c.offerRematch(id))
             val offered = b.game(b.log(id).rematch!!.ref.gameId)
-            assertEquals(Major.V1, offered.major, "the rematch stays on the old Game's major")
-            assertTrue(relay.requests.contains("POST /v1/games"))
+            assertEquals(Major.V2, offered.major, "a v3 client cannot create a v1 Game: the rematch gets the default pin")
             old.c.syncAll()
-            val accepted = assertNotNull(done(old.c.acceptRematch(id)))
-            assertEquals(offered.gameId, accepted.gameId)
-            assertEquals(Major.V1, accepted.major)
-            b.c.syncAll()
-            assertEquals(Stage.ACTIVE, b.game(offered.gameId).stage)
-            assertTrue(relay.requests.filter { offered.gameId in it }.all { "/v1/" in it || "/v2/games/${offered.gameId}/join" in it })
+            refused(old.c.acceptRematch(id), Refusal.NEEDS_UPDATE)
+            assertEquals("Update Chess", UiCopy.refusal(Refusal.NEEDS_UPDATE), "what Chess 0.6.x shows")
 
-            // The other way: the v1 phone offers, the v2 phone tries v2, then joins on the major the Relay names.
-            val rid = offered.gameId
-            done(old.c.resign(rid))
+            // The other way: Chess 0.6.x offers, and the updated phone joins its v1 Game through /v3/ at once.
+            val second = started(white = old, black = b)
+            done(old.c.resign(second))
             b.c.syncAll()
-            done(old.c.offerRematch(rid))
-            val second = old.game(old.log(rid).rematch!!.ref.gameId)
-            assertEquals(Major.V1, second.major)
+            done(old.c.offerRematch(second))
+            val rematch = old.game(old.log(second).rematch!!.ref.gameId)
+            assertEquals(Major.V1, rematch.major)
             b.c.syncAll()
-            val joined = assertNotNull(done(b.c.acceptRematch(rid)))
+            val joined = assertNotNull(done(b.c.acceptRematch(second)))
             assertEquals(Major.V1, joined.major)
-            val joins = relay.requests.filter { it.endsWith("/games/${second.gameId}/join") }
-            assertEquals(listOf("POST /v2/games/${second.gameId}/join", "POST /v1/games/${second.gameId}/join"), joins)
+            assertEquals(
+                listOf("POST /v1/games/${offered.gameId}/join", "POST /v3/games/join"),
+                relay.requests.filter { it.endsWith("/join") },
+                "0.6.x's refused join, then the updated phone's one join, with no retry on another major",
+            )
         } finally {
             old.clean()
         }
@@ -651,7 +651,7 @@ class ProtocolV2Test {
         assertNull(done(a.c.readTicket()))
         assertNull(a.c.ticket)
         assertEquals(0, relay.waitingTickets())
-        assertEquals("DELETE /v2/match", relay.requests.last())
+        assertEquals("POST /v3/match/cancel", relay.requests.last())
     }
 
     @Test
