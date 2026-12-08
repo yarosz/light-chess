@@ -346,7 +346,7 @@ object FriendMenu {
             HaltReason.SEAT_LOST -> add(MenuItem(UiCopy.SEAT_LOST))
             null -> {}
         }
-        val idle = game.halt == null && game.pending == null && id !in state.sending
+        val idle = game.halt == null && game.userPending == null && id !in state.sending
         if (log != null && game.stage == Stage.ACTIVE && idle) {
             when {
                 id in state.chosen -> add(MenuItem(UiCopy.SEND_AND_OFFER_DRAW, FriendMenuEntry.SEND_AND_OFFER_DRAW))

@@ -20,6 +20,10 @@ data class CorrespondenceData(
     val seats: List<PendingSeat> = emptyList(),
     /** Find an opponent's Ticket, at most one. */
     val ticket: OpenTicket? = null,
+    /** This phone's Contacts (PV70): secrets and counters, kept here so that they stay out of every backup with the seat secrets. */
+    val contacts: List<Contact> = emptyList(),
+    /** The chains whose Games offered a Contact here: a chain offers once, even after that Game is dropped. */
+    val offeredChains: List<String> = emptyList(),
     /** The one-time notice that online Games are public was shown when Play online first opened (PV1). */
     val noticeShown: Boolean = false,
     /** The version of that notice last shown: a changed notice ([NOTICE_VERSION]) shows once more. */
@@ -35,6 +39,11 @@ data class CorrespondenceData(
     }
 
     fun without(gameId: String): CorrespondenceData = copy(games = games.filterNot { it.gameId == gameId })
+
+    fun contact(id: String): Contact? = contacts.firstOrNull { it.id == id }
+
+    /** [contact] in place of the one with its id. */
+    fun with(contact: Contact): CorrespondenceData = copy(contacts = contacts.map { if (it.id == contact.id) contact else it })
 
     fun withSeat(seat: PendingSeat): CorrespondenceData = copy(seats = seats.filterNot { it.secret == seat.secret } + seat)
 

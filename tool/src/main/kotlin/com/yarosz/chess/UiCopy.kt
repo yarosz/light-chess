@@ -500,6 +500,7 @@ object UiCopy {
         Refusal.ALREADY_MATCHED -> "Opponent found"
         Refusal.MATCHMAKER_FULL -> "Try again in a minute"
         Refusal.NO_TICKET_WAITING -> NO_ONE_WAITING_THERE
+        Refusal.OFFER_NOT_SENT -> OFFER_NOT_SENT
     }
 
     private const val MINUTE_MS = 60_000L

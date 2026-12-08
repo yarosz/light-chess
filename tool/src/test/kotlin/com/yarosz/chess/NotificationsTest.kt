@@ -80,7 +80,7 @@ class NotificationsTest {
     /** This phone's owner, as the process would make it: its Games and notifications in [dir]. */
     private fun owner(): FriendOwner {
         val transport = RelayTransport { request -> if (offline) throw IOException("offline") else relay.exchange(request) }
-        val correspondence = Correspondence(RelayClient(transport), CorrespondenceStore(dir)) { relay.now }
+        val correspondence = Correspondence(RelayClient(transport), CorrespondenceStore(dir), autoOffer = false) { relay.now }
         return FriendOwner(
             correspondence, jobs, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), Dispatchers.Unconfined,
             clock = { relay.now }, liveTickMs = null, notifier = notifier, notificationStore = NotificationStore(dir),

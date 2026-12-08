@@ -24,6 +24,12 @@ enum class Route(val method: String, val path: String, val v: String? = Protocol
 
     /** The Switch (PV61) on v3, with the Ticket's bearer and a body of `v` and `timeControl`. */
     MATCH_SWITCH("POST", "/v3/match/switch"),
+
+    /** Contact Invites (protocol.md "Contacts"): open, read and redeem with no auth; cancel with the creator's bearer. */
+    CONTACT_INVITE_OPEN("POST", "/v3/contact-invites/open"),
+    CONTACT_INVITE_READ("POST", "/v3/contact-invites/read"),
+    CONTACT_INVITE_REDEEM("POST", "/v3/contact-invites/redeem"),
+    CONTACT_INVITE_CANCEL("POST", "/v3/contact-invites/cancel"),
     ;
 
     val wire: String get() = name.lowercase()

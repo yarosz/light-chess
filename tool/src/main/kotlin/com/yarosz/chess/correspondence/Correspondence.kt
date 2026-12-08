@@ -91,6 +91,9 @@ enum class Refusal {
 
     /** A Switch came too late: no older Ticket waits at those days any more, and the Ticket still waits at its own (PV61). */
     NO_TICKET_WAITING,
+
+    /** The Contact offer was not sent: the Relay refused its key (one before 3.2), so the player may offer again later (PV70). */
+    OFFER_NOT_SENT,
 }
 
 /**
@@ -144,6 +147,10 @@ class Correspondence(
     private val store: CorrespondenceStore,
     /** This Tool's version, recorded in every "Update Chess" stop ([Halt.toolVersion]). */
     private val toolVersion: String = UiCopy.VERSION,
+    /** A fresh key pair for each Contact offer (PV70). */
+    private val newKeys: () -> ContactKeyPair = ContactCrypto::newKeyPair,
+    /** A code's Game offers a Contact once started (PV70); the tests of other rules turn it off to keep their logs exact. */
+    private val autoOffer: Boolean = true,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
@@ -174,6 +181,15 @@ class Correspondence(
 
     fun game(gameId: String): CorrespondenceGame? = data.game(gameId)
 
+    /** This phone's Contacts (PV70). */
+    val contacts: List<Contact> get() = data.contacts
+
+    /** What [gameId]'s "Play again sometime" shows. */
+    fun playAgain(gameId: String): PlayAgain = data.game(gameId)?.let { Contacts.playAgain(data, it) } ?: PlayAgain.NOT_AVAILABLE
+
+    /** Every Game's [PlayAgain], for the screens. */
+    fun playAgain(): Map<String, PlayAgain> = data.let { d -> d.games.associate { it.gameId to Contacts.playAgain(d, it) } }
+
     /** The phone's estimate of the Relay's clock now. */
     fun serverNow(): Long = clock() + data.clockOffset
 
@@ -192,6 +208,7 @@ class Correspondence(
                 val game = CorrespondenceGame(
                     created.gameId, Seat(created.side, created.seatSecret), created.v, daysPerMove,
                     label = code.take(LABEL_LENGTH), invite = OpenInvite(code, created.inviteExpiresAt), serverTime = created.serverTime,
+                    origin = Origin.CODE, chain = created.gameId,
                 )
                 save(data.with(game))
                 Delivery.Done(game)
@@ -281,7 +298,7 @@ class Correspondence(
      */
     suspend fun offerRematch(gameId: String): Delivery = locked {
         sendTimeResult(gameId)
-        val old = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
+        val old = data.game(gameId)?.yielded ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
         val log = old.log
         if (old.halt != null) return@locked Delivery.Refused(Refusal.HALTED, old)
         // sendTimeResult just sent the phone's Result of a Game closed on time (PV36): still pending, it got
@@ -304,6 +321,7 @@ class Correspondence(
         val fresh = CorrespondenceGame(
             created.gameId, Seat(created.side, created.seatSecret), created.v, old.daysPerMove,
             label = old.label, invite = OpenInvite(expiresAt = created.inviteExpiresAt), serverTime = created.serverTime, rematchOf = old.gameId,
+            origin = old.origin, chain = Contacts.chainOf(old), contactId = old.contactId,
         )
         val offer = log.draft(old.seat.side, EntryKind.REMATCH_OFFER, rematch = RematchRef(created.gameId, checkNotNull(created.joinToken)))
             ?: error("a closed log without a rematch takes an offer")
@@ -319,7 +337,7 @@ class Correspondence(
     /** Accepts the other Seat's rematch offer: takes the new Game's Seat, then answers in the old log. Needs the Relay. */
     suspend fun acceptRematch(gameId: String): Delivery = locked {
         sendTimeResult(gameId)
-        val old = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
+        val old = data.game(gameId)?.yielded ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
         if (old.halt != null) return@locked Delivery.Refused(Refusal.HALTED, old)
         if (old.pending?.entryKind == EntryKind.TIME_RESULT) return@locked Delivery.Refused(Refusal.OFFLINE, old)
         val log = old.log ?: return@locked Delivery.Refused(Refusal.NOT_ALLOWED, old)
@@ -340,6 +358,103 @@ class Correspondence(
     }
 
     suspend fun declineRematch(gameId: String): Delivery = locked { appendOwn(gameId, EntryKind.REMATCH_DECLINE) }
+
+    // ---- Contacts (protocol v3.2, PV70) -------------------------------------------------------
+
+    /**
+     * "Play again sometime": offers a Contact from [gameId]. A fresh key pair is saved with the offer
+     * before anything is sent; the offer is the Pending Entry once no other entry waits, and is sent
+     * as one (C8). [Refusal.OFFER_NOT_SENT] when a Relay before 3.2 refused the key.
+     */
+    suspend fun offerContact(gameId: String): Delivery = locked {
+        val game = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
+        if (!Contacts.mayOffer(data, game)) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, game)
+        val chain = Contacts.chainOf(game)
+        save(data.with(Contacts.offered(game, newKeys())).copy(offeredChains = (data.offeredChains + chain).distinct()))
+        val sent = if (data.game(gameId)?.pending?.entryKind == EntryKind.CONTACT_OFFER) flush(gameId) else Delivery.Done(data.game(gameId))
+        val now = data.game(gameId)
+        when {
+            now?.exchange?.own == OwnOffer.NOT_SENT -> Delivery.Refused(Refusal.OFFER_NOT_SENT, now)
+            sent is Delivery.Queued -> sent
+            now == null -> Delivery.Done(null)
+            now.pending?.entryKind == EntryKind.CONTACT_OFFER -> Delivery.Queued(now)
+            else -> Delivery.Done(now)
+        }
+    }
+
+    /**
+     * Invites [contactId] to a Game with the user on [side]: opens its invite at id(n), with a seat
+     * secret saved before the open is sent (W9). With no answer the open stays saved and [syncAll]
+     * sends it again. If the other phone invited first (`invite_used`), its invite shows instead.
+     */
+    suspend fun inviteContact(contactId: String, side: Side, daysPerMove: Int = Protocol.DEFAULT_DAYS_PER_MOVE): Delivery = locked {
+        require(daysPerMove in Protocol.DAYS_PER_MOVE) { "days per Move is 1, 3 or 7" }
+        val contact = data.contact(contactId) ?: return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
+        if (contact.opening != null || contact.incoming != null || ownInvite(contact) != null) return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
+        if (slotsFull()) return@locked Delivery.Refused(Refusal.CAP_REACHED)
+        save(data.with(contact.copy(opening = ContactOpening(contact.n, SeatSecrets.fresh(), side, daysPerMove))))
+        sendOpening(contactId)
+    }
+
+    /** Cancels this phone's open invite to [contactId] (G2): as an Invite Code's cancel. */
+    suspend fun cancelContactInvite(contactId: String): Delivery = locked {
+        if (data.contact(contactId)?.opening != null) sendOpening(contactId)
+        val contact = data.contact(contactId) ?: return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
+        if (contact.opening != null) return@locked Delivery.Refused(Refusal.OFFLINE)
+        val game = ownInvite(contact) ?: return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
+        save(data.with(game.copy(invite = game.invite?.copy(cancelling = true))))
+        sendCancel(game.gameId)
+    }
+
+    /**
+     * The player's yes to [contactId]'s invite: takes its Seat with a seat secret saved first (W9).
+     * A phone never redeems one by itself. The Game is saved with `n` moved, in one save.
+     */
+    suspend fun acceptContactInvite(contactId: String): Delivery = locked {
+        val contact = data.contact(contactId) ?: return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
+        val incoming = contact.incoming ?: return@locked Delivery.Refused(Refusal.INVITE_NOT_FOUND)
+        if (incoming.daysPerMove == null) return@locked Delivery.Refused(Refusal.NEEDS_UPDATE)
+        val id = contact.inviteId
+        val seat = data.seats.firstOrNull { it.contactInvite == id } ?: run {
+            if (slotsFull()) return@locked Delivery.Refused(Refusal.CAP_REACHED)
+            PendingSeat(SeatSecrets.fresh(), contact.name, contactInvite = id, contactId = contactId).also { save(data.withSeat(it)) }
+        }
+        takeSeat(seat)
+    }
+
+    /** Renames [contactId] on this phone only, as an Opponent Label is renamed. */
+    suspend fun renameContact(contactId: String, name: String): Delivery = locked {
+        val contact = data.contact(contactId) ?: return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
+        val clean = name.trim().replace(Regex("\\s+"), " ").take(MAX_LABEL)
+        if (clean.isEmpty()) return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
+        save(data.with(contact.copy(name = clean)))
+        Delivery.Done(null)
+    }
+
+    /**
+     * Deletes [contactId]: its secret and `n` go, and this phone's open invite to it is cancelled.
+     * The other phone is never told. An open still unanswered is sent first, so that its Game can be
+     * cancelled; with no answer nothing is deleted ([Refusal.OFFLINE]).
+     */
+    suspend fun deleteContact(contactId: String): Delivery = locked {
+        if (data.contact(contactId)?.opening != null) sendOpening(contactId)
+        val contact = data.contact(contactId) ?: return@locked Delivery.Done(null)
+        if (contact.opening != null) return@locked Delivery.Refused(Refusal.OFFLINE)
+        val open = ownInvite(contact)
+        var next = data.copy(contacts = data.contacts.filterNot { it.id == contactId })
+        if (open != null) next = next.with(open.copy(invite = open.invite?.copy(cancelling = true)))
+        save(next)
+        if (open != null) sendCancel(open.gameId)
+        Delivery.Done(null)
+    }
+
+    /** The screens showed [contactId]'s incoming invite: it is no longer Unseen News. Nothing is sent. */
+    suspend fun contactInviteShown(contactId: String): Delivery = locked {
+        val contact = data.contact(contactId)
+        val incoming = contact?.incoming
+        if (contact != null && incoming != null && contact.seen != incoming.expiresAt) save(data.with(contact.copy(seen = incoming.expiresAt)))
+        Delivery.Done(null)
+    }
 
     // ---- Find an opponent (v2) -----------------------------------------------------------------
 
@@ -469,12 +584,17 @@ class Correspondence(
                 val sent = sendOpenTicket()
                 if (sent is Delivery.Refused && (sent.reason == Refusal.OFFLINE || sent.reason == Refusal.RATE_LIMITED)) retry = true
             }
+            for (contact in data.contacts.filter { it.opening != null }) {
+                sendOpening(contact.id)
+                if (data.contact(contact.id)?.opening != null) retry = true
+            }
             for (game in data.games.filter { it.halt == null && it.invite?.cancelling == true }) {
                 if (sendCancel(game.gameId) is Delivery.Queued) retry = true
             }
             for (game in data.games.filter { it.halt == null && it.pending != null }) {
                 if (flush(game.gameId) is Delivery.Queued) retry = true
             }
+            for (contact in data.contacts) if (!readContactInvite(contact.id)) retry = true
             for (batch in data.games.filter(::needsRead).chunked(Protocol.MAX_SYNC_GAMES)) {
                 when (val reply = relay.sync(batch.map { SyncItem(it.gameId, it.seat.secret, it.entries.size.toLong()) })) {
                     is RelayReply.Ok -> for (result in reply.value) {
@@ -514,7 +634,7 @@ class Correspondence(
 
     /** Whether [syncAll] has anything to do: a Game to send or read, or a Seat being taken. With none, it sends nothing (W1). */
     val hasWork: Boolean
-        get() = data.seats.isNotEmpty() || data.ticket?.open == true ||
+        get() = data.seats.isNotEmpty() || data.ticket?.open == true || data.contacts.isNotEmpty() ||
             data.games.any { it.halt == null && (it.pending != null || it.invite?.cancelling == true) || needsRead(it) }
 
     // ---- Inside the lock ---------------------------------------------------------------------
@@ -527,9 +647,11 @@ class Correspondence(
         }
     }
 
+    /** Every save runs [Contacts.settle], so the Contact rules hold in each file written (PV70). */
     private fun save(next: CorrespondenceData) {
-        store.save(next)
-        data = next
+        val settled = Contacts.settle(next, newKeys, SeatSecrets::fresh, autoOffer)
+        store.save(settled)
+        data = settled
     }
 
     private fun heard(serverTime: Long) {
@@ -537,7 +659,73 @@ class Correspondence(
     }
 
     /** The cap of five (E7, F9): Games being played, open invites, Seats being taken and an open Ticket. */
-    private fun slotsFull() = data.games.count { it.takesASlot } + data.seats.size + (if (data.ticket?.open == true) 1 else 0) >= MAX_GAMES
+    private fun slotsFull() = data.games.count { it.takesASlot } + data.seats.size + (if (data.ticket?.open == true) 1 else 0) +
+        data.contacts.count { it.opening != null } >= MAX_GAMES
+
+    /** This phone's open invite to [contact]: its waiting Game, at the Contact's id(n). */
+    private fun ownInvite(contact: Contact): CorrespondenceGame? =
+        data.games.firstOrNull { it.contactId == contact.id && it.stage == Stage.WAITING && it.contactInvite != null }
+
+    /**
+     * Sends [contactId]'s open (W9). The Relay's answer becomes the waiting Game; `invite_used` means
+     * the other phone opened id(n) first, which a read then shows as its invite; no answer keeps the
+     * open for the next try.
+     */
+    private suspend fun sendOpening(contactId: String): Delivery {
+        val contact = data.contact(contactId) ?: return Delivery.Done(null)
+        val opening = contact.opening ?: return Delivery.Done(null)
+        val id = contact.inviteId
+        return when (val reply = relay.openContactInvite(id, opening.side, TimeControl.Correspondence(opening.daysPerMove), opening.secret)) {
+            is RelayReply.Ok -> {
+                val opened = reply.value
+                heard(opened.serverTime)
+                if (Major.of(opened.v) == null) {
+                    save(data.with(contact.copy(opening = null)))
+                    return Delivery.Refused(Refusal.NEEDS_UPDATE)
+                }
+                val game = data.game(opened.gameId) ?: CorrespondenceGame(
+                    opened.gameId, Seat(opened.side, opening.secret), opened.v, opening.daysPerMove,
+                    label = contact.name, invite = OpenInvite(expiresAt = opened.inviteExpiresAt), serverTime = opened.serverTime,
+                    origin = Origin.CONTACT, chain = opened.gameId, contactInvite = id, contactId = contactId,
+                )
+                save(data.with(game).with(contact.copy(opening = null)))
+                Delivery.Done(data.game(opened.gameId))
+            }
+            is RelayReply.Refused -> {
+                val error = reply.error
+                if (error.code == ErrorCode.RATE_LIMITED) return Delivery.Refused(Refusal.RATE_LIMITED)
+                save(data.with(contact.copy(opening = null)))
+                if (error.code == ErrorCode.INVITE_USED) readContactInvite(contactId)
+                Delivery.Refused(refusal(error))
+            }
+            is RelayReply.Unreachable -> Delivery.Refused(Refusal.OFFLINE)
+        }
+    }
+
+    /**
+     * Reads [contactId]'s id(n) (protocol.md "What the phone does with this (v3.2)"): an open invite
+     * there is the other phone's, shown until it goes. Not while this phone's own invite or open, or
+     * its yes, is at that id. False when the Relay didn't answer.
+     */
+    private suspend fun readContactInvite(contactId: String): Boolean {
+        val contact = data.contact(contactId) ?: return true
+        val id = contact.inviteId
+        if (contact.opening != null || ownInvite(contact) != null || data.seats.any { it.contactInvite == id }) return true
+        return when (val reply = relay.readContactInvite(id)) {
+            is RelayReply.Ok -> {
+                val view = reply.value
+                val days = (view.timeControl as? TimeControl.Correspondence)?.days
+                val incoming = IncomingInvite(contact.n, view.side, days, view.inviteExpiresAt)
+                if (contact.incoming != incoming) save(data.with(contact.copy(incoming = incoming)))
+                true
+            }
+            is RelayReply.Refused -> {
+                if (reply.error.code == ErrorCode.INVITE_NOT_FOUND && contact.incoming != null) save(data.with(contact.copy(incoming = null)))
+                true
+            }
+            is RelayReply.Unreachable -> false
+        }
+    }
 
     /**
      * Sends [seat]'s redeem or join with the phone's own secret (W9). The Relay's Seat becomes the
@@ -546,13 +734,21 @@ class Correspondence(
      */
     private suspend fun takeSeat(seat: PendingSeat): Delivery {
         val code = seat.code
-        val reply = if (code != null) relay.redeem(code, seat.secret)
-        else relay.join(checkNotNull(seat.gameId), checkNotNull(seat.joinToken), seat.secret)
+        val contactInvite = seat.contactInvite
+        val reply = when {
+            code != null -> relay.redeem(code, seat.secret)
+            contactInvite != null -> relay.redeemContactInvite(contactInvite, seat.secret)
+            else -> relay.join(checkNotNull(seat.gameId), checkNotNull(seat.joinToken), seat.secret)
+        }
         return when (reply) {
             is RelayReply.Ok -> seated(seat, reply.value)
             is RelayReply.Refused -> {
                 val error = reply.error
-                if (error.code != ErrorCode.RATE_LIMITED) save(data.withoutSeat(seat))
+                if (error.code != ErrorCode.RATE_LIMITED) {
+                    // A Contact Invite gone or taken: the next read finds what is at id(n) now.
+                    val contact = seat.contactId?.let(data::contact)
+                    save(data.withoutSeat(seat).let { d -> if (contact != null) d.with(contact.copy(incoming = null)) else d })
+                }
                 Delivery.Refused(
                     when {
                         code != null && error.code == ErrorCode.BAD_REQUEST -> Refusal.BAD_CODE
@@ -575,12 +771,23 @@ class Correspondence(
             save(data.withSeat(pending.copy(needsUpdate = true)))
             return Delivery.Refused(Refusal.NEEDS_UPDATE)
         }
+        val from = pending.rematchOf?.let { data.game(it) }
         val game = data.game(given.gameId) ?: CorrespondenceGame(
             given.gameId, Seat(given.side, pending.secret), given.v, control.days,
             label = pending.label, startedAt = given.startedAt, serverTime = given.serverTime, rematchOf = pending.rematchOf,
+            origin = when {
+                from != null -> from.origin
+                pending.code != null -> Origin.CODE
+                pending.contactInvite != null -> Origin.CONTACT
+                else -> Origin.UNKNOWN
+            },
+            chain = from?.let(Contacts::chainOf) ?: given.gameId,
+            contactInvite = pending.contactInvite,
+            contactId = pending.contactId ?: from?.contactId,
         )
+        // A Game started through id(n): the same save moves the Contact's n ([Contacts.settle]).
         var next = data.with(game).withoutSeat(pending)
-        val old = pending.rematchOf?.let { next.game(it) }
+        val old = pending.rematchOf?.let { next.game(it) }?.yielded
         val answer = old?.takeIf { it.pending == null && it.halt == null }?.log?.let { log ->
             log.rematch?.takeIf { it.accepted == null && it.offeredBy != old.seat.side && it.ref.gameId == given.gameId }
                 ?.let { log.draft(old.seat.side, EntryKind.REMATCH_ACCEPT) }
@@ -592,7 +799,7 @@ class Correspondence(
     }
 
     private suspend fun appendOwn(gameId: String, kind: EntryKind, move: Move? = null, holdOffer: Boolean = false): Delivery {
-        val game = data.game(gameId) ?: return Delivery.Refused(Refusal.NO_SUCH_GAME)
+        val game = data.game(gameId)?.yielded ?: return Delivery.Refused(Refusal.NO_SUCH_GAME)
         if (game.halt != null) return Delivery.Refused(if (game.halt.reason == HaltReason.NEEDS_UPDATE) Refusal.NEEDS_UPDATE else Refusal.HALTED, game)
         val log = game.log
         if (game.pending != null || log == null) return Delivery.Refused(Refusal.NOT_ALLOWED, game)
@@ -621,9 +828,10 @@ class Correspondence(
                     val next = if (entry.matches(pending, game.seat.side)) accept(game, listOf(entry))
                     else game.halted(HaltReason.OUT_OF_SYNC, "the Relay stored another entry ${entry.seq}")
                     save(data.with(next.copy(serverTime = maxOf(next.serverTime, entry.serverTime))))
-                    // A held draw offer (W2) became the next pending entry: send it in the next round.
-                    if (next.halt == null && next.pending != null) return@repeat
-                    return if (next.halt != null) Delivery.Refused(Refusal.HALTED, next) else Delivery.Done(next)
+                    val saved = data.game(gameId) ?: return Delivery.Done(null)
+                    // A held draw offer (W2), or a Contact offer, became the next pending entry: send it in the next round.
+                    if (saved.halt == null && saved.pending != null) return@repeat
+                    return if (saved.halt != null) Delivery.Refused(Refusal.HALTED, saved) else Delivery.Done(saved)
                 }
                 is RelayReply.Refused -> {
                     val error = reply.error
@@ -636,6 +844,17 @@ class Correspondence(
                         error.code == ErrorCode.GAME_NOT_FOUND || error.code == ErrorCode.BAD_SEAT_SECRET -> {
                             save(afterRefusedRead(game, error))
                             return Delivery.Refused(Refusal.HALTED, data.game(gameId))
+                        }
+                        pending.entryKind == EntryKind.CONTACT_OFFER && error.code != ErrorCode.SEQ_CONFLICT -> {
+                            // v3.2: `contact_already_offered` means an earlier offer of this Seat's was lost (no
+                            // Contact from this Game); any other refusal, a Relay before 3.2's `400` first, means
+                            // the offer was not sent. Either way the key pair goes.
+                            val x = game.exchange ?: ContactExchange()
+                            val lost = error.code == ErrorCode.CONTACT_ALREADY_OFFERED
+                            val next = game.copy(pending = null, exchange = x.copy(own = if (lost) OwnOffer.LOST else OwnOffer.NOT_SENT, keys = null))
+                            val chain = Contacts.chainOf(game)
+                            save(data.with(next).let { if (lost) it else it.copy(offeredChains = it.offeredChains - chain) })
+                            return Delivery.Done(data.game(gameId))
                         }
                         error.code.referee -> {
                             // v3.1: the rules core and the Referee disagree. No read and no resend: the
@@ -690,7 +909,9 @@ class Correspondence(
 
     private suspend fun sendCancel(gameId: String): Delivery {
         val game = data.game(gameId) ?: return Delivery.Done(null)
-        return when (val reply = relay.cancelInvite(gameId, game.seat.secret)) {
+        val contactInvite = game.contactInvite
+        val sent = if (contactInvite != null) relay.cancelContactInvite(contactInvite, game.seat.secret) else relay.cancelInvite(gameId, game.seat.secret)
+        return when (val reply = sent) {
             is RelayReply.Ok -> {
                 save(data.without(gameId))
                 Delivery.Done(null)
@@ -852,6 +1073,7 @@ class Correspondence(
         val game = data.game(match.gameId) ?: CorrespondenceGame(
             match.gameId, Seat(match.side, ticket.secret), match.v, days,
             label = matchedLabel(match.gameId), startedAt = match.startedAt, serverTime = match.serverTime,
+            origin = Origin.MATCHED, chain = match.gameId,
         )
         // The Game row replaces the Ticket: the Game's seat secret is the Ticket's, which is how Find an
         // opponent, if it showed the Ticket waiting, knows which board to open.
@@ -875,10 +1097,10 @@ class Correspondence(
      * phone's report is stored first, [reconcile] drops this one and [GameLog.check] compares the two.
      */
     private fun reportTime(game: CorrespondenceGame): CorrespondenceGame {
-        if (game.halt != null || game.pending != null || game.ranOut == null || game.timeResultRefused) return game
+        if (game.halt != null || game.userPending != null || game.ranOut == null || game.timeResultRefused) return game
         val log = game.log ?: return game
         if (log.timeResult != null) return game
-        return log.draft(game.seat.side, EntryKind.TIME_RESULT)?.let { game.copy(pending = it) } ?: game
+        return log.draft(game.seat.side, EntryKind.TIME_RESULT)?.let { game.yielded.copy(pending = it) } ?: game
     }
 
     /**
@@ -891,6 +1113,8 @@ class Correspondence(
 
     private fun needsRead(game: CorrespondenceGame): Boolean {
         if (game.halt != null || game.invite?.cancelling == true) return false
+        // An offer stored and waiting for the other Seat's key: read until it comes or the Game is gone (v3.2).
+        if (game.exchange?.awaitingKey == true) return true
         return when (game.stage) {
             Stage.WAITING, Stage.ACTIVE -> true
             Stage.OVER -> {
@@ -942,7 +1166,7 @@ class Correspondence(
         val saved = GameLog.replay(game.gameId, started, game.daysPerMove, game.major, game.entries, game.ranOut, closeAtEnd = false)
         var log = (saved as? Verdict.Accepted)?.log ?: return game.halted(HaltReason.OUT_OF_SYNC, "the saved log doesn't replay")
         fun stop(reason: HaltReason, why: String, ranOut: com.yarosz.chess.rules.Side? = game.ranOut) =
-            game.copy(entries = log.entries, ranOut = ranOut.takeIf { log.closed }).withClosedAt(log).halted(reason, why)
+            game.copy(entries = log.entries.map { it.kept }, ranOut = ranOut.takeIf { log.closed }).withClosedAt(log).halted(reason, why)
         fun onTime(next: LogEntry?): String? = when (val timed = log.closeOnTime(game.ranOut, next)) {
             null -> null
             is Verdict.Accepted -> null.also { log = timed.log }
@@ -952,7 +1176,7 @@ class Correspondence(
         for (entry in entries) {
             if (entry.seq < 1) return stop(HaltReason.OUT_OF_SYNC, "entry ${entry.seq}")
             if (entry.seq <= log.latestSeq) {
-                if (log.entries[(entry.seq - 1).toInt()] != entry) return stop(HaltReason.OUT_OF_SYNC, "entry ${entry.seq} changed on the Relay")
+                if (log.entries[(entry.seq - 1).toInt()].kept != entry.kept) return stop(HaltReason.OUT_OF_SYNC, "entry ${entry.seq} changed on the Relay")
                 continue
             }
             onTime(entry)?.let { return stop(HaltReason.OUT_OF_SYNC, it, ranOut = null) }
@@ -963,7 +1187,9 @@ class Correspondence(
             }
         }
         onTime(null)?.let { return stop(HaltReason.OUT_OF_SYNC, it, ranOut = null) }
-        return reportTime(heldOffer(reconcile(game.copy(entries = log.entries).withClosedAt(log))))
+        // The log keeps no Contact key: the exchange takes what it needs from the entries just read (v3.2).
+        val read = Contacts.afterRead(game, log.entries.drop(game.entries.size))
+        return reportTime(heldOffer(reconcile(read.copy(entries = log.entries.map { it.kept }).withClosedAt(log))))
     }
 
     /**
@@ -1001,6 +1227,8 @@ class Correspondence(
         val pending = game.pending ?: return game
         val log = game.log ?: return game
         if (pending.seq > log.latestSeq) return game
+        // The log keeps no Contact key, so the exchange says whether this Seat's offer was stored ([Contacts.afterRead]).
+        if (pending.entryKind == EntryKind.CONTACT_OFFER && game.exchange?.own != OwnOffer.SAVED) return game.copy(pending = null)
         if (log.entries[(pending.seq - 1).toInt()].matches(pending, game.seat.side)) return game.copy(pending = null)
         // The other phone reported the time loss first (PV36): its report was compared with this phone's Result.
         if (pending.entryKind == EntryKind.TIME_RESULT && log.timeResult != null) return game.copy(pending = null)
@@ -1012,6 +1240,7 @@ class Correspondence(
             move = pending.uci?.let { log.game.position.moveFromUci(it) },
             rematch = pending.rematch,
             serverNow = serverNow(),
+            contactKey = pending.contactKey,
         )
         return if (again != null) game.copy(pending = again) else game.copy(pending = null, rolledBack = pending)
     }

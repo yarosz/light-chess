@@ -128,6 +128,38 @@ class RelayClient(private val transport: RelayTransport) {
             .checked { Protocol.isLiveTicket(it.ticket) }
     }
 
+    // ---- Contact Invites (protocol.md "Contacts", v3.2) ------------------------------------------
+
+    /**
+     * Opens the Contact Invite at [id] (64 lowercase hex characters, id(n)) with the creator's [side],
+     * [timeControl] and [seatSecret], the secret this phone chose and saved first (W9). The same
+     * secret again answers the same body, however far the Game has gone; another gets `409 invite_used`.
+     */
+    suspend fun openContactInvite(id: String, side: Side, timeControl: TimeControl.Correspondence, seatSecret: String): RelayReply<ContactInviteOpened> {
+        val route = Route.CONTACT_INVITE_OPEN
+        return post(route, null, ContactInviteOpen(route.version, inviteId(id), side, timeControl, secret(seatSecret)), ContactInviteOpen.serializer(), ContactInviteOpened.serializer())
+            .checked { Protocol.isGameId(it.gameId) && it.side == side && it.timeControl == timeControl }
+    }
+
+    /** The invite open at [id], or `404 invite_not_found` when none is (never opened, redeemed, expired or cancelled). */
+    suspend fun readContactInvite(id: String): RelayReply<ContactInviteView> {
+        val route = Route.CONTACT_INVITE_READ
+        return post(route, null, ContactInviteRef(route.version, inviteId(id)), ContactInviteRef.serializer(), ContactInviteView.serializer())
+    }
+
+    /** Takes the other Seat of the invite at [id] with [seatSecret] (W9), as a code's redeem does. */
+    suspend fun redeemContactInvite(id: String, seatSecret: String): RelayReply<Redeemed> {
+        val route = Route.CONTACT_INVITE_REDEEM
+        return post(route, null, ContactInviteRedeem(route.version, inviteId(id), secret(seatSecret)), ContactInviteRedeem.serializer(), Redeemed.serializer())
+            .checked(::seated).withSecret(seatSecret)
+    }
+
+    /** Cancels the creator's open invite at [id]: `409 invite_redeemed` once it was taken. */
+    suspend fun cancelContactInvite(id: String, seatSecret: String): RelayReply<Cancelled> {
+        val route = Route.CONTACT_INVITE_CANCEL
+        return post(route, secret(seatSecret), ContactInviteRef(route.version, inviteId(id)), ContactInviteRef.serializer(), Cancelled.serializer())
+    }
+
     // ---- Find an opponent -------------------------------------------------------------------------
 
     /**
@@ -199,6 +231,9 @@ class RelayClient(private val transport: RelayTransport) {
 
     private fun RelayReply<Redeemed>.withSecret(seatSecret: String): RelayReply<Redeemed> =
         if (this is RelayReply.Ok) copy(value = value.copy(seatSecret = seatSecret)) else this
+
+    /** A Contact Invite id is 64 lowercase hex characters, like a Game id. */
+    private fun inviteId(id: String): String = id.also { require(Protocol.isGameId(it)) { "not a Contact Invite id" } }
 
     /** A Game id is sent only as the Relay handed it out. */
     private fun id(gameId: String): String = gameId.also { require(Protocol.isGameId(it)) { "not a Game id" } }

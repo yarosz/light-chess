@@ -10,6 +10,7 @@ import com.yarosz.chess.correspondence.Halt
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.LiveOwner
 import com.yarosz.chess.correspondence.Phone
+import com.yarosz.chess.correspondence.PlayAgain
 import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.relay.FakeRelay
@@ -89,7 +90,7 @@ class FriendOwnerTest {
     /** An owner whose transport remembers what each request came to, with [online] as the phone's network state. */
     private fun reachOwner(online: () -> Boolean?): FriendOwner {
         val reach = ReachTransport(transport, online)
-        val correspondence = Correspondence(RelayClient(reach), CorrespondenceStore(dir)) { relay.now }
+        val correspondence = Correspondence(RelayClient(reach), CorrespondenceStore(dir), autoOffer = false) { relay.now }
         return FriendOwner(correspondence, jobs, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), Dispatchers.Unconfined, reach = { reach.reach })
     }
 
@@ -100,7 +101,7 @@ class FriendOwnerTest {
     private val friend = Phone(relay, 7, "friend")
 
     private fun owner(): FriendOwner {
-        val correspondence = Correspondence(RelayClient(transport), CorrespondenceStore(dir)) { relay.now }
+        val correspondence = Correspondence(RelayClient(transport), CorrespondenceStore(dir), autoOffer = false) { relay.now }
         return FriendOwner(correspondence, jobs, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), Dispatchers.Unconfined)
     }
 
@@ -109,10 +110,41 @@ class FriendOwnerTest {
 
     /** An owner with a live socket on the fake Relay, under virtual time: the test ticks it. */
     private fun liveOwner(): FriendOwner {
-        val correspondence = Correspondence(RelayClient(transport), CorrespondenceStore(dir)) { relay.now }
+        val correspondence = Correspondence(RelayClient(transport), CorrespondenceStore(dir), autoOffer = false) { relay.now }
         val live = LiveConnector { ticket, listener -> opens++; relay.live().open(ticket, listener) }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         return FriendOwner(correspondence, jobs, scope, Dispatchers.Unconfined, live = live, clock = { relay.now }, liveTickMs = null)
+    }
+
+    @Test
+    fun `the screens get each Game's Play again and the Contacts, and act on them (PV70)`() = runBlocking<Unit> {
+        val correspondence = Correspondence(RelayClient(transport), CorrespondenceStore(dir)) { relay.now }
+        val owner = FriendOwner(correspondence, jobs, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), Dispatchers.Unconfined)
+        val other = Phone(relay, 8, "other", contactOffers = true)
+        try {
+            var created: String? = null
+            owner.create(Side.WHITE, 3) { created = (it as? Delivery.Done)?.game?.gameId }
+            val id = assertNotNull(created)
+            other.c.redeemInvite(assertNotNull(owner.state.value.game(id)?.invite?.code))
+            owner.syncNow()
+            other.c.syncAll()
+            owner.syncNow()
+            assertEquals(PlayAgain.CONTACT_MADE, owner.state.value.playAgain[id])
+            val contact = owner.state.value.contacts.single()
+            assertEquals(owner.state.value.game(id)?.label, contact.name)
+            owner.renameContact(contact.id, "Ana")
+            assertEquals("Ana", owner.state.value.contacts.single().name)
+            var invited: Delivery? = null
+            owner.inviteContact(contact.id, Side.BLACK, 7) { invited = it }
+            val waiting = assertNotNull((invited as? Delivery.Done)?.game)
+            assertEquals(waiting.gameId, owner.state.value.invitation(contact.id)?.gameId)
+            owner.cancelContactInvite(contact.id)
+            assertNull(owner.state.value.invitation(contact.id))
+            owner.deleteContact(contact.id)
+            assertTrue(owner.state.value.contacts.isEmpty())
+        } finally {
+            other.clean()
+        }
     }
 
     @Test
@@ -329,7 +361,7 @@ class FriendOwnerTest {
         assertNull(owner.state.value.game(id))
         assertTrue(FriendRows.of(owner.state.value.games, owner.state.value.seats, relay.now).isEmpty())
         assertFalse(owner.state.value.sending.contains(id))
-        assertNull(Correspondence(RelayClient(transport), CorrespondenceStore(dir)) { relay.now }.game(id), "forgotten in the file too")
+        assertNull(Correspondence(RelayClient(transport), CorrespondenceStore(dir), autoOffer = false) { relay.now }.game(id), "forgotten in the file too")
     }
 
     @Test
@@ -680,7 +712,7 @@ class FriendOwnerTest {
         val files = File(root, "files").apply { mkdirs() }
         try {
             val store = CorrespondenceStore(CorrespondenceStore.noBackupDir(files))
-            runBlocking { Correspondence(RelayClient(transport), store) { relay.now }.redeemInvite(assertNotNull(invite.invite?.code)) }
+            runBlocking { Correspondence(RelayClient(transport), store, autoOffer = false) { relay.now }.redeemInvite(assertNotNull(invite.invite?.code)) }
             // Nothing listens on the discard port: every request fails as no connection would.
             val owner = assertNotNull(FriendOwner.of(files, { jobs }, url = "http://127.0.0.1:9"))
             val game = owner.state.value.games.single()
@@ -700,7 +732,7 @@ class FriendOwnerTest {
     /** A Game the friend created as Black and this owner's phone took as White, through the same store. */
     private suspend fun friendStarted(): String {
         val invite = assertNotNull((friend.c.createInvite(Side.BLACK, Protocol.DEFAULT_DAYS_PER_MOVE) as com.yarosz.chess.correspondence.Delivery.Done).game)
-        val here = Correspondence(RelayClient(transport), CorrespondenceStore(dir)) { relay.now }
+        val here = Correspondence(RelayClient(transport), CorrespondenceStore(dir), autoOffer = false) { relay.now }
         here.redeemInvite(assertNotNull(invite.invite?.code))
         friend.c.syncAll()
         transport.calls = 0

@@ -8,6 +8,7 @@ import com.thelightphone.sdk.LightJobResult
 import com.thelightphone.sdk.LightNotifications
 import com.thelightphone.sdk.LightWork
 import com.thelightphone.sdk.SealedLightContext
+import com.yarosz.chess.correspondence.Contact
 import com.yarosz.chess.correspondence.Correspondence
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.CorrespondenceStore
@@ -15,6 +16,7 @@ import com.yarosz.chess.correspondence.Delivery
 import com.yarosz.chess.correspondence.LiveOwner
 import com.yarosz.chess.correspondence.OpenTicket
 import com.yarosz.chess.correspondence.PendingSeat
+import com.yarosz.chess.correspondence.PlayAgain
 import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.SyncReport
 import com.yarosz.chess.relay.Append
@@ -72,14 +74,30 @@ data class FriendState(
      * send") and for a request that wasn't answered, and a passed Deadline shows it, never a loss.
      */
     val reach: Reach = Reach.ANSWERED,
+    /**
+     * This phone's Contacts (PV70): each one's name, its open outgoing invite (its waiting Game, by
+     * [Contact.id], in [games]; or [Contact.opening] while the open waits to send), its incoming
+     * invite ([Contact.incoming], with this phone's side, days per Move and expiry) and its Unseen
+     * News ([Contact.news]).
+     */
+    val contacts: List<Contact> = emptyList(),
+    /** Each Game's "Play again sometime" (PV70). */
+    val playAgain: Map<String, PlayAgain> = emptyMap(),
 ) {
     fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
+
+    fun contact(id: String): Contact? = contacts.firstOrNull { it.id == id }
+
+    /** [contactId]'s open outgoing invite: the waiting Game this phone opened at its id(n), or null. */
+    fun invitation(contactId: String): CorrespondenceGame? =
+        games.firstOrNull { it.contactId == contactId && it.contactInvite != null && it.startedAt == null }
 
     /** The Menu's "Your move: N" (W10): the user's Move and not Stopped. */
     val yourMove: Int get() = games.count { it.yourMove }
 
     /** The cap of five is reached (E7, F9, V13), an open Ticket included: Create code and Join game show lightened (LD2). */
-    val full: Boolean get() = games.count { it.takesASlot } + seats.size + (if (ticket?.open == true) 1 else 0) >= Correspondence.MAX_GAMES
+    val full: Boolean
+        get() = games.count { it.takesASlot } + seats.size + (if (ticket?.open == true) 1 else 0) + contacts.count { it.opening != null } >= Correspondence.MAX_GAMES
 }
 
 /** What the last request to the Relay came to, as far as the phone can tell (PV41). */
@@ -179,7 +197,12 @@ class FriendOwner(
     notifier: Notifier? = null,
     notificationStore: NotificationStore? = null,
 ) {
-    private val states = MutableStateFlow(FriendState(correspondence.games, correspondence.seats, ticket = correspondence.ticket, noticeShown = correspondence.noticeShown))
+    private val states = MutableStateFlow(
+        FriendState(
+            correspondence.games, correspondence.seats, ticket = correspondence.ticket, noticeShown = correspondence.noticeShown,
+            contacts = correspondence.contacts, playAgain = correspondence.playAgain(),
+        ),
+    )
 
     private val liveOwner: LiveOwner? = live?.let { LiveOwner(correspondence, it, scope, clock, tickMs = liveTickMs, changed = { publish() }) }
 
@@ -327,6 +350,28 @@ class FriendOwner(
 
     fun rename(gameId: String, label: String) = run(gameId, notify = false) { correspondence.rename(gameId, label) }
 
+    // ---- Contacts (PV70): the screens wait for the owner's design OK ------------------------------
+
+    /** "Play again sometime" on [gameId]: offers a Contact (PV70). */
+    fun offerContact(gameId: String) = run(gameId) { correspondence.offerContact(gameId) }
+
+    /** Invites [contactId] to a Game, the user on [side]; [done] gets the waiting Game or why not. */
+    fun inviteContact(contactId: String, side: Side, daysPerMove: Int, done: (Delivery) -> Unit = {}) =
+        run(null, done = done) { correspondence.inviteContact(contactId, side, daysPerMove) }
+
+    fun cancelContactInvite(contactId: String, done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.cancelContactInvite(contactId) }
+
+    /** The player's yes to [contactId]'s invite; [done] gets the Game. */
+    fun acceptContactInvite(contactId: String, done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.acceptContactInvite(contactId) }
+
+    fun renameContact(contactId: String, name: String) = run(null, notify = false) { correspondence.renameContact(contactId, name) }
+
+    /** Deletes [contactId] and cancels the user's open invite to it; the other phone is never told. */
+    fun deleteContact(contactId: String, done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.deleteContact(contactId) }
+
+    /** A screen showed [contactId]'s incoming invite: its Unseen News goes. */
+    fun contactInviteShown(contactId: String) = run(null, notify = false) { correspondence.contactInviteShown(contactId) }
+
     // ---- Invites (C3, W6) -----------------------------------------------------------------------
 
     /** Creates a Game with an Invite Code; [done] gets the Game (its code shows) or the refusal. */
@@ -463,6 +508,8 @@ class FriendOwner(
                 ticket = correspondence.ticket,
                 noticeShown = correspondence.noticeShown,
                 reach = reach(),
+                contacts = correspondence.contacts,
+                playAgain = correspondence.playAgain(),
                 chosen = s.chosen.filterKeys { id -> games.any { it.gameId == id && it.yourMove } },
             )
         }
@@ -496,7 +543,7 @@ class FriendOwner(
             periodicEvery = every
         }
         val unsent = correspondence.seats.isNotEmpty() || correspondence.ticket?.unsent == true ||
-            games.any { it.halt == null && (it.pending != null || it.invite?.cancelling == true) }
+            games.any { it.halt == null && (it.pending != null || it.invite?.cancelling == true) } || correspondence.contacts.any { it.opening != null }
         if (afterUserAction && unsent) jobs.soon()
     }
 

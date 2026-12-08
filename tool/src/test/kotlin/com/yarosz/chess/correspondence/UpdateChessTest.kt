@@ -37,7 +37,7 @@ class UpdateChessTest {
             if (later) RelayResponse(FakeRelay.STATUS.getValue("unsupported_version"), """{"error":{"code":"unsupported_version","message":"a later protocol"}}""")
             else a.transport.exchange(request)
         }
-        return Correspondence(RelayClient(transport), a.store, toolVersion = version) { relay.now }
+        return Correspondence(RelayClient(transport), a.store, toolVersion = version, autoOffer = false) { relay.now }
     }
 
     @AfterTest

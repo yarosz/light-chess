@@ -43,9 +43,9 @@ class RequestsV3Test {
     }
 
     @Test
-    fun `the Tool sends no Contact Invite or Public Log request`() {
+    fun `the Tool sends no Public Log request`() {
         val sent = Route.entries.map { it.path }
-        assertTrue(sent.none { it.startsWith("/v3/contact-invites") || it.startsWith("/v3/log") || it == "/v3/find" }, "$sent")
+        assertTrue(sent.none { it.startsWith("/v3/log") || it == "/v3/find" }, "$sent")
     }
 
     /** The vectors' requests [exchange] has sent, by name. */
@@ -113,6 +113,16 @@ class RequestsV3Test {
         val days = example("match_switch").getValue("timeControl").jsonObject.getValue("days").jsonPrimitive.int
         val (_, switched) = exchange("match_switch") { it.switchTicket(bearer("match_switch"), TimeControl.Correspondence(days)) }
         assertEquals(TimeControl.Correspondence(days), assertIs<Ticket.Matched>((switched as RelayReply.Ok<*>).value).timeControl)
+        example("contact_invite_open").let { b ->
+            val (_, opened) = exchange("contact_invite_open") {
+                it.openContactInvite(b.str("contactInviteId"), Side.WHITE, TimeControl.Correspondence(3), b.str("seatSecret"))
+            }
+            assertIs<RelayReply.Ok<*>>(opened)
+        }
+        val (_, view) = exchange("contact_invite_read") { it.readContactInvite(example("contact_invite_read").str("contactInviteId")) }
+        assertEquals(Side.BLACK, assertIs<ContactInviteView>((view as RelayReply.Ok<*>).value).side, "the joiner's side")
+        example("contact_invite_redeem").let { b -> exchange("contact_invite_redeem") { it.redeemContactInvite(b.str("contactInviteId"), b.str("seatSecret")) } }
+        exchange("contact_invite_cancel") { it.cancelContactInvite(example("contact_invite_cancel").str("contactInviteId"), bearer("contact_invite_cancel")) }
         assertEquals((Route.entries - Route.LIVE).map { it.wire }.toSet(), exchanged, "every request the client sends; the socket is the connector's")
     }
 
