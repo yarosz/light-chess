@@ -728,7 +728,8 @@ learns who swapped (protocol.md "What the Relay can and cannot learn (v3.2)").
 - `"Invite $name"`: "Play as" (White, Black, Random; Random first chosen) and "Days per move" (1, 3,
   7; 3 chosen), as a code Game's New game, and "INVITE" in the bar ("SENDING" while it is sent).
   Sent, the page becomes `"Waiting for $name"` and "Expires in 48h", lightened, with "CANCEL"; once it
-  lapses, `"$name didn't answer"`. Taken, it opens the Game's board.
+  lapses, `"$name didn't answer"`. The page reads every 15 seconds while it shows; taken, it opens
+  the Game's board.
 - The invited phone: Play online's row "Mira* · Invites you · 47h" and a notification "Invited to
   play" over `"$name invites you to a game"`. Its page, titled with the name: `"Play $name at
   ${dayCount(days)} per move?"` in `Heading` and `"You play ${sideName(side)}. ${expiresIn(left)}."`,

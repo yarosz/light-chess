@@ -217,10 +217,16 @@ class FaxScreen(
         }
     }
 
+    /**
+     * The question and "Name them" hand back a result however they close, NO and back included: a board
+     * left by its back arrow waits for it to leave too (the SDK calls back only with a result).
+     */
+    private fun done() = goBack(FriendExit())
+
     @Composable
-    private fun TopBar(title: String) {
+    private fun TopBar(title: String, back: () -> Unit = { goBack() }) {
         LightTopBar(
-            leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = { goBack() }, contentDescription = UiCopy.BACK_DESCRIPTION),
+            leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = back, contentDescription = UiCopy.BACK_DESCRIPTION),
             center = LightTopBarCenter.Text(title),
         )
     }
@@ -261,9 +267,9 @@ class FaxScreen(
             return
         }
         val page = Swap.page(game.label, Swap.question(state.playAgain[game.gameId]))
-        TopBar(game.label)
+        TopBar(game.label, ::done)
         Question(page.heading, page.notes)
-        YesNo(yes = viewModel::yes, no = { goBack() })
+        YesNo(yes = viewModel::yes, no = ::done)
     }
 
     /** "Name them": the name this phone keeps for the Contact; back keeps the Opponent Label. */
@@ -275,7 +281,7 @@ class FaxScreen(
             LaunchedEffect(Unit) { goBack() }
             return
         }
-        TopBar(UiCopy.NAME_THEM)
+        TopBar(UiCopy.NAME_THEM, ::done)
         LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
             MenuLine(UiCopy.whoIs(game.label), lighten = true)
             LightTextField(
@@ -294,7 +300,7 @@ class FaxScreen(
             listOf(
                 StripButton(UiCopy.SAVE, UiCopy.SAVE) {
                     vm.draft?.takeIf { it.isNotBlank() }?.let { friends.nameSwap(game.gameId, it) }
-                    goBack()
+                    done()
                 },
             ),
         )
@@ -378,6 +384,13 @@ class FaxScreen(
         val secret = openedSecret(state)
         val started = state.games.firstOrNull { it.seat.secret == secret && it.startedAt != null }
         LaunchedEffect(started?.gameId) { started?.let { goBack(FriendExit(it.gameId)) } }
+        // Read while the page waits, as Find an opponent reads its Ticket (PV28), so a yes opens the board here.
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(FriendOwner.TICKET_POLL_MS)
+                friends.sync()
+            }
+        }
         val sent = FaxNumbers.sent(contact, state.games, now, state.reach)
         TopBar(contact.name)
         Column(Modifier.weight(1f).fillMaxWidth()) {

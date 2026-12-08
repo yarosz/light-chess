@@ -1,5 +1,21 @@
 # Ledger
 
+## Fax numbers: the Contacts screens, 2026-12-08 (decision log PV70 and the owner's rulings; draft PR on #107)
+
+Players "swap fax numbers". Leaving a finished Find-an-opponent board by its back arrow asks once
+(`CorrespondenceGame.swapAsked`); the Game's Menu keeps "Swap fax numbers" (or "Waiting for 6RSV to
+say yes"); the other phone gets a notification and the Game row's asterisk and is asked once on
+opening the Game. YES opens "Name them". Play online gains "Fax numbers" and each Contact's invite
+as a row; a Contact's page invites (Play as, Days per move), renames, and forgets in place; the Sent
+page reads every 15 s and opens the board on a yes; a lapsed invite says "Anna didn't answer" once
+(`Contact.unanswered`); NO to an invite hides it here only (`Contact.declined`). Code Games make no
+automatic offer (PV70.3 open) but their Menu offers the swap. Pure models in `FaxNumbers.kt`,
+screens in `FaxScreen.kt`, tests in `FaxNumbersTest` and the fit tests. Run on the emulator against a
+local `wrangler dev` of chessfax/relay 3.2 with the sample client as the other Seat: two swaps, both
+secrets equal on both Seats, an invite each way, a NO, a Forget. Not seen on a device: the
+notifications (POST_NOTIFICATIONS not granted on the emulator) and a 48-hour lapse (unit-tested).
+Must land after #105 (privacy). What's new: `docs/release-notes/0.7.6.md`.
+
 ## Contacts core on protocol v3.2, 2026-12-08 (decision log PV70; draft PR, no screens)
 
 The Tool holds Contacts by a Diffie-Hellman exchange (protocol v3.2): P-256 Contact keys on the
