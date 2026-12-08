@@ -215,6 +215,34 @@ class SwitchTest {
     }
 
     @Test
+    fun `a Switch that may have paired still takes its Game after a refusal the phone can't name`() = runBlocking<Unit> {
+        var refuseSwitch = false
+        val refusing = { inner: RelayTransport ->
+            RelayTransport { request ->
+                if (refuseSwitch && request.path.endsWith("/match/switch")) RelayResponse(429, """{"error":{"code":"rate_limited","message":"Slow down"}}""")
+                else inner.exchange(request)
+            }
+        }
+        val d = Phone(relay, 4, "d", wrap = refusing)
+        try {
+            done(a.c.findOpponent(1))
+            done(d.c.findOpponent(3))
+            d.weather = Weather(lostResponse = 1.0)
+            refused(d.c.switchTicket(1), Refusal.OFFLINE)
+            d.weather = Weather()
+            refuseSwitch = true
+            refused(d.c.readTicket(), Refusal.RATE_LIMITED)
+            val game = assertNotNull(done(d.c.readTicket()), "the Relay paired the Switch: its Game, not Update Chess")
+            assertEquals(1, game.daysPerMove)
+            assertNull(d.c.ticket)
+            a.c.syncAll()
+            assertEquals(game.gameId, a.c.games.single().gameId)
+        } finally {
+            d.clean()
+        }
+    }
+
+    @Test
     fun `a cancel while a Switch waits to send still takes the Game the Switch made`() = runBlocking<Unit> {
         done(a.c.findOpponent(7))
         done(b.c.findOpponent(3))
