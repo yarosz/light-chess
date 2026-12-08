@@ -64,10 +64,9 @@ object UiCopy {
      * The release whose lines [WHATS_NEW] holds (PV63): they show only while it is [VERSION], and
      * `WhatsNewTest` holds them to `docs/release-notes/<WHATS_NEW_VERSION>.md`.
      */
-    const val WHATS_NEW_VERSION = "0.7.3"
+    const val WHATS_NEW_VERSION = "0.7.4"
     val WHATS_NEW = listOf(
-        "An asterisk marks an online game with an update: a new move, an offer, a result or a reminder.",
-        "After each update, What's new shows what changed.",
+        "While you wait for an opponent, Chess can offer you someone already waiting at a different number of days per move.",
     )
 
     const val PIECES = "Pieces"
@@ -203,6 +202,34 @@ object UiCopy {
 
     /** "Days per move · 3", under Find an opponent's waiting line. */
     fun daysRow(days: Int) = "$DAYS_PER_MOVE · $days"
+
+    /** The waiting page's row for the offered Switch, after NO or Back (owner, 2026-12-08): it asks the question again. */
+    fun someoneWaiting(days: Int) = "Someone is waiting at ${dayCount(days)} ›"
+
+    fun someoneWaitingDescription(days: Int) = "Someone is waiting at ${dayCount(days)} per move, open"
+
+    /** Find an opponent's question while a Switch to [other] is offered (PV61; owner, 2026-12-08). */
+    fun playSomeoneWaiting(other: Int) = "Play someone waiting at ${dayCount(other)} per move?"
+
+    /** The lightened note under the question: the Ticket's own days. */
+    fun youAreWaiting(own: Int) = "You are waiting at ${dayCount(own)}."
+
+    const val YES = "Yes"
+    const val NO = "No"
+
+    /** The question's YES and NO, spoken: "Yes, play at 1 day per move", "No, keep waiting at 3 days per move". */
+    fun yesPlayAt(days: Int) = "Yes, play at ${dayCount(days)} per move"
+
+    fun noKeepWaitingAt(days: Int) = "No, keep waiting at ${dayCount(days)} per move"
+
+    /** In place of the Ticket's days while a Switch to [days] waits to send: "Switching to 1 day per move". */
+    fun switchingTo(days: Int) = "Switching to ${dayCount(days)} per move"
+
+    /** A Switch that came too late (`no_ticket_waiting`): the Ticket still waits at its own days. */
+    const val NO_ONE_WAITING_THERE = "No one is waiting there now"
+
+    /** "1 day", "3 days". */
+    private fun dayCount(days: Int) = if (days == 1) "1 day" else "$days days"
 
     /** Share or enter a code's row that opens Join game, where a friend's code is typed (LD2). */
     const val JOIN_GAME = "Join game"
@@ -365,8 +392,14 @@ object UiCopy {
 
     // ---- Notifications (PV52): LightOS shows a title and a line, one notification for Chess ----
 
-    /** Several Games with news: "Your move" over "2 games" (owner, 2026-12-03). */
-    fun games(count: Int) = "$count games"
+    /**
+     * Several Games with news: "Your move" over "2 games" (owner, 2026-12-03); with the Ticket's offer
+     * among them, "1 game · Someone is waiting" (PV61).
+     */
+    fun games(count: Int, offer: Boolean = false): String {
+        val games = if (count == 1) "1 game" else "$count games"
+        return if (offer) "$games · $SOMEONE_WAITING" else games
+    }
 
     /** The opponent's Move: "Your move" over "ABCD played Nf3" (owner, 2026-12-03). */
     fun played(label: String, san: String) = "$label played $san"
@@ -376,6 +409,11 @@ object UiCopy {
     const val REMATCH_OFFERED_TITLE = "Rematch offered"
 
     fun offeredRematch(label: String) = "$label offered a rematch"
+
+    /** Find an opponent's Ticket has an offer its page hasn't shown (PV61): "Someone is waiting" over "at 1 day per move". */
+    const val SOMEONE_WAITING = "Someone is waiting"
+
+    fun offerWaiting(days: Int) = "at ${dayCount(days)} per move"
 
     /** A code joined: "Your move" (or "Game started" when the opponent moves first) over "ABCD joined". */
     const val GAME_STARTED = "Game started"
@@ -413,7 +451,7 @@ object UiCopy {
     /** What each group covers, under its row. */
     fun groupNote(group: NotificationGroup) = when (group) {
         NotificationGroup.MOVES -> "Your opponent moved, joined your code, or Find an opponent paired you."
-        NotificationGroup.OFFERS -> "A draw or a rematch is offered."
+        NotificationGroup.OFFERS -> "A draw or a rematch is offered, or someone waits at other days."
         NotificationGroup.ENDINGS -> "A game ended by your opponent, or on time."
         NotificationGroup.REMINDERS -> "Your move, a quarter of its time left and 4 hours before it runs out."
     }
@@ -457,6 +495,7 @@ object UiCopy {
         Refusal.TICKET_EXPIRED -> NO_OPPONENT
         Refusal.ALREADY_MATCHED -> "Opponent found"
         Refusal.MATCHMAKER_FULL -> "Try again in a minute"
+        Refusal.NO_TICKET_WAITING -> NO_ONE_WAITING_THERE
     }
 
     private const val MINUTE_MS = 60_000L

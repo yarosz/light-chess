@@ -2702,3 +2702,128 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     wrangler's output.
   - Not changed: the Relay itself. The page's sample switch still shows only on hostnames starting
     `chessfax-staging.` and on localhost, so not on staging.chessfax.com.
+
+## Find an opponent: a Switch to another Time Control (owner, 2026-12-06; coordinator, 2026-12-07; owner, 2026-12-08)
+- PV61 RULING (owner's feature request 2026-12-06, LEDGER "Owner's list, after 0.7.0" item 4; design
+  settled by the coordinator 2026-12-07 as protocol 2.1, chessfax/relay ADR 0008 "Cross-match in Find
+  an opponent"; offer order by the owner, 2026-12-08; SUPERSEDES PV51 of draft PR 74, which never
+  merged, keeping its owner-confirmed copy).
+  Find an opponent split a sparse pool three ways (1, 3 or 7 days per Move), so two people waiting at
+  different days never met. Now the phone's side of protocol 2.1 ("Switching Time Control (v2.1)"):
+  - Only the arriving player is asked. A waiting answer of `POST` or `GET /v2/match` may carry
+    `waitingTimeControls`, the other Time Controls at which a Ticket opened before this one waits. The
+    phone keeps the days it lists (`OpenTicket.waitingDays`, replaced on every read) and proposes one
+    Switch under the waiting Ticket. The Ticket that waited first never hears of a later one, so a
+    released 0.7.x phone that waits is paired as by a new Ticket at its own days.
+  - One proposal at a time, in the Relay's order (owner, 2026-12-08: "prioritize waited longest
+    followed by nearest if two are waiting a similar amount of time"). The Relay, which alone knows
+    when each Ticket was opened, sends `waitingTimeControls` in offer order: the longest wait first;
+    Time Controls whose oldest Tickets were opened within an hour of their group's first are a similar
+    wait, the nearest days to the Ticket's own first, then the shorter (protocol.md "Offer order",
+    ADR 0008 section 5). The phone proposes the first listed (`OpenTicket.switchDays`) and keeps no
+    order of its own: this replaces the draft's nearest-first choice, and settles the open question of
+    light-chess#74 (PV51's "the oldest waiting Ticket first" against a list that carried no age).
+    Saying no to one is "not now" and sends nothing (owner, 2026-12-08, below): the first listed stays
+    the one proposed while the Relay lists it.
+  - Accepting sends `POST /v2/match/switch` with the Ticket's secret as bearer and `{"v": "2.1",
+    "timeControl": ...}`. The Switch is saved before it is sent (W9) and sent again until answered
+    (`OpenTicket.switchingTo`), shown as "Saved · will send" meanwhile. `v` is "2.1" only on this
+    request, the one 2.1 adds; Tickets and Games stay on "2.0" (the Relay stores no `v` from a Switch,
+    and pins the Game to the older Ticket's `v`).
+  - The answers: `matched` becomes the Game, at the switched days, and Find an opponent opens its
+    board as for any pairing. `409 no_ticket_waiting` shows "No one is waiting there now" and the
+    Ticket keeps waiting at its own days with the same expiry; that day leaves `waitingDays` until a
+    read lists it again. `ticket_matched` (paired at its own days first, or by this Switch whose answer
+    was lost) is read with `GET` and becomes the Game. A cancel while a Switch waits to send still
+    takes the Game the Switch may have made.
+  - `matched` accepts exactly the Ticket's own Time Control and the one the phone is switching to;
+    any other is still refused as "Update Chess to continue this game" (Correspondence.matched).
+  - Copy (PV51, owner-confirmed): under the waiting lines, "No one else is waiting at 1 day per move.
+    Someone is waiting at 3 days." with two rows, "Play at 3 days per move" and "Keep waiting at 1
+    day". The late answer reads "No one is waiting there now" rather than the ledger's "That player was
+    just matched": the Ticket there may also have been cancelled or expired. The message and the rows were
+    replaced by the bar's choices (owner, 2026-12-08, below).
+  - RULING (owner, 2026-12-08): the offer screen was hard to read, its message and both choices plain
+    white text. By DESIGN.md's rule (actions in the bottom bar in capitals, status and notes as
+    lightened lines, plain rows only for lists to pick from) the message is two lightened lines, "No
+    one else is waiting at 3 days." and "Someone is waiting at 1 day.", and nothing in the page is
+    tapped: while a Switch is offered the bar holds its two choices in place of CANCEL. The declining
+    one sends nothing, as before, and brings CANCEL back. "No one is waiting there now" stays a
+    lightened line and the pending "Switching to 1 day per move" stays as it was. The owner approved
+    PLAY 1 DAY and KEEP WAITING (a mock set in Arial), and asked `ActionBarFitTest` to hold both at
+    every speed: by its Akkurat stand-in PLAY 1 DAY is 156 dp, PLAY 3 DAYS and PLAY 7 DAYS 174, KEEP
+    WAITING 195, against 153 for half the bar, so on the LP3 they would be cut short. The bar reads
+    ACCEPT and DECLINE (the draw and rematch offers' words, N9), 107 and 117 dp, spoken with the days,
+    "Play at 1 day per move" and "Keep waiting at 3 days per move" (implementer, 2026-12-08; the owner
+    to confirm or choose other words that fit). The owner did not: replaced by the question below.
+  - RULING (owner, 2026-12-08): question screen chosen over ACCEPT/DECLINE and PLAY/KEEP WAITING,
+    which did not fit. With ACCEPT and DECLINE you couldn't tell what you accept or decline; of ten
+    mocks the owner chose a yes/no question. While the page asks, it shows only "Play someone waiting
+    at 1 day per move?" in LightOS `Heading` (the size of Home's rows, white, centred) with "You are
+    waiting at 3 days." lightened under it, set a third of the way down the body as in the mock, and
+    YES and NO in the bar, spoken "Yes, play at 1 day per move" and "No, keep waiting at 3 days per
+    move". No Expires line and no CANCEL on the question. YES sends the Switch as before.
+    `ActionBarFitTest` holds YES and NO, and `OnlinePagesFitTest` the question (two `Heading` lines at
+    most) and its note for every pair of 1, 3 and 7 days; the longest, at 7 days, was checked by
+    screenshot on the Chess emulator.
+  - RULING (owner addendum, 2026-12-08): NO and Back are the same, "not now". Neither declines for
+    good, so a declined speed no longer exists: `OpenTicket.declinedDays` and `declineSwitch` are gone,
+    `switchDays` is the head of the Relay's list, and a Ticket saved by round 2 with `declinedDays`
+    still loads (the field is ignored, so that speed is offered again). The offer counts as seen. After
+    NO or Back the waiting page shows a plain white row, "Someone is waiting at 1 day ›" (spoken
+    "Someone is waiting at 1 day per move, open"), after the status lines and before any refusal, for
+    the head offer while the Relay lists it and no Switch waits to send; tapping it asks the question
+    again, and it goes when the offer does. A plain row, because DESIGN.md keeps plain white rows for
+    things you pick, and this one is picked. The page asks straight away on opening with an unseen
+    offer; reopened with a seen one, it shows the row. CANCEL (owner, 2026-12-08: consistency; the row
+    opens the question, CANCEL withdraws the Ticket) stays in the waiting page's bar with the row
+    above it.
+    Coordinator's choices, implemented: the question is page-local, never saved. One function,
+    `FriendViewModel.question`, decides it: the open Ticket's head offer, while the user opened its
+    question (the page displayed it unseen, or the row was tapped) or while it is unseen and they
+    haven't said "not now" to it here. So the first frame with an unseen offer is already the
+    question, and NO wins even before the page has saved the offer as seen. An answer about another
+    Ticket or other days counts for nothing; one left open on an offer that went is forgotten, so the
+    offer never comes back as the question unasked, and a tap on a gone offer's row does nothing.
+    `WaitingPage.of` builds the question or the waiting page from that decision. YES plays at the days
+    its `Question` shows, and the question stays until the Switch is answered (a pairing opens the
+    board; a refusal brings the waiting page back with its line). Back is the top arrow only: its
+    onClick says "not now" on the question and otherwise leaves. The page never overrides
+    `onBackPressed`, because light-sdk's `LightScreen.goBack` asks it first on every exit, the page's
+    own exit on a pairing included (round 3 interrogate: a pairing while the question showed was
+    swallowed). Android's system back key reaches light-sdk `LightActivity` without asking the page,
+    and Light's build blocks `BackHandler`, so that key leaves the page from the question; the offer
+    is still seen and not declined, and the row shows next time.
+    Implementer's choice: after a lost race ("No one is waiting there now") with another offer queued,
+    the next offer is new at the head and is asked at once; the refusal line shows only on the waiting
+    page, where it reads under the Ticket as before. The question explains itself.
+    Code: `WaitingPage`, `FriendViewModel.question`, `ActionBarFitTest`, `OnlinePagesFitTest`,
+    `SwitchTest`, `NotificationsTest`.
+  - RULING (owner, 2026-12-08): news for an offer the user hasn't seen, since someone else may take it
+    first. A read (the page's, or the background job's every 15 minutes while a Ticket waits) whose
+    Switch to propose (the first the Relay lists) this Ticket hasn't
+    shown on Find an opponent is Unseen News (CONTEXT.md), through PV62's own record:
+    `OpenTicket.newOffer`, under the key `NotificationData.TICKET` in `unseen` and `unseenGames`. It notifies in the Offers group,
+    "Someone is waiting" over "at 1 day per move", and marks "Find an opponent* · Waiting" and Home's
+    "Play online*" in every group, Offers off included. Showing the offer on the page clears it; so
+    does the Relay no longer listing it (the other player was paired or left), after
+    which the notification is cancelled if nothing else is unseen. Opening the Play online list cancels
+    LightOS's notification and keeps the row's asterisk, as for a Game. With a Game's news, several
+    read "Your move" over "1 game · Someone is waiting".
+    Implementer's choices: only the offer the page shows is news, and only it is marked shown
+    (`OpenTicket.shownDays`); one listed behind it becomes news when it comes to the head unseen
+    (the one shown left, say), with its own text, so a notification never names days no longer on
+    offer. Find an opponent attends like a board (`NotificationCenter.attend` with the Ticket's key,
+    on screen with the Tool in front): it cancels the notification and its own asterisk, the
+    background job posts nothing while it shows, and it marks the offer shown only then, for the
+    Ticket it displayed. `FriendOwner.publish` reads the Ticket and records it under one lock, so a
+    stale read can't follow a fresh one and raise a shown offer again. A Ticket with a Switch or a
+    cancel waiting to send has no new offer, as it proposes none. The Notifications page's note for Offers reads "A
+    draw or a rematch is offered, or someone waits at other days." Not done: offering a waiting
+    player the people who arrive after it, which needs protocol 2.2.
+  - The protocol copy in `protocol/` stays at v2.0.0 until chessfax/protocol tags v2.1.0, and
+    `ProtocolTest` adds `no_ticket_waiting` to the pinned Errors table meanwhile. v2.1.0 also carries
+    v3.0's prose (merged there before 2.1), whose new codes this phone doesn't speak, so moving
+    `PROTOCOL_VERSION` is a PR of its own, where a test can also replay `vectors/match-v2.1.json`. No ADR here: the
+    decision is chessfax/relay's ADR 0008; this side is an optional field and a request a later Chess
+    could stop sending.

@@ -1,5 +1,6 @@
 package com.yarosz.chess
 
+import com.yarosz.chess.correspondence.OpenTicket
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -55,11 +56,18 @@ class ActionBarFitTest {
         }
     }
 
-    /** Two buttons each hold half the bar, inside its 2-unit padding: the Play a friend list's. */
+    /**
+     * Two buttons each hold half the bar, inside its 2-unit padding: the Play a friend list's, and Find
+     * an opponent's question at every pair of speeds (PV61). PLAY 3 DAYS (174 dp) and KEEP WAITING (195
+     * dp) are wider than half (153 dp), so the question's bar reads YES and NO.
+     */
     @Test
     fun twoButtonsEachFitHalfTheBar() {
         val half = (width - 2 * ActionBarLayout.PADDING_UNITS * unit) / 2
-        for (label in listOf(UiCopy.NEW_GAME, UiCopy.JOIN_GAME)) {
+        val days = listOf(1, 3, 7)
+        val offers = days.flatMap { own -> (days - own).flatMap { other -> WaitingPage.of(OpenTicket("s", own, 9, waitingDays = listOf(other)), 0, asking = true).buttons } }
+        assertEquals(listOf("YES", "NO"), offers.map { ActionBarLayout.label(it.label) }.distinct())
+        for (label in listOf(UiCopy.NEW_GAME, UiCopy.JOIN_GAME) + offers.map { it.label }) {
             val w = buttonWidth(ActionBarLayout.label(label))
             assertTrue(w <= half, "\"$label\" is $w dp of $half")
         }

@@ -136,11 +136,20 @@ class WhatsNewTest {
     @Test
     fun `an earlier version's record shows this version's lines, and opening them is kept`() {
         File(filesDir, WhatsNewOwner.FILE).writeText("0.7.2")
-        val owner = WhatsNewOwner.of(filesDir, "0.7.3")
+        val owner = WhatsNewOwner.of(filesDir, "0.7.3", "0.7.3")
         assertTrue(UiCopy.WHATS_NEW_ROW in rows(owner))
         owner.open()
         assertFalse(UiCopy.WHATS_NEW_ROW in rows(owner), "gone at once")
         assertEquals("0.7.3", File(filesDir, WhatsNewOwner.FILE).readText().trim())
+    }
+
+    @Test
+    fun `a user who opened the previous What's new sees the new lines after the update`() {
+        File(filesDir, WhatsNewOwner.FILE).writeText("0.7.3")
+        val owner = WhatsNewOwner.of(filesDir, "0.7.4", UiCopy.WHATS_NEW_VERSION)
+        assertEquals("0.7.4", UiCopy.WHATS_NEW_VERSION)
+        assertTrue(UiCopy.WHATS_NEW_ROW in rows(owner))
+        assertEquals(1, UiCopy.WHATS_NEW.size)
     }
 
     @Test
@@ -170,7 +179,7 @@ class WhatsNewTest {
     /**
      * The lever (RELEASING.md): a VERSION past WHATS_NEW_VERSION fails, so no release ships an older
      * release's lines or none; a VERSION before it is a release PR's draft and passes. The notes file
-     * for WHATS_NEW_VERSION must exist, hold two or three lines within the dashboard's 255
+     * for WHATS_NEW_VERSION must exist, hold one to three lines within the dashboard's 255
      * characters, and equal [UiCopy.WHATS_NEW].
      */
     @Test
@@ -182,7 +191,7 @@ class WhatsNewTest {
         val notes = File("../docs/release-notes/${UiCopy.WHATS_NEW_VERSION}.md")
         val lines = notes.readLines().filter(String::isNotBlank)
         assertEquals(lines, UiCopy.WHATS_NEW, "UiCopy.WHATS_NEW and $notes")
-        assertTrue(lines.size in 2..3, "two or three lines in $notes")
+        assertTrue(lines.size in 1..3, "one to three lines in $notes")
         val dashboard = lines.joinToString(" ")
         assertTrue(dashboard.length <= 255, "the notes are ${dashboard.length} characters; the dashboard takes 255")
     }

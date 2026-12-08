@@ -124,7 +124,7 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
  * and Share or enter a code, then the Games in E7's order. At the cap of five, Share or enter a code is
  * lightened with "Finish a game first"; Find an opponent stays open while its Ticket waits. The last
  * row opens the Notifications page (PV52), with [onNotifications]. A Game in [unseen] has an
- * asterisk after its code (PV62).
+ * asterisk after its code (PV62), and Find an opponent after its name (PV61).
  */
 @Composable
 fun FriendList(
@@ -141,7 +141,8 @@ fun FriendList(
     Column(Modifier.fillMaxSize()) {
         OnlineTopBar(onBack)
         LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
-            MenuRow(findRow(state.ticket, state.reach), lighten = state.full && state.ticket?.open != true, onClick = onFind)
+            val find = findRow(state.ticket, state.reach, unseen)
+            MenuRow(find.text, lighten = state.full && state.ticket?.open != true, description = find.description, onClick = onFind)
             MenuRow(UiCopy.SHARE_OR_ENTER_CODE, lighten = state.full, onClick = onCode)
             if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
             for (row in rows) MenuRow(row.text, description = row.description) { onRow(row) }

@@ -22,7 +22,7 @@ import kotlinx.serialization.json.put
  * index.ts, protocol.ts): the same routes, checks, error codes and bookkeeping, with a clock the test
  * moves ([now]). It knows no chess, like the real one. On v2 it ends a Game whose Deadline has passed
  * (`time_up`, `ended`), with [extension] standing for Outage Grace, and runs the Matchmaker
- * (`/v2/match`).
+ * (`/v2/match`), with 2.1's `waitingTimeControls` and `/v2/match/switch` unless [switches] is off.
  *
  * For the tests that a real Relay can't stage, [tamper] appends an entry without any check (a
  * Relay bug, or a phone the protocol can't catch), and [rewrite] changes a stored entry.
@@ -41,6 +41,9 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     val requests = mutableListOf<String>()
 
     var majors = listOf(1, 2)
+
+    /** A 2.1 Relay (matchmaker.ts with ADR 0008): waiting answers list `waitingTimeControls`, and `POST /v2/match/switch` is served. Off, a 2.0 Relay. */
+    var switches = true
 
     /** Outage Grace added to every v2 Deadline (the heartbeat's gaps, protocol/protocol.md "Losing on time"). */
     var extension = 0L
@@ -212,11 +215,14 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         if (depth == 0) drain()
     }
 
-    /** Runs [block] as one operation of the Relay; what it made sockets hear is delivered after it. */
-    private fun <T> outer(block: () -> T): T {
+    /**
+     * Runs [block] as one operation of the Relay; what it made sockets hear is delivered after it.
+     * One at a time, as the Relay's Durable Objects serialize requests: two phones racing don't interleave.
+     */
+    private fun <T> outer(block: () -> T): T = synchronized(this) {
         depth++
         try {
-            return block()
+            block()
         } finally {
             depth--
             if (depth == 0) drain()
@@ -256,9 +262,13 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             methods("POST", "GET", "DELETE")
             return when (request.method) {
                 "POST" -> match(body(request), major)
-                "GET" -> ok(ticketBody(tickets[bearer(request)] ?: fail("ticket_not_found")))
+                "GET" -> bearer(request).let { ok(ticketBody(it, tickets[it] ?: fail("ticket_not_found"))) }
                 else -> cancelTicket(bearer(request))
             }
+        }
+        if (major >= 2 && switches) Regex("^/match/switch$").matchEntire(rest)?.let {
+            methods("POST")
+            return switchTicket(bearer(request), body(request), major)
         }
         fail("not_found")
     }
@@ -621,18 +631,22 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     // ---- The Matchmaker (v2) ------------------------------------------------------------------
 
-    private class FakeTicket(val days: Int, val v: String, val expiresAt: Long, var gameId: String? = null, var side: Side? = null, var startedAt: Long? = null)
+    private class FakeTicket(var days: Int, val v: String, val openedAt: Long, val expiresAt: Long, var gameId: String? = null, var side: Side? = null, var startedAt: Long? = null)
 
     private val tickets = LinkedHashMap<String, FakeTicket>()
 
     /** How many Tickets wait. */
     fun waitingTickets(): Int = tickets.values.count { it.gameId == null && now < it.expiresAt }
 
-    private fun ticketBody(t: FakeTicket): JsonObject {
+    private fun ticketBody(secret: String, t: FakeTicket): JsonObject {
         if (t.gameId == null && now >= t.expiresAt) fail("ticket_not_found")
         return buildJsonObject {
             if (t.gameId == null) {
                 put("status", "waiting"); put("ticketExpiresAt", t.expiresAt)
+                val elsewhere = offerOrder(olderWaiting(secret).map { it.value }.filter { it.days != t.days }, t.days)
+                if (switches && elsewhere.isNotEmpty()) {
+                    put("waitingTimeControls", JsonArray(elsewhere.map { d -> buildJsonObject { put("kind", "correspondence"); put("days", d) } }))
+                }
             } else {
                 put("status", "matched"); put("gameId", t.gameId); put("side", WireSide.name(t.side!!))
                 timeControl(2, t.days); put("startedAt", t.startedAt!!); put("serverTime", now)
@@ -643,10 +657,11 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     private fun match(o: JsonObject, major: Int): RelayResponse {
         val v = checkVersion(o["v"], major)
         val secret = seatSecret(o)
-        tickets[secret]?.takeIf { it.gameId != null || now < it.expiresAt }?.let { return ok(ticketBody(it)) }
+        tickets[secret]?.takeIf { it.gameId != null || now < it.expiresAt }?.let { return ok(ticketBody(secret, it)) }
         val days = days(o, major)
         val waiting = tickets.entries.firstOrNull { (_, t) -> t.gameId == null && now < t.expiresAt && t.days == days }
-        val ticket = FakeTicket(days, v, now + TICKET_TTL)
+        val ticket = FakeTicket(days, v, now, now + TICKET_TTL)
+        tickets.remove(secret)
         tickets[secret] = ticket
         if (waiting != null) {
             val (otherSecret, other) = waiting
@@ -657,12 +672,48 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             other.gameId = gameId; other.side = otherSide; other.startedAt = now
             ticket.gameId = gameId; ticket.side = otherSide.opponent; ticket.startedAt = now
         }
-        return ok(ticketBody(ticket))
+        return ok(ticketBody(secret, ticket))
+    }
+
+    /** The waiting Tickets opened before [secret]'s, oldest first (2.1: the only ones it hears of, or may Switch to). */
+    private fun olderWaiting(secret: String): List<Map.Entry<String, FakeTicket>> =
+        tickets.entries.takeWhile { it.key != secret }.filter { (_, t) -> t.gameId == null && now < t.expiresAt }
+
+    /**
+     * The days of [waiting] in protocol.md's offer order for a Ticket at [own] days: the longest wait
+     * first, and within SIMILAR_WAIT of a group's first, the nearest days, then the shorter.
+     */
+    private fun offerOrder(waiting: List<FakeTicket>, own: Int): List<Int> {
+        val nearest = compareBy<Pair<Int, Long>>({ kotlin.math.abs(it.first - own) }, { it.first })
+        val opened = waiting.groupBy { it.days }.map { (days, ts) -> days to ts.minOf { it.openedAt } }
+        val groups = mutableListOf<MutableList<Pair<Int, Long>>>()
+        for (tc in opened.sortedWith(compareBy<Pair<Int, Long>> { it.second }.then(nearest))) {
+            val group = groups.lastOrNull()
+            if (group != null && tc.second - group.first().second <= SIMILAR_WAIT) group += tc else groups += mutableListOf(tc)
+        }
+        return groups.flatMap { group -> group.sortedWith(nearest).map { it.first } }
+    }
+
+    /** `POST /v2/match/switch` (2.1), in protocol.md's order of checks. */
+    private fun switchTicket(secret: String, o: JsonObject, major: Int): RelayResponse {
+        if (!Protocol.isToken(secret)) fail("bad_seat_secret")
+        checkVersion(o["v"], major)
+        val days = days(o, major)
+        val ticket = tickets[secret]?.takeIf { it.gameId != null || now < it.expiresAt } ?: fail("ticket_not_found")
+        if (ticket.gameId != null) fail("ticket_matched", extra = ticketBody(secret, ticket))
+        val (otherSecret, other) = olderWaiting(secret).firstOrNull { it.value.days == days } ?: fail("no_ticket_waiting")
+        ticket.days = days
+        val gameId = hex("unique:${random.nextLong()}")
+        val otherSide = if (random.nextBoolean()) Side.WHITE else Side.BLACK
+        games[gameId] = Stored(other.v, gameId, now, days, otherSide, mutableMapOf(otherSide to otherSecret, otherSide.opponent to secret), null, startedAt = now, deleteAt = now + RETENTION)
+        other.gameId = gameId; other.side = otherSide; other.startedAt = now
+        ticket.gameId = gameId; ticket.side = otherSide.opponent; ticket.startedAt = now
+        return ok(ticketBody(secret, ticket))
     }
 
     private fun cancelTicket(secret: String): RelayResponse {
         val ticket = tickets[secret]?.takeIf { it.gameId != null || now < it.expiresAt } ?: fail("ticket_not_found")
-        if (ticket.gameId != null) fail("ticket_matched", extra = ticketBody(ticket).filterKeys { it != "status" })
+        if (ticket.gameId != null) fail("ticket_matched", extra = ticketBody(secret, ticket))
         tickets.remove(secret)
         return ok(buildJsonObject { put("cancelled", true) })
     }
@@ -702,6 +753,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         const val MAX_ENTRIES = 2_000
         const val REDEEM_LIMIT = 10
         const val TICKET_TTL = 7 * Protocol.DAY_MS
+        const val SIMILAR_WAIT = 3_600_000L
 
         /** game.ts: PRESENCE_TIMEOUT_MS and MAX_WS_MESSAGE_BYTES. */
         const val PRESENCE_TIMEOUT = 10_000L

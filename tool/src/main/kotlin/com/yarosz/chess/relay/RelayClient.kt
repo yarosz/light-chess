@@ -102,7 +102,25 @@ class RelayClient(private val transport: RelayTransport) {
     suspend fun cancelTicket(seatSecret: String): RelayReply<TicketCancelled> =
         call(RelayRequest("DELETE", "${Major.V2.path}/match", secret(seatSecret)), TicketCancelled.serializer())
 
-    /** A Ticket body as a [Ticket], or no answer the phone can use when it is neither. */
+    /**
+     * Switches [seatSecret]'s waiting Ticket to [timeControl] (2.1, PV61): it pairs with the older
+     * Ticket waiting there, and the answer is the matched one, at [timeControl]. `409
+     * no_ticket_waiting` when none waits there any more (the Ticket still waits at its own);
+     * `409 ticket_matched` when it was paired first, by a Switch whose answer was lost included.
+     * A Switch never answers `waiting`: such an answer is no answer the phone can use.
+     */
+    suspend fun switchTicket(seatSecret: String, timeControl: TimeControl.Correspondence): RelayReply<Ticket.Matched> =
+        when (val reply = post("${Major.V2.path}/match/switch", secret(seatSecret), SwitchTicket(Protocol.SWITCH_VERSION, timeControl), SwitchTicket.serializer(), TicketBody.serializer()).ticket()) {
+            is RelayReply.Ok -> (reply.value as? Ticket.Matched)?.let { RelayReply.Ok(it, reply.status) } ?: RelayReply.Unreachable("a Switch answered waiting")
+            is RelayReply.Refused -> reply
+            is RelayReply.Unreachable -> reply
+        }
+
+    /**
+     * A Ticket body as a [Ticket], or no answer the phone can use when it is neither. A waiting
+     * Ticket's `waitingTimeControls` keeps only the Correspondence days this phone plays, in the
+     * Relay's offer order (the first of a repeated day stays).
+     */
     private fun RelayReply<TicketBody>.ticket(): RelayReply<Ticket> {
         val b = when (this) {
             is RelayReply.Ok -> value
@@ -110,7 +128,12 @@ class RelayClient(private val transport: RelayTransport) {
             is RelayReply.Unreachable -> return this
         }
         val ticket = when (b.status) {
-            "waiting" -> b.ticketExpiresAt?.let { Ticket.Waiting(it) }
+            "waiting" -> b.ticketExpiresAt?.let { expiresAt ->
+                val days = b.waitingTimeControls.orEmpty().mapNotNull { element ->
+                    (runCatching { Protocol.json.decodeFromJsonElement(TimeControl.serializer(), element) }.getOrNull() as? TimeControl.Correspondence)?.days
+                }
+                Ticket.Waiting(expiresAt, days.filter { it in Protocol.DAYS_PER_MOVE }.distinct())
+            }
             "matched" -> {
                 val gameId = b.gameId?.takeIf(Protocol::isGameId)
                 if (gameId != null && b.side != null && b.timeControl != null && b.startedAt != null) {

@@ -193,8 +193,9 @@ Tool, loses the Seat.
 _Avoid_: player, account, slot
 
 **Find an opponent**:
-Asking the Relay to pair this phone with another phone waiting for a Game on the same Time Control.
-The phone holds a Ticket until the Matchmaker pairs it, it expires, or the user cancels it.
+Asking the Relay to pair this phone with another phone waiting for a Game on the same Time Control,
+or, through a Switch, on the Time Control an older Ticket waits at. The phone holds a Ticket until
+the Matchmaker pairs it, it expires, or the user cancels it.
 _Avoid_: matchmaking (in copy), quick game, lobby
 
 **Ticket**:
@@ -207,6 +208,14 @@ _Avoid_: request, queue entry, seek
 The part of the Relay that holds the waiting Tickets and pairs a new Ticket with the oldest waiting
 one on the same Time Control.
 _Avoid_: lobby, matcher, queue
+
+**Switch** (Find an opponent):
+A waiting Ticket moving to another Time Control, at which a Ticket opened before it waits, to pair
+with that Ticket at once (protocol 2.1; chessfax/relay ADR 0008; decision log PV61). Only the later
+Ticket is offered one: the Ticket that waited first gets exactly the Time Control it chose and is
+never asked. The phone proposes one at a time, the first the Relay lists; saying no is "not now" and
+keeps waiting at the Ticket's own days.
+_Avoid_: cross-match (the feature request's word), Time Control change
 
 **Invite Code**:
 A short code that one player passes to another, outside the Tool, to let them take the other Seat
@@ -333,12 +342,14 @@ News about a Game the user hasn't seen on its board: what a Notification tells o
 code joined, Match found, a Game the user didn't end, a Deadline Reminder), in every Notification
 Group, switched on or not. It shows as an asterisk after the Game's row on Play online ("4576* · Your
 move · 3d") and on Home's "Play online*" while any row has some; only that Game's board clears it.
-Chess keeps it itself, so it shows without LightOS's permission to notify.
+Find an opponent's waiting Ticket has some too while the Switch its page would propose (the first
+the Relay lists) hasn't been shown there: "Find an opponent* · Waiting" (decision log PV61). Chess keeps it itself, so
+it shows without LightOS's permission to notify.
 _Avoid_: unread, badge
 
 **Notification Group**:
 What one switch on Chess's Notifications page turns on or off: Moves (the opponent's Move, a code
-joined, Match found), Offers (a draw or a rematch), Game over, and Reminders (Deadline Reminders).
+joined, Match found), Offers (a draw, a rematch, or a Switch Find an opponent hasn't shown), Game over, and Reminders (Deadline Reminders).
 LightOS has no per-Tool notification settings, so Chess has its own. They are first set on a
 one-time Notifications page right after Play online's notice, whose Continue asks LightOS for
 permission when one is on.

@@ -427,6 +427,7 @@ Opponent found
 a log before the start
 a reply that isn't the protocol's
 a Ticket the phone can't read
+a Switch answered waiting
 a v1 Game ends on time only by a Timeout Claim
 status ${response.status} with a body that isn't the protocol's
 the Game uses protocol ${view.v}, ${view.control}
@@ -473,10 +474,36 @@ NoticeLayout
 NotificationSetup
 # The privacy statement's bold labels: headings of docs/privacy.md, not domain terms.
 On your phone
+# Find an opponent's Switch (decision log PV61): its copy, built from a day count; DESIGN.md quotes it
+# with the days filled in.
+$days days
+Switching to ${dayCount(days)} per move
+# Its yes/no question and the waiting page's row that asks it again (owner, 2026-12-08), and the
+# question's spacing.
+Play someone waiting at ${dayCount(other)} per move?
+You are waiting at ${dayCount(own)}.
+Yes, play at ${dayCount(days)} per move
+No, keep waiting at ${dayCount(days)} per move
+Someone is waiting at ${dayCount(days)} ›
+Someone is waiting at ${dayCount(days)} per move, open
+QUESTION_GAP
+# The offer on Find an opponent's page and its news (PV61, owner 2026-12-08): the page's text and bar
+# as pure data, and the notification's copy ("Someone is waiting" over "at 1 day per move"); the
+# Notifications page's note for Offers.
+WaitingPage
+FindText
+FindLine
+FindRow
+FindButton
+FindTap
+Someone is waiting
+at ${dayCount(days)} per move
+1 game
+$games · $SOMEONE_WAITING
+A draw or a rematch is offered, or someone waits at other days.
 # What's new (decision log PV63): Home's row and page after an update, UI vocabulary like About; the
 # owner keeps the last version whose page was opened. The lines are the release notes (docs/release-notes).
 WhatsNewOwner
 # What's new's lines (PV63): release notes, held to docs/release-notes/<version>.md by WhatsNewTest.
 # A release replaces these with its own.
-After each update, What's new shows what changed.
-An asterisk marks an online game with an update: a new move, an offer, a result or a reminder.
+While you wait for an opponent, Chess can offer you someone already waiting at a different number of days per move.

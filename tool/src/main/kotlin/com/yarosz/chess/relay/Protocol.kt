@@ -15,6 +15,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -24,7 +25,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 /**
- * The Relay's wire protocol, versions 1.0 and 2.0 (protocol/protocol.md, ADR 0002): constants, every
+ * The Relay's wire protocol, versions 1.0, 2.0 and 2.1 (protocol/protocol.md, ADR 0002): constants, every
  * request and response body, and the error codes. Pure Kotlin, no network: [RelayClient] sends these
  * through a [RelayTransport].
  *
@@ -41,6 +42,13 @@ object Protocol {
     const val MAX_BODY_BYTES = 4_096
 
     const val DAY_MS = 86_400_000L
+
+    /**
+     * The version a Switch carries (`POST /v2/match/switch`, protocol 2.1, PV61): the one request
+     * that is 2.1's. Every other body, and so every Game and Ticket this phone opens, stays on
+     * [Major.V2]'s version; the Relay stores no `v` from a Switch.
+     */
+    const val SWITCH_VERSION = "2.1"
 
     /** Days per Move a Game may have (C2); 3 is the default. */
     val DAYS_PER_MOVE = listOf(1, 3, 7)
@@ -422,11 +430,27 @@ data class TicketBody(
     val timeControl: TimeControl? = null,
     val startedAt: Long? = null,
     val serverTime: Long? = null,
+    /**
+     * 2.1, on a `waiting` answer: the other Time Controls at which a Ticket opened before this one
+     * waits, in the Relay's offer order; absent when there are none (protocol.md "Switching Time
+     * Control (v2.1)").
+     * Kept as JSON so that one element this phone can't read is dropped, not the whole answer.
+     */
+    val waitingTimeControls: List<JsonElement>? = null,
 )
+
+/** `POST /v2/match/switch` (2.1, PV61): the waiting Ticket, named by its bearer secret, switches to [timeControl]. */
+@Serializable
+data class SwitchTicket(val v: String, val timeControl: TimeControl)
 
 /** A Ticket (Find an opponent) as the Relay sees it: still waiting, or matched into a new Game. */
 sealed interface Ticket {
-    data class Waiting(val expiresAt: Long) : Ticket
+    /**
+     * Waiting until [expiresAt]. [waitingDays] (2.1): the days per Move of the other Time Controls at
+     * which an older Ticket waits, the ones this phone may Switch to, in the Relay's offer order;
+     * empty from a 2.0 Relay.
+     */
+    data class Waiting(val expiresAt: Long, val waitingDays: List<Int> = emptyList()) : Ticket
 
     /** The Relay paired this Ticket: its secret is the Seat's of [gameId], on [side]. */
     data class Matched(val gameId: String, val side: Side, val timeControl: TimeControl, val startedAt: Long, val serverTime: Long, val v: String) : Ticket

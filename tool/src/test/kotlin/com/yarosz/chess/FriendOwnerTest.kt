@@ -397,7 +397,7 @@ class FriendOwnerTest {
         owner.findOpponent(3)
         val ticket = assertNotNull(owner.state.value.ticket)
         assertTrue(ticket.open)
-        assertEquals(UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.WAITING), findRow(ticket))
+        assertEquals(UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.WAITING), findRow(ticket).text)
         assertTrue("periodic on" in jobs.calls, "the hourly job reads a waiting Ticket")
         val stranger = Phone(relay, 8, "stranger")
         val game = assertNotNull(runBlocking { (stranger.c.findOpponent(3) as com.yarosz.chess.correspondence.Delivery.Done).game })
@@ -405,7 +405,7 @@ class FriendOwnerTest {
         owner.readTicket()
         assertNull(owner.state.value.ticket, "the Game row replaces the matched Ticket")
         assertEquals(game.seat.side.opponent, owner.state.value.game(game.gameId)?.seat?.side)
-        assertEquals(UiCopy.FIND_OPPONENT, findRow(owner.state.value.ticket))
+        assertEquals(UiCopy.FIND_OPPONENT, findRow(owner.state.value.ticket).text)
     }
 
     @Test

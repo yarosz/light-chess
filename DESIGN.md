@@ -565,7 +565,9 @@ set (`RelayConfig`, W8).
   Their move · 2d", "ABCD-EFGH · Expires in 47h", "ABCD · Rematch sent", "ABCD · Won", "ABCD · Out of
   sync", a Seat being taken as "ABCD-EFGH · Saved · will send"). A Game with Unseen News has an
   asterisk after its code, "ABCD* · Your move · 2d" (TalkBack: "ABCD, new · Your move · 2 days"),
-  until its board shows (PV62). At the cap of five (an open Ticket counts)
+  until its board shows (PV62). Find an opponent has one after its name while the Switch its page would
+  propose hasn't been shown there, "Find an opponent* · Waiting" (TalkBack: "Find an opponent, new · Waiting"), until
+  the page shows it or the Relay stops listing it (PV61). At the cap of five (an open Ticket counts)
   both rows are lightened, with "Finish a game first" under them. A row opens the Game's board, or its
   invite; an "ABCD · Game deleted" row opens the Game's Menu, which starts "This game was deleted.
   Forget it to free its place." and has "Forget game" (W13).
@@ -577,7 +579,25 @@ set (`RelayConfig`, W8).
   screen and the screen is awake (5 minutes after the last touch, contradiction 4), and stops on
   pause; otherwise the periodic job reads it (PV28), every 15 minutes, and a pairing it finds posts
   "Match found" (PV52). The read never opens a Ticket, and while a cancel
-  waits to send it sends the cancel. A pairing opens the Game's board only if this page showed the
+  waits to send it sends the cancel. When an older Ticket waits at other days (protocol 2.1, PV61),
+  one Switch is offered, for the first days the Relay lists (its offer order: the longest wait first,
+  within an hour the nearest days; owner, 2026-12-08), as a yes/no question (owner, 2026-12-08;
+  ACCEPT/DECLINE and PLAY/KEEP WAITING did not fit or did not say what they answer). The page then
+  shows only "Play someone waiting at 3 days per move?" in `Heading`, white and centred, with "You
+  are waiting at 1 day." lightened under it, a third of the way down the body, and "YES" and "NO" in
+  the bar (no "CANCEL"), spoken "Yes, play at 3 days per move" and "No, keep waiting at 1 day per
+  move". It asks straight away when the page opens with an offer not yet seen. NO and Back (the top
+  arrow) are both "not now": nothing is sent or declined, the offer counts as seen, and the waiting
+  page comes back with a plain row after its lines, "Someone is waiting at 3 days ›" (TalkBack:
+  "Someone is waiting at 3 days per move, open"), above "CANCEL" in the bar (owner, 2026-12-08:
+  consistency; the row opens the question, CANCEL withdraws the Ticket). Tapping the row asks again;
+  the row goes when the Relay stops listing that offer, and a page reopened with a seen offer shows
+  the row. The system back key leaves the page from the question too, with the offer seen. YES
+  keeps the question until the Switch is answered, then opens the Game's board once paired
+  ("Switching to 3 days per move" while it waits to send), or shows "No one is waiting there now",
+  lightened, under the Ticket, which keeps waiting. The page on screen cancels Chess's notification; showing a Switch here clears its Unseen
+  News. The Switch it would propose, not yet shown here, notifies in Offers, "Someone is waiting" over
+  "at 3 days per move"; one behind it does once it comes first (PV61). A pairing opens the Game's board only if this page showed the
   Ticket waiting; a Ticket paired while the page was closed just becomes the Game's row. A Ticket
   that expired shows "No opponent found" under the choices.
   A Game Find an opponent paired is named by the first four characters of its id, in capitals.
@@ -661,9 +681,11 @@ set (`RelayConfig`, W8).
   over `"$label offered a rematch"`; "Your move" or "Game started" over `"$label joined"`; "Match
   found" over "ABCD · You play Black" (`"You play ${sideName(side)}"`); "Game over" over "ABCD · You
   won by resignation"; "Your move" over "ABCD · 4h left" (`"${timeLeft(left)} left"`). Several:
-  "Your move" over "2 games" (`"$count games"`). The page's last row, "Notifications", opens a page
+  "Your move" over "2 games" (`"$count games"`), or "1 game · Someone is waiting" when one is Find an
+  opponent's unseen Switch, which alone reads "Someone is waiting" over "at 3 days per move". The page's last row, "Notifications", opens a page
   of that title, where the one-time page's choices can be changed: "Allow notifications" first while
   LightOS doesn't let Chess post, then a switch per group with what it covers, lightened: "Moves · On", "Your opponent moved, joined your code, or
-  Find an opponent paired you."; "Offers · On", "A draw or a rematch is offered."; "Game over ·
+  Find an opponent paired you."; "Offers · On", "A draw or a rematch is offered, or someone waits at
+  other days."; "Game over ·
   Off", "A game ended by your opponent, or on time."; "Reminders · On", "Your move, a quarter of its
   time left and 4 hours before it runs out." A tap turns the switch over.

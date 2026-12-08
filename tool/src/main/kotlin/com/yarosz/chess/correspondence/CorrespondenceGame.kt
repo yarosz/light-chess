@@ -182,14 +182,52 @@ data class OpenTicket(
     val cancelling: Boolean = false,
     /** The Relay no longer has it (7 days without an opponent): shown once as "No opponent found", holds no slot. */
     val expired: Boolean = false,
+    /**
+     * 2.1 (PV61): the days per Move at which, by the Relay's last answer, an older Ticket waits, in
+     * the Relay's offer order (the longest wait first; owner, 2026-12-08). A reading of that moment:
+     * the Ticket there may be gone by the time the user answers.
+     */
+    val waitingDays: List<Int> = emptyList(),
+    /**
+     * A Switch the user asked for, to these days per Move, saved before it is sent (W9) and sent again
+     * until the Relay answers.
+     */
+    val switchingTo: Int? = null,
+    /**
+     * The days per Move of every Switch saved for this Ticket that the Relay hasn't refused as
+     * `no_ticket_waiting`: once saved it may have reached the Relay and paired, whatever answer
+     * came back or didn't, so a match at these days is this Ticket's Game until the Ticket ends.
+     */
+    val switchesAsked: List<Int> = emptyList(),
+    /** The days per Move whose Switch Find an opponent has shown for this Ticket, on screen: no longer news (PV61). */
+    val shownDays: List<Int> = emptyList(),
 ) {
+    /** The days per Move a match of this Ticket may have: its own, and every Switch that may have paired it. */
+    val matchDays: List<Int> get() = (listOf(daysPerMove) + listOfNotNull(switchingTo) + switchesAsked).distinct()
+
     /** Still asking the Relay. A matched Ticket is gone: its Game row, with the Ticket's secret as its seat secret, replaces it. */
     val open: Boolean get() = !expired
 
-    /** Sent and not yet acknowledged, or a cancel not yet confirmed: "Saved · will send" (W9, PV41). */
-    val unsent: Boolean get() = open && (expiresAt == null || cancelling)
+    /** Sent and not yet acknowledged, a cancel not yet confirmed, or a Switch not yet answered: "Saved · will send" (W9, PV41). */
+    val unsent: Boolean get() = open && (expiresAt == null || cancelling || switchingTo != null)
 
-    override fun toString() = "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired)"
+    /**
+     * The one Switch to propose now (PV61), or null: the first of [waitingDays] at other days, in the
+     * Relay's offer order. The phone keeps no order of its own, and NO only means "not now" (owner,
+     * 2026-12-08). Only while the Ticket waits with nothing left to send.
+     */
+    val switchDays: Int?
+        get() = if (!open || unsent) null
+        else waitingDays.firstOrNull { it != daysPerMove }
+
+    /**
+     * [switchDays] while Find an opponent hasn't shown it: the Ticket's Unseen News (PV61). The page
+     * shows only that one, so a Switch behind it is news once it comes to the head.
+     */
+    val newOffer: Int? get() = switchDays?.takeUnless { it in shownDays }
+
+    override fun toString() =
+        "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired, waiting=$waitingDays, switchingTo=$switchingTo, asked=$switchesAsked, shown=$shownDays)"
 }
 
 /**

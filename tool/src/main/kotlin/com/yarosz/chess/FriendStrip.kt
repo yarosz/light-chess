@@ -117,11 +117,90 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
     }
 }
 
-/** Find an opponent's row on Play online: "Find an opponent", or with its Ticket's state while one waits. */
-fun findRow(ticket: OpenTicket?, reach: Reach = Reach.ANSWERED): String = when {
-    ticket == null || !ticket.open -> UiCopy.FIND_OPPONENT
-    ticket.unsent -> UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.saved(reach))
-    else -> UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.WAITING)
+/**
+ * Find an opponent's row on Play online: "Find an opponent", or with its Ticket's state while one
+ * waits, and the asterisk while the Ticket has Unseen News ([unseen], PV61): "Find an opponent* · Waiting".
+ */
+fun findRow(ticket: OpenTicket?, reach: Reach = Reach.ANSWERED, unseen: Set<String> = emptySet()): FriendRow {
+    val state = when {
+        ticket == null || !ticket.open -> return FriendRow(UiCopy.FIND_OPPONENT)
+        ticket.unsent -> UiCopy.saved(reach)
+        else -> UiCopy.WAITING
+    }
+    val new = ticketUnseen(ticket, unseen)
+    return FriendRow(
+        UiCopy.friendRow(UiCopy.FIND_OPPONENT, state, new),
+        unseen = new,
+        description = UiCopy.friendRowDescription(UiCopy.FIND_OPPONENT, state, new),
+    )
+}
+
+/** Find an opponent's asterisk (PV61): its Ticket's offer, not yet shown on the page, is in [unseen]. */
+fun ticketUnseen(ticket: OpenTicket?, unseen: Set<String>): Boolean = NotificationData.TICKET in unseen && ticket?.newOffer != null
+
+/** What Find an opponent's waiting page lists. */
+sealed interface FindText {
+    val text: String
+}
+
+/** A line nothing taps: [lighten] for its status and notes (DESIGN.md, LD3). */
+data class FindLine(override val text: String, val lighten: Boolean = false) : FindText
+
+/** The row that asks the question about the offered Switch to [days] again, spoken as [description]. */
+data class FindRow(val days: Int, override val text: String, val description: String) : FindText
+
+/** What a button in Find an opponent's bar does while its Ticket waits. */
+enum class FindTap { RETRY, CANCEL, YES, NO }
+
+/** A button in Find an opponent's bar: [label] in sentence case (the bar sets it in capitals) and its spoken [description]. */
+data class FindButton(val action: FindTap, val label: String, val description: String = label)
+
+/** Find an opponent's page while its Ticket waits, as pure data. */
+sealed interface WaitingPage {
+    val buttons: List<FindButton>
+
+    /**
+     * While the page asks about the offered Switch (PV61; owner, 2026-12-08), only the question, "Play
+     * someone waiting at 1 day per move?", with "You are waiting at 3 days." lightened under it, and
+     * YES and NO in the bar, spoken with the days. YES switches to [days], the days it shows.
+     */
+    data class Question(val days: Int, val text: String, val note: String, override val buttons: List<FindButton>) : WaitingPage
+
+    /**
+     * "Waiting for an opponent" (or "Saved · will send", PV41), then lightened its days per Move (or
+     * "Switching to 1 day per move" while a Switch waits to send), "Expires in 7d", while a Switch is
+     * offered the row "Someone is waiting at 1 day ›" that asks about it, and a refusal; CANCEL in the
+     * bar, with RETRY while not sent.
+     */
+    data class Waiting(val lines: List<FindText>, override val buttons: List<FindButton>) : WaitingPage
+
+    companion object {
+        /** The question about the offered Switch while [asking] (`FriendViewModel.question` decides), else the waiting page. */
+        fun of(ticket: OpenTicket, now: Long, reach: Reach = Reach.ANSWERED, error: String? = null, asking: Boolean = false): WaitingPage {
+            val offer = ticket.switchDays
+            offer?.takeIf { asking }?.let { other ->
+                val own = ticket.daysPerMove
+                return Question(
+                    other,
+                    UiCopy.playSomeoneWaiting(other),
+                    UiCopy.youAreWaiting(own),
+                    listOf(FindButton(FindTap.YES, UiCopy.YES, UiCopy.yesPlayAt(other)), FindButton(FindTap.NO, UiCopy.NO, UiCopy.noKeepWaitingAt(own))),
+                )
+            }
+            val lines = buildList {
+                add(FindLine(if (ticket.unsent) UiCopy.saved(reach) else UiCopy.WAITING_FOR_OPPONENT))
+                add(FindLine(ticket.switchingTo?.takeUnless { ticket.cancelling }?.let(UiCopy::switchingTo) ?: UiCopy.daysRow(ticket.daysPerMove), lighten = true))
+                ticket.expiresAt?.let { add(FindLine(UiCopy.ticketExpiresIn(it - now), lighten = true)) }
+                offer?.let { add(FindRow(it, UiCopy.someoneWaiting(it), UiCopy.someoneWaitingDescription(it))) }
+                error?.let { add(FindLine(it, lighten = true)) }
+            }
+            val buttons = listOfNotNull(
+                FindButton(FindTap.RETRY, UiCopy.RETRY, UiCopy.RETRY_DESCRIPTION).takeIf { ticket.unsent },
+                FindButton(FindTap.CANCEL, UiCopy.CANCEL).takeIf { !ticket.cancelling },
+            )
+            return Waiting(lines, buttons)
+        }
+    }
 }
 
 /**
@@ -181,9 +260,9 @@ object FriendRows {
         }
     }
 
-    /** Home's "Play online*" (PV62): some row of the page has Unseen News. */
-    fun anyUnseen(games: List<CorrespondenceGame>, seats: List<PendingSeat>, now: Long, unseen: Set<String>): Boolean =
-        unseen.isNotEmpty() && of(games, seats, now, unseen = unseen).any { it.unseen }
+    /** Home's "Play online*" (PV62): some row of the page has Unseen News, Find an opponent's included (PV61). */
+    fun anyUnseen(games: List<CorrespondenceGame>, seats: List<PendingSeat>, ticket: OpenTicket?, now: Long, unseen: Set<String>): Boolean =
+        ticketUnseen(ticket, unseen) || unseen.isNotEmpty() && of(games, seats, now, unseen = unseen).any { it.unseen }
 
     /** V10: a Game that is over stays on the page while a rematch can still come. */
     fun inRematchWindow(game: CorrespondenceGame, now: Long): Boolean {
