@@ -501,3 +501,11 @@ at ${dayCount(days)} per move
 1 game
 $games · $SOMEONE_WAITING
 A draw or a rematch is offered, or someone waits at other days.
+# Protocol v3 on the phone (decision log PV65): the registry of the requests the Tool sends, the
+# bodies that name one Game or carry only `v`, and reply-parsing errors, logged, never shown as copy.
+# The domain words are the glossary's (Pin, Live ticket).
+Route
+GameRef
+Versioned
+a sync that answered another Game
+a sync result that isn't the protocol's
