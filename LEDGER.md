@@ -9,6 +9,29 @@ leaves the rows' asterisks. Kept in `notifications.json` `unseenGames`, in every
 (switched off or not; owner to confirm). No version bump: 0.7.3 collects this and the cross-match
 switch (PR 90; both touch `UiCopy.kt` and `FriendOwner.kt`, in different places).
 
+## Rules conformance vectors, 2026-12-07
+
+chessfax/protocol now holds a rules conformance suite: `vectors/perft.json`, `moves.json`,
+`results.json`, `games.json`, `refusals.json` and `manifest.json`, with the format and the rules in
+`vectors/README.md`. This repository's rules core is the reference. `ConformanceVectors.kt`
+(tool/src/test, rules package) holds the chosen inputs, asserts that each case shows what its name
+says, and writes every expected value (`scripts/conformance-vectors.sh <protocol checkout>`). The
+random Games' Moves are frozen in `tool/src/test/resources/conformance/random-games.txt`.
+`ConformanceTest` holds the rules core to the copy in `protocol/` and checks that the generator still
+writes exactly those files. chessfax/relay PR 10 holds the relay's page (`public/chess.js`) to the same
+files.
+
+`Position.moveFromUci` is now strict: it refuses castling written as the king onto its own rook
+(`e1h1`), as the protocol requires of a Move from the wire. `moveFromLenientUci` keeps the old
+reading for the board's tap input, the opening book, the engine, the Hint and puzzles.
+
+`protocol/` here is chessfax/protocol PR 3's tree, on top of protocol v2.1.0, so it also brings the
+v2.1 and v3.0 documents; the Tool's requests stay v2.0's until PR 90. `PROTOCOL_VERSION` names the proposed tag
+`v2.1.1` and that PR's head commit, and `scripts/protocol-check.sh` fails until the coordinator tags
+it. If PR 3 is the next merge on chessfax/protocol main, the tag holds these files byte for byte and only
+the commit in `PROTOCOL_VERSION` may change. If anything else lands there first (PR 5, v3.0.0-rc.2,
+or PR 1), `protocol/` is copied again from the tagged commit.
+
 ## Notifications, 2026-12-06 (decision log PV52; PR 75, draft)
 
 The background sync posts Chess's one notification (light-sdk `notifications.post`/`cancel`) for the

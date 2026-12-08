@@ -77,7 +77,7 @@ class Puzzle private constructor(
             if (texts.size < 2 || texts.size % 2 != 0) fail(id, "needs an even number of Moves, at least 2, found ${texts.size}")
             var position = start
             val moves = texts.mapIndexed { ply, text ->
-                val move = position.moveFromUci(text) ?: fail(id, "Move ${ply + 1} ($text) is not legal in ${position.fen}")
+                val move = position.moveFromLenientUci(text) ?: fail(id, "Move ${ply + 1} ($text) is not legal in ${position.fen}")
                 position = position.play(move)
                 move
             }

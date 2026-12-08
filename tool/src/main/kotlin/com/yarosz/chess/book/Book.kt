@@ -91,7 +91,7 @@ class Book(private val bytes: ByteArray) {
 
         /**
          * The legal Move a Polyglot move [code] names in [position], or null. The king-takes-rook
-         * castling form becomes our king's step (e1h1 -> e1g1) through [Position.moveFromUci].
+         * castling form becomes our king's step (e1h1 -> e1g1) through [Position.moveFromLenientUci].
          */
         fun decodeMove(position: Position, code: Int): Move? {
             val to = Square.of(code and 7, (code shr 3) and 7)
@@ -102,7 +102,7 @@ class Book(private val bytes: ByteArray) {
             val king = position.pieceAt(from)?.type == PieceType.KING
             if (king && (to.index - from.index == 2 || from.index - to.index == 2)) return null
             val uci = from.name + to.name + (PROMOTION_CODES[promotionCode]?.letter ?: "")
-            return position.moveFromUci(uci)
+            return position.moveFromLenientUci(uci)
         }
 
         /** One 16-byte book entry: key, move code, weight, learn = 0, big-endian. */
