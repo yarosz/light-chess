@@ -159,10 +159,14 @@ object UiCopy {
 
     // Playing a friend (v3 PR 2: W1, W2, W4, W6, W10). Shown only once the Relay URL is set (W8).
 
-    /** The privacy line once the Relay URL is set (W1, ADR 0004; replaced 2026-12-04 by the public-Games stance, docs/privacy.md; ChessFax named by PV49; 0.7.1 says who receives the IP address, owner 2026-12-07). */
+    /**
+     * The privacy line once the Relay URL is set (W1, ADR 0004; replaced 2026-12-04 by the public-Games stance, docs/privacy.md;
+     * ChessFax named by PV49; 0.7.1 says who receives the IP address, owner 2026-12-07). DRAFT for the owner (PV66): the
+     * server, not Chess, scrambles the address, and on protocol v3 (PV65) Chess's requests name no Game in Cloudflare's record.
+     */
     const val PRIVACY_FRIENDS = "Online games go through a server run by Chess's developer, on Cloudflare. " +
-        "Like any server, it receives your IP address. Cloudflare keeps a record of addresses for at least a month. " +
-        "Chess uses your address only in scrambled form to limit abuse, and can't recover it after a day. " +
+        "It receives your IP address, uses it only in scrambled form to limit abuse, and can't recover it after a day. " +
+        "Cloudflare keeps a record of addresses for at least a month. Chess's requests name no game in it. " +
         "Finished games are published at chessfax.com without names, with the privacy statement."
     /** Home's row and the page it opens (owner, 2026-12-04: one Play online path, LEDGER "Who sees a Game"). */
     const val PLAY_ONLINE = "Play online"

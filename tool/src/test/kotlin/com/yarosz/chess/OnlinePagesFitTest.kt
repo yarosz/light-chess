@@ -56,13 +56,13 @@ class OnlinePagesFitTest {
         assertEquals(24f, NoticeLayout.PADDING_H.value, "a page line's margins")
     }
 
-    /** The owner's wording (PV1, amended by PV49 and for 0.7.1 on 2026-12-07) is not changed to make it fit. */
+    /** The owner's wording (PV1, amended by PV49 and for 0.7.1 on 2026-12-07; the protocol v3 text is a draft, PV66) is not changed to make it fit. */
     @Test
     fun `the notice keeps the owner's words`() {
         assertEquals(
             "Online games go through a server run by Chess's developer, on Cloudflare. " +
-                "Like any server, it receives your IP address. Cloudflare keeps a record of addresses for at least a month. " +
-                "Chess uses your address only in scrambled form to limit abuse, and can't recover it after a day. " +
+                "It receives your IP address, uses it only in scrambled form to limit abuse, and can't recover it after a day. " +
+                "Cloudflare keeps a record of addresses for at least a month. Chess's requests name no game in it. " +
                 "Finished games are published at chessfax.com without names, with the privacy statement.",
             UiCopy.PRIVACY_FRIENDS,
         )

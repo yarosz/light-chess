@@ -2783,7 +2783,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     could stop sending.
 
 ## Play online on protocol v3 (2026-12-07)
-- PV65 RULING (coordinator, 2026-12-07; protocol v3.0, chessfax/protocol `protocol.md` "v3.0" to
+- PV65 RULING (builder, 2026-12-08, for the coordinator's review; protocol v3.0, chessfax/protocol `protocol.md` "v3.0" to
   "What the phone does with this (v3)" and `migration-v3.md` "The Light Phone Tool"; AMENDS E9 and
   PV32 for this phone, and G3's and W7's live socket). The Tool sends only v3, keeps each Game's
   pin, rematches by the pin rule, and follows the live ticket's close rules.
@@ -2819,12 +2819,24 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     exact waits.
   - Find an opponent: `POST /v3/match`, `GET /v3/match`, `POST /v3/match/cancel`; the Switch is
     `POST /v3/match/switch` with the Ticket's bearer and `{ v, timeControl }`, chessfax/relay PR 18's
-    shape. The protocol copy here (v2.1.0) does not list it yet, so `Route.MATCH_SWITCH` is the one
-    place its path and `v` change, and the tests' check of every request against the vectors allows
-    it by name until the vectors list it. A `matched` answer's `v` is the pin.
+    shape, which chessfax/protocol v3.0.0-rc.2 lists (the protocol copy here is rc.2). A `matched` answer's `v` is the pin.
   - Not sent, and not added: Contact Invite and Public Log requests (the Tool had none). The Tool
     reads no `/health` `majors`.
   - Tests: the fake Relay serves `/v3/` for Games of pins 1, 2 and 3, and refuses at its door, with a
     failing test, any Tool request that is not a method and path of `vectors/requests-v3.json` or has
     a query string. `OlderChess` plays an Opponent on Chess 0.6.x or 0.7.0 through the old paths, so
     the rows of "Versions in v3" that involve this phone are played both ways.
+- PV66 DRAFT (builder, 2026-12-08; the privacy plan's phase 3, "tell players"; AMENDS PV1's and
+  PV49's notice; the wording is the owner's to approve). Play online's first-open notice
+  (`UiCopy.PRIVACY_FRIENDS`) is made exact against what the Relay does today and what protocol v3
+  (PV65) changes:
+  - The server, not Chess, scrambles the address. The old line said "Chess uses your address only in
+    scrambled form"; ChessFax's privacy statement says the relay scrambles it with a key held only
+    in memory and replaced at least once a day.
+  - "Chess's requests name no game in it": on v3 no request path carries a Game id, code or secret,
+    so Cloudflare's record of this phone's requests names no Game. It does not say the record cannot
+    tie an address to a Game: an Opponent on an older Chess still names the Game in its paths, and
+    times can link two addresses ("What the record still shows (v3)"). ChessFax's statement says so.
+  - The notice's version goes from 2 to 3, so a phone that saw 0.7.1's notice sees this one once
+    (the owner's decision of 2026-12-06: players who saw the old notice see the new one).
+  - It still fits the LP3 above OK without scrolling: checked by screenshot on the Chess emulator.

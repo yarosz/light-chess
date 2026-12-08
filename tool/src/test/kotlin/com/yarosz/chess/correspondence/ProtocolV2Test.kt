@@ -738,6 +738,22 @@ class ProtocolV2Test {
     }
 
     @Test
+    fun `a phone that saw the 0_7_1 notice sees the protocol v3 notice once`() = runBlocking<Unit> {
+        val dir = Files.createTempDirectory("v071").toFile()
+        try {
+            val file = java.io.File(CorrespondenceStore.noBackupDir(dir).also { it.mkdirs() }, CorrespondenceStore.FILE)
+            file.writeText("""{"schemaVersion":1,"games":[],"clockOffset":0,"seats":[],"noticeShown":true,"noticeVersion":2}""")
+            val c = Correspondence(RelayClient(FakeRelay()), CorrespondenceStore(CorrespondenceStore.noBackupDir(dir)))
+            assertFalse(c.noticeShown, "0.7.1's notice does not say the server scrambles the address or that Chess's requests name no Game")
+            done(c.noticeSeen())
+            val again = Correspondence(RelayClient(FakeRelay()), CorrespondenceStore(CorrespondenceStore.noBackupDir(dir)))
+            assertTrue(again.noticeShown)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `a file Chess 0_6_2 wrote still reads, its Games on v1`() = runBlocking<Unit> {
         val id = "c".repeat(64)
         val after = Position.START.play(Position.START.moveFromUci("e2e4")!!).digest
