@@ -11,13 +11,36 @@ both keys deleted in one save, and `n` moves in the save that stores the Game st
 The owner API for the screens is on `FriendOwner` (`offerContact`, `inviteContact`,
 `cancelContactInvite`, `acceptContactInvite`, `renameContact`, `deleteContact`,
 `contactInviteShown`) and `FriendState` (`contacts`, `playAgain`, `invitation`). `protocol/` is
-chessfax/protocol v3.2.0-rc.1, which brings v3.1 too. Tests: `ContactVectorsTest`, `ContactsTest`,
+chessfax/protocol v3.2.0-rc.2 (main's pin, PV71), which brings v3.1 and v3.2. Tests: `ContactVectorsTest`, `ContactsTest`,
 and the property tests now play with Contact offers on (both phones end with one Contact, the same
 secret). Not on the emulator. Still to do: the screens (coordinator decision 6: mocks first), the
 "$name invites you" notification, whether Contacts keep the periodic job running, and the privacy
 page's line on when Chess contacts the Relay (a Contact's id is read on every sync). Main must not
 ship a release with this before the screens: code Games would make Contacts the player can't see or
 delete, and every sync would read their ids.
+
+## Random Games against the Relay's rules, 2026-12-08 (decision log PV71)
+
+`protocol/` moves from v3.0.0 to chessfax/protocol v3.2.0-rc.2 (e556c8e), the first tag with
+`rules/`. `RandomGameLines` (unit tests) writes 200 random Games of the rules core, and
+`scripts/random-games.sh` replays them through `protocol/rules/chess.js`; the `random-games`
+workflow runs 50,000 nightly. Kotlin writes about 490 Games/s and chess.js checks about 300 Games/s
+(a laptop). No disagreement in over 7,000 Games. `ProtocolTest` now reads the v3.1 Errors table (39 rows).
+
+## Release 0.7.6, 2026-12-08 (versionCode 18; release PR, draft, on the What's new PR)
+
+0.7.5 (tag v0.7.5, 97af2d6) is not submitted to Light (owner, 2026-12-08); 0.7.6 ships instead, main
+at a9e1f19 with What's new collecting every release not yet opened (PV69). It carries 0.7.5's changes
+(Play online on protocol v3, PV65; the Find opponent first-tap fix; the pooled-connection retry) and
+the Referee's refusals (PR 101, PV67), which gets no What's new line. `docs/release-notes/0.7.6.md`
+holds three lines, the coordinator's word for word, and replaces 0.7.5's in `UiCopy.WHATS_NEW`.
+versionCode 18: 17 went to the unsubmitted 0.7.5, and Light's dashboard lists 16 (0.7.4) as its
+newest Version. light-sdk stays at v0.4.2. The checks and the upgrade paths from v0.7.4 and v0.7.5,
+each with a Play online Game kept, are in the release PR. Still to do, by the maintainer: merge the
+What's new PR, then this one, tag `v0.7.6` on the merge commit, the GitHub Release, and "submit
+build" with `docs/release-notes/0.7.6.md` unshortened. Then an LP3 check of Light's signed build:
+What's new* after About, the page shows 0.7.6 (and 0.7.4 and 0.7.3 for a phone that never opened
+one), gone once opened.
 
 ## The Referee's refusals, 2026-12-08 (protocol v3.1; PR 101, on main with 0.7.5; decision log PV67)
 

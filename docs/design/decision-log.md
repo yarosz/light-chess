@@ -2659,6 +2659,34 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Code: `WhatsNewOwner`, `HomeRows.of(unseen, whatsNew)`, `HomeEntry.WHATS_NEW`,
     `Place.WHATS_NEW`, `MenuPage.WHATS_NEW`, `UiCopy.WHATS_NEW`. Tests: `WhatsNewTest`, `HomeTest`,
     `OnlinePagesFitTest`, `ActionBarFitTest`.
+- PV69 RULING (owner, 2026-12-08; AMENDS PV63): What's new collects. Before, only the current
+  release's lines showed (`WHATS_NEW_VERSION` had to equal `VERSION`), so a user who skipped an update
+  never saw its lines. The owner: "What's new shows what's new in both on the first app opening",
+  for 0.7.5, which is not submitted to Light, and 0.7.6, which ships instead.
+  - The page shows every release's lines newer than the last version opened (`whats_new.txt`, as in
+    PV63) and not newer than `VERSION`, newest release first, each release's lines together under a
+    lightened "Chess 0.7.6" label (coordinator default). The row shows while any are unseen.
+  - The page scrolls when the releases pass one screen, with the wheel (F3): PV63's no-scroll rule is
+    amended. One release's lines still fit one screen (`OnlinePagesFitTest`).
+  - A first install keeps PV63's rule: no row, the current release counts as seen, so only later
+    releases ever show (coordinator default).
+  - An upgrade with no record (from 0.7.2 or older, or a 0.7.3 or 0.7.4 that never opened its page)
+    has opened no page, so it shows every release in the table (coordinator default). The table
+    starts at 0.7.3, the first release with What's new.
+  - The lines live in one table, `UiCopy.WHATS_NEW`, a `ReleaseNotes` per release, newest first.
+    `WhatsNewTest` holds each to `docs/release-notes/<version>.md` and fails when `VERSION` is later
+    than the table's newest release. A release that never ships leaves the table, and the next
+    release's notes carry its changes (0.7.5 into 0.7.6, coordinator default). Versions compare by
+    number (`ReleaseVersions`), so a record naming a release outside the table still counts.
+  - Opened, the row goes at once and the record becomes `VERSION`; the page keeps the releases it
+    showed for the rest of the process (a new process starts at Home). A record that is not a
+    version ("0.7.", a torn write) reads as no record, never a crash.
+  - Copy (owner): a bug fix's line starts "Fixed a bug where ...". A privacy win goes in What's new
+    even when the in-app privacy notice doesn't change. RELEASING.md carries both.
+  - Code: `ReleaseNotes`, `ReleaseVersions` (`parse` guards the record), `WhatsNewOwner.unseen`,
+    `UiCopy.whatsNewRelease`, `MenuPage.WHATS_NEW` (now scrolls). Tests: `WhatsNewTest` (a skipped
+    release, never opened, a first install, an upgrade from 0.7.4 with or without a record),
+    `OnlinePagesFitTest`.
 
 ## The Public Log page: who makes this, in the panel (2026-12-06)
 - PV50 RULING (owner, 2026-12-06): the footer's two lines (ChessFax is independent of Light; the
@@ -2905,6 +2933,16 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Why: a public protocol invites hand-written clients; the Referee is a first line, the Tool's own
   checks the second. For this Tool a refusal means its rules core and the Relay's disagree, a bug on
   one side, so it must not loop.
+- PV71 RULING (owner's yes, 2026-12-08; chessfax/relay decision log PV71): the Relay's chess rules
+  are chessfax/protocol's `rules/chess.js`, under MIT. The Tool tests its rules core against them on
+  fresh random Games: `RandomGameLines` writes 200 Games per unit-test run (seed 1), leaning toward
+  castling, en passant, promotions, checks and repetitions, and `scripts/random-games.sh` replays
+  them through `protocol/rules/chess.js` and fails on the first disagreement in legal Moves, digest,
+  Result or the time rule. CI runs it on every PR; the `random-games` workflow runs 50,000 nightly
+  with a fresh seed and prints the seed and the shortest Game on a failure. A disagreement found
+  becomes a conformance vector (`protocol/rules/README.md` "When a run disagrees").
+  Why: the conformance vectors cover only the Positions someone wrote down; a disagreement in any
+  other Position makes the referee refuse this phone's legal Move.
 
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this

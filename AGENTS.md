@@ -51,6 +51,8 @@ out of type names.
   `pirarucu-parity/`), `build-book.sh` (with `book-build/`) and `polyglot-random64.sh` (docs/book.md),
   `bench.sh`, `bench-report.py` and `bench-test.sh` (bench.sh against a fake adb);
   `conformance-vectors.sh` writes chessfax/protocol's rules conformance vectors from the rules core;
+  `random-games.sh` replays random Games of the rules core through the Relay's rules,
+  `protocol/rules/chess.js` (CI: 200 per PR; the `random-games` workflow: 50,000 nightly);
   `karballo-anchor/` builds Karballo (MIT) as the reference opponent of the opt-in Level calibration
   (docs/levels.md), outside the Tool build; `scripts/emulator/` builds and checks the Chess AVD.
 - `protocol/`: a copy of https://github.com/chessfax/protocol (the protocol, word list, test vectors,

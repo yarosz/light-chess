@@ -139,9 +139,8 @@ class ProtocolTest {
 
     @Test
     fun `every error code in the doc's table is known, with its status, and nothing else is`() {
-        val pinned = Regex("""^\| (\d{3}) \| `([a-z_]+)` \| (v3:)?""", RegexOption.MULTILINE)
-            .findAll(doc.substringAfter("\n## Errors").substringBefore("\n## ")).toList()
-        assertEquals(36, pinned.size)
+        val pinned = Regex("""^\| (\d{3}) \| `([a-z_]+)` \| (v3:)?""", RegexOption.MULTILINE).findAll(doc).toList()
+        assertEquals(39, pinned.size)
         // A code only v3 answers (its row starts "v3:") is not one this phone, on v1 and v2, can get.
         val rows = pinned.filter { it.groupValues[3].isEmpty() }.map { it.groupValues[2] to it.groupValues[1].toInt() }
         assertEquals(listOf("bad_live_ticket"), pinned.map { it.groupValues[2] } - rows.map { it.first }.toSet())
