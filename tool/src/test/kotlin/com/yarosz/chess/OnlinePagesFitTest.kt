@@ -60,8 +60,8 @@ class OnlinePagesFitTest {
     @Test
     fun `the notice keeps the owner's words`() {
         assertEquals(
-            "Online games go through a server run by Chess's developer, on Cloudflare. " +
-                "It receives your IP address, uses it only in scrambled form to limit abuse, and can't recover it after a day. " +
+            "Online games go through a server Chess's developer runs on Cloudflare. " +
+                "It receives your IP address, uses it only scrambled, to limit abuse, and can't recover it after a day. " +
                 "Cloudflare keeps a record of addresses for at least a month. Chess's requests name no game in it. " +
                 "Finished games are published at chessfax.com without names, with the privacy statement.",
             UiCopy.PRIVACY_FRIENDS,
@@ -70,7 +70,7 @@ class OnlinePagesFitTest {
 
     /**
      * The proxy's greedy wrap breaks earlier than the LP3 and counts 13 lines for 0.7.1's notice; the
-     * Chess emulator draws it in 11 (checked by screenshot, 2026-12-07). So this test uses the measured
+     * Chess emulator draws it in 11 (checked by screenshot, 2026-12-07), and the protocol v3 draft (PV66) in 11 too (2026-12-08; a 12-line wording was cut to fit). So this test uses the measured
      * count, which `the notice keeps the owner's words` ties to the text: change the words and both
      * tests ask for a new measurement. 11 lines at 24.3 dp plus 16 dp of padding: 283 dp of the
      * body's 296. At `Copy`'s own 1.5 line height the same 11 lines take 337 dp and would scroll.
