@@ -1,5 +1,12 @@
 # Ledger
 
+## User-Agent `Chess/<versionName>`, 2026-12-08 (decision log PV64; ships in the next release)
+
+Every request to the Relay, the live socket included, now says `User-Agent: Chess/<versionName>`,
+the versionName of `tool/lighttool.toml` through `BuildConfig` (`Chess/0.7.6` on main today), so the
+Relay can count requests per release (chessfax/relay PV64). No other behaviour changes. Not in 0.7.6; it ships with
+the next release. Until then the Relay counts Chess as `chess-unversioned`.
+
 ## Random Games against the Relay's rules, 2026-12-08 (decision log PV71)
 
 `protocol/` moves from v3.0.0 to chessfax/protocol v3.2.0-rc.2 (e556c8e), the first tag with

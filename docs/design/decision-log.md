@@ -2942,3 +2942,17 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   becomes a conformance vector (`protocol/rules/README.md` "When a run disagrees").
   Why: the conformance vectors cover only the Positions someone wrote down; a disagreement in any
   other Position makes the referee refuse this phone's legal Move.
+
+## The Tool's version in User-Agent (coordinator, 2026-12-08)
+- PV64 Every request Chess sends to the Relay, the live socket's upgrade included, carries
+  `User-Agent: Chess/<versionName>`, the versionName of `tool/lighttool.toml` through the build
+  (`BuildConfig.VERSION_NAME`), in place of OkHttp's own. Before, the Relay saw `okhttp/<version>`
+  and could not tell which Chess releases still talk to it. The Relay's side is chessfax/relay PV64:
+  it counts requests per version under its privacy statement's "count totals" clause ("A total
+  never includes an IP address, a Game or a side"); C6's "Workers Logs off" and H8's
+  "observability off" stand. The header names a release that every copy of it shares, so it adds
+  nothing that tells one phone from another, and this repository's privacy statement is unchanged.
+  - Code: `OkHttpTransport.USER_AGENT`, set by an interceptor in `OkHttpTransport.defaultClient`,
+    the one client `FriendOwner` gives both the transport and `OkHttpLiveConnector`. Test:
+    `RelayUserAgentTest` (a request and the live socket's upgrade, against the Relay's
+    pattern `^Chess/(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?: |$)`).
