@@ -30,7 +30,7 @@ import kotlinx.coroutines.delay
 class FriendListViewModel(private val friends: FriendOwner) : WheelViewModel<Unit>() {
     override fun onWheel(key: Wheel): Boolean = false
 
-    /** On screen, every Game's news is seen here: the notification goes (PV52). */
+    /** On screen, the notification goes (PV52); each row keeps its asterisk until its board shows (PV62). */
     override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
         friends.attend(this, true)
         friends.sync()
@@ -82,6 +82,7 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                     OnlinePage.LIST -> FriendList(
                         state = state,
                         now = now,
+                        unseen = notificationData?.unseenGames.orEmpty(),
                         onBack = { goBack() },
                         onRow = { row -> open(row, state) },
                         onFind = { navigateTo({ FriendScreen(it, FriendPage.FIND) }, ::openNext) },
@@ -122,26 +123,28 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
  * Play online (owner, 2026-12-04, one path): the top bar, Find an opponent (with its Ticket's state)
  * and Share or enter a code, then the Games in E7's order. At the cap of five, Share or enter a code is
  * lightened with "Finish a game first"; Find an opponent stays open while its Ticket waits. The last
- * row opens the Notifications page (PV52), with [onNotifications].
+ * row opens the Notifications page (PV52), with [onNotifications]. A Game in [unseen] has an
+ * asterisk after its code (PV62).
  */
 @Composable
 fun FriendList(
     state: FriendState,
     now: Long,
+    unseen: Set<String> = emptySet(),
     onBack: () -> Unit,
     onRow: (FriendRow) -> Unit,
     onFind: () -> Unit,
     onCode: () -> Unit,
     onNotifications: (() -> Unit)? = null,
 ) {
-    val rows = FriendRows.of(state.games, state.seats, now, state.reach)
+    val rows = FriendRows.of(state.games, state.seats, now, state.reach, unseen)
     Column(Modifier.fillMaxSize()) {
         OnlineTopBar(onBack)
         LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
             MenuRow(findRow(state.ticket, state.reach), lighten = state.full && state.ticket?.open != true, onClick = onFind)
             MenuRow(UiCopy.SHARE_OR_ENTER_CODE, lighten = state.full, onClick = onCode)
             if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
-            for (row in rows) MenuRow(row.text) { onRow(row) }
+            for (row in rows) MenuRow(row.text, description = row.description) { onRow(row) }
             if (onNotifications != null) MenuRow(UiCopy.NOTIFICATIONS, onClick = onNotifications)
         }
     }

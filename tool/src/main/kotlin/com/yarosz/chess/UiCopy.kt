@@ -331,16 +331,42 @@ object UiCopy {
     }
 
     /**
-     * Home's entry (W6, LD1): "Play online", with LightOS's notification asterisk, "Play online*",
-     * while a Game waits on the user's Move.
+     * Home's entry (W6, LD1, PV62): "Play online", with LightOS's asterisk, "Play online*", while some
+     * row of Play online has Unseen News.
      */
-    fun playOnline(yourMove: Int) = if (yourMove > 0) "$PLAY_ONLINE*" else PLAY_ONLINE
+    fun playOnline(unseen: Boolean) = if (unseen) "$PLAY_ONLINE*" else PLAY_ONLINE
 
-    /** [playOnline]'s spoken label: the asterisk read as the count. */
-    fun playOnlineDescription(yourMove: Int) = if (yourMove > 0) "$PLAY_ONLINE · Your move: $yourMove" else PLAY_ONLINE
+    /** [playOnline]'s spoken label: the asterisk read as "new". */
+    fun playOnlineDescription(unseen: Boolean) = if (unseen) "$PLAY_ONLINE$SPOKEN_NEW" else PLAY_ONLINE
 
-    /** A Play a friend row (W6): "ABCD · Your move · 2d". */
-    fun friendRow(label: String, state: String) = "$label · $state"
+    /** A Play online row (W6), with LightOS's asterisk after the code while its Game has Unseen News (PV62): "ABCD* · Your move · 2d". */
+    fun friendRow(label: String, state: String, unseen: Boolean = false) = "$label${asterisk(unseen)} · $state"
+
+    /**
+     * [friendRow]'s spoken label (PV62): the asterisk read as "new", and Time Left in words, "ABCD, new ·
+     * Your move · 2 days".
+     */
+    fun friendRowDescription(label: String, state: String, unseen: Boolean = false) =
+        "$label${spokenNew(unseen)} · ${spokenTimes(state)}"
+
+    private const val SPOKEN_NEW = ", new"
+
+    private val SHORT_TIME = Regex("""\b(\d+)([dhm])\b""")
+
+    private fun asterisk(unseen: Boolean) = if (unseen) "*" else ""
+
+    private fun spokenNew(unseen: Boolean) = if (unseen) SPOKEN_NEW else ""
+
+    /** "2d", "5h" and "40m" in [text] as words: "2 days", "5 hours", "40 minutes" ("1 day" for one). */
+    private fun spokenTimes(text: String) = SHORT_TIME.replace(text) { match ->
+        val (count, unit) = match.destructured
+        val word = when (unit) {
+            "d" -> "day"
+            "h" -> "hour"
+            else -> "minute"
+        }
+        count + " " + word + if (count == "1") "" else "s"
+    }
 
     // ---- Notifications (PV52): LightOS shows a title and a line, one notification for Chess ----
 

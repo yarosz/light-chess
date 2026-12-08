@@ -337,6 +337,14 @@ Reminder. One Game shows its own news; several show "Your move" and how many. It
 online list or a Game's board is on screen.
 _Avoid_: alert (light-sdk's alerts wake the screen; Chess never schedules one), push, ping
 
+**Unseen News**:
+News about a Game the user hasn't seen on its board: what a Notification tells of (a Move, an offer, a
+code joined, Match found, a Game the user didn't end, a Deadline Reminder), in every Notification
+Group, switched on or not. It shows as an asterisk after the Game's row on Play online ("4576* · Your
+move · 3d") and on Home's "Play online*" while any row has some; only that Game's board clears it.
+Chess keeps it itself, so it shows without LightOS's permission to notify.
+_Avoid_: unread, badge
+
 **Notification Group**:
 What one switch on Chess's Notifications page turns on or off: Moves (the opponent's Move, a code
 joined, Match found), Offers (a draw or a rematch), Game over, and Reminders (Deadline Reminders).

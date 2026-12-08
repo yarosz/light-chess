@@ -227,11 +227,12 @@ class FriendOwner(
     // ---- Notifications (PV52) -------------------------------------------------------------------
 
     /**
-     * The Play online list or a Game's board, [key] (its view model), came on screen with the Tool in
-     * front, or left it ([on] false): on screen, every Game's news is seen there, and the notification goes.
+     * The Play online list, or with [gameId] that Game's board, [key] (its view model), came on screen
+     * with the Tool in front, or left it ([on] false): on screen, the notification goes, and a board
+     * sees its own Game's Unseen News (PV62).
      */
-    fun attend(key: Any, on: Boolean) {
-        notifications?.attend(key, on)
+    fun attend(key: Any, on: Boolean, gameId: String? = null) {
+        notifications?.attend(key, on, gameId)
     }
 
     /** A switch on the Notifications page; Deadline Reminders on or off change the cadence. */

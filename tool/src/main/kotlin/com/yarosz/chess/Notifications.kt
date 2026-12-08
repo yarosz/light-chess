@@ -69,8 +69,18 @@ data class NotificationText(val title: String, val text: String)
  */
 @Serializable
 data class NotificationData(
-    /** Per Game, the newest news the user hasn't seen; seeing a Game's list or board clears it. */
+    /**
+     * Per Game, the newest news since the notification was last seen, in the groups switched on: what
+     * the notification says. The Play online list or any board on screen clears it.
+     */
     val unseen: Map<String, Unseen> = emptyMap(),
+    /**
+     * The Games with Unseen News (CONTEXT.md, PV62): an asterisk after each one's row, and on Home's Play
+     * online. Only that Game's board on screen clears it; every group counts, switched on or not.
+     * Missing from a 0.7.2 file: the Games its notification tells of, so the rows agree with LightOS's
+     * asterisk after the upgrade.
+     */
+    val unseenGames: Set<String> = unseen.keys,
     val reminded: Map<String, Reminded> = emptyMap(),
     /** The switches the user changed from their [NotificationGroup.on]. */
     val switches: Map<NotificationGroup, Boolean> = emptyMap(),
@@ -281,7 +291,8 @@ interface Notifier {
 /**
  * Chess's notifications in this process (PV52), one per [FriendOwner]: it hears every change to the
  * Games ([record]), keeps what the user hasn't seen, and posts it only from the background sync
- * ([show]); a Play online list or board on screen ([attend]) clears it. Thread-safe: the screens, the
+ * ([show]); a Play online list or board on screen ([attend]) clears the notification, and a Game's
+ * board its Unseen News (PV62). Thread-safe: the screens, the
  * jobs and OkHttp's threads all reach it. [games] and [ticket] are the Games as loaded, before any sync.
  */
 class NotificationCenter(
@@ -302,7 +313,8 @@ class NotificationCenter(
 
     private var previous = games
     private var previousTicket = ticket
-    private val attending = HashSet<Any>()
+    /** The list or boards on screen, each with the Game its board shows (null: the list). */
+    private val attending = HashMap<Any, String?>()
 
     val remindersOn: Boolean get() = datas.value.isOn(NotificationGroup.REMINDERS)
 
@@ -310,29 +322,37 @@ class NotificationCenter(
 
     /**
      * The Games as they are now, at [now] (the Relay's time): news since the last call and any Deadline
-     * Reminder due join what is unseen, in the groups switched on. With a list or board on screen, the
-     * user sees it there instead.
+     * Reminder due join what is unseen: the notification's in the groups switched on, the rows' in
+     * every group (PV62). With a list or board on screen, the notification's is seen there instead;
+     * a Game's own board on screen sees its news, so its row gets no asterisk.
      */
     @Synchronized
     fun record(games: List<CorrespondenceGame>, ticket: OpenTicket?, now: Long) {
         val data = datas.value
-        val news = NotificationRules.news(previous, previousTicket, games).filterValues { data.isOn(it.kind.group) }
+        val allNews = NotificationRules.news(previous, previousTicket, games)
+        val news = allNews.filterValues { data.isOn(it.kind.group) }
         previous = games
         previousTicket = ticket
         val unseen = LinkedHashMap(data.unseen)
         unseen.putAll(news)
+        val unseenGames = LinkedHashSet(data.unseenGames)
+        unseenGames.addAll(allNews.keys)
         val reminded = data.reminded.filterKeys { id -> games.any { it.gameId == id } }.toMutableMap()
         for (game in games) {
             val due = NotificationRules.reminderDue(game, now, reminded[game.gameId]) ?: continue
             reminded[game.gameId] = due
             val deadline = game.deadline ?: continue
+            unseenGames += game.gameId
             if (data.isOn(NotificationGroup.REMINDERS)) {
                 unseen[game.gameId] = Unseen(NotificationKind.REMINDER, UiCopy.YOUR_MOVE, UiCopy.reminder(game.label, deadline - now))
             }
         }
-        unseen.keys.retainAll(games.filter { it.halt == null }.map { it.gameId }.toSet())
+        val live = games.filter { it.halt == null }.map { it.gameId }.toSet()
+        unseen.keys.retainAll(live)
+        unseenGames.retainAll(live)
+        unseenGames.removeAll(attending.values.filterNotNull().toSet())
         if (attending.isNotEmpty()) unseen.clear()
-        save(data.copy(unseen = unseen, reminded = reminded))
+        save(data.copy(unseen = unseen, unseenGames = unseenGames, reminded = reminded))
     }
 
     /**
@@ -356,19 +376,21 @@ class NotificationCenter(
     }
 
     /**
-     * The Play online list or a Game's board, [key], is on screen with the Tool in front ([on]), or left
-     * it. On screen, the user sees every Game's news there: it is cleared, and the notification with it.
+     * The Play online list, or with [gameId] that Game's board, [key], is on screen with the Tool in
+     * front ([on]), or left it. On screen, the notification is seen: it is cancelled and its news
+     * cleared, as LightOS's asterisks go with it. A board also sees its own Game's Unseen News (PV62);
+     * the list leaves every row's asterisk, which only that Game's board clears.
      */
     @Synchronized
-    fun attend(key: Any, on: Boolean) {
+    fun attend(key: Any, on: Boolean, gameId: String? = null) {
         if (!on) {
             attending.remove(key)
             return
         }
-        attending.add(key)
+        attending[key] = gameId
         val data = datas.value
         if (data.posted != null) notifier.cancel()
-        save(data.copy(unseen = emptyMap(), posted = null))
+        save(data.copy(unseen = emptyMap(), unseenGames = if (gameId == null) data.unseenGames else data.unseenGames - gameId, posted = null))
     }
 
     /** The Tool left the screen: nothing of Play online shows any more. */

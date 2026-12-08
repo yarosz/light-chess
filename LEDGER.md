@@ -1,5 +1,14 @@
 # Ledger
 
+## Unseen News on the rows, 2026-12-08 (decision log PV62; draft PR, for 0.7.3)
+
+Every asterisk means news the user hasn't seen (owner, option A): a Play online row reads "4576* ·
+Your move · 3d" until that Game's board shows, and Home's "Play online*" shows while any row has
+some (it no longer means "your Move", LD1). Opening the list still cancels LightOS's notification but
+leaves the rows' asterisks. Kept in `notifications.json` `unseenGames`, in every Notification Group
+(switched off or not; owner to confirm). No version bump: 0.7.3 collects this and the cross-match
+switch (PR 90; both touch `UiCopy.kt` and `FriendOwner.kt`, in different places).
+
 ## Notifications, 2026-12-06 (decision log PV52; PR 75, draft)
 
 The background sync posts Chess's one notification (light-sdk `notifications.post`/`cancel`) for the
