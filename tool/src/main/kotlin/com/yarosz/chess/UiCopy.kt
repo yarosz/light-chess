@@ -60,13 +60,30 @@ object UiCopy {
     const val WHATS_NEW_DESCRIPTION = "What's new in this update"
     const val WHATS_NEW_TITLE = "What's new"
 
+    /** Above each release's lines on the What's new page (PV69). */
+    fun whatsNewRelease(version: String) = "Chess $version"
+
     /**
-     * The release whose lines [WHATS_NEW] holds (PV63): they show only while it is [VERSION], and
-     * `WhatsNewTest` holds them to `docs/release-notes/<WHATS_NEW_VERSION>.md`.
+     * Every release's What's new lines since 0.7.3, the first with the page, newest first (PV63, PV69).
+     * `WhatsNewTest` holds each to `docs/release-notes/<version>.md`. A release that never ships
+     * leaves the table, and the next release's lines carry its changes.
      */
-    const val WHATS_NEW_VERSION = "0.7.5"
     val WHATS_NEW = listOf(
-        "Find opponent opens your game on the first tap, and your opponent's move shows as soon as it's played.",
+        ReleaseNotes(
+            "0.7.5",
+            listOf("Find opponent opens your game on the first tap, and your opponent's move shows as soon as it's played."),
+        ),
+        ReleaseNotes(
+            "0.7.4",
+            listOf("While you wait for an opponent, Chess can offer you someone already waiting at a different number of days per move."),
+        ),
+        ReleaseNotes(
+            "0.7.3",
+            listOf(
+                "An asterisk marks an online game with an update: a new move, an offer, a result or a reminder.",
+                "After each update, What's new shows what changed.",
+            ),
+        ),
     )
 
     const val PIECES = "Pieces"
