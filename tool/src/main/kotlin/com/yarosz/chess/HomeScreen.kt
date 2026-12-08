@@ -91,6 +91,7 @@ fun SimpleLightScreen<*>.pushPlace(place: Place, onDone: (() -> Unit)?) {
         Place.PAST_PUZZLES -> page(MenuPage.PAST_PUZZLES)
         Place.GAMES -> page(MenuPage.GAMES)
         Place.ABOUT -> page(MenuPage.ABOUT)
+        Place.WHATS_NEW -> page(MenuPage.WHATS_NEW)
     }
 }
 
@@ -104,6 +105,9 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
 
     override val viewModelClass: Class<HomeViewModel>
         get() = HomeViewModel::class.java
+
+    /** Made with the screen, before any store can write a file: it tells a fresh install from an update (PV63). */
+    private val whatsNew = WhatsNewOwner.of(lightContext.filesDir)
 
     private val owner: PuzzleOwner by lazy { PuzzleOwner.of(lightContext.filesDir, lightContext::readAsset) }
     private val game: GameOwner by lazy { GameOwner.of(lightContext.filesDir, lightContext::readAsset) }
@@ -132,6 +136,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
 
     private fun tap(entry: HomeEntry) {
         owner.touched()
+        if (entry == HomeEntry.WHATS_NEW) whatsNew.open()
         navigator.open(Navigation.open(entry, gameInProgress = game.state.value?.inProgress == true))
     }
 
@@ -143,7 +148,8 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
         val vm = viewModel
         // "Play online*" while some row of Play online has Unseen News (PV62).
         val unseenGames = online?.notifications?.data?.collectAsState()?.value?.unseenGames.orEmpty()
-        val rows = HomeRows.of(friendState?.let { FriendRows.anyUnseen(it.games, it.seats, online.serverNow(), unseenGames) })
+        val seen by whatsNew.seen.collectAsState()
+        val rows = HomeRows.of(friendState?.let { FriendRows.anyUnseen(it.games, it.seats, online.serverNow(), unseenGames) }, WhatsNewOwner.shows(seen))
         LightTheme(colors = themeColors) {
             Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
                 LightTopBar(center = LightTopBarCenter.Text(UiCopy.HOME_TITLE))

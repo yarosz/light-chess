@@ -10,10 +10,10 @@ import kotlin.test.assertTrue
 class HomeTest {
 
     @Test
-    fun `Home lists five rows in N11's order`() {
-        val rows = HomeRows.of(unseen = true)
+    fun `Home lists its rows in N11's order, What's new last (PV63)`() {
+        val rows = HomeRows.of(unseen = true, whatsNew = true)
         assertEquals(
-            listOf("Puzzles", "Play the computer", "Play online*", "Games", "About"),
+            listOf("Puzzles", "Play the computer", "Play online*", "Games", "About", "What's new*"),
             rows.map { it.text },
         )
         assertEquals(HomeEntry.entries, rows.map { it.entry }, "one row per entry, in the enum's order")
@@ -33,13 +33,13 @@ class HomeTest {
         assertTrue(UiCopy.PLAY_ONLINE in HomeRows.of(false).map { it.text })
         val off = HomeRows.of(null)
         assertTrue(off.none { it.entry == HomeEntry.PLAY_FRIEND })
-        assertEquals(4, off.size)
+        assertEquals(4, off.size, "and no What's new without an update")
         // Games and About are always there, Puzzles included (N1).
         assertTrue(off.any { it.entry == HomeEntry.GAMES } && off.any { it.entry == HomeEntry.ABOUT })
     }
 
     /**
-     * N11 with N10's rule, at LD1's size: five rows under the top bar fit the LP3's app area, so Home
+     * N11 with N10's rule, at LD1's size: six rows (What's new included, PV63) under the top bar fit the LP3's app area, so Home
      * leaves the wheel with LightOS. A `Heading` row is 38 design px at a line height of 1.35 (33.3 dp
      * on the LP3) and [Rows.HOME_ROW_PADDING] above and below, each on one line; the bar is
      * 40 dp and [Rows.HOME_TOP] sits above the first row.
@@ -48,7 +48,7 @@ class HomeTest {
     fun `Home fits one screen on the LP3, so the wheel stays with LightOS (N11, N10, LD1)`() {
         val line = AkkuratProxy.size(38f) * 1.35f
         val room = 360f - 2 * 24f
-        val total = 40f + Rows.HOME_TOP.value + HomeRows.of(true).sumOf { row ->
+        val total = 40f + Rows.HOME_TOP.value + HomeRows.of(true, whatsNew = true).sumOf { row ->
             val lines = if (AkkuratProxy.width(row.text, 38f) <= room) 1 else 2
             (lines * line + 2 * Rows.HOME_ROW_PADDING.value).toDouble()
         }.toFloat()
@@ -106,7 +106,7 @@ class HomeTest {
         assertEquals(Mode.PUZZLES, Navigation.mode(Place.PUZZLE))
         assertEquals(Mode.GAME, Navigation.mode(Place.COMPUTER))
         assertEquals(Mode.FRIEND, Navigation.mode(Place.PLAY_FRIEND))
-        for (page in listOf(Place.HOME, Place.NEW_GAME, Place.PLAYER_RATING, Place.MISSED, Place.PAST_PUZZLES, Place.GAMES, Place.ABOUT)) {
+        for (page in listOf(Place.HOME, Place.NEW_GAME, Place.PLAYER_RATING, Place.MISSED, Place.PAST_PUZZLES, Place.GAMES, Place.ABOUT, Place.WHATS_NEW)) {
             assertNull(Navigation.mode(page), "$page")
         }
     }

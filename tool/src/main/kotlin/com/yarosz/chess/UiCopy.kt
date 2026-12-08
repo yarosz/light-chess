@@ -54,6 +54,22 @@ object UiCopy {
     const val MENU_TITLE = "Menu"
     const val MISSED = "Missed"
     const val ABOUT = "About"
+
+    /** Home's last row after an update (PV63), with LightOS's asterisk: news the user hasn't seen (PV62). */
+    const val WHATS_NEW_ROW = "What's new*"
+    const val WHATS_NEW_DESCRIPTION = "What's new in this update"
+    const val WHATS_NEW_TITLE = "What's new"
+
+    /**
+     * The release whose lines [WHATS_NEW] holds (PV63): they show only while it is [VERSION], and
+     * `WhatsNewTest` holds them to `docs/release-notes/<WHATS_NEW_VERSION>.md`.
+     */
+    const val WHATS_NEW_VERSION = "0.7.3"
+    val WHATS_NEW = listOf(
+        "Find an opponent: when no one waits at your days per move, Chess offers someone waiting at another.",
+        "An asterisk on a Play online game marks news you haven't seen. Home's Play online* follows them.",
+    )
+
     const val PIECES = "Pieces"
     const val DIFFICULTY = "Difficulty"
     const val PLAYER_RATING = "Player Rating"
