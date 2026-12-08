@@ -18,6 +18,7 @@ import com.yarosz.chess.correspondence.OpenTicket
 import com.yarosz.chess.correspondence.PendingSeat
 import com.yarosz.chess.correspondence.PlayAgain
 import com.yarosz.chess.correspondence.Refusal
+import com.yarosz.chess.correspondence.SwapAsk
 import com.yarosz.chess.correspondence.SyncReport
 import com.yarosz.chess.relay.Append
 import com.yarosz.chess.relay.EntryKind
@@ -207,7 +208,7 @@ class FriendOwner(
     private val liveOwner: LiveOwner? = live?.let { LiveOwner(correspondence, it, scope, clock, tickMs = liveTickMs, changed = { publish() }) }
 
     /** Chess's notifications (PV52), or null without a [Notifier]. */
-    val notifications: NotificationCenter? = notifier?.let { NotificationCenter(notificationStore, it, correspondence.games, correspondence.ticket) }
+    val notifications: NotificationCenter? = notifier?.let { NotificationCenter(notificationStore, it, correspondence.games, correspondence.ticket, correspondence.contacts) }
 
     val state: StateFlow<FriendState> = states
 
@@ -350,10 +351,25 @@ class FriendOwner(
 
     fun rename(gameId: String, label: String) = run(gameId, notify = false) { correspondence.rename(gameId, label) }
 
-    // ---- Contacts (PV70): the screens wait for the owner's design OK ------------------------------
+    // ---- Contacts (PV70): "Swap fax numbers" and the Fax numbers pages ---------------------------
 
-    /** "Play again sometime" on [gameId]: offers a Contact (PV70). */
+    /** YES to "Swap fax numbers?" on [gameId]: offers a Contact (PV70). */
     fun offerContact(gameId: String) = run(gameId) { correspondence.offerContact(gameId) }
+
+    /** [gameId] put its "Swap fax numbers?" question [ask] by itself: it doesn't again. */
+    fun swapAsked(gameId: String, ask: SwapAsk) = run(null, notify = false) { correspondence.swapAsked(gameId, ask) }
+
+    /** "Name them" after YES on [gameId]. */
+    fun nameSwap(gameId: String, name: String) = run(null, notify = false) { correspondence.nameSwap(gameId, name) }
+
+    /** NO to [contactId]'s invite: it shows no more, and the other phone isn't told. */
+    fun declineContactInvite(contactId: String) = run(null, notify = false) { correspondence.declineContactInvite(contactId) }
+
+    /** The Fax numbers list showed every Contact. */
+    fun contactsListed() = run(null, notify = false) { correspondence.contactsListed() }
+
+    /** [contactId]'s page showed. */
+    fun contactShown(contactId: String) = run(null, notify = false) { correspondence.contactShown(contactId) }
 
     /** Invites [contactId] to a Game, the user on [side]; [done] gets the waiting Game or why not. */
     fun inviteContact(contactId: String, side: Side, daysPerMove: Int, done: (Delivery) -> Unit = {}) =
@@ -480,7 +496,7 @@ class FriendOwner(
         // stale one after a fresh one would raise an offer already shown again (PV61).
         val games = synchronized(recording) {
             val ticket = correspondence.ticket
-            correspondence.games.also { notifications?.record(it, ticket, correspondence.serverNow()) }
+            correspondence.games.also { notifications?.record(it, ticket, correspondence.serverNow(), correspondence.contacts) }
         }
         synchronized(shownRollbacks) {
             for (game in games) {
@@ -575,7 +591,7 @@ class FriendOwner(
                     val store = CorrespondenceStore(dir)
                     val http = OkHttpTransport.defaultClient()
                     val transport = ReachTransport(OkHttpTransport(url, http), online)
-                    // Contacts stay dormant until their screens ship: Correspondence makes no automatic offer by default, and no screen calls offerContact (PV70).
+                    // No automatic offer after a code's Game until the owner rules on PV70.3: both players say yes on the screens.
                     val correspondence = Correspondence(RelayClient(transport), store)
                     val live = OkHttpLiveConnector(url, http)
                     FriendOwner(

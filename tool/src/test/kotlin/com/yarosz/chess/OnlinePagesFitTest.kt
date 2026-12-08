@@ -128,6 +128,42 @@ class OnlinePagesFitTest {
         }
     }
 
+    /**
+     * "Swap fax numbers?" on both phones, and the invite received (PV70; owner, 2026-12-08): the heading
+     * in at most two `Heading` lines, then the notes in [NoticeLayout]'s lines, above YES and NO, for a default four-character
+     * Opponent Label and a name as long as a player can type.
+     */
+    @Test
+    fun `the fax numbers questions fit the page above YES and NO`() {
+        val names = listOf("6RSV", "Alexandra Petrov")
+        assertEquals(com.yarosz.chess.correspondence.Correspondence.MAX_LABEL, names.last().length)
+        for (name in names) {
+            val pages = SwapQuestion.entries.map { Swap.page(name, it) } +
+                SwapPage(UiCopy.playAt(name, 7), listOf(UiCopy.youPlay(com.yarosz.chess.rules.Side.WHITE, 47 * 3_600_000L)))
+            for (page in pages) {
+                val heading = wrap(page.heading, HEADING_PX)
+                assertTrue(heading.size <= 2, heading.joinToString("\n"))
+                val notes = page.notes.sumOf { wrap(it).size } * lineHeight
+                val h = heading.size * AkkuratProxy.size(HEADING_PX * 1.35f) + QUESTION_GAP.value + notes + NOTE_GAP.value * (page.notes.size - 1)
+                assertTrue(h <= body, "\"${page.heading}\" and its notes take $h dp, in $body dp")
+            }
+        }
+    }
+
+    /** The fax numbers rows and lines hold one `Copy` line with a default four-character Opponent Label (PV70). */
+    @Test
+    fun `the fax numbers rows hold one line`() {
+        val rows = listOf(
+            UiCopy.SWAP_FAX_NUMBERS, UiCopy.waitingToSayYes("6RSV"), UiCopy.faxNumbersRow(true),
+            UiCopy.friendRow("6RSV", UiCopy.invitesYou(47 * 3_600_000L), unseen = true),
+            UiCopy.friendRow(UiCopy.INVITE_SENT, UiCopy.expiresIn(47 * 3_600_000L)),
+            UiCopy.friendRow("6RSV", UiCopy.expiresIn(47 * 3_600_000L), unseen = true),
+            UiCopy.INVITE_TO_GAME, UiCopy.forgetContact("6RSV"), UiCopy.firstPlayed("2026.12.08"),
+            UiCopy.waitingFor("6RSV"), UiCopy.didntAnswer("6RSV"),
+        )
+        for (row in rows) assertEquals(1, wrap(row).size, row)
+    }
+
     private companion object {
         const val HEADING_PX = 38f
     }

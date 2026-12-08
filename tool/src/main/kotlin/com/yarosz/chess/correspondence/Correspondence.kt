@@ -394,7 +394,7 @@ class Correspondence(
         val contact = data.contact(contactId) ?: return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
         if (contact.opening != null || contact.incoming != null || ownInvite(contact) != null) return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
         if (slotsFull()) return@locked Delivery.Refused(Refusal.CAP_REACHED)
-        save(data.with(contact.copy(opening = ContactOpening(contact.n, SeatSecrets.fresh(), side, daysPerMove))))
+        save(data.with(contact.copy(opening = ContactOpening(contact.n, SeatSecrets.fresh(), side, daysPerMove), unanswered = false)))
         sendOpening(contactId)
     }
 
@@ -448,6 +448,50 @@ class Correspondence(
         save(next)
         if (open != null) sendCancel(open.gameId)
         Delivery.Done(null)
+    }
+
+    /** The player said no to [contactId]'s invite: it shows no more. Nothing is sent, so the other phone is never told. */
+    suspend fun declineContactInvite(contactId: String): Delivery = locked {
+        val contact = data.contact(contactId)
+        val incoming = contact?.incoming
+        if (contact != null && incoming != null) save(data.with(contact.copy(declined = incoming.expiresAt, seen = incoming.expiresAt)))
+        Delivery.Done(null)
+    }
+
+    /** The Fax numbers list showed every Contact: none is Unseen News for being new. */
+    suspend fun contactsListed(): Delivery = locked {
+        if (data.contacts.any { !it.listed }) save(data.copy(contacts = data.contacts.map { it.copy(listed = true) }))
+        Delivery.Done(null)
+    }
+
+    /** [contactId]'s page showed: a lapsed invite has been said. */
+    suspend fun contactShown(contactId: String): Delivery = locked {
+        val contact = data.contact(contactId)
+        if (contact != null && (contact.unanswered || !contact.listed)) save(data.with(contact.copy(unanswered = false, listed = true)))
+        Delivery.Done(null)
+    }
+
+    /** [gameId] put its "Swap fax numbers?" question [ask] to its player by itself: it doesn't again. */
+    suspend fun swapAsked(gameId: String, ask: SwapAsk): Delivery = locked {
+        val game = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
+        if (game.swapAsked.ordinal < ask.ordinal) save(data.with(game.copy(swapAsked = ask)))
+        Delivery.Done(data.game(gameId))
+    }
+
+    /**
+     * "Name them" after the player's yes in [gameId]: the Opponent Label, which the Contact takes once
+     * it is made, and the Contact's name if it is made already. On this phone only.
+     */
+    suspend fun nameSwap(gameId: String, name: String): Delivery = locked {
+        val game = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
+        val clean = name.trim().replace(Regex("\\s+"), " ").take(MAX_LABEL)
+        if (clean.isEmpty()) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, game)
+        val chain = Contacts.chainOf(game)
+        val made = data.games.firstNotNullOfOrNull { g -> g.exchange?.contactId?.takeIf { Contacts.chainOf(g) == chain } }
+        var next = data.with(game.copy(label = clean))
+        next.contact(made ?: "")?.let { next = next.with(it.copy(name = clean)) }
+        save(next)
+        Delivery.Done(data.game(gameId))
     }
 
     /** The screens showed [contactId]'s incoming invite: it is no longer Unseen News. Nothing is sent. */
@@ -1286,7 +1330,11 @@ class Correspondence(
         error.needsUpdate -> data.with(game.halted(HaltReason.NEEDS_UPDATE, error.detail.message))
         error.code == ErrorCode.GAME_NOT_FOUND ->
             // An invite that expired or was cancelled drops its row (G2); a started Game was deleted (C6).
-            if (game.stage == Stage.WAITING) data.without(game.gameId) else data.with(game.halted(HaltReason.GONE))
+            // A Contact Invite of this phone's that wasn't being cancelled lapsed: its Contact's page says so.
+            if (game.stage == Stage.WAITING) {
+                val lapsed = game.contactId?.takeIf { game.contactInvite != null && game.invite?.cancelling != true }?.let(data::contact)
+                data.without(game.gameId).let { d -> if (lapsed != null) d.with(lapsed.copy(unanswered = true)) else d }
+            } else data.with(game.halted(HaltReason.GONE))
         error.code == ErrorCode.BAD_SEAT_SECRET -> data.with(game.halted(HaltReason.SEAT_LOST))
         else -> data
     }

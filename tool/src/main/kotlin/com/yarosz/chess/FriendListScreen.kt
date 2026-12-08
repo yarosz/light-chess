@@ -88,6 +88,10 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                         onFind = { navigateTo({ FriendScreen(it, FriendPage.FIND) }, ::openNext) },
                         onCode = { navigateTo({ FriendScreen(it, FriendPage.CODE) }, ::openNext) },
                         onNotifications = center?.let { { navigateTo({ NotificationsScreen(it) }) } },
+                        onFax = { row ->
+                            val page = if (row.tap == FaxTap.INCOMING) FaxPage.INCOMING else FaxPage.LIST
+                            navigateTo({ FaxScreen(it, page, contactId = row.contactId.ifEmpty { null }) }, ::openNext)
+                        },
                     )
                 }
             }
@@ -124,7 +128,8 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
  * and Share or enter a code, then the Games in E7's order. At the cap of five, Share or enter a code is
  * lightened with "Finish a game first"; Find an opponent stays open while its Ticket waits. The last
  * row opens the Notifications page (PV52), with [onNotifications]. A Game in [unseen] has an
- * asterisk after its code (PV62), and Find an opponent after its name (PV61).
+ * asterisk after its code (PV62), and Find an opponent after its name (PV61). Once there is a Contact,
+ * "Fax numbers" follows Share or enter a code, then each Contact's invite to this phone (PV70), with [onFax].
  */
 @Composable
 fun FriendList(
@@ -136,6 +141,7 @@ fun FriendList(
     onFind: () -> Unit,
     onCode: () -> Unit,
     onNotifications: (() -> Unit)? = null,
+    onFax: (FaxRow) -> Unit = {},
 ) {
     val rows = FriendRows.of(state.games, state.seats, now, state.reach, unseen)
     Column(Modifier.fillMaxSize()) {
@@ -145,6 +151,9 @@ fun FriendList(
             MenuRow(find.text, lighten = state.full && state.ticket?.open != true, description = find.description, onClick = onFind)
             MenuRow(UiCopy.SHARE_OR_ENTER_CODE, lighten = state.full, onClick = onCode)
             if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
+            for (row in listOfNotNull(FaxNumbers.listRow(state.contacts)) + FaxNumbers.incomingRows(state.contacts, now)) {
+                MenuRow(row.text, description = row.description) { onFax(row) }
+            }
             for (row in rows) MenuRow(row.text, description = row.description) { onRow(row) }
             if (onNotifications != null) MenuRow(UiCopy.NOTIFICATIONS, onClick = onNotifications)
         }

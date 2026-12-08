@@ -319,10 +319,11 @@ object GameMenu {
 }
 
 /** A Correspondence Game's Menu rows (N5, N17). */
-enum class FriendMenuEntry { SEND_AND_OFFER_DRAW, OFFER_DRAW, RESIGN, MOVES, RENAME, FORGET, PIECES }
+enum class FriendMenuEntry { SWAP, SEND_AND_OFFER_DRAW, OFFER_DRAW, RESIGN, MOVES, RENAME, FORGET, PIECES }
 
 /**
- * A Correspondence Game's Menu, or an invite's (W2, W4, W6, W13, N5, N17): why it stopped, then the
+ * A Correspondence Game's Menu, or an invite's (W2, W4, W6, W13, N5, N17): a finished Game's "Swap fax
+ * numbers" first ([Swap.menuItem], PV70), why it stopped, then the
  * Game's actions (Send and offer draw, or Offer draw, Resign), Moves, Rename, and Forget game once it
  * is over or stopped, then Pieces last and set apart, only over the Game's board ([pieceSet] non-null:
  * the invite page and the Play a friend list draw no board). No Game Hint, no Takeback, no flip (W10,
@@ -339,6 +340,7 @@ object FriendMenu {
     ): List<MenuItem<FriendMenuEntry>> = buildList {
         val id = game.gameId
         val log = game.log
+        Swap.menuItem(game, state.playAgain[id])?.let(::add)
         when (game.halt?.reason) {
             HaltReason.OUT_OF_SYNC -> add(MenuItem(UiCopy.OUT_OF_SYNC_ROW))
             HaltReason.NEEDS_UPDATE -> add(MenuItem(UiCopy.UPDATE_CHESS_ROW))

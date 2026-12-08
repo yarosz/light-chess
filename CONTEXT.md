@@ -241,8 +241,9 @@ Two players who have played once and can play again: a secret only their two pho
 the two Contact keys passed through a Game (protocol v3.2, decision log PV70). From the two public
 keys the Relay holds, until both phones have read them, it can't compute the secret; it forgets them
 then. A phone keeps each Contact, by a name that starts as the Opponent Label, until its player
-deletes it; the other phone is never told. Its screens wait for the owner's design review.
-_Avoid_: friend list, buddy, follower
+forgets it; the other phone is never told. On screen, players "swap fax numbers": a Contact is a
+"fax number", the list of them "Fax numbers", and "Swap fax numbers" asks for one after a finished Game.
+_Avoid_: friend list, buddy, follower, phone number
 
 **Contact key**:
 A fresh P-256 public key one Seat sends in its Contact Offer, never used again. Its private half
@@ -250,10 +251,11 @@ stays on the phone, out of every backup, until the Contact is made or the offer 
 _Avoid_: public key, half
 
 **Contact Offer**:
-One Seat's `contactOffer` entry, carrying its Contact key: "Play again sometime". A Contact exists
-only when both Seats of a Game offered. A phone offers at most once per chain of Games (a Game and its
-rematches): by itself in the Game an Invite Code started, only on its player's tap after Find an
-opponent, and never in a Game from a Contact Invite.
+One Seat's `contactOffer` entry, carrying its Contact key: its player's YES to "Swap fax numbers".
+A Contact exists only when both Seats of a Game offered. A phone offers at most once per chain of
+Games (a Game and its rematches): only on its player's YES, after Find an opponent or in the Game an
+Invite Code started (the automatic offer after a code's Game is off until decision log PV70.3 is
+ruled), and never in a Game from a Contact Invite.
 _Avoid_: friend request, half
 
 **Origin**:

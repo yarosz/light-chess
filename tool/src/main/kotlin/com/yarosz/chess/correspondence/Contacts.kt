@@ -108,6 +108,14 @@ enum class PlayAgain {
 }
 
 /**
+ * Which "Swap fax numbers?" question a Game already put to its player by itself (PV70's screens): each
+ * comes once. [ON_LEAVING]: asked on leaving the finished board of a Find-an-opponent Game. [THEY_ASKED]:
+ * the other Seat's ask, shown on opening the Game.
+ */
+@Serializable
+enum class SwapAsk { NONE, ON_LEAVING, THEY_ASKED }
+
+/**
  * A Contact (CONTEXT.md): the secret this phone shares with one other phone, and the counter [n] of
  * the Contact Invite ids, id(n). [id] is this phone's own handle, never sent. [name] starts as the
  * Opponent Label of the Game it was made in. toString leaves the secret out.
@@ -127,12 +135,21 @@ data class Contact(
     val incoming: IncomingInvite? = null,
     /** The [IncomingInvite.expiresAt] of the incoming invite the screens last showed: it is no longer Unseen News. */
     val seen: Long? = null,
+    /** The [IncomingInvite.expiresAt] of the incoming invite its player said no to: it shows no more. The other phone isn't told. */
+    val declined: Long? = null,
+    /** The Fax numbers list has shown this Contact: until then it is Unseen News. */
+    val listed: Boolean = false,
+    /** This phone's last invite to it lapsed unanswered, and its page hasn't said so yet. */
+    val unanswered: Boolean = false,
 ) {
     /** id(n): the Contact Invite id both phones read and open now. */
     val inviteId: String get() = ContactCrypto.inviteId(ContactCrypto.unhex(secret), n)
 
     /** An incoming invite the screens haven't shown: Unseen News (PV62). */
-    val news: Boolean get() = incoming != null && incoming.expiresAt != seen
+    val news: Boolean get() = invitesYou?.let { it.expiresAt != seen } ?: false
+
+    /** The other phone's open invite, unless its player said no to it. */
+    val invitesYou: IncomingInvite? get() = incoming?.takeIf { it.expiresAt != declined }
 
     override fun toString() = "Contact($id, n=$n, opening=${opening != null}, incoming=${incoming != null})"
 }

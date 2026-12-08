@@ -61,7 +61,7 @@ class BoundaryTest {
         assertEquals(listOf("FriendGameScreen.kt"), callers(Regex("""\.(watch|unwatch)\(""")))
         // A pause only closes: every Play a friend screen that can be on top over a board, or just after one, calls it.
         assertEquals(
-            listOf("FriendGameScreen.kt", "FriendListScreen.kt", "FriendScreen.kt"),
+            listOf("FaxScreen.kt", "FriendGameScreen.kt", "FriendListScreen.kt", "FriendScreen.kt"),
             callers(Regex("""\bfriends\??\.pause\(""")),
         )
     }

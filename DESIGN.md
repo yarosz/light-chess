@@ -686,7 +686,51 @@ set (`RelayConfig`, W8).
   opponent's unseen Switch, which alone reads "Someone is waiting" over "at 3 days per move". The page's last row, "Notifications", opens a page
   of that title, where the one-time page's choices can be changed: "Allow notifications" first while
   LightOS doesn't let Chess post, then a switch per group with what it covers, lightened: "Moves · On", "Your opponent moved, joined your code, or
-  Find an opponent paired you."; "Offers · On", "A draw or a rematch is offered, or someone waits at
-  other days."; "Game over ·
+  Find an opponent paired you."; "Offers · On", "A draw, a rematch, fax numbers or a game is offered, or
+  someone waits at other days."; "Game over ·
   Off", "A game ended by your opponent, or on time."; "Reminders · On", "Your move, a quarter of its
   time left and 4 hours before it runs out." A tap turns the switch over.
+
+## Fax numbers (decision log PV70; owner, 2026-12-08)
+
+Players "swap fax numbers": on screen a Contact is a fax number. Both must say yes; ChessFax never
+learns who swapped (protocol.md "What the Relay can and cannot learn (v3.2)").
+
+- Asking. A finished board keeps only Rematch. Leaving a finished Find-an-opponent board with its back
+  arrow asks once ever for that Game (`CorrespondenceGame.swapAsked`); Home and the phone's own keys
+  leave without it. The page is titled with the Opponent Label and shows "Swap fax numbers with 6RSV?"
+  (`"Swap fax numbers with $label?"`) in `Heading`, white and centred, then lightened `"If $label says
+  yes too, you can invite each other to a game later."` and "Your phones keep the numbers. ChessFax
+  never sees them.", with "YES" and "NO" in the bar. NO and back are "not now": nothing is sent.
+- The Game's Menu, once the Game is over, starts with "Swap fax numbers" (the same question, any time
+  later), or the lightened line `"Waiting for $label to say yes"` after YES. The row goes once the
+  numbers are swapped, and never shows for a Game whose chain can't swap. A code's first Game gets the
+  row too but never the ask on leaving, and makes no offer by itself while PV70.3 is open.
+- The other phone hears of the ask in Offers (`"Swap fax numbers with $label?"` over `"$label
+  asked"`), with the Unseen News asterisk on the Game's row. Opening the Game, once, or its Menu row
+  asks the same question with `"$label asked. Say yes, and you can invite each other to a game later.
+  If you say no, $label isn't told."` and the same privacy line. NO is never sent.
+- YES on either phone opens "Name them" in the question's place: `"Who is $label? Only this phone
+  keeps the name."`, lightened, a LightOS text field (a tap opens LightOS's editor) and "SAVE". Back
+  keeps the Opponent Label. The name goes on the Game and, once the swap is made, on the Contact.
+- When both said yes, the phone that asked first hears "Fax numbers" over `"$label said yes"`, with
+  the asterisk on the Game's row; the phone that answered just did it. Play online gains "Fax numbers"
+  after "Share or enter a code", with an asterisk while a Contact is new or its invite lapsed unseen.
+- "Fax numbers": a row per Contact by name; "Ben · Expires in 47h" while this phone's invite waits,
+  "Mira · Invites you · 47h" while theirs does; then "These names stay on this phone. ChessFax can't
+  tell who you swap with.", lightened. This phone's invite shows here, not among Play online's Games.
+- One Contact, titled with its name: "Invite to a game" (or "Invite sent · Expires in 47h", or
+  "Invites you · 47h"), "Rename", `"Forget $name"`, then lightened `"First played $date"` in the Games
+  list's date style ("First played 2026.12.08", the day the swap was made). Forget works in place,
+  like Forget game: "Tap again to forget" with `"$name isn't told. Their invites stop reaching you.
+  Games you are playing go on."` under it. After a lapsed invite the page starts with `"$name didn't
+  answer"`, lightened, once.
+- `"Invite $name"`: "Play as" (White, Black, Random; Random first chosen) and "Days per move" (1, 3,
+  7; 3 chosen), as a code Game's New game, and "INVITE" in the bar ("SENDING" while it is sent).
+  Sent, the page becomes `"Waiting for $name"` and "Expires in 48h", lightened, with "CANCEL"; once it
+  lapses, `"$name didn't answer"`. Taken, it opens the Game's board.
+- The invited phone: Play online's row "Mira* · Invites you · 47h" and a notification "Invited to
+  play" over `"$name invites you to a game"`. Its page, titled with the name: `"Play $name at
+  ${dayCount(days)} per move?"` in `Heading` and `"You play ${sideName(side)}. ${expiresIn(left)}."`,
+  lightened, with "YES" and "NO". YES starts the Game; NO hides the invite, and the other phone is
+  never told. Games between Contacts are never rated, and no copy speaks of ratings.

@@ -64,9 +64,9 @@ object UiCopy {
      * The release whose lines [WHATS_NEW] holds (PV63): they show only while it is [VERSION], and
      * `WhatsNewTest` holds them to `docs/release-notes/<WHATS_NEW_VERSION>.md`.
      */
-    const val WHATS_NEW_VERSION = "0.7.5"
+    const val WHATS_NEW_VERSION = "0.7.6"
     val WHATS_NEW = listOf(
-        "Find opponent opens your game on the first tap, and your opponent's move shows as soon as it's played.",
+        "After a game Find opponent paired, you and your opponent can swap fax numbers, then invite each other to a game any time.",
     )
 
     const val PIECES = "Pieces"
@@ -310,6 +310,74 @@ object UiCopy {
     const val INVITE = "Invite"
     const val SAVE = "Save"
 
+    // ---- Fax numbers (PV70; owner, 2026-12-08): players "swap fax numbers", a Contact on screen ----
+
+    /** The Game's Menu row that asks, any time after a finished Game. */
+    const val SWAP_FAX_NUMBERS = "Swap fax numbers"
+
+    /** The question's heading, on both phones: "Swap fax numbers with 6RSV?". */
+    fun swapQuestion(label: String) = "Swap fax numbers with $label?"
+
+    /** Under the question, on the phone that asks first. */
+    fun swapAskNote(label: String) = "If $label says yes too, you can invite each other to a game later."
+
+    /** Under the question, on the phone the other Seat asked. NO is never sent. */
+    fun swapAnswerNote(label: String) = "$label asked. Say yes, and you can invite each other to a game later. If you say no, $label isn't told."
+
+    /** Under the question, on both phones (protocol.md "What the Relay can and cannot learn (v3.2)"). */
+    const val SWAP_PRIVACY = "Your phones keep the numbers. ChessFax never sees them."
+
+    /** The Menu's lightened line after YES, until the other Seat says yes too. */
+    fun waitingToSayYes(label: String) = "Waiting for $label to say yes"
+
+    const val NAME_THEM = "Name them"
+
+    fun whoIs(label: String) = "Who is $label? Only this phone keeps the name."
+
+    /** Play online's row once there is a Contact, and its page's title. */
+    const val FAX_NUMBERS = "Fax numbers"
+
+    fun faxNumbersRow(unseen: Boolean) = FAX_NUMBERS + asterisk(unseen)
+
+    fun faxNumbersDescription(unseen: Boolean) = FAX_NUMBERS + spokenNew(unseen)
+
+    const val FAX_NOTE = "These names stay on this phone. ChessFax can't tell who you swap with."
+
+    const val INVITE_TO_GAME = "Invite to a game"
+
+    /** A Contact's row while this phone's invite waits: "Ben · Expires in 47h" (as the Games list says it). */
+    const val INVITE_SENT = "Invite sent"
+
+    /** The row of a Contact's invite to this phone: "Mira* · Invites you · 47h", in hours as an invite's expiry. */
+    fun invitesYou(left: Long) = "Invites you · " + oneUnit(left, days = false)
+
+    fun forgetContact(name: String) = "Forget $name"
+
+    fun forgetNote(name: String) = "$name isn't told. Their invites stop reaching you. Games you are playing go on."
+
+    /** "First played 2026.12.08", in the Games list's date style. */
+    fun firstPlayed(date: String) = "First played $date"
+
+    fun inviteTitle(name: String) = "Invite $name"
+
+    fun waitingFor(name: String) = "Waiting for $name"
+
+    fun didntAnswer(name: String) = "$name didn't answer"
+
+    /** The invited phone's question: "Play Mira at 3 days per move?"; "Play Mira?" at a Time Control this Chess doesn't know. */
+    fun playAt(name: String, days: Int?) = if (days == null) "Play $name?" else "Play $name at ${dayCount(days)} per move?"
+
+    fun youPlay(side: Side, left: Long) = "You play ${sideName(side)}. ${expiresIn(left)}."
+
+    /** Notifications (PV52) for fax numbers: "6RSV asked", "6RSV said yes", "Mira invites you to a game". */
+    fun swapAskedNews(label: String) = "$label asked"
+
+    fun saidYes(label: String) = "$label said yes"
+
+    const val INVITED_TITLE = "Invited to play"
+
+    fun invitesYouNews(name: String) = "$name invites you to a game"
+
     /** W4: a Result's copy in a Correspondence Game. Next to Rematch and Menu, "Draw: insufficient material" needs three lines. */
     fun friendResult(result: Result?, userSide: Side): String =
         if (result is Result.Draw && result.by == DrawReason.INSUFFICIENT_MATERIAL) "Draw: dead position" else gameResult(result, userSide)
@@ -454,7 +522,7 @@ object UiCopy {
     /** What each group covers, under its row. */
     fun groupNote(group: NotificationGroup) = when (group) {
         NotificationGroup.MOVES -> "Your opponent moved, joined your code, or Find an opponent paired you."
-        NotificationGroup.OFFERS -> "A draw or a rematch is offered, or someone waits at other days."
+        NotificationGroup.OFFERS -> "A draw, a rematch, fax numbers or a game is offered, or someone waits at other days."
         NotificationGroup.ENDINGS -> "A game ended by your opponent, or on time."
         NotificationGroup.REMINDERS -> "Your move, a quarter of its time left and 4 hours before it runs out."
     }

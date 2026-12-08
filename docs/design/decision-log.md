@@ -2971,6 +2971,22 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   screens ("Play again sometime", the Contacts list, an invite and its answer) are designed with mocks
   and reviewed by the coordinator before they are built; until then the Tool has the core and the
   owner API only. Games between Contacts stay unrated.
+- Owner rulings on the Contacts screens (2026-12-08, after the v2 mocks; AMENDS decision 6's
+  "Play again sometime"): players "swap fax numbers"; a Contact is a fax number on screen, and the list
+  is "Fax numbers". A finished board keeps only Rematch. Leaving a finished Find-an-opponent board with
+  the back arrow asks "Swap fax numbers with 6RSV?" once ever for that Game; Home skips it; no pending
+  row on Play online; the Game's Menu keeps "Swap fax numbers" any time later. The question pages'
+  copy is the owner's (DESIGN.md "Fax numbers"). Code Games make no automatic offer until PV70.3 is
+  ruled: both players say yes. No copy about ratings. Coordinator default (owner may override): the
+  other phone hears of an ask by a notification and the Unseen News asterisk on that Game's row, and
+  opening the Game, once, or its Menu row, asks the same question.
+  Implementer's choices: a code's first Game gets the Menu row but never the ask on leaving (core
+  `mayOffer` allows it with the automatic offer off); the Menu row shows only once a Game is over;
+  "Name them" names the Game, which the Contact takes when it is made; this phone's invite to a
+  Contact shows on Fax numbers, not among Play online's Games; NO to an invite hides it on this phone
+  (`Contact.declined`); a lapsed invite is said once on the Contact's page (`Contact.unanswered`);
+  "First played" is the day the swap was made (`Contact.madeAt`); the phone that answered the ask gets
+  no "said yes" news, since its own YES made the Contact.
 - Coordinator decision 7 (coordinator default, 2026-12-08; owner may override): new protocol
   requests and fields ship as additive minors (3.1, 3.2, ...): no new major, path or pin, and a phone
   of an older minor keeps working.

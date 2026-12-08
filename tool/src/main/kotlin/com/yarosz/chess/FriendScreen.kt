@@ -658,6 +658,10 @@ class FriendScreen(
         val id = game.gameId
         MenuItems(FriendMenu.of(game, state, vm.confirming, pieceSet, logCodes)) { entry ->
             when (entry) {
+                FriendMenuEntry.SWAP -> {
+                    vm.leaving()
+                    navigateTo({ FaxScreen(it, FaxPage.SWAP, gameId = id) })
+                }
                 FriendMenuEntry.SEND_AND_OFFER_DRAW -> {
                     friends.send(id, offerDraw = true)
                     goBack()
