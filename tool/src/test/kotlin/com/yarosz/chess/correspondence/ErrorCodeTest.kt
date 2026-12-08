@@ -213,7 +213,7 @@ class ErrorCodeTest {
         }
         for (code in codes) {
             val invite = assertNotNull(done(a.c.createInvite(Side.WHITE)))
-            inject(code) { it.method == "DELETE" }
+            inject(code) { it.path == "/v3/invites/cancel" }
             val cancel = a.c.cancelInvite(invite.gameId)
             when (code) {
                 "game_not_found" -> {

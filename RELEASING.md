@@ -60,12 +60,12 @@ Release PR (version bump, notes, and the `light-sdk` submodule at Light's newest
       `https://staging.chessfax.com` (PV58, `BoundaryTest`). Test online Games on those, or with
       chessfax/relay's `node scripts/play-games.mjs` (staging by default): production's Public Log is permanent,
       for real players' Games and the owner's famous Games played on Light's signed release.
-- [ ] Release order for protocol v2: the deployed Relay must serve major 2 before any Chess that
-      creates v2 Games is submitted to Light. `scripts/release-check.sh relay` reads the major this
-      build creates new Games on (`Major.CURRENT` in `relay/Protocol.kt`) and, for 2, prints the
-      step: `curl -s https://chessfax.com/health` must list `2` in `majors` (for example
-      `"majors":[1,2]`). It stays offline, so this check is by hand: a Chess on a Relay without
-      major 2 could create no Game, and Find an opponent would not exist.
+- [ ] Release order for a protocol major: the deployed Relay must serve major N before any Chess
+      whose requests go through `/vN/` is submitted to Light. `scripts/release-check.sh relay` reads
+      N from `Protocol.REQUEST_VERSION` in `relay/Protocol.kt` and prints the step: `curl -s
+      https://chessfax.com/health` must list N in `majors`. It stays offline, so this check is by
+      hand: a Chess on a Relay without its major could send no request, and Play online would not
+      work.
 - [ ] `scripts/release-check.sh apk`: the unsigned, minified release, as Light builds it. It checks
       the package, `versionCode` and `versionName` with `aapt dump badging`, fails on any permission
       beyond the set Light's SDK merges in, and prints the APK's size.

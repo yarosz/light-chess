@@ -33,9 +33,11 @@ class RelayEndToEndTest {
 
     private val url: String? = System.getProperty("relay.e2e")?.takeIf { it.isNotBlank() }?.let { TestRelay.require(it, "relay.e2e") }
 
-    private fun phone(major: Major = Major.CURRENT): Correspondence {
+    /** A phone on this Chess, or on [olderChess] (an Opponent who hasn't updated). */
+    private fun phone(olderChess: Major? = null): Correspondence {
         val dir = Files.createTempDirectory("relay-e2e").toFile().also { it.deleteOnExit() }
-        return Correspondence(RelayClient(OkHttpTransport(url!!)), CorrespondenceStore(dir), major)
+        val transport = OkHttpTransport(url!!).let { t -> olderChess?.let { OlderChess(it, t) } ?: t }
+        return Correspondence(RelayClient(transport), CorrespondenceStore(dir))
     }
 
     private fun done(delivery: Delivery) = assertIs<Delivery.Done>(delivery, "$delivery").game
@@ -54,7 +56,7 @@ class RelayEndToEndTest {
         assumeTrue("set -Drelay.e2e=<local Worker URL> to run", url != null)
         val client = RelayClient(OkHttpTransport(url!!))
         val health = assertIs<RelayReply.Ok<Health>>(client.health()).value
-        assertTrue(Major.V1.number in health.majors && Major.V2.number in health.majors, "the Relay serves the majors this test plays: ${health.majors}")
+        assertTrue(listOf(1, 2, 3).all { it in health.majors }, "the Relay serves the majors this test plays: ${health.majors}")
 
         val a = phone()
         val b = phone()
@@ -143,15 +145,15 @@ class RelayEndToEndTest {
     }
 
     @Test
-    fun `a v1 Game an older Chess created still plays on v1 beside v2`() = runBlocking<Unit> {
+    fun `a v1 Game Chess 0_6_x created plays on through v3 against it`() = runBlocking<Unit> {
         assumeTrue("set -Drelay.e2e=<local Worker URL> to run", url != null)
-        val old = phone(Major.V1)
+        val old = phone(olderChess = Major.V1)
         val b = phone()
         val invite = assertNotNull(done(old.createInvite(Side.WHITE, 3)))
         val id = invite.gameId
         assertEquals(Major.V1, invite.major)
         val joined = assertNotNull(done(b.redeemInvite(invite.invite!!.code!!)))
-        assertEquals(Major.V1, joined.major, "the newer phone took the v1 Seat on v1")
+        assertEquals(Major.V1, joined.major, "the newer phone took the v1 Seat through v3")
         suspend fun play(phone: Correspondence, uci: String) {
             phone.syncAll()
             done(phone.play(id, checkNotNull(phone.game(id)!!.log!!.game.position.moveFromUci(uci))))
@@ -167,7 +169,7 @@ class RelayEndToEndTest {
     }
 
     @Test
-    fun `Find an opponent pairs two phones into a v2 Game`() = runBlocking<Unit> {
+    fun `Find an opponent pairs two phones into a Game of the default pin`() = runBlocking<Unit> {
         assumeTrue("set -Drelay.e2e=<local Worker URL> to run", url != null)
         val lone = phone()
         assertEquals(null, done(lone.findOpponent(7)))
@@ -189,5 +191,22 @@ class RelayEndToEndTest {
         black.syncAll()
         assertEquals(1, black.game(game.gameId)!!.log!!.game.ply)
         println("e2e match: paired ${Correspondence.matchedLabel(game.gameId)}, ${mine.seat.side} and ${game.seat.side}, first Move read by both")
+    }
+
+    @Test
+    fun `a Switch over v3 pairs a waiting Ticket with an older one at other days`() = runBlocking<Unit> {
+        assumeTrue("set -Drelay.e2e=<local Worker URL> to run", url != null)
+        val older = phone()
+        val later = phone()
+        assertEquals(null, done(older.findOpponent(7)), "the older Ticket waits at 7 days")
+        assertEquals(null, done(later.findOpponent(3)), "the later Ticket waits at 3 days")
+        assertEquals(7, later.ticket!!.switchDays, "the Relay lists 7 days as waiting longer")
+        val game = assertNotNull(done(later.switchTicket(7)), "the Switch is answered with the Game")
+        assertEquals(7, game.daysPerMove)
+        older.syncAll()
+        val theirs = assertNotNull(older.game(game.gameId), "the older Ticket reads the same Game")
+        assertEquals(game.seat.side.opponent, theirs.seat.side)
+        assertEquals(null, older.ticket)
+        println("e2e switch: ${Correspondence.matchedLabel(game.gameId)} at ${game.daysPerMove} days, read by both")
     }
 }

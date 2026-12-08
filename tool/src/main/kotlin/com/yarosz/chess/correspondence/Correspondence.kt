@@ -7,6 +7,7 @@ import com.yarosz.chess.relay.ErrorCode
 import com.yarosz.chess.relay.GameView
 import com.yarosz.chess.relay.InviteCodes
 import com.yarosz.chess.relay.InviteKind
+import com.yarosz.chess.relay.LiveTicket
 import com.yarosz.chess.relay.LogEntry
 import com.yarosz.chess.relay.Major
 import com.yarosz.chess.relay.Protocol
@@ -122,10 +123,12 @@ data class SyncReport(
  * - Every operation holds one lock, so the screen and a background sync never interleave. Hold one
  *   instance per process over one file (like EngineHost.shared).
  *
- * - Every Game talks to the Relay on the major it is pinned to (E9): a v1 Game an older Chess created
- *   keeps its claim and late Moves (R3); every Game created here, a rematch included, is [newGames]'s
- *   (v2: the Relay ends it on time, [GameLog.timeUp]). A code or join token of a Game an older Chess
- *   created is redeemed on its own major.
+ * - Every request goes through `/v3/` (protocol.md "Versions in v3"), and every Game keeps the pin
+ *   the Relay gave it (E9): a v1 Game an older Chess created keeps its claim and late Moves (R3); a v2
+ *   or v3 Game is ended on time by the Relay ([GameLog.timeUp]). The phone never chooses a new Game's
+ *   pin: a new Game gets the Relay's default, and a rematch asks for its old Game's (PV32, PV65), but
+ *   a v1 Game's, which the Relay no longer creates, gets the default too. A redeem or a join seats a
+ *   Game of any pin.
  * - Find an opponent (v2) is one [OpenTicket], saved before it is sent (W9), read with the Games, and
  *   turned into a Game once the Matchmaker pairs it.
  *
@@ -136,8 +139,6 @@ data class SyncReport(
 class Correspondence(
     private val relay: RelayClient,
     private val store: CorrespondenceStore,
-    /** The major every new Game is created on: v2. A test of a Game an older Chess created passes v1. */
-    private val newGames: Major = Major.CURRENT,
     /** This Tool's version, recorded in every "Update Chess" stop ([Halt.toolVersion]). */
     private val toolVersion: String = UiCopy.VERSION,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -179,11 +180,11 @@ class Correspondence(
     suspend fun createInvite(side: Side, daysPerMove: Int = Protocol.DEFAULT_DAYS_PER_MOVE): Delivery = locked {
         require(daysPerMove in Protocol.DAYS_PER_MOVE) { "days per Move is 1, 3 or 7" }
         if (slotsFull()) return@locked Delivery.Refused(Refusal.CAP_REACHED)
-        when (val reply = relay.create(side, TimeControl.Correspondence(daysPerMove), InviteKind.CODE, newGames)) {
+        when (val reply = relay.create(side, TimeControl.Correspondence(daysPerMove), InviteKind.CODE)) {
             is RelayReply.Ok -> {
                 val created = reply.value
                 heard(created.serverTime)
-                if (Major.of(created.v) != newGames) return@locked Delivery.Refused(Refusal.NEEDS_UPDATE)
+                if (Major.of(created.v) == null) return@locked Delivery.Refused(Refusal.NEEDS_UPDATE)
                 val code = checkNotNull(created.inviteCode?.let(InviteCodes::normalize))
                 val game = CorrespondenceGame(
                     created.gameId, Seat(created.side, created.seatSecret), created.v, daysPerMove,
@@ -286,14 +287,17 @@ class Correspondence(
         if (old.pending != null || log == null || !log.closed || log.rematch != null) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, old)
         if (slotsFull()) return@locked Delivery.Refused(Refusal.CAP_REACHED, old)
         val side = old.seat.side.opponent
-        // A rematch stays on its Game's major, so a phone that speaks only v1 can accept a v1 Game's (never published, PV5).
-        val created = when (val reply = relay.create(side, TimeControl.Correspondence(old.daysPerMove), InviteKind.TOKEN, old.major)) {
+        // A rematch keeps its Game's pin, so a pair of phones never moves to a new one (PV32). The Relay
+        // creates no v1 Game, so a v1 Game's rematch asks for none and keeps the pin it gets (PV65).
+        val gameV = old.major.takeIf { it != Major.V1 }?.version
+        val created = when (val reply = relay.create(side, TimeControl.Correspondence(old.daysPerMove), InviteKind.TOKEN, gameV)) {
             is RelayReply.Ok -> reply.value
             is RelayReply.Refused -> return@locked Delivery.Refused(refusal(reply.error), old)
             is RelayReply.Unreachable -> return@locked Delivery.Refused(Refusal.OFFLINE, old)
         }
         heard(created.serverTime)
-        if (Major.of(created.v) != old.major) return@locked Delivery.Refused(Refusal.NEEDS_UPDATE, old)
+        val pin = Major.of(created.v)
+        if (pin == null || gameV != null && pin != old.major) return@locked Delivery.Refused(Refusal.NEEDS_UPDATE, old)
         val fresh = CorrespondenceGame(
             created.gameId, Seat(created.side, created.seatSecret), created.v, old.daysPerMove,
             label = old.label, invite = OpenInvite(expiresAt = created.inviteExpiresAt), serverTime = created.serverTime, rematchOf = old.gameId,
@@ -402,6 +406,16 @@ class Correspondence(
         sendTicketCancel()
     }
 
+    /**
+     * A one-use ticket for [gameId]'s live socket, as its Seat ([RelayClient.liveTicket]), or null when
+     * the Game isn't on this phone. Nothing is saved, so it takes no lock: a long sync never holds up a
+     * socket.
+     */
+    suspend fun liveTicket(gameId: String): RelayReply<LiveTicket>? {
+        val game = data.game(gameId) ?: return null
+        return relay.liveTicket(gameId, game.seat.secret)
+    }
+
     /** The one-time notice that online Games are public has been shown (PV1): it never shows again. */
     suspend fun noticeSeen(): Delivery = locked {
         if (!noticeShown) save(data.copy(noticeShown = true, noticeVersion = NOTICE_VERSION))
@@ -430,7 +444,7 @@ class Correspondence(
      * opens. It never throws. In order:
      *
      * 1. Sends every queued invite cancel and every pending entry (each is safe to repeat).
-     * 2. Reads every Game that can change, five per `/v1/sync` request: open invites, Games being
+     * 2. Reads every Game that can change, five per `/v3/sync` request, whatever their pins: open invites, Games being
      *    played, and Games that are over while a rematch can still come (ours unanswered, or up to
      *    [REMATCH_WINDOW_MS] after the Result). Stopped Games are not read.
      * 3. Checks and adds what arrived; cancels the new Game of a rematch offer that was declined;
@@ -458,9 +472,8 @@ class Correspondence(
             for (game in data.games.filter { it.halt == null && it.pending != null }) {
                 if (flush(game.gameId) is Delivery.Queued) retry = true
             }
-            val batches = data.games.filter(::needsRead).groupBy { it.major }.flatMap { (major, games) -> games.chunked(Protocol.MAX_SYNC_GAMES).map { major to it } }
-            for ((major, batch) in batches) {
-                when (val reply = relay.sync(batch.map { SyncItem(it.gameId, it.seat.secret, it.entries.size.toLong()) }, major)) {
+            for (batch in data.games.filter(::needsRead).chunked(Protocol.MAX_SYNC_GAMES)) {
+                when (val reply = relay.sync(batch.map { SyncItem(it.gameId, it.seat.secret, it.entries.size.toLong()) })) {
                     is RelayReply.Ok -> for (result in reply.value) {
                         val game = data.game(result.gameId) ?: continue
                         val view = result.game
@@ -530,12 +543,8 @@ class Correspondence(
      */
     private suspend fun takeSeat(seat: PendingSeat): Delivery {
         val code = seat.code
-        suspend fun send(major: Major) = if (code != null) relay.redeem(code, seat.secret, major)
-        else relay.join(checkNotNull(seat.gameId), checkNotNull(seat.joinToken), seat.secret, major)
-        var reply = send(Major.CURRENT)
-        // A code or rematch of a Game an older Chess created lives on its own major (E9): the Relay names it.
-        val pinned = (reply as? RelayReply.Refused)?.error?.takeIf { it.code == ErrorCode.VERSION_MISMATCH }?.detail?.gameV?.let(Major::of)
-        if (pinned != null && pinned != Major.CURRENT) reply = send(pinned)
+        val reply = if (code != null) relay.redeem(code, seat.secret)
+        else relay.join(checkNotNull(seat.gameId), checkNotNull(seat.joinToken), seat.secret)
         return when (reply) {
             is RelayReply.Ok -> seated(seat, reply.value)
             is RelayReply.Refused -> {
@@ -661,7 +670,7 @@ class Correspondence(
     /** Reads [gameId]'s new entries and applies them. False when the Relay didn't answer. */
     private suspend fun refresh(gameId: String): Boolean {
         val game = data.game(gameId) ?: return true
-        return when (val reply = relay.events(gameId, game.seat.secret, since = game.entries.size.toLong(), game.major)) {
+        return when (val reply = relay.events(gameId, game.seat.secret, since = game.entries.size.toLong())) {
             is RelayReply.Ok -> true.also { save(apply(game, reply.value)) }
             is RelayReply.Refused -> true.also { save(afterRefusedRead(game, reply.error)) }
             is RelayReply.Unreachable -> false
@@ -670,7 +679,7 @@ class Correspondence(
 
     private suspend fun sendCancel(gameId: String): Delivery {
         val game = data.game(gameId) ?: return Delivery.Done(null)
-        return when (val reply = relay.cancelInvite(gameId, game.seat.secret, game.major)) {
+        return when (val reply = relay.cancelInvite(gameId, game.seat.secret)) {
             is RelayReply.Ok -> {
                 save(data.without(gameId))
                 Delivery.Done(null)
@@ -715,7 +724,7 @@ class Correspondence(
     }
 
     /**
-     * Sends the Ticket ([OpenTicket], W9): `POST /v2/match` until the Relay has answered once (it is
+     * Sends the Ticket ([OpenTicket], W9): `POST /v3/match` until the Relay has answered once (it is
      * idempotent per secret), then `GET`. A match becomes the Game; an expiry marks the Ticket expired.
      */
     private suspend fun sendTicket(): Delivery {
@@ -759,7 +768,7 @@ class Correspondence(
     }
 
     /**
-     * Sends the Switch (2.1, PV61). A match becomes the Game; `no_ticket_waiting` leaves the Ticket
+     * Sends the Switch (PV61). A match becomes the Game; `no_ticket_waiting` leaves the Ticket
      * waiting at its own days; a pairing that came first (at its own days, or by this Switch whose
      * answer was lost) is read and becomes the Game. With no answer the Switch stays saved and is
      * sent again; any other refusal stops sending it, though the Relay may still have paired it

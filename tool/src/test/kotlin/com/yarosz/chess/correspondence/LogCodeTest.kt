@@ -101,7 +101,7 @@ class LogCodeTest {
             val finished = scenes.finished()
             assertEquals(Stage.OVER, finished.stage)
             assertEquals(codes.of(finished.gameId), codes.of(finished))
-            assertNull(codes.of(scenes.finished(major = Major.V1)), "a v1 Game is never published (PV5)")
+            assertNull(codes.of(scenes.finished(createsOn = Major.V1)), "a v1 Game is never published (PV5)")
             assertNull(codes.of(scenes.finished(moves = 0)), "a Game that ends before White's first Move is not (PV6)")
             assertNull(codes.of(scenes.playing()), "a Game still being played")
             assertNull(codes.of(scenes.waiting()), "an invite")
@@ -117,33 +117,33 @@ class LogCodeTest {
 
         fun clean() = phones.forEach(Phone::clean)
 
-        private fun phone(major: Major) = Phone(relay, ++seed, "logcode$seed", major = major).also(phones::add)
+        private fun phone(createsOn: Major? = null) = Phone(relay, ++seed, "logcode$seed", createsOn = createsOn).also(phones::add)
 
-        private fun started(major: Major): Triple<Phone, Phone, String> = kotlinx.coroutines.runBlocking {
-            val a = phone(major)
-            val b = phone(major)
-            val invite = checkNotNull((a.c.createInvite(com.yarosz.chess.rules.Side.WHITE, 3) as Delivery.Done).game)
+        private fun started(createsOn: Major?): Triple<Phone, Phone, String> = kotlinx.coroutines.runBlocking {
+            val a = phone(createsOn)
+            val b = phone()
+            val invite = checkNotNull((a.createInvite(com.yarosz.chess.rules.Side.WHITE, 3) as Delivery.Done).game)
             b.c.redeemInvite(checkNotNull(invite.invite?.code))
             a.c.syncAll()
             Triple(a, b, invite.gameId)
         }
 
         /** White's view once it played [moves] Moves (e4, then Nf3) and resigned. */
-        fun finished(major: Major = Major.CURRENT, moves: Int = 1): CorrespondenceGame = kotlinx.coroutines.runBlocking {
-            val (a, _, id) = started(major)
+        fun finished(createsOn: Major? = null, moves: Int = 1): CorrespondenceGame = kotlinx.coroutines.runBlocking {
+            val (a, _, id) = started(createsOn)
             if (moves >= 1) a.c.play(id, a.move(id, "e2e4"))
             a.c.resign(id)
             a.game(id)
         }
 
         fun playing(): CorrespondenceGame = kotlinx.coroutines.runBlocking {
-            val (a, _, id) = started(Major.CURRENT)
+            val (a, _, id) = started(null)
             a.c.play(id, a.move(id, "e2e4"))
             a.game(id)
         }
 
         fun waiting(): CorrespondenceGame = kotlinx.coroutines.runBlocking {
-            checkNotNull((phone(Major.CURRENT).c.createInvite(com.yarosz.chess.rules.Side.BLACK, 7) as Delivery.Done).game)
+            checkNotNull((phone().c.createInvite(com.yarosz.chess.rules.Side.BLACK, 7) as Delivery.Done).game)
         }
     }
 }

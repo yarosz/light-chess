@@ -21,7 +21,10 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * protocol/vectors/match-v2.1.json, every case and race, replayed twice: against [FakeRelay], which
  * stands in for the Relay in the phone's tests, and through [RelayClient], which must read each
- * answer as the protocol means it and send a Switch's body byte for byte as the vector does.
+ * answer as the protocol means it and send a Switch's body as the vector does, on v3. From v3 a
+ * matched answer also says the Game's pin in `v` ("Versions in v3"), on `/v2/` too, where a 2.x
+ * client ignores it. The vectors list the v2.1 answers; their `about` says a Relay that serves v3
+ * adds that `v`, which these replays accept.
  */
 class MatchVectorsTest {
 
@@ -34,7 +37,8 @@ class MatchVectorsTest {
 
     /** One case's Matchmaker: [before]'s Tickets opened at their minutes, and the Games named by `sameGame`. */
     private inner class Replay(before: JsonArray) {
-        val relay = FakeRelay()
+        /** The Relay of protocol 2.1, which the vectors describe, before it served major 3. */
+        val relay = FakeRelay().apply { majors = listOf(1, 2) }
         private var minute = -120L
         private val games = mutableMapOf<String, String>()
 
@@ -43,7 +47,7 @@ class MatchVectorsTest {
                 minute = t["openedAtMinute"]?.jsonPrimitive?.content?.toLong() ?: (minute + 120)
                 relay.now = FakeRelay.START + minute * 60_000
                 val body = """{"v":"2.0","timeControl":${t.getValue("timeControl")},"seatSecret":"${secret(t.str("ticket"))}"}"""
-                val answer = relay.handle(RelayRequest("POST", "/v2/match", null, body))
+                val answer = relay.serve(RelayRequest("POST", "/v2/match", null, body))
                 assertEquals(200, answer.status, "opening ${t.str("ticket")}: ${answer.body}")
             }
             minute += 120
@@ -53,10 +57,10 @@ class MatchVectorsTest {
         fun send(request: JsonObject): RelayResponse {
             val body = request["body"]?.takeIf { it != JsonNull }?.toString()?.let { Regex("\"<([A-Z])>\"").replace(it) { m -> "\"${secret(m.groupValues[1])}\"" } }
             val bearer = request["bearer"]?.takeIf { it != JsonNull }?.jsonPrimitive?.content?.let(::secret)
-            return relay.handle(RelayRequest(request.str("method"), request.str("path"), bearer, body))
+            return relay.serve(RelayRequest(request.str("method"), request.str("path"), bearer, body))
         }
 
-        fun read(letter: String): RelayResponse = relay.handle(RelayRequest("GET", "/v2/match", secret(letter)))
+        fun read(letter: String): RelayResponse = relay.serve(RelayRequest("GET", "/v2/match", secret(letter)))
 
         fun check(want: JsonObject, got: RelayResponse, where: String) {
             assertEquals(want.getValue("status").jsonPrimitive.int, got.status, "$where: ${got.body}")
@@ -76,7 +80,7 @@ class MatchVectorsTest {
         when (want) {
             is JsonObject -> {
                 val obj = assertIs<JsonObject>(got, where)
-                assertEquals(want.keys, obj.keys, "$where: keys")
+                assertEquals(want.keys, if ("v" in want) obj.keys else obj.keys - "v", "$where: keys")
                 for ((key, value) in want) {
                     if (key in anyValue) assertEquals((value as JsonPrimitive).isString, (obj.getValue(key) as JsonPrimitive).isString, "$where.$key: type")
                     else same(value, obj.getValue(key), "$where.$key")
@@ -124,7 +128,9 @@ class MatchVectorsTest {
     /** What [RelayClient] makes of [answer] to [request]: a Ticket for a 2xx, the error code for a 4xx. */
     private fun read(request: JsonObject, answer: JsonObject, where: String) {
         val status = answer.getValue("status").jsonPrimitive.int
-        val body = answer.getValue("body").jsonObject
+        val given = answer.getValue("body").jsonObject
+        // The v3 Relay's matched answer carries the pin, which the phone reads.
+        val body = if (given["status"]?.jsonPrimitive?.content == "matched" && "v" !in given) JsonObject(given + ("v" to JsonPrimitive("2.0"))) else given
         var sent: RelayRequest? = null
         val client = RelayClient { r -> sent = r; RelayResponse(status, body.toString()) }
         val switch = request.str("path") == "/v2/match/switch"
@@ -133,8 +139,10 @@ class MatchVectorsTest {
         val reply = runBlocking {
             if (switch) client.switchTicket(secret("A"), TimeControl.Correspondence(days ?: 7)) else client.ticket(secret("A"))
         }
-        if (switch && days != null && request.getValue("body").jsonObject.str("v") == Protocol.SWITCH_VERSION) {
-            assertEquals(request.getValue("body"), Json.parseToJsonElement(sent!!.body!!), "$where: the phone's Switch body")
+        if (switch && days != null && request.getValue("body").jsonObject.str("v") == "2.1") {
+            val v3 = JsonObject(request.getValue("body").jsonObject + ("v" to JsonPrimitive(Route.MATCH_SWITCH.version)))
+            assertEquals("${Route.MATCH_SWITCH.method} ${Route.MATCH_SWITCH.path}", sent.toString(), where)
+            assertEquals(v3, Json.parseToJsonElement(sent!!.body!!), "$where: the phone's Switch body, with v3's v")
         }
         if (status >= 400) {
             val refused = assertIs<RelayReply.Refused>(reply, "$where: $reply")
