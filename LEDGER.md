@@ -1,5 +1,13 @@
 # Ledger
 
+## Random Games against the Relay's rules, 2026-12-08 (decision log PV71)
+
+`protocol/` moves from v3.0.0 to chessfax/protocol v3.2.0-rc.2 (e556c8e), the first tag with
+`rules/`. `RandomGameLines` (unit tests) writes 200 random Games of the rules core, and
+`scripts/random-games.sh` replays them through `protocol/rules/chess.js`; the `random-games`
+workflow runs 50,000 nightly. Kotlin writes about 490 Games/s and chess.js checks about 300 Games/s
+(a laptop). No disagreement in over 7,000 Games. `ProtocolTest` now reads the v3.1 Errors table (39 rows).
+
 ## Release 0.7.6, 2026-12-08 (versionCode 18; release PR, draft, on the What's new PR)
 
 0.7.5 (tag v0.7.5, 97af2d6) is not submitted to Light (owner, 2026-12-08); 0.7.6 ships instead, main

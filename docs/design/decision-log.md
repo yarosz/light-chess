@@ -2932,3 +2932,13 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Why: a public protocol invites hand-written clients; the Referee is a first line, the Tool's own
   checks the second. For this Tool a refusal means its rules core and the Relay's disagree, a bug on
   one side, so it must not loop.
+- PV71 RULING (owner's yes, 2026-12-08; chessfax/relay decision log PV71): the Relay's chess rules
+  are chessfax/protocol's `rules/chess.js`, under MIT. The Tool tests its rules core against them on
+  fresh random Games: `RandomGameLines` writes 200 Games per unit-test run (seed 1), leaning toward
+  castling, en passant, promotions, checks and repetitions, and `scripts/random-games.sh` replays
+  them through `protocol/rules/chess.js` and fails on the first disagreement in legal Moves, digest,
+  Result or the time rule. CI runs it on every PR; the `random-games` workflow runs 50,000 nightly
+  with a fresh seed and prints the seed and the shortest Game on a failure. A disagreement found
+  becomes a conformance vector (`protocol/rules/README.md` "When a run disagrees").
+  Why: the conformance vectors cover only the Positions someone wrote down; a disagreement in any
+  other Position makes the referee refuse this phone's legal Move.
