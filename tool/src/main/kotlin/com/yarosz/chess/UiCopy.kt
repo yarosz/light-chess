@@ -189,16 +189,15 @@ object UiCopy {
     fun daysRow(days: Int) = "$DAYS_PER_MOVE · $days"
 
     /**
-     * A Switch proposed under the waiting Ticket (PV61, the copy the owner confirmed in PV51): no one
+     * A Switch offered under the waiting Ticket, two lightened lines (PV61; owner, 2026-12-08): no one
      * else waits at [own], and an older Ticket waits at [other].
      */
-    fun switchProposal(own: Int, other: Int) = "No one else is waiting at ${dayCount(own)} per move. Someone is waiting at ${dayCount(other)}."
+    fun switchOffer(own: Int, other: Int) = listOf("No one else is waiting at ${dayCount(own)}.", "Someone is waiting at ${dayCount(other)}.")
 
-    /** The Switch's row: "Play at 3 days per move". */
+    /** The spoken labels of the offer's Accept and Decline: "Play at 1 day per move", "Keep waiting at 3 days per move". */
     fun playAt(days: Int) = "Play at ${dayCount(days)} per move"
 
-    /** The row that declines it: "Keep waiting at 1 day". */
-    fun keepWaitingAt(days: Int) = "Keep waiting at ${dayCount(days)}"
+    fun keepWaitingAt(days: Int) = "Keep waiting at ${dayCount(days)} per move"
 
     /** In place of the Ticket's days while a Switch to [days] waits to send: "Switching to 1 day per move". */
     fun switchingTo(days: Int) = "Switching to ${dayCount(days)} per move"
@@ -370,8 +369,14 @@ object UiCopy {
 
     // ---- Notifications (PV52): LightOS shows a title and a line, one notification for Chess ----
 
-    /** Several Games with news: "Your move" over "2 games" (owner, 2026-12-03). */
-    fun games(count: Int) = "$count games"
+    /**
+     * Several Games with news: "Your move" over "2 games" (owner, 2026-12-03); with the Ticket's offer
+     * among them, "1 game · Someone is waiting" (PV61).
+     */
+    fun games(count: Int, offer: Boolean = false): String {
+        val games = if (count == 1) "1 game" else "$count games"
+        return if (offer) "$games · $SOMEONE_WAITING" else games
+    }
 
     /** The opponent's Move: "Your move" over "ABCD played Nf3" (owner, 2026-12-03). */
     fun played(label: String, san: String) = "$label played $san"
@@ -381,6 +386,11 @@ object UiCopy {
     const val REMATCH_OFFERED_TITLE = "Rematch offered"
 
     fun offeredRematch(label: String) = "$label offered a rematch"
+
+    /** Find an opponent's Ticket has an offer its page hasn't shown (PV61): "Someone is waiting" over "at 1 day per move". */
+    const val SOMEONE_WAITING = "Someone is waiting"
+
+    fun offerWaiting(days: Int) = "at ${dayCount(days)} per move"
 
     /** A code joined: "Your move" (or "Game started" when the opponent moves first) over "ABCD joined". */
     const val GAME_STARTED = "Game started"
@@ -418,7 +428,7 @@ object UiCopy {
     /** What each group covers, under its row. */
     fun groupNote(group: NotificationGroup) = when (group) {
         NotificationGroup.MOVES -> "Your opponent moved, joined your code, or Find an opponent paired you."
-        NotificationGroup.OFFERS -> "A draw or a rematch is offered."
+        NotificationGroup.OFFERS -> "A draw or a rematch is offered, or someone waits at other days."
         NotificationGroup.ENDINGS -> "A game ended by your opponent, or on time."
         NotificationGroup.REMINDERS -> "Your move, a quarter of its time left and 4 hours before it runs out."
     }

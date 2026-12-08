@@ -1,6 +1,9 @@
 package com.yarosz.chess.correspondence
 
+import com.yarosz.chess.ActionBarLayout
+import com.yarosz.chess.FindTap
 import com.yarosz.chess.UiCopy
+import com.yarosz.chess.WaitingPage
 import com.yarosz.chess.relay.FakeRelay
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.RelayClient
@@ -308,15 +311,48 @@ class SwitchTest {
         assertTrue(sent.none { it.path.endsWith("/match/switch") })
     }
 
+    // ---- The page (owner, 2026-12-08: the offer's message lightened, its choices in the bar) ----------
+
+    private fun page(ticket: OpenTicket, error: String? = null) =
+        WaitingPage.lines(ticket, now = ticket.expiresAt!! - 7 * Protocol.DAY_MS, error = error).map { (if (it.lighten) "~" else "") + it.text }
+
+    private fun bar(ticket: OpenTicket) = WaitingPage.buttons(ticket).map { ActionBarLayout.label(it.label) }
+
     @Test
-    fun `the copy`() {
-        assertEquals("No one else is waiting at 1 day per move. Someone is waiting at 3 days.", UiCopy.switchProposal(1, 3))
-        assertEquals("No one else is waiting at 3 days per move. Someone is waiting at 1 day.", UiCopy.switchProposal(3, 1))
-        assertEquals("Play at 3 days per move", UiCopy.playAt(3))
-        assertEquals("Play at 1 day per move", UiCopy.playAt(1))
-        assertEquals("Keep waiting at 1 day", UiCopy.keepWaitingAt(1))
-        assertEquals("Keep waiting at 7 days", UiCopy.keepWaitingAt(7))
-        assertEquals("Switching to 1 day per move", UiCopy.switchingTo(1))
-        assertEquals("Switching to 7 days per move", UiCopy.switchingTo(7))
+    fun `the offer is two lightened lines with nothing to tap, and the bar holds ACCEPT and DECLINE`() = runBlocking<Unit> {
+        done(a.c.findOpponent(1))
+        done(b.c.findOpponent(3))
+        val offered = b.c.ticket!!
+        assertEquals(
+            listOf("Waiting for an opponent", "~Days per move · 3", "~Expires in 7d", "~No one else is waiting at 3 days.", "~Someone is waiting at 1 day."),
+            page(offered),
+        )
+        assertEquals(listOf("ACCEPT", "DECLINE"), bar(offered), "in place of CANCEL")
+        assertEquals(listOf("Play at 1 day per move", "Keep waiting at 3 days per move"), WaitingPage.buttons(offered).map { it.description })
+        assertEquals(listOf(FindTap.SWITCH, FindTap.DECLINE), WaitingPage.buttons(offered).map { it.action })
+
+        done(b.c.declineSwitch(1))
+        val kept = b.c.ticket!!
+        assertEquals(listOf("Waiting for an opponent", "~Days per move · 3", "~Expires in 7d"), page(kept))
+        assertEquals(listOf("CANCEL"), bar(kept), "Decline brings Cancel back")
+    }
+
+    @Test
+    fun `the bar speaks every speed, and the late answer and a Switch waiting to send read as before`() = runBlocking<Unit> {
+        assertEquals(listOf("Play at 3 days per move", "Keep waiting at 1 day per move"), WaitingPage.buttons(OpenTicket("s", 1, 9, waitingDays = listOf(3))).map { it.description })
+        assertEquals(listOf("Play at 7 days per move", "Keep waiting at 3 days per move"), WaitingPage.buttons(OpenTicket("s", 3, 9, waitingDays = listOf(7))).map { it.description })
+        assertEquals(listOf("~No one else is waiting at 1 day.", "~Someone is waiting at 7 days."), page(OpenTicket("s", 1, 9, waitingDays = listOf(7))).drop(3))
+
+        done(a.c.findOpponent(1))
+        done(b.c.findOpponent(3))
+        done(a.c.cancelFind())
+        refused(b.c.switchTicket(1), Refusal.NO_TICKET_WAITING)
+        val late = b.c.ticket!!
+        assertEquals("~No one is waiting there now", page(late, UiCopy.refusal(Refusal.NO_TICKET_WAITING)).last())
+        assertEquals(listOf("CANCEL"), bar(late))
+
+        val pending = late.copy(switchingTo = 7, waitingDays = listOf(7))
+        assertEquals(listOf("Saved · will send", "~Switching to 7 days per move", "~Expires in 7d"), page(pending))
+        assertEquals(listOf("RETRY", "CANCEL"), bar(pending))
     }
 }

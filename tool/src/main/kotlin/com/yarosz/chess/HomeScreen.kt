@@ -143,7 +143,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
         val vm = viewModel
         // "Play online*" while some row of Play online has Unseen News (PV62).
         val unseenGames = online?.notifications?.data?.collectAsState()?.value?.unseenGames.orEmpty()
-        val rows = HomeRows.of(friendState?.let { FriendRows.anyUnseen(it.games, it.seats, online.serverNow(), unseenGames) })
+        val rows = HomeRows.of(friendState?.let { FriendRows.anyUnseen(it.games, it.seats, it.ticket, online.serverNow(), unseenGames) })
         LightTheme(colors = themeColors) {
             Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
                 LightTopBar(center = LightTopBarCenter.Text(UiCopy.HOME_TITLE))

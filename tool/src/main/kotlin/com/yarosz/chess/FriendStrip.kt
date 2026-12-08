@@ -117,11 +117,61 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
     }
 }
 
-/** Find an opponent's row on Play online: "Find an opponent", or with its Ticket's state while one waits. */
-fun findRow(ticket: OpenTicket?, reach: Reach = Reach.ANSWERED): String = when {
-    ticket == null || !ticket.open -> UiCopy.FIND_OPPONENT
-    ticket.unsent -> UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.saved(reach))
-    else -> UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.WAITING)
+/**
+ * Find an opponent's row on Play online: "Find an opponent", or with its Ticket's state while one
+ * waits, and the asterisk while the Ticket has Unseen News ([unseen], PV61): "Find an opponent* · Waiting".
+ */
+fun findRow(ticket: OpenTicket?, reach: Reach = Reach.ANSWERED, unseen: Set<String> = emptySet()): FriendRow {
+    val state = when {
+        ticket == null || !ticket.open -> return FriendRow(UiCopy.FIND_OPPONENT)
+        ticket.unsent -> UiCopy.saved(reach)
+        else -> UiCopy.WAITING
+    }
+    val new = NotificationData.TICKET in unseen && ticket.newOffers.isNotEmpty()
+    return FriendRow(
+        UiCopy.friendRow(UiCopy.FIND_OPPONENT, state, new),
+        unseen = new,
+        description = UiCopy.friendRowDescription(UiCopy.FIND_OPPONENT, state, new),
+    )
+}
+
+/** A line of Find an opponent's page: [lighten] for its status and notes (DESIGN.md, LD3). */
+data class FindText(val text: String, val lighten: Boolean = false)
+
+/** What a button in Find an opponent's bar does while its Ticket waits. */
+enum class FindTap { RETRY, CANCEL, SWITCH, DECLINE }
+
+/** A button in Find an opponent's bar: [label] in sentence case (the bar sets it in capitals) and its spoken [description]. */
+data class FindButton(val action: FindTap, val label: String, val description: String = label)
+
+/**
+ * Find an opponent's page while its Ticket waits, as pure data: nothing in its body is tapped. "Waiting
+ * for an opponent" (or "Saved · will send", PV41), then lightened its days per Move (or "Switching to 1
+ * day per move" while a Switch waits to send), "Expires in 7d", the offer of a Switch (PV61) and a
+ * refusal; CANCEL in the bar, with RETRY while not sent. While a Switch is offered (owner, 2026-12-08)
+ * the bar holds ACCEPT and DECLINE in place of CANCEL, spoken with the days: the mock's PLAY 3 DAYS
+ * and KEEP WAITING don't fit half the LP3's bar (`ActionBarFitTest`).
+ */
+object WaitingPage {
+    fun lines(ticket: OpenTicket, now: Long, reach: Reach = Reach.ANSWERED, error: String? = null): List<FindText> = buildList {
+        add(FindText(if (ticket.unsent) UiCopy.saved(reach) else UiCopy.WAITING_FOR_OPPONENT))
+        add(FindText(ticket.switchingTo?.takeUnless { ticket.cancelling }?.let(UiCopy::switchingTo) ?: UiCopy.daysRow(ticket.daysPerMove), lighten = true))
+        ticket.expiresAt?.let { add(FindText(UiCopy.ticketExpiresIn(it - now), lighten = true)) }
+        ticket.switchDays?.let { other -> UiCopy.switchOffer(ticket.daysPerMove, other).forEach { add(FindText(it, lighten = true)) } }
+        error?.let { add(FindText(it, lighten = true)) }
+    }
+
+    fun buttons(ticket: OpenTicket): List<FindButton> {
+        val other = ticket.switchDays
+            ?: return listOfNotNull(
+                FindButton(FindTap.RETRY, UiCopy.RETRY, UiCopy.RETRY_DESCRIPTION).takeIf { ticket.unsent },
+                FindButton(FindTap.CANCEL, UiCopy.CANCEL).takeIf { !ticket.cancelling },
+            )
+        return listOf(
+            FindButton(FindTap.SWITCH, UiCopy.ACCEPT, UiCopy.playAt(other)),
+            FindButton(FindTap.DECLINE, UiCopy.DECLINE, UiCopy.keepWaitingAt(ticket.daysPerMove)),
+        )
+    }
 }
 
 /**
@@ -181,9 +231,9 @@ object FriendRows {
         }
     }
 
-    /** Home's "Play online*" (PV62): some row of the page has Unseen News. */
-    fun anyUnseen(games: List<CorrespondenceGame>, seats: List<PendingSeat>, now: Long, unseen: Set<String>): Boolean =
-        unseen.isNotEmpty() && of(games, seats, now, unseen = unseen).any { it.unseen }
+    /** Home's "Play online*" (PV62): some row of the page has Unseen News, Find an opponent's included (PV61). */
+    fun anyUnseen(games: List<CorrespondenceGame>, seats: List<PendingSeat>, ticket: OpenTicket?, now: Long, unseen: Set<String>): Boolean =
+        unseen.isNotEmpty() && (findRow(ticket, unseen = unseen).unseen || of(games, seats, now, unseen = unseen).any { it.unseen })
 
     /** V10: a Game that is over stays on the page while a rematch can still come. */
     fun inRematchWindow(game: CorrespondenceGame, now: Long): Boolean {

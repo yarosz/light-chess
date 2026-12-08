@@ -31,7 +31,7 @@ enum class NotificationGroup(val on: Boolean) {
     /** The opponent's Move, a code joined, Match found. */
     MOVES(true),
 
-    /** A draw offer, a rematch offer. */
+    /** A draw offer, a rematch offer, someone waiting at other days for Find an opponent's Ticket. */
     OFFERS(true),
 
     /** A Game the user didn't end: the opponent resigned or mated, or time ran out. */
@@ -41,13 +41,14 @@ enum class NotificationGroup(val on: Boolean) {
     REMINDERS(true),
 }
 
-/** What one Game's notification is about (PV52), each in a [group]. */
+/** What one Game's notification is about (PV52), or the Ticket's (PV61), each in a [group]. */
 enum class NotificationKind(val group: NotificationGroup) {
     MOVE(NotificationGroup.MOVES),
     JOINED(NotificationGroup.MOVES),
     MATCH_FOUND(NotificationGroup.MOVES),
     DRAW_OFFER(NotificationGroup.OFFERS),
     REMATCH_OFFER(NotificationGroup.OFFERS),
+    OFFER_WAITING(NotificationGroup.OFFERS),
     GAME_OVER(NotificationGroup.ENDINGS),
     REMINDER(NotificationGroup.REMINDERS),
 }
@@ -78,7 +79,8 @@ data class NotificationData(
      * The Games with Unseen News (CONTEXT.md, PV62): an asterisk after each one's row, and on Home's Play
      * online. Only that Game's board on screen clears it; every group counts, switched on or not.
      * Missing from a 0.7.2 file: the Games its notification tells of, so the rows agree with LightOS's
-     * asterisk after the upgrade.
+     * asterisk after the upgrade. [TICKET], here and in [unseen], is Find an opponent's Ticket, with an
+     * offer its page hasn't shown (PV61).
      */
     val unseenGames: Set<String> = unseen.keys,
     val reminded: Map<String, Reminded> = emptyMap(),
@@ -98,6 +100,9 @@ data class NotificationData(
     fun encode(): String = json.encodeToString(serializer(), this)
 
     companion object {
+        /** The Ticket's key among the Games': a Relay Game id is hex, so none is this. */
+        const val TICKET = "ticket"
+
         private val json = Json {
             ignoreUnknownKeys = true
             coerceInputValues = true
@@ -132,11 +137,17 @@ object NotificationRules {
     const val LAST_REMINDER_MS = 4 * HOUR_MS
 
     /**
-     * What changed between [before] (with its Ticket [beforeTicket]) and [after] that the user would want to
-     * hear of, per Game: the newest thing only. A change the user made (their own Move, resignation or
-     * code typed) is no news, nor is any Stopped Game.
+     * What changed between [before] (with its Ticket [beforeTicket]) and [after] (with [afterTicket]) that
+     * the user would want to hear of, per Game: the newest thing only. A change the user made (their own
+     * Move, resignation or code typed) is no news, nor is any Stopped Game. The Ticket's, under
+     * [NotificationData.TICKET], is an offer its page hasn't shown that the last read didn't list (PV61).
      */
-    fun news(before: List<CorrespondenceGame>, beforeTicket: OpenTicket?, after: List<CorrespondenceGame>): Map<String, Unseen> {
+    fun news(
+        before: List<CorrespondenceGame>,
+        beforeTicket: OpenTicket?,
+        after: List<CorrespondenceGame>,
+        afterTicket: OpenTicket? = null,
+    ): Map<String, Unseen> {
         val out = LinkedHashMap<String, Unseen>()
         for (game in after) {
             if (game.halt != null) continue
@@ -144,7 +155,14 @@ object NotificationRules {
             val news = if (old == null) matched(game, beforeTicket) else changed(old, game)
             if (news != null) out[game.gameId] = news
         }
+        offered(beforeTicket, afterTicket)?.let { out[NotificationData.TICKET] = it }
         return out
+    }
+
+    private fun offered(before: OpenTicket?, after: OpenTicket?): Unseen? {
+        val known = before?.takeIf { it.secret == after?.secret }?.newOffers.orEmpty()
+        val days = after?.newOffers?.firstOrNull { it !in known } ?: return null
+        return Unseen(NotificationKind.OFFER_WAITING, UiCopy.SOMEONE_WAITING, UiCopy.offerWaiting(days))
     }
 
     /** A Game that wasn't there: the Matchmaker paired the Ticket the phone held. A code the user typed made the others. */
@@ -223,12 +241,16 @@ object NotificationRules {
 
     /**
      * The notification for [unseen]: one Game's own lines, or "Your move" and "N games" for several
-     * (owner, 2026-12-03). Null with nothing unseen: the notification is cancelled.
+     * (owner, 2026-12-03), "1 game · Someone is waiting" when one is the Ticket's offer. Null with
+     * nothing unseen: the notification is cancelled.
      */
     fun lines(unseen: Map<String, Unseen>): NotificationText? = when (unseen.size) {
         0 -> null
         1 -> unseen.values.single().let { NotificationText(it.title, it.text) }
-        else -> NotificationText(UiCopy.YOUR_MOVE, UiCopy.games(unseen.size))
+        else -> {
+            val offer = NotificationData.TICKET in unseen
+            NotificationText(UiCopy.YOUR_MOVE, UiCopy.games(unseen.size - if (offer) 1 else 0, offer))
+        }
     }
 
     /**
@@ -324,12 +346,13 @@ class NotificationCenter(
      * The Games as they are now, at [now] (the Relay's time): news since the last call and any Deadline
      * Reminder due join what is unseen: the notification's in the groups switched on, the rows' in
      * every group (PV62). With a list or board on screen, the notification's is seen there instead;
-     * a Game's own board on screen sees its news, so its row gets no asterisk.
+     * a Game's own board on screen sees its news, so its row gets no asterisk. The Ticket's offer
+     * stays unseen only while its page hasn't shown it and the Relay still lists it (PV61).
      */
     @Synchronized
     fun record(games: List<CorrespondenceGame>, ticket: OpenTicket?, now: Long) {
         val data = datas.value
-        val allNews = NotificationRules.news(previous, previousTicket, games)
+        val allNews = NotificationRules.news(previous, previousTicket, games, ticket)
         val news = allNews.filterValues { data.isOn(it.kind.group) }
         previous = games
         previousTicket = ticket
@@ -347,7 +370,8 @@ class NotificationCenter(
                 unseen[game.gameId] = Unseen(NotificationKind.REMINDER, UiCopy.YOUR_MOVE, UiCopy.reminder(game.label, deadline - now))
             }
         }
-        val live = games.filter { it.halt == null }.map { it.gameId }.toSet()
+        val live = games.filter { it.halt == null }.map { it.gameId }.toSet() +
+            listOfNotNull(NotificationData.TICKET.takeIf { ticket?.newOffers.orEmpty().isNotEmpty() })
         unseen.keys.retainAll(live)
         unseenGames.retainAll(live)
         unseenGames.removeAll(attending.values.filterNotNull().toSet())

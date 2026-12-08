@@ -373,11 +373,9 @@ class FriendScreen(
 
     /**
      * Find an opponent (v2): Days per move and the note, then FIND OPPONENT in the bar; while the
-     * Ticket waits, "Waiting for an opponent" (or "Saved · will send", PV41), its days per move (or, while
-     * a Switch waits to send, "Switching to 1 day per move") and "Expires in 7d", with CANCEL. The Ticket is read every 15 s while the page shows and the screen is awake (PV28);
-     * a pairing of the Ticket this page showed waiting opens the Game's board. When an older Ticket
-     * waits at other days (protocol 2.1, PV61), one Switch follows: its line and two rows, "Play at 3
-     * days per move" and "Keep waiting at 1 day".
+     * Ticket waits, [WaitingPage]. The Ticket is read every 15 s while the page shows and the screen is
+     * awake (PV28); a pairing of the Ticket this page showed waiting opens the Game's board. An offered
+     * Switch shown here is no longer Unseen News (PV61).
      */
     @Composable
     private fun Find(state: FriendState) {
@@ -393,15 +391,9 @@ class FriendScreen(
             }
         }
         if (ticket != null && ticket.open) {
-            MenuLine(if (ticket.unsent) UiCopy.saved(state.reach) else UiCopy.WAITING_FOR_OPPONENT)
-            MenuLine(ticket.switchingTo?.takeUnless { ticket.cancelling }?.let(UiCopy::switchingTo) ?: UiCopy.daysRow(ticket.daysPerMove), lighten = true)
-            ticket.expiresAt?.let { MenuLine(UiCopy.ticketExpiresIn(it - now), lighten = true) }
-            ticket.switchDays?.let { other ->
-                MenuLine(UiCopy.switchProposal(ticket.daysPerMove, other))
-                MenuRow(UiCopy.playAt(other)) { vm.switchTicket(other) }
-                MenuRow(UiCopy.keepWaitingAt(ticket.daysPerMove)) { vm.declineSwitch(other) }
-            }
-            vm.findError?.let { MenuLine(it, lighten = true) }
+            for (line in WaitingPage.lines(ticket, now, state.reach, vm.findError)) MenuLine(line.text, line.lighten)
+            val offers = ticket.offers
+            if (ticket.newOffers.isNotEmpty()) LaunchedEffect(offers) { friends.offersShown(offers) }
             return
         }
         MenuLine(UiCopy.DAYS_PER_MOVE)
@@ -414,16 +406,22 @@ class FriendScreen(
         if (error != null) MenuLine(error, lighten = true)
     }
 
-    /** Find an opponent's bar (LD3): FIND OPPONENT, or CANCEL (with RETRY while not sent) once a Ticket waits. */
+    /** Find an opponent's bar (LD3): FIND OPPONENT, or once a Ticket waits [WaitingPage]'s buttons. */
     @Composable
     private fun FindBar(state: FriendState) {
         val vm = viewModel
         val ticket = state.ticket
         val buttons = if (ticket != null && ticket.open) {
-            listOfNotNull(
-                StripButton(UiCopy.RETRY, UiCopy.RETRY_DESCRIPTION) { if (ticket.cancelling) vm.cancelFind() else vm.find() }.takeIf { ticket.unsent },
-                StripButton(UiCopy.CANCEL, UiCopy.CANCEL) { vm.cancelFind() }.takeIf { !ticket.cancelling },
-            )
+            WaitingPage.buttons(ticket).map { button ->
+                StripButton(button.label, button.description) {
+                    when (button.action) {
+                        FindTap.RETRY -> if (ticket.cancelling) vm.cancelFind() else vm.find()
+                        FindTap.CANCEL -> vm.cancelFind()
+                        FindTap.SWITCH -> ticket.switchDays?.let(vm::switchTicket)
+                        FindTap.DECLINE -> ticket.switchDays?.let(vm::declineSwitch)
+                    }
+                }
+            }
         } else {
             val label = if (vm.finding) UiCopy.SENDING else UiCopy.FIND
             listOf(StripButton(label, label, enabled = !vm.finding && !state.full) { vm.find() })

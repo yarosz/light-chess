@@ -9,8 +9,10 @@ import com.yarosz.chess.correspondence.Phone
 import com.yarosz.chess.relay.FakeRelay
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.RelayClient
+import com.yarosz.chess.relay.RelayTransport
 import com.yarosz.chess.rules.Side
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -65,6 +67,9 @@ class NotificationsTest {
     private val jobs = Jobs()
     private val phones = mutableListOf(friend)
 
+    /** No connection while set: every request fails as it would offline. */
+    private var offline = false
+
     @AfterTest
     fun clean() {
         dir.deleteRecursively()
@@ -73,7 +78,8 @@ class NotificationsTest {
 
     /** This phone's owner, as the process would make it: its Games and notifications in [dir]. */
     private fun owner(): FriendOwner {
-        val correspondence = Correspondence(RelayClient(relay), CorrespondenceStore(dir)) { relay.now }
+        val transport = RelayTransport { request -> if (offline) throw IOException("offline") else relay.exchange(request) }
+        val correspondence = Correspondence(RelayClient(transport), CorrespondenceStore(dir)) { relay.now }
         return FriendOwner(
             correspondence, jobs, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), Dispatchers.Unconfined,
             clock = { relay.now }, liveTickMs = null, notifier = notifier, notificationStore = NotificationStore(dir),
@@ -226,7 +232,7 @@ class NotificationsTest {
     private fun home(owner: FriendOwner): String {
         val state = owner.state.value
         val unseen = assertNotNull(owner.notifications).data.value.unseenGames
-        return HomeRows.of(FriendRows.anyUnseen(state.games, state.seats, owner.serverNow(), unseen)).single { it.entry == HomeEntry.PLAY_FRIEND }.text
+        return HomeRows.of(FriendRows.anyUnseen(state.games, state.seats, state.ticket, owner.serverNow(), unseen)).single { it.entry == HomeEntry.PLAY_FRIEND }.text
     }
 
     private fun row(owner: FriendOwner, id: String) = rows(owner).single { it.startsWith(label(owner, id)) }
@@ -346,6 +352,127 @@ class NotificationsTest {
         val old = """{"unseen":{"g1":{"kind":"MOVE","title":"Your move","text":"ABCD"}},"posted":"Your move"}"""
         assertEquals(setOf("g1"), NotificationData.decode(old)?.unseenGames)
         assertEquals(emptySet(), NotificationData.decode("""{"unseen":{"g1":{"kind":"MOVE","title":"t","text":"x"}},"unseenGames":[]}""")?.unseenGames)
+    }
+
+    // ---- An offer Find an opponent hasn't shown (PV61, owner 2026-12-08) --------------------------
+
+    /** Find an opponent's row on Play online as the user sees it. */
+    private fun findRow(owner: FriendOwner): FriendRow {
+        val state = owner.state.value
+        return findRow(state.ticket, state.reach, assertNotNull(owner.notifications).data.value.unseenGames)
+    }
+
+    /**
+     * A Ticket at 3 days saved with no connection, so the background job sends it once a Ticket opened
+     * before it waits at each of [days]: the offer arrives with no page on screen. The waiting phones, in order.
+     */
+    private fun offered(owner: FriendOwner, vararg days: Int): List<Phone> {
+        offline = true
+        owner.findOpponent(3)
+        offline = false
+        return days.map { d -> Phone(relay, 20 + d, "waiting$d").also(phones::add).also { runBlocking { it.c.findOpponent(d) } } }
+    }
+
+    @Test
+    fun `an offer the page hasn't shown notifies in Offers, marks Find an opponent's row and Home, and the page showing it clears both`() {
+        val owner = owner()
+        offered(owner, 1)
+        assertEquals("Find an opponent · Saved · will send", findRow(owner).text)
+        job(owner)
+        assertEquals(NotificationText("Someone is waiting", "at 1 day per move"), notifier.current)
+        assertEquals("Find an opponent* · Waiting", findRow(owner).text)
+        assertEquals("Find an opponent, new · Waiting", findRow(owner).description)
+        assertEquals("Play online*", home(owner))
+
+        val list = Any()
+        owner.attend(list, true)
+        assertNull(notifier.current, "the list cancels LightOS's notification")
+        assertEquals("Find an opponent* · Waiting", findRow(owner).text, "and keeps the row's asterisk")
+        assertEquals("Play online*", home(owner))
+        owner.attend(list, false)
+
+        owner.offersShown(assertNotNull(owner.state.value.ticket).offers)
+        assertEquals("Find an opponent · Waiting", findRow(owner).text)
+        assertEquals("Play online", home(owner))
+        job(owner)
+        assertNull(notifier.current, "seen: nothing posted again")
+    }
+
+    @Test
+    fun `an offer that arrives on the list marks the row and posts nothing`() {
+        val owner = owner()
+        owner.attend(Any(), true)
+        offered(owner, 7)
+        runBlocking { owner.syncNow() }
+        job(owner)
+        assertTrue(notifier.shown.isEmpty(), notifier.shown.toString())
+        assertEquals("Find an opponent* · Waiting", findRow(owner).text)
+    }
+
+    @Test
+    fun `with Offers off an offer gives the asterisks only`() {
+        val owner = owner()
+        owner.setNotifications(NotificationGroup.OFFERS, false)
+        offered(owner, 1)
+        job(owner)
+        assertTrue(notifier.shown.isEmpty(), notifier.shown.toString())
+        assertEquals("Find an opponent* · Waiting", findRow(owner).text)
+        assertEquals("Play online*", home(owner))
+    }
+
+    @Test
+    fun `an offer that vanishes unseen takes its asterisks, and the notification goes when nothing else is unseen`() {
+        val owner = owner()
+        val (waiting) = offered(owner, 1)
+        job(owner)
+        assertEquals(NotificationText("Someone is waiting", "at 1 day per move"), notifier.current)
+        runBlocking { waiting.c.cancelFind() }
+        job(owner)
+        assertNull(notifier.current, "cancelled")
+        assertEquals("Find an opponent · Waiting", findRow(owner).text)
+        assertEquals("Play online", home(owner))
+    }
+
+    @Test
+    fun `an offer that vanishes beside a Game's news leaves that Game's notification`() {
+        val owner = owner()
+        val id = joined(owner, friendSide = Side.WHITE)
+        runBlocking { friend.c.play(id, friend.move(id, "e2e4")) }
+        val (waiting) = offered(owner, 1)
+        job(owner)
+        assertEquals(NotificationText("Your move", "1 game · Someone is waiting"), notifier.current)
+        runBlocking { waiting.c.cancelFind() }
+        job(owner)
+        assertEquals(NotificationText("Your move", "${label(owner, id)} played e4"), notifier.current)
+        assertEquals("Play online*", home(owner))
+    }
+
+    @Test
+    fun `a declined speed is never news, and only an offer the last read didn't hold is`() {
+        val owner = owner()
+        offered(owner, 1)
+        job(owner)
+        owner.declineSwitch(1)
+        assertEquals("Find an opponent · Waiting", findRow(owner).text, "Keep waiting: seen")
+        job(owner)
+        assertNull(notifier.current)
+
+        val ticket = OpenTicket("s", 3, expiresAt = 9, waitingDays = listOf(1), declinedDays = listOf(1))
+        assertTrue(NotificationRules.news(emptyList(), ticket.copy(waitingDays = emptyList()), emptyList(), ticket).isEmpty(), "declined")
+        val shown = ticket.copy(declinedDays = emptyList(), shownDays = listOf(1))
+        assertTrue(NotificationRules.news(emptyList(), shown.copy(waitingDays = emptyList()), emptyList(), shown).isEmpty(), "shown")
+        val more = shown.copy(waitingDays = listOf(1, 7))
+        assertEquals(Unseen(NotificationKind.OFFER_WAITING, "Someone is waiting", "at 7 days per move"), NotificationRules.news(emptyList(), shown, emptyList(), more)[NotificationData.TICKET])
+        assertTrue(NotificationRules.news(emptyList(), more, emptyList(), more).isEmpty(), "the same offer again")
+        assertTrue(NotificationRules.news(emptyList(), null, emptyList(), more.copy(switchingTo = 7)).isEmpty(), "a Switch waiting to send")
+    }
+
+    @Test
+    fun `several items with the offer among them read N games and Someone is waiting`() {
+        val offer = Unseen(NotificationKind.OFFER_WAITING, "Someone is waiting", "at 1 day per move")
+        assertEquals(NotificationText("Your move", "1 game · Someone is waiting"), NotificationRules.lines(mapOf("a" to unseen(), NotificationData.TICKET to offer)))
+        assertEquals(NotificationText("Your move", "2 games · Someone is waiting"), NotificationRules.lines(mapOf("a" to unseen(), "b" to unseen(), NotificationData.TICKET to offer)))
+        assertEquals(NotificationText("Someone is waiting", "at 1 day per move"), NotificationRules.lines(mapOf(NotificationData.TICKET to offer)))
     }
 
     // ---- Match found (owner, 2026-12-06) -------------------------------------------------------
