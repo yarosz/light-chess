@@ -2942,3 +2942,17 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   becomes a conformance vector (`protocol/rules/README.md` "When a run disagrees").
   Why: the conformance vectors cover only the Positions someone wrote down; a disagreement in any
   other Position makes the referee refuse this phone's legal Move.
+
+## Settings on Home (owner, 2026-12-08)
+- PV72 RULING (owner, 2026-12-08: "ship the new home settings as mocked"; AMENDS N11, N7 and PV52's
+  Notifications row): Home's row "About" becomes "Settings", in the same place ("What's new*" stays
+  last while it shows). Settings is a place under Home, a page with LightOS's top bar (the back arrow
+  to Home, the title "Settings") and three rows: "Pieces · Geometric", the board Menus' Pieces row
+  (N17, N19: its set drawn beside it, a tap moves to the next set and the page stays); "Notifications",
+  which opens PV52's Notifications page (only while Play online is on and Chess can notify); and
+  "About", which opens About, now a page under Settings. Play online loses its last row,
+  "Notifications", and gets no Menu. Pieces stays in every board's Menu. The one-time Notifications
+  page after Play online's notice is unchanged. `SettingsMenu`, `SettingsTest`.
+  Why: one place for settings. A Menu holds only its board's actions (N5), so Notifications could not
+  go into a Play online Menu, which the owner rejected anyway. "Settings" is the phone's own word, not
+  "Preferences".

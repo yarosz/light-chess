@@ -26,7 +26,7 @@ _Home, a Puzzle with its Hint, and a live Game with a friend. Taken on a Light P
 ## What it does
 
 - **Home.** Chess opens where you left off, with Home underneath: Puzzles, Play the computer, Play
-  online, Games and About. "Play online*" has LightOS's asterisk while a Game on it has news you haven't seen. After an update, a last row, "What's new*", shows what changed until you open it. Puzzles opens a page of its own: continue the Puzzle on screen, Missed,
+  online, Games and Settings (Pieces, Notifications and About). "Play online*" has LightOS's asterisk while a Game on it has news you haven't seen. After an update, a last row, "What's new*", shows what changed until you open it. Puzzles opens a page of its own: continue the Puzzle on screen, Missed,
   Past Puzzles and your Player Rating, in parentheses until it has settled. On a board, the top bar
   says what is happening: its arrow goes back, as the phone's back does, and the three squares at
   its right open the board's Menu, with Pieces (and, for Puzzles, Difficulty). The buttons for the

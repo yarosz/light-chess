@@ -1,5 +1,17 @@
 # Ledger
 
+## Settings on Home, 2026-12-08 (decision log PV72; draft PR, branch ui/settings)
+
+The owner's "ship the new home settings as mocked": Home's "About" row is now "Settings", a page with
+"Pieces · Geometric" (the board Menus' row), "Notifications" (PV52's page, while Play online can
+notify) and "About". Play online loses its "Notifications" row and gets no Menu; Pieces stays in
+every board's Menu. Code: `SettingsMenu` and `SettingsEntry` (`Navigation.kt`), `MenuPage.SETTINGS`,
+`Place.SETTINGS` (`Place.ABOUT` is gone: About is a page under Settings). What's new 0.7.7 has one
+line for it; PR 108 also adds a 0.7.7 line, and the later PR to land merges both. Tests:
+`SettingsTest` (rows, Home's row, fit), `HomeTest`, `MenuTest`, `WhatsNewTest`. Still to do: the
+emulator screenshots of Home, Settings and Play online, `mise run light-build`, and the README's
+Home screenshot (it still shows About).
+
 ## Random Games against the Relay's rules, 2026-12-08 (decision log PV71)
 
 `protocol/` moves from v3.0.0 to chessfax/protocol v3.2.0-rc.2 (e556c8e), the first tag with
