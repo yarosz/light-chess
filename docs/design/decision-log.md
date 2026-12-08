@@ -2885,3 +2885,21 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
 - PV66 RULING (owner, 2026-12-08; the privacy plan's phase 3, "tell players"): owner: no change. Play
   online's first-open notice (`UiCopy.PRIVACY_FRIENDS`) keeps 0.7.1's text, and its version stays 2, so
   nobody sees it again. A reworded notice for protocol v3 was drafted and not adopted.
+
+## The Relay's Referee (protocol v3.1; coordinator defaults, 2026-12-08; owner may override)
+- PV67 RULING (coordinator default, 2026-12-08; AMENDS ADR 0002; chessfax/relay decision log PV67
+  holds the Relay's side): the Relay judges every append before it stores it, through a rules module
+  it does not contain, and refuses an illegal Move, a Result the rules don't give, or a wrong digest
+  with `422 illegal_move`, `wrong_result` or `wrong_hash`. A refused entry is not stored, the clock
+  keeps running, there is no other penalty, and the Game goes on. On the Tool:
+  1. A refused entry is rolled back at once, with no read and no resend (`Refusal.REFEREE`,
+     `CorrespondenceGame.refused`); a held draw offer goes with it. The `result` and `hash` the refusal
+     returns are never sent back.
+  2. A refused Move shows "ChessFax refused that move" on the strip for 5 s, then "Your move" again;
+     any other refused entry reads "ChessFax refused it".
+  3. A refused `timeResult` is dropped and never drafted again for that Game (`timeResultRefused`,
+     saved), so a rematch no longer waits behind it; the Game stays closed by time.
+  4. The C8 roll-back after a read also drops a held draw offer.
+  Why: a public protocol invites hand-written clients; the Referee is a first line, the Tool's own
+  checks the second. For this Tool a refusal means its rules core and the Relay's disagree, a bug on
+  one side, so it must not loop.
