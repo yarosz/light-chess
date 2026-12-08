@@ -125,7 +125,7 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
         shown = true
         touched()
         friends.watch(gameId)
-        friends.attend(this, true)
+        friends.attend(this, true, gameId)
         friends.sync()
     }
 

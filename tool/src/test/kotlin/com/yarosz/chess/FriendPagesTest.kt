@@ -61,10 +61,21 @@ class FriendPagesTest {
     }
 
     @Test
-    fun `the Menu entry counts the user's Move (W6)`() {
-        assertEquals("Play online", UiCopy.playOnline(0))
-        assertEquals("Play online*", UiCopy.playOnline(2))
-        assertEquals("Play online · Your move: 2", UiCopy.playOnlineDescription(2))
+    fun `Home's entry has an asterisk while some row has Unseen News, read as new (PV62)`() {
+        assertEquals("Play online", UiCopy.playOnline(false))
+        assertEquals("Play online*", UiCopy.playOnline(true))
+        assertEquals("Play online, new", UiCopy.playOnlineDescription(true))
+        assertEquals("Play online", UiCopy.playOnlineDescription(false))
+    }
+
+    @Test
+    fun `a row with Unseen News has an asterisk after its code, read as new with Time Left in words (PV62)`() {
+        assertEquals("4576* · Your move · 3d", UiCopy.friendRow("4576", UiCopy.yourMoveLeft(3 * Protocol.DAY_MS), unseen = true))
+        assertEquals("4576 · Your move · 3d", UiCopy.friendRow("4576", UiCopy.yourMoveLeft(3 * Protocol.DAY_MS)))
+        assertEquals("4576, new · Your move · 3 days", UiCopy.friendRowDescription("4576", UiCopy.yourMoveLeft(3 * Protocol.DAY_MS), unseen = true))
+        assertEquals("4576 · Their move · 1 hour", UiCopy.friendRowDescription("4576", UiCopy.theirMoveLeft(3_600_000L)))
+        assertEquals("ABCD-EFGH · Expires in 47 hours", UiCopy.friendRowDescription("ABCD-EFGH", UiCopy.expiresIn(47 * 3_600_000L)))
+        assertEquals("4576 · Your move · 40 minutes", UiCopy.friendRowDescription("4576", UiCopy.yourMoveLeft(40 * 60_000L)))
     }
 
     @Test

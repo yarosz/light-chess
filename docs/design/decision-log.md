@@ -1957,6 +1957,8 @@ LightOS, each with a mock-up. The owner asked for both.
     `Heading` size the old copy wrapped to two lines, and the owner asked what the number meant.
     TalkBack still reads "Play a friend · Your move: 2" (`UiCopy.playFriendDescription`). The
     Play a friend list's rows keep their "Your move" status.
+    (PV62, owner 2026-12-08, REPLACES this meaning: the asterisk now shows while any Play online
+    row has Unseen News, and is read "Play online, new".)
   - `MenuRow(variant, description)`, `HomeScreen`, `HomeRow.description`. Tests:
     `ActionBarFitTest.homeRowsHoldOneHeadingLine` (every row holds one line), `HomeTest`,
     `FriendPagesTest`.
@@ -2533,7 +2535,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Seen: the Play online list or a Game's board on screen, the Tool in front, clears every Game's
     news and cancels the notification; news that arrives while one is on screen is seen there. The
     news, the reminders given and the switches are kept in `notifications.json` in `no_backup`
-    beside the Games (a restored backup must not replay old news); it holds no secret.
+    beside the Games (a restored backup must not replay old news); it holds no secret. (PV62
+    amends this: that clears the notification's news; each row's Unseen News waits for its board.)
   - Deadline Reminders (approved as recommended by the owner; times decided by the coordinator,
     owner to confirm): on the user's Move, when a quarter of the time is left and 4 hours before the
     Deadline, once each per Move; the quarter is left out when it falls within 8 hours of the
@@ -2575,6 +2578,40 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     same spacing, so its line and four switches show above Continue (281 dp). `OnlinePagesFitTest`
     measures both with `StripFitTest`'s Akkurat proxy. The other option, LightOS `Paragraph` (15.9
     sp), would leave 100 dp spare but set the notice smaller than every other page's text.
+
+## Unseen News on the Play online rows (owner, 2026-12-08)
+- PV62 RULING (owner, 2026-12-08, option A; REPLACES LD1's and W6's meaning of Home's asterisk,
+  AMENDS PV52's "Seen"): every asterisk means one thing, from LightOS down: news the user hasn't
+  seen (CONTEXT.md "Unseen News"). Before, Home's "Play online*" meant "a Game waits on your Move"
+  while LightOS's asterisks meant a notification, so the two disagreed, and nothing on Play online
+  said which Game had the news.
+  - A Play online row has an asterisk after its code while its Game has Unseen News: "4576* · Your
+    move · 3d". News is what the notification tells of (PV52): the opponent's Move, a draw or rematch
+    offer, a code joined, Match found, a Game the user didn't end, a Deadline Reminder. Only that
+    Game's board on screen clears it, however it was opened (a row, a code just joined, a rematch).
+    News that arrives while a Game's board is on screen is seen there; on the list it marks the row.
+  - Home's "Play online*" shows while any row of Play online has Unseen News, and goes once every
+    one is seen. "Your move" on the rows and the Deadline Reminders say whose Move it is.
+  - Opening the Play online list still cancels the notification (LightOS's clock and toolbox
+    asterisks) and clears the notification's news, as PV52 had it, so the notification's text rules
+    are unchanged: it tells of news since it was last seen. The list no longer clears the rows'
+    asterisks.
+  - Spoken labels read the asterisk as "new", and Time Left in words: "4576, new · Your move · 3
+    days", "Play online, new".
+  - Proposed by the implementer, confirmed by the owner (2026-12-08): Unseen News counts every
+    Notification Group, switched on or off, Game over included. The switches choose what LightOS
+    is told; an asterisk inside Chess interrupts no one, and a Game the opponent resigned is still
+    news on its row. It is Chess's own record (`notifications.json`, `unseenGames`), so it works with the permission denied.
+    A Stopped Game has none (as PV52), and a Game that left the list (forgotten, or over and past
+    the rematch window) keeps none Home could show. With Reminders off, the background sync keeps
+    its cadence without the reminder times, so a Deadline Reminder's asterisk comes with the next
+    sync rather than at the reminder's time (no extra wake for an asterisk nobody is told of).
+    Upgrading from 0.7.2, the Games the notification already tells of start with Unseen News, so
+    the rows agree with LightOS's asterisk.
+  - Code: `NotificationData.unseenGames`, `NotificationCenter.record` and `attend(key, on, gameId)`,
+    `FriendRows.of(unseen)` and `anyUnseen`, `UiCopy.friendRow`, `friendRowDescription`,
+    `playOnline(unseen)`. Tests: `NotificationsTest` (the rows, Home, the list, a board, a code, a reminder, a 0.7.2 file,
+    notifications off), `FriendPagesTest`, `HomeTest`.
 
 ## The Public Log page: who makes this, in the panel (2026-12-06)
 - PV50 RULING (owner, 2026-12-06): the footer's two lines (ChessFax is independent of Light; the

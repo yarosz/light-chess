@@ -11,7 +11,7 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
 
 - Home (`HomeScreen`, the `@InitialScreen`): LightOS's top bar titled "Chess" with no back arrow, then
   the five rows `HomeRows` gives (N11): "Puzzles", "Play the computer", "Play online"
-  ("Play online*" while a Game waits on your Move, LD1; only with the Relay URL set), "Games", "About". Home shows no
+  ("Play online*" while a row of Play online has Unseen News, PV62; only with the Relay URL set), "Games", "About". Home shows no
   Player Rating (Q1): the Puzzles page does. System back from Home closes Chess.
 - The Puzzles page (`MenuPage.PUZZLES`, rows from `PuzzlesRows`, N12): the top bar with the back
   arrow and the title "Puzzles", then a first row that says what it does, "Missed · 3", "Past
@@ -368,8 +368,8 @@ copy for the object on screen, while code names the chess state a Position.
   then" (1200), "I play often and study the game" (1600), "I play in a club or in tournaments" (2000),
   and "Skip" (1500).
 - Home (N11, Q1): the title "Chess", then "Puzzles", "Play the computer", "Play online" (or
-  "Play online*"), "Games", "About". The rows are LightOS `Heading` size (LD1), each on one line (`ActionBarFitTest`); "Play a
-  friend*" carries LightOS's notification asterisk while a Game waits on your Move. Each page is its own
+  "Play online*"), "Games", "About". The rows are LightOS `Heading` size (LD1), each on one line (`ActionBarFitTest`); "Play
+  online*" carries LightOS's asterisk while a row of Play online has Unseen News (PV62). Each page is its own
   screen, so Back, the arrow or the system's, goes from a page one level down (N16); Reset rating
   and a Missed replay go straight to the Puzzle board, over the Puzzles page.
 - The Puzzles page (N12): the title "Puzzles", then "Continue Puzzle", "Next Puzzle", "Back to the
@@ -535,8 +535,8 @@ and `FinishedGames` (the Games page's merge), each checked by StripFitTest or Fr
 `FriendOwner` is the process-wide owner over the sync engine; it exists only once the Relay URL is
 set (`RelayConfig`, W8).
 
-- Home's row: "Play online", or "Play online*" while a Game waits on your Move (LD1; TalkBack
-  reads "Play online · Your move: 2"). It sets the friend mode: the Tool
+- Home's row: "Play online", or "Play online*" while a row of Play online has Unseen News (PV62;
+  TalkBack reads "Play online, new"). It sets the friend mode: the Tool
   then opens on the Play online page, over Home (mode.txt `FRIEND`, N2).
 - The first time Play online opens, it shows the one-time notice instead of the page: the About
   line "Online games are public. ..." (PV1, PV49) and "OK" alone in the bottom bar. OK stores that it was
@@ -558,7 +558,9 @@ set (`RelayConfig`, W8).
   opponent · Waiting" while its Ticket waits, "Find an opponent · Saved · will send" (PV41) before the Relay has
   answered), "Share or enter a code", then the Games in E7's order ("ABCD · Your move · 2d", "ABCD ·
   Their move · 2d", "ABCD-EFGH · Expires in 47h", "ABCD · Rematch sent", "ABCD · Won", "ABCD · Out of
-  sync", a Seat being taken as "ABCD-EFGH · Saved · will send"). At the cap of five (an open Ticket counts)
+  sync", a Seat being taken as "ABCD-EFGH · Saved · will send"). A Game with Unseen News has an
+  asterisk after its code, "ABCD* · Your move · 2d" (TalkBack: "ABCD, new · Your move · 2 days"),
+  until its board shows (PV62). At the cap of five (an open Ticket counts)
   both rows are lightened, with "Finish a game first" under them. A row opens the Game's board, or its
   invite; an "ABCD · Game deleted" row opens the Game's Menu, which starts "This game was deleted.
   Forget it to free its place." and has "Forget game" (W13).
