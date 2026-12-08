@@ -382,7 +382,7 @@ Start game
 # 0.7.1's notice (owner's wording, 2026-12-07) and its protocol v3 draft (PV66): "server" is the plain word a player knows for the
 # Relay, and "record" is Cloudflare's request record, not a Log Entry.
 Online games go through a server Chess's developer runs on Cloudflare.
-It receives your IP address, uses it only scrambled, to limit abuse, and can't recover it after a day.
+The server receives your IP address, uses it only scrambled, to limit abuse, and can't recover it after a day.
 Cloudflare keeps a record of addresses for at least a month. Chess's requests name no game in it.
 Finished games are published at chessfax.com without names, with the privacy statement.
 Online Games are public

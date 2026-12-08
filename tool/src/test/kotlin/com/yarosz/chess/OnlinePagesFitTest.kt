@@ -61,7 +61,7 @@ class OnlinePagesFitTest {
     fun `the notice keeps the owner's words`() {
         assertEquals(
             "Online games go through a server Chess's developer runs on Cloudflare. " +
-                "It receives your IP address, uses it only scrambled, to limit abuse, and can't recover it after a day. " +
+                "The server receives your IP address, uses it only scrambled, to limit abuse, and can't recover it after a day. " +
                 "Cloudflare keeps a record of addresses for at least a month. Chess's requests name no game in it. " +
                 "Finished games are published at chessfax.com without names, with the privacy statement.",
             UiCopy.PRIVACY_FRIENDS,
