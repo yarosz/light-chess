@@ -1,10 +1,15 @@
 package com.yarosz.chess
 
+import com.yarosz.chess.correspondence.ContactExchange
+import com.yarosz.chess.correspondence.Correspondence
+import com.yarosz.chess.correspondence.CorrespondenceGame
+import com.yarosz.chess.correspondence.OwnOffer
 import com.yarosz.chess.correspondence.Phone
 import com.yarosz.chess.correspondence.PlayAgain
 import com.yarosz.chess.correspondence.SwapAsk
 import com.yarosz.chess.correspondence.done
 import com.yarosz.chess.relay.FakeRelay
+import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.rules.Side
 import java.time.ZoneOffset
 import kotlin.test.AfterTest
@@ -46,10 +51,10 @@ class FaxNumbersTest {
     @Test
     fun `leaving a finished Find-an-opponent board asks once, and never again for that Game`() = runBlocking<Unit> {
         val id = finishedMatch()
-        assertTrue(Swap.asksOnLeaving(a.game(id), a.c.playAgain(id)))
+        assertTrue(Swap.asksOnLeaving(a.game(id), a.c.playAgain(id), a.c.swapAsked()[id]))
         a.c.swapAsked(id, SwapAsk.ON_LEAVING)
         a.restart()
-        assertFalse(Swap.asksOnLeaving(a.game(id), a.c.playAgain(id)), "asked once, saved")
+        assertFalse(Swap.asksOnLeaving(a.game(id), a.c.playAgain(id), a.c.swapAsked()[id]), "asked once, saved")
         assertEquals(UiCopy.SWAP_FAX_NUMBERS, menu(a, id).first().text, "NO is not now: the Menu still asks")
         assertEquals(FriendMenuEntry.SWAP, menu(a, id).first().entry)
     }
@@ -59,7 +64,7 @@ class FaxNumbersTest {
         assertNull(done(a.c.findOpponent(3)))
         val id = assertNotNull(done(b.c.findOpponent(3))).gameId
         a.c.syncAll()
-        assertFalse(Swap.asksOnLeaving(a.game(id), a.c.playAgain(id)))
+        assertFalse(Swap.asksOnLeaving(a.game(id), a.c.playAgain(id), a.c.swapAsked()[id]))
         assertTrue(menu(a, id).none { it.text == UiCopy.SWAP_FAX_NUMBERS })
     }
 
@@ -73,7 +78,7 @@ class FaxNumbersTest {
         b.c.syncAll()
         done(a.c.resign(id))
         syncBoth()
-        assertFalse(Swap.asksOnLeaving(a.game(id), a.c.playAgain(id)), "no automatic swap after a code Game (PV70.3 open)")
+        assertFalse(Swap.asksOnLeaving(a.game(id), a.c.playAgain(id), a.c.swapAsked()[id]), "no automatic swap after a code Game (PV70.3 open)")
         assertNull(a.game(id).exchange?.keys, "nothing offered by itself")
         assertEquals(FriendMenuEntry.SWAP, menu(a, id).first().entry)
         done(a.c.offerRematch(id))
@@ -101,12 +106,12 @@ class FaxNumbersTest {
         assertEquals(PlayAgain.THEY_OFFERED, b.c.playAgain(id))
         val news = NotificationRules.news(beforeB, null, b.c.games).getValue(id)
         assertEquals(NotificationKind.SWAP_ASKED, news.kind)
-        assertTrue(Swap.asksOnOpening(b.game(id), b.c.playAgain(id)))
+        assertTrue(Swap.asksOnOpening(b.game(id), b.c.playAgain(id), b.c.swapAsked()[id]))
         val page = Swap.page(b.game(id).label, Swap.question(b.c.playAgain(id)))
         assertEquals(UiCopy.swapAnswerNote(b.game(id).label), page.notes.first())
         assertEquals(FriendMenuEntry.SWAP, menu(b, id).first().entry)
         b.c.swapAsked(id, SwapAsk.THEY_ASKED)
-        assertFalse(Swap.asksOnOpening(b.game(id), b.c.playAgain(id)), "opening answers once")
+        assertFalse(Swap.asksOnOpening(b.game(id), b.c.playAgain(id), b.c.swapAsked()[id]), "opening answers once")
 
         val bBefore = b.c.games
         done(b.c.offerContact(id))
@@ -132,7 +137,7 @@ class FaxNumbersTest {
         syncBoth()
         val ca = a.c.contacts.single()
         assertEquals(UiCopy.faxNumbersRow(true), FaxNumbers.listRow(a.c.contacts)?.text)
-        a.c.contactsListed()
+        a.c.contactShown(ca.id)
         assertEquals(UiCopy.FAX_NUMBERS, FaxNumbers.listRow(a.c.contacts)?.text)
         assertEquals(listOf(ca.name), FaxNumbers.list(a.c.contacts, a.c.games, relay.now).map { it.text })
 
@@ -191,5 +196,89 @@ class FaxNumbersTest {
         a.c.syncAll()
         assertNull(FaxNumbers.invitation(a.c.contacts.single(), a.c.games), "the Game started")
         assertTrue(a.c.games.any { it.gameId == game.gameId && it.startedAt != null })
+    }
+
+    @Test
+    fun `after NO to their invite, the Contact's page says when it ends instead of offering a dead invite, then invites`() = runBlocking<Unit> {
+        val id = finishedMatch()
+        done(a.c.offerContact(id))
+        syncBoth()
+        done(b.c.offerContact(id))
+        syncBoth()
+        done(a.c.inviteContact(a.c.contacts.single().id, Side.WHITE, 3))
+        b.c.syncAll()
+        val mira = b.c.contacts.single()
+        b.c.declineContactInvite(mira.id)
+        val page = FaxNumbers.contactPage(b.c.contacts.single(), b.c.games, relay.now, false)
+        assertEquals(UiCopy.inviteEnds(mira.name, 48 * 3_600_000L), page.first().text)
+        assertEquals("${mira.name}'s invite ends in 48h", page.first().text)
+        assertTrue(page.first().lighten)
+        assertTrue(page.none { it.entry == ContactEntry.INVITE }, "no invite can go while theirs is open")
+
+        relay.now += 49 * 3_600_000L
+        val ended = FaxNumbers.contactPage(b.c.contacts.single(), b.c.games, relay.now, false)
+        assertEquals(ContactEntry.INVITE, ended.first().entry, "ended, though no read has dropped it yet")
+        assertNotNull(done(b.c.inviteContact(mira.id, Side.WHITE, 3)), "INVITE reads the ended invite away first")
+    }
+
+    @Test
+    fun `a chain asks once on leaving and once on opening, across its rematches`() = runBlocking<Unit> {
+        val id = finishedMatch()
+        a.c.swapAsked(id, SwapAsk.ON_LEAVING)
+        done(a.c.offerRematch(id))
+        b.c.syncAll()
+        done(b.c.acceptRematch(id))
+        a.c.syncAll()
+        val rematch = a.c.games.single { it.rematchOf == id }.gameId
+        done(a.c.resign(rematch))
+        syncBoth()
+        assertEquals(PlayAgain.CAN_OFFER, a.c.playAgain(rematch))
+        assertFalse(Swap.asksOnLeaving(a.game(rematch), a.c.playAgain(rematch), a.c.swapAsked()[rematch]), "the chain asked already")
+
+        done(a.c.offerContact(rematch))
+        syncBoth()
+        assertTrue(Swap.asksOnOpening(b.game(id), b.c.playAgain(id), b.c.swapAsked()[id]))
+        b.c.swapAsked(id, SwapAsk.THEY_ASKED)
+        assertFalse(Swap.asksOnOpening(b.game(rematch), b.c.playAgain(rematch), b.c.swapAsked()[rematch]), "answered in one Game of the chain")
+        assertFalse(Swap.asksOnLeaving(b.game(rematch), b.c.playAgain(rematch), b.c.swapAsked()[rematch]))
+    }
+
+    @Test
+    fun `an ask after a rematch is still read by the other phone, and both make the Contact`() = runBlocking<Unit> {
+        val id = finishedMatch()
+        done(a.c.offerRematch(id))
+        b.c.syncAll()
+        done(b.c.acceptRematch(id))
+        syncBoth()
+        val rematch = b.c.games.single { it.rematchOf == id }.gameId
+        // The old rule stopped reading a finished Game once its rematch was answered: b never saw the ask.
+        done(a.c.offerContact(id))
+        syncBoth()
+        assertEquals(PlayAgain.THEY_OFFERED, b.c.playAgain(id))
+        assertEquals(PlayAgain.THEY_OFFERED, b.c.playAgain(rematch))
+
+        // b answers from the rematch, which a reads; b reads a's key in the old Game, past the window too.
+        done(b.c.resign(rematch))
+        syncBoth()
+        done(b.c.offerContact(rematch))
+        relay.now += Correspondence.REMATCH_WINDOW_MS + Protocol.DAY_MS
+        syncBoth()
+        val ca = assertNotNull(a.c.contacts.singleOrNull(), "a made the Contact")
+        val cb = assertNotNull(b.c.contacts.singleOrNull(), "b made it too: never one side only")
+        assertEquals(ca.secret, cb.secret)
+    }
+
+    @Test
+    fun `the ask is news only before this phone's own yes, and their yes after it is news however it lands`() = runBlocking<Unit> {
+        val game = a.game(finishedMatch())
+        fun with(own: OwnOffer, otherKey: String? = null, contactId: String? = null) =
+            game.copy(exchange = ContactExchange(own = own, otherKey = otherKey, contactId = contactId))
+        fun news(before: CorrespondenceGame, after: CorrespondenceGame) = NotificationRules.news(listOf(before), null, listOf(after))[game.gameId]?.kind
+
+        assertEquals(NotificationKind.SWAP_ASKED, news(with(OwnOffer.NONE), with(OwnOffer.NONE, otherKey = "k")))
+        assertEquals(NotificationKind.SWAP_MADE, news(with(OwnOffer.SAVED), with(OwnOffer.SAVED, otherKey = "k")), "said yes, not yet sent: their key is their yes")
+        assertEquals(NotificationKind.SWAP_MADE, news(with(OwnOffer.SENT), with(OwnOffer.SENT, contactId = "c")))
+        assertNull(news(with(OwnOffer.SAVED, otherKey = "k"), with(OwnOffer.SENT, contactId = "c")), "told once")
+        assertNull(news(with(OwnOffer.NONE, otherKey = "k"), with(OwnOffer.SENT, contactId = "c")), "the player's own yes to their ask")
     }
 }

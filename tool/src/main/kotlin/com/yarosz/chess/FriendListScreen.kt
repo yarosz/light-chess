@@ -22,7 +22,6 @@ import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.board.Wheel
-import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Stage
 import kotlinx.coroutines.delay
 
@@ -126,10 +125,11 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
 /**
  * Play online (owner, 2026-12-04, one path): the top bar, Find an opponent (with its Ticket's state)
  * and Share or enter a code, then the Games in E7's order. At the cap of five, Share or enter a code is
- * lightened with "Finish a game first"; Find an opponent stays open while its Ticket waits. The last
+ * lightened, and "Finish a game first" follows the Fax numbers rows; Find an opponent stays open while its Ticket waits. The last
  * row opens the Notifications page (PV52), with [onNotifications]. A Game in [unseen] has an
  * asterisk after its code (PV62), and Find an opponent after its name (PV61). Once there is a Contact,
- * "Fax numbers" follows Share or enter a code, then each Contact's invite to this phone (PV70), with [onFax].
+ * "Fax numbers" follows Share or enter a code, then each Contact's invite to this phone (PV70), with [onFax];
+ * the cap's line says when this phone's invite to a Contact, listed only there, holds one of the five.
  */
 @Composable
 fun FriendList(
@@ -150,10 +150,10 @@ fun FriendList(
             val find = findRow(state.ticket, state.reach, unseen)
             MenuRow(find.text, lighten = state.full && state.ticket?.open != true, description = find.description, onClick = onFind)
             MenuRow(UiCopy.SHARE_OR_ENTER_CODE, lighten = state.full, onClick = onCode)
-            if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
             for (row in listOfNotNull(FaxNumbers.listRow(state.contacts)) + FaxNumbers.incomingRows(state.contacts, now)) {
                 MenuRow(row.text, description = row.description) { onFax(row) }
             }
+            if (state.full) MenuLine(FaxNumbers.capLine(state.contacts, state.games), lighten = true)
             for (row in rows) MenuRow(row.text, description = row.description) { onRow(row) }
             if (onNotifications != null) MenuRow(UiCopy.NOTIFICATIONS, onClick = onNotifications)
         }

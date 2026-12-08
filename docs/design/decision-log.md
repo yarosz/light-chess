@@ -3025,6 +3025,19 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   (`Contact.declined`); a lapsed invite is said once on the Contact's page (`Contact.unanswered`);
   "First played" is the day the swap was made (`Contact.madeAt`); the phone that answered the ask gets
   no "said yes" news, since its own YES made the Contact.
+  After the review (Opus and Sonnet, 2026-12-08), the implementer's fixes: the ask is recorded per
+  chain (`CorrespondenceData.swapAsked`), so a chain asks once on leaving (the question opened from
+  the Menu counts) and once on opening; a finished Game is read for the whole rematch window while
+  its chain may still offer, whatever came of the rematch, and every Game of a chain is read while
+  this phone's offer in it waits for the other key, so one phone can't make a Contact the other never
+  makes; a first ask is open only within that window (`Contacts.playAgain`, `offerContact`), an answer
+  any time; only a Contact's own page clears its asterisk (PV62); NO to an invite leaves "Mira's
+  invite ends in 47h" in place of Invite until it ends; the Sent page reads its invite alone, on
+  screen and awake only (PV28's rule); the list's note says "ChessFax never sees your fax numbers"
+  (the Relay holds both offers of a Game, so "can't tell who you swap with" overstated v3.2).
+  Not changed: the background job still runs only while a Game waits on the opponent (W7), so an
+  idle phone hears of an ask, like a rematch offer, at its next sync, and an ask made late in the
+  window can lapse unread.
 - Coordinator decision 7 (coordinator default, 2026-12-08; owner may override): new protocol
   requests and fields ship as additive minors (3.1, 3.2, ...): no new major, path or pin, and a phone
   of an older minor keeps working.

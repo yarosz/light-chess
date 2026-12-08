@@ -219,14 +219,17 @@ object NotificationRules {
         if (old.stage == Stage.WAITING && game.stage != Stage.WAITING) {
             return Unseen(NotificationKind.JOINED, if (game.yourMove) UiCopy.YOUR_MOVE else UiCopy.GAME_STARTED, UiCopy.joined(game.label))
         }
-        // Fax numbers (PV70): the other Seat's yes to this Seat's stored ask made the Contact; the player's
-        // own yes to theirs is no news. Their ask, before this Seat's, is.
+        // Fax numbers (PV70): the other Seat's key after this Seat's yes (saved or sent) is their yes, whether
+        // it made the Contact at once or the Contact waits for this Seat's offer to send; before any yes
+        // here, it is their ask. The player's own yes to a key already held is no news.
         val x = game.exchange
         val was = old.exchange
-        if (x?.contactId != null && was?.contactId == null && was?.own == OwnOffer.SENT) {
+        val saidYes = listOf(was?.own, x?.own).any { it == OwnOffer.SAVED || it == OwnOffer.SENT }
+        val theirKey = x?.otherKey != null && was?.otherKey == null && x.contactId == null
+        if (saidYes && was?.otherKey == null && (theirKey || x?.contactId != null && was?.contactId == null)) {
             return Unseen(NotificationKind.SWAP_MADE, UiCopy.FAX_NUMBERS, UiCopy.saidYes(game.label))
         }
-        if (x?.otherKey != null && was?.otherKey == null && x.contactId == null) {
+        if (theirKey && (x?.own == OwnOffer.NONE || x?.own == OwnOffer.NOT_SENT)) {
             return Unseen(NotificationKind.SWAP_ASKED, UiCopy.swapQuestion(game.label), UiCopy.swapAskedNews(game.label))
         }
         return null

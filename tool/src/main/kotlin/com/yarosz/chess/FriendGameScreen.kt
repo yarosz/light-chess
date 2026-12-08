@@ -190,7 +190,7 @@ class FriendGameScreen(
         val game = state.game(gameId)
         LaunchedEffect(game == null) { if (game == null) goBack(FriendExit()) }
         // The other Seat asked to swap fax numbers: opening the Game answers, once (PV70).
-        val answers = game != null && vm.shown && Swap.asksOnOpening(game, state.playAgain[gameId])
+        val answers = game != null && vm.shown && Swap.asksOnOpening(game, state.playAgain[gameId], state.swapAsked[gameId])
         LaunchedEffect(answers) {
             if (answers) {
                 friends.swapAsked(gameId, SwapAsk.THEY_ASKED)
@@ -270,7 +270,8 @@ class FriendGameScreen(
      */
     private fun leave() {
         val game = friends.state.value.game(gameId)
-        if (game == null || !Swap.asksOnLeaving(game, friends.state.value.playAgain[gameId])) return goBack()
+        val state = friends.state.value
+        if (game == null || !Swap.asksOnLeaving(game, state.playAgain[gameId], state.swapAsked[gameId])) return goBack()
         friends.swapAsked(gameId, SwapAsk.ON_LEAVING)
         navigateTo({ FaxScreen(it, FaxPage.SWAP, gameId = gameId) }) { goBack() }
     }

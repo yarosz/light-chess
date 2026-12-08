@@ -4,6 +4,7 @@ import com.yarosz.chess.correspondence.Contact
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.Origin
 import com.yarosz.chess.correspondence.PlayAgain
+import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.correspondence.SwapAsk
 import java.time.Instant
@@ -21,29 +22,32 @@ data class SwapPage(val heading: String, val notes: List<String>)
 
 object Swap {
     /**
-     * Whether leaving [game]'s finished board by its back arrow asks, once ever for that Game (owner,
-     * 2026-12-08): a Game Find an opponent paired, whose player may still offer. Home, or the phone's own
-     * keys, leave without it; the Game's Menu row asks any time.
+     * Whether leaving [game]'s finished board by its back arrow asks, once ever for its chain (owner,
+     * 2026-12-08): a Game Find an opponent paired, whose player may still offer, in a chain that hasn't
+     * asked ([asked]) or been answered from the Menu. Home, or the phone's own keys, leave without it;
+     * the Game's Menu row asks while the other phone still reads the Game.
      */
-    fun asksOnLeaving(game: CorrespondenceGame, playAgain: PlayAgain?): Boolean =
-        game.origin == Origin.MATCHED && game.stage == Stage.OVER && playAgain == PlayAgain.CAN_OFFER && game.swapAsked == SwapAsk.NONE
+    fun asksOnLeaving(game: CorrespondenceGame, playAgain: PlayAgain?, asked: SwapAsk?): Boolean =
+        game.origin == Origin.MATCHED && game.stage == Stage.OVER && playAgain == PlayAgain.CAN_OFFER && (asked ?: SwapAsk.NONE) == SwapAsk.NONE
 
-    /** Whether opening [game]'s board answers the other Seat's ask: once, the first time it is open after they asked. */
-    fun asksOnOpening(game: CorrespondenceGame, playAgain: PlayAgain?): Boolean =
-        game.stage == Stage.OVER && playAgain == PlayAgain.THEY_OFFERED && game.swapAsked != SwapAsk.THEY_ASKED
+    /** Whether opening [game]'s board answers the other Seat's ask: once per chain, the first time one of its Games is open after they asked. */
+    fun asksOnOpening(game: CorrespondenceGame, playAgain: PlayAgain?, asked: SwapAsk?): Boolean =
+        game.stage == Stage.OVER && playAgain == PlayAgain.THEY_OFFERED && asked != SwapAsk.THEY_ASKED
 
     /** The question [playAgain] asks: an answer once the other Seat asked. */
     fun question(playAgain: PlayAgain?): SwapQuestion = if (playAgain == PlayAgain.THEY_OFFERED) SwapQuestion.ANSWER else SwapQuestion.ASK
 
-    fun page(label: String, question: SwapQuestion) = SwapPage(
+    /** The question's page; after a refused YES, [refused] says why in the privacy line's place (nothing was sent), so the page still fits above YES and NO. */
+    fun page(label: String, question: SwapQuestion, refused: String? = null) = SwapPage(
         UiCopy.swapQuestion(label),
-        listOf(if (question == SwapQuestion.ASK) UiCopy.swapAskNote(label) else UiCopy.swapAnswerNote(label), UiCopy.SWAP_PRIVACY),
+        listOf(if (question == SwapQuestion.ASK) UiCopy.swapAskNote(label) else UiCopy.swapAnswerNote(label), refused ?: UiCopy.SWAP_PRIVACY),
     )
 
     /**
      * The Game's Menu's top row once it is over: "Swap fax numbers" while the player may ask or answer,
      * "Waiting for 6RSV to say yes" (lightened) after their yes; none once the numbers are swapped or
-     * when the Game can't swap (a Contact Invite's chain, a code Game's rematch, a stopped Game).
+     * when the Game can't swap (a Contact Invite's chain, a code Game's rematch, a stopped Game, or a
+     * first ask past the rematch window, when the other phone no longer reads the Game).
      */
     fun menuItem(game: CorrespondenceGame, playAgain: PlayAgain?): MenuItem<FriendMenuEntry>? {
         if (game.stage != Stage.OVER || game.halt != null) return null
@@ -75,7 +79,7 @@ object FaxNumbers {
     /** [contact]'s invite to this phone while it can still be answered. */
     fun incoming(contact: Contact, now: Long) = contact.invitesYou?.takeIf { it.expiresAt > now }
 
-    /** Play online's "Fax numbers" row, once there is a Contact: an asterisk while one is new or its invite lapsed unanswered. */
+    /** Play online's "Fax numbers" row, once there is a Contact: an asterisk while one is new or its invite lapsed unanswered, until its own page shows (PV62). */
     fun listRow(contacts: List<Contact>): FaxRow? {
         if (contacts.isEmpty()) return null
         val unseen = contacts.any { !it.listed || it.unanswered }
@@ -123,9 +127,11 @@ object FaxNumbers {
     }
 
     /**
-     * One Contact's page: a lightened "Anna didn't answer" after a lapsed invite, then Invite to a game
-     * (or the invite that waits, either way), Rename, Forget Anna (a second tap, in place, with its note),
-     * and "First played 2026.12.08".
+     * One Contact's page: a lightened "Anna didn't answer" after a lapsed invite ([unanswered]: what the
+     * page found on showing, so it stays while the page does), then Invite to a game (or the invite that
+     * waits, either way; or, after a no to theirs, the lightened "Mira's invite ends in 47h", since no
+     * invite can go until it does), Rename, Forget Anna (a second tap, in place, with its note), and
+     * "First played 2026.12.08".
      */
     fun contactPage(
         contact: Contact,
@@ -134,14 +140,17 @@ object FaxNumbers {
         confirmingForget: Boolean,
         reach: Reach = Reach.ANSWERED,
         zone: ZoneId = ZoneId.systemDefault(),
+        unanswered: Boolean = contact.unanswered,
     ): List<MenuItem<ContactEntry>> = buildList {
-        if (contact.unanswered) add(MenuItem(UiCopy.didntAnswer(contact.name), lighten = true))
         val sent = sentState(contact, games, now, reach)
         val invite = incoming(contact, now)
+        val declined = contact.incoming?.takeIf { invite == null && it.expiresAt > now }
+        if (unanswered && sent == null) add(MenuItem(UiCopy.didntAnswer(contact.name), lighten = true))
         add(
             when {
                 sent != null -> MenuItem(UiCopy.friendRow(UiCopy.INVITE_SENT, sent), ContactEntry.SENT)
                 invite != null -> MenuItem(UiCopy.invitesYou(invite.expiresAt - now), ContactEntry.INCOMING)
+                declined != null -> MenuItem(UiCopy.inviteEnds(contact.name, declined.expiresAt - now), lighten = true)
                 else -> MenuItem(UiCopy.INVITE_TO_GAME, ContactEntry.INVITE)
             },
         )
@@ -153,19 +162,32 @@ object FaxNumbers {
 
     /**
      * The Sent page's lines: "Waiting for Anna" and "Expires in 48h" (or "Saved · will send"), or "Anna
-     * didn't answer" once it lapsed. [cancellable]: CANCEL shows.
+     * didn't answer" once it lapsed. Taken, it says "Waiting for Anna" until the board
+     * opens. [cancellable]: CANCEL shows. [waits]: the invite is still open, so the page reads it.
      */
-    data class Sent(val lines: List<String>, val cancellable: Boolean)
+    data class Sent(val lines: List<String>, val cancellable: Boolean, val waits: Boolean)
 
     fun sent(contact: Contact, games: List<CorrespondenceGame>, now: Long, reach: Reach = Reach.ANSWERED): Sent {
         val waiting = invitation(contact, games)
         val expiresAt = waiting?.invite?.expiresAt
+        val name = UiCopy.waitingFor(contact.name)
         return when {
-            contact.opening != null -> Sent(listOf(UiCopy.waitingFor(contact.name), UiCopy.saved(reach)), cancellable = true)
-            expiresAt != null && expiresAt > now && waiting.invite?.cancelling != true ->
-                Sent(listOf(UiCopy.waitingFor(contact.name), UiCopy.expiresIn(expiresAt - now)), cancellable = true)
-            waiting?.invite?.cancelling == true -> Sent(listOf(UiCopy.waitingFor(contact.name), UiCopy.saved(reach)), cancellable = false)
-            else -> Sent(listOf(UiCopy.didntAnswer(contact.name)), cancellable = false)
+            contact.opening != null -> Sent(listOf(name, UiCopy.saved(reach)), cancellable = true, waits = true)
+            waiting?.invite?.cancelling == true -> Sent(listOf(name, UiCopy.saved(reach)), cancellable = false, waits = false)
+            expiresAt != null && expiresAt > now -> Sent(listOf(name, UiCopy.expiresIn(expiresAt - now)), cancellable = true, waits = true)
+            // Past its expiry, until a read drops it; the read still catches a yes that came just in time.
+            expiresAt != null -> Sent(listOf(UiCopy.didntAnswer(contact.name)), cancellable = false, waits = true)
+            contact.unanswered -> Sent(listOf(UiCopy.didntAnswer(contact.name)), cancellable = false, waits = false)
+            else -> Sent(listOf(name), cancellable = false, waits = false)
         }
+    }
+
+    /**
+     * Play online's and Invite's line at the cap of five: "Finish a game first", and why when this
+     * phone's invite to a Contact, which Play online doesn't list, holds one of the five.
+     */
+    fun capLine(contacts: List<Contact>, games: List<CorrespondenceGame>): String {
+        val held = contacts.firstOrNull { it.opening != null || invitation(it, games) != null }
+        return if (held == null) UiCopy.refusal(Refusal.CAP_REACHED) else UiCopy.capWithInvite(held.name)
     }
 }

@@ -3,7 +3,7 @@
 ## Fax numbers: the Contacts screens, 2026-12-08 (decision log PV70 and the owner's rulings; draft PR on #107)
 
 Players "swap fax numbers". Leaving a finished Find-an-opponent board by its back arrow asks once
-(`CorrespondenceGame.swapAsked`); the Game's Menu keeps "Swap fax numbers" (or "Waiting for 6RSV to
+per chain (`CorrespondenceData.swapAsked`); the Game's Menu keeps "Swap fax numbers" (or "Waiting for 6RSV to
 say yes"); the other phone gets a notification and the Game row's asterisk and is asked once on
 opening the Game. YES opens "Name them". Play online gains "Fax numbers" and each Contact's invite
 as a row; a Contact's page invites (Play as, Days per move), renames, and forgets in place; the Sent
@@ -15,6 +15,12 @@ local `wrangler dev` of chessfax/relay 3.2 with the sample client as the other S
 secrets equal on both Seats, an invite each way, a NO, a Forget. Not seen on a device: the
 notifications (POST_NOTIFICATIONS not granted on the emulator) and a 48-hour lapse (unit-tested).
 Must land after #105 (privacy). What's new: `docs/release-notes/0.7.7.md` (the next release; 0.7.6 has shipped).
+Fix round 1 after the Opus and Sonnet review (decision log PV70, "After the review"): per-chain ask,
+reads through the rematch window and across a chain while an offer waits (two-phone tests in
+`FaxNumbersTest`), the Sent page's gated single-invite poll, PV62 asterisks, the NO-to-invite line,
+refused YES stays on the question, one pop per page, the softened privacy note. View-model tests in
+`FaxPagesTest`. Open: an idle phone hears of an ask only at its next sync (no periodic job for a
+finished Game, W7).
 
 ## Contacts core on protocol v3.2, 2026-12-08 (decision log PV70; draft PR, no screens)
 

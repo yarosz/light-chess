@@ -117,8 +117,6 @@ data class CorrespondenceGame(
     val exchange: ContactExchange? = null,
     /** A code's first Game decided its automatic Contact offer, made or not, once started ([Contacts.settle]). */
     val autoOfferDecided: Boolean = false,
-    /** The "Swap fax numbers?" question this Game already put to its player by itself. */
-    val swapAsked: SwapAsk = SwapAsk.NONE,
 ) {
     /** The user's own entry waiting to send: the Pending Entry, unless it is the phone's Contact offer, which yields to any other. */
     val userPending: Append? get() = pending?.takeUnless { it.entryKind == EntryKind.CONTACT_OFFER }

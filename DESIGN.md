@@ -696,42 +696,56 @@ set (`RelayConfig`, W8).
 ## Fax numbers (decision log PV70; owner, 2026-12-08)
 
 Players "swap fax numbers": on screen a Contact is a fax number. Both must say yes; ChessFax never
-learns who swapped (protocol.md "What the Relay can and cannot learn (v3.2)").
+sees the fax numbers (protocol.md "What the Relay can and cannot learn (v3.2)").
 
 - Asking. A finished board keeps only Rematch. Leaving a finished Find-an-opponent board with its back
-  arrow asks once ever for that Game (`CorrespondenceGame.swapAsked`); Home and the phone's own keys
-  leave without it. The page is titled with the Opponent Label and shows "Swap fax numbers with 6RSV?"
+  arrow asks once ever for that Game's chain, its rematches included (`CorrespondenceData.swapAsked`,
+  which also counts the question opened from the Menu); Home and the phone's own keys leave without
+  it. The page is titled with the Opponent Label and shows "Swap fax numbers with 6RSV?"
   (`"Swap fax numbers with $label?"`) in `Heading`, white and centred, then lightened `"If $label says
   yes too, you can invite each other to a game later."` and "Your phones keep the numbers. ChessFax
-  never sees them.", with "YES" and "NO" in the bar. NO and back are "not now": nothing is sent.
+  never sees them.", with "YES" and "NO" in the bar ("SENDING" while YES is sent). NO and back are
+  "not now": nothing is sent. A YES that wasn't saved ("Offer not sent" from a Relay before 3.2, "Not
+  allowed now") stays on the question with the refusal in the privacy line's place, and the Menu
+  keeps its row.
 - The Game's Menu, once the Game is over, starts with "Swap fax numbers" (the same question, any time
   later), or the lightened line `"Waiting for $label to say yes"` after YES. The row goes once the
-  numbers are swapped, and never shows for a Game whose chain can't swap. A code's first Game gets the
+  numbers are swapped, and never shows for a Game whose chain can't swap. A first ask shows only within
+  the rematch window (48 hours after the Result), while the other phone still reads the Game for it,
+  whatever came of the rematch; an answer to theirs shows any time, since the asker reads until it
+  comes. A code's first Game gets the
   row too but never the ask on leaving, and makes no offer by itself while PV70.3 is open.
 - The other phone hears of the ask in Offers (`"Swap fax numbers with $label?"` over `"$label
   asked"`), with the Unseen News asterisk on the Game's row. Opening the Game, once, or its Menu row
   asks the same question with `"$label asked. Say yes, and you can invite each other to a game later.
-  If you say no, $label isn't told."` and the same privacy line. NO is never sent.
+  If you say no, $label isn't told."` and the same privacy line, once per chain. NO is never sent.
+  The ask is news only before this phone's own yes; after it, their key is their yes.
 - YES on either phone opens "Name them" in the question's place: `"Who is $label? Only this phone
   keeps the name."`, lightened, a LightOS text field (a tap opens LightOS's editor) and "SAVE". Back
   keeps the Opponent Label. The name goes on the Game and, once the swap is made, on the Contact.
 - When both said yes, the phone that asked first hears "Fax numbers" over `"$label said yes"`, with
   the asterisk on the Game's row; the phone that answered just did it. Play online gains "Fax numbers"
-  after "Share or enter a code", with an asterisk while a Contact is new or its invite lapsed unseen.
+  after "Share or enter a code", with an asterisk while a Contact is new or its invite lapsed unseen;
+  only that Contact's own page clears it (PV62), never the list. At the cap of five, "Finish a game
+  first" follows the Fax numbers rows, and says `"Finish a game first. Your invite to $name counts as
+  one."` while this phone's invite to a Contact, listed only on Fax numbers, holds one of the five.
 - "Fax numbers": a row per Contact by name; "Ben · Expires in 47h" while this phone's invite waits,
-  "Mira · Invites you · 47h" while theirs does; then "These names stay on this phone. ChessFax can't
-  tell who you swap with.", lightened. This phone's invite shows here, not among Play online's Games.
+  "Mira · Invites you · 47h" while theirs does; then "These names stay on this phone. ChessFax never
+  sees your fax numbers.", lightened. This phone's invite shows here, not among Play online's Games.
 - One Contact, titled with its name: "Invite to a game" (or "Invite sent · Expires in 47h", or
   "Invites you · 47h"), "Rename", `"Forget $name"`, then lightened `"First played $date"` in the Games
   list's date style ("First played 2026.12.08", the day the swap was made). Forget works in place,
   like Forget game: "Tap again to forget" with `"$name isn't told. Their invites stop reaching you.
   Games you are playing go on."` under it. After a lapsed invite the page starts with `"$name didn't
-  answer"`, lightened, once.
+  answer"`, lightened: showing the page clears it, and the line stays while the page does. After a NO
+  to their invite, "Invite to a game" is the lightened `"$name's invite ends in 47h"` until it ends,
+  since no invite can go to them while theirs is open; once ended, INVITE reads it away first.
 - `"Invite $name"`: "Play as" (White, Black, Random; Random first chosen) and "Days per move" (1, 3,
   7; 3 chosen), as a code Game's New game, and "INVITE" in the bar ("SENDING" while it is sent).
   Sent, the page becomes `"Waiting for $name"` and "Expires in 48h", lightened, with "CANCEL"; once it
-  lapses, `"$name didn't answer"`. The page reads every 15 seconds while it shows; taken, it opens
-  the Game's board.
+  lapses, `"$name didn't answer"`. The page reads that invite alone every 15 seconds while it is on
+  screen, the Tool in front and the screen awake (PV28's rule) and the invite open; taken, it says
+  "Waiting for $name" until it opens the Game's board.
 - The invited phone: Play online's row "Mira* · Invites you · 47h" and a notification "Invited to
   play" over `"$name invites you to a game"`. Its page, titled with the name: `"Play $name at
   ${dayCount(days)} per move?"` in `Heading` and `"You play ${sideName(side)}. ${expiresIn(left)}."`,

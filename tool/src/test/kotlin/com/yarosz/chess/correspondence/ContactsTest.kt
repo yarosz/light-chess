@@ -385,7 +385,7 @@ class ContactsTest {
         assertNull(game.chain)
         assertTrue(data.contacts.isEmpty())
         assertTrue(game.mayBeRated)
-        assertEquals(PlayAgain.CAN_OFFER, Contacts.playAgain(data, game), "never by itself, on a tap as after Find an opponent")
+        assertEquals(PlayAgain.CAN_OFFER, Contacts.playAgain(data, game, relay.now), "never by itself, on a tap as after Find an opponent")
         val settled = Contacts.settle(data, { error("no automatic offer for an unknown origin") }, { "id" })
         assertEquals(data, settled)
     }
@@ -437,9 +437,9 @@ class ContactsTest {
     fun `a finished Game is read once more after its Contact is made, so the Relay forgets both keys`() = runBlocking<Unit> {
         val id = matched()
         resigned(id)
-        relay.now += Correspondence.REMATCH_WINDOW_MS + Protocol.DAY_MS
         done(a.c.offerContact(id))
         done(b.c.offerContact(id))
+        relay.now += Correspondence.REMATCH_WINDOW_MS + Protocol.DAY_MS
         a.c.syncAll()
         assertEquals(a.c.contacts.single().secret, b.c.contacts.single().secret)
         syncBoth()

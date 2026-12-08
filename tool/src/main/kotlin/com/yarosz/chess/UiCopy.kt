@@ -71,7 +71,7 @@ object UiCopy {
     val WHATS_NEW = listOf(
         ReleaseNotes(
             "0.7.7",
-            listOf("After a Find opponent game, you and your opponent can swap fax numbers, then invite each other to a game any time."),
+            listOf("After a Find an opponent game, you and your opponent can swap fax numbers, then invite each other to a game any time."),
         ),
         ReleaseNotes(
             "0.7.6",
@@ -366,7 +366,7 @@ object UiCopy {
 
     fun faxNumbersDescription(unseen: Boolean) = FAX_NUMBERS + spokenNew(unseen)
 
-    const val FAX_NOTE = "These names stay on this phone. ChessFax can't tell who you swap with."
+    const val FAX_NOTE = "These names stay on this phone. ChessFax never sees your fax numbers."
 
     const val INVITE_TO_GAME = "Invite to a game"
 
@@ -388,6 +388,12 @@ object UiCopy {
     fun waitingFor(name: String) = "Waiting for $name"
 
     fun didntAnswer(name: String) = "$name didn't answer"
+
+    /** A Contact's page after a no to their invite: none can go to them until it ends. "Mira's invite ends in 47h". */
+    fun inviteEnds(name: String, left: Long) = "$name's invite ends in " + oneUnit(left, days = false)
+
+    /** The cap's line when this phone's invite to a Contact, not listed on Play online, holds one of the five. */
+    fun capWithInvite(name: String) = "Finish a game first. Your invite to $name counts as one."
 
     /** The invited phone's question: "Play Mira at 3 days per move?"; "Play Mira?" at a Time Control this Chess doesn't know. */
     fun playAt(name: String, days: Int?) = if (days == null) "Play $name?" else "Play $name at ${dayCount(days)} per move?"

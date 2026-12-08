@@ -577,10 +577,12 @@ Waiting for $name
 Play $name?
 # The service's own name, read as its _Avoid_ word "Chessfax" (see the Referee's lines above), and
 # "answer" and "date" in owner-approved copy, where they are plain English, not Solution or Log Day.
-These names stay on this phone. ChessFax can't tell who you swap with.
+These names stay on this phone. ChessFax never sees your fax numbers.
 Your phones keep the numbers. ChessFax never sees them.
 $name didn't answer
+$name's invite ends in 
+Finish a game first. Your invite to $name counts as one.
 First played $date
 A draw, a rematch, fax numbers or a game is offered, or someone waits at other days.
-# What's new's line for the next release (PV63).
-After a game Find opponent paired, you and your opponent can swap fax numbers, then invite each other to a game any time.
+# What's new's line for 0.7.7 (PV63), with the glossary's "Find an opponent".
+After a Find an opponent game, you and your opponent can swap fax numbers, then invite each other to a game any time.

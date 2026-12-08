@@ -84,6 +84,8 @@ data class FriendState(
     val contacts: List<Contact> = emptyList(),
     /** Each Game's "Play again sometime" (PV70). */
     val playAgain: Map<String, PlayAgain> = emptyMap(),
+    /** Each Game's chain's "Swap fax numbers?" question already put to the player (PV70). */
+    val swapAsked: Map<String, SwapAsk> = emptyMap(),
 ) {
     fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
 
@@ -201,7 +203,7 @@ class FriendOwner(
     private val states = MutableStateFlow(
         FriendState(
             correspondence.games, correspondence.seats, ticket = correspondence.ticket, noticeShown = correspondence.noticeShown,
-            contacts = correspondence.contacts, playAgain = correspondence.playAgain(),
+            contacts = correspondence.contacts, playAgain = correspondence.playAgain(), swapAsked = correspondence.swapAsked(),
         ),
     )
 
@@ -353,10 +355,16 @@ class FriendOwner(
 
     // ---- Contacts (PV70): "Swap fax numbers" and the Fax numbers pages ---------------------------
 
-    /** YES to "Swap fax numbers?" on [gameId]: offers a Contact (PV70). */
-    fun offerContact(gameId: String) = run(gameId) { correspondence.offerContact(gameId) }
+    /**
+     * YES to "Swap fax numbers?" on [gameId]: offers a Contact (PV70). Not tied to the Game's own sending,
+     * so it waits for an entry being sent rather than being dropped; [done] gets what came of it.
+     */
+    fun offerContact(gameId: String, done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.offerContact(gameId) }
 
-    /** [gameId] put its "Swap fax numbers?" question [ask] by itself: it doesn't again. */
+    /** [contactId]'s invite from this phone, read alone (the Sent page's poll). */
+    fun readOwnInvite(contactId: String) = run(null, notify = false) { correspondence.readOwnInvite(contactId) }
+
+    /** [gameId]'s chain put its "Swap fax numbers?" question [ask]: no Game of it does again by itself. */
     fun swapAsked(gameId: String, ask: SwapAsk) = run(null, notify = false) { correspondence.swapAsked(gameId, ask) }
 
     /** "Name them" after YES on [gameId]. */
@@ -365,10 +373,7 @@ class FriendOwner(
     /** NO to [contactId]'s invite: it shows no more, and the other phone isn't told. */
     fun declineContactInvite(contactId: String) = run(null, notify = false) { correspondence.declineContactInvite(contactId) }
 
-    /** The Fax numbers list showed every Contact. */
-    fun contactsListed() = run(null, notify = false) { correspondence.contactsListed() }
-
-    /** [contactId]'s page showed. */
+    /** [contactId]'s page showed: it is no longer new, and a lapsed invite has been said (PV62: only its own page clears its news). */
     fun contactShown(contactId: String) = run(null, notify = false) { correspondence.contactShown(contactId) }
 
     /** Invites [contactId] to a Game, the user on [side]; [done] gets the waiting Game or why not. */
@@ -526,6 +531,7 @@ class FriendOwner(
                 reach = reach(),
                 contacts = correspondence.contacts,
                 playAgain = correspondence.playAgain(),
+                swapAsked = correspondence.swapAsked(),
                 chosen = s.chosen.filterKeys { id -> games.any { it.gameId == id && it.yourMove } },
             )
         }

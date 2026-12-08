@@ -3,6 +3,7 @@ package com.yarosz.chess
 import androidx.compose.ui.unit.dp
 import com.thelightphone.sdk.ui.LightGrid
 import com.yarosz.chess.board.BarLayout
+import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.OpenTicket
 import java.io.File
 import kotlin.test.Test
@@ -145,7 +146,10 @@ class OnlinePagesFitTest {
         val names = listOf("6RSV", "Alexandra Petrov")
         assertEquals(com.yarosz.chess.correspondence.Correspondence.MAX_LABEL, names.last().length)
         for (name in names) {
+            // A refused YES says why in the privacy line's place: each refusal an offer can come to.
+            val refusals = listOf(Refusal.OFFER_NOT_SENT, Refusal.NOT_ALLOWED, Refusal.NO_SUCH_GAME).map { UiCopy.refusal(it) }
             val pages = SwapQuestion.entries.map { Swap.page(name, it) } +
+                SwapQuestion.entries.flatMap { q -> refusals.map { r -> Swap.page(name, q, refused = r) } } +
                 SwapPage(UiCopy.playAt(name, 7), listOf(UiCopy.youPlay(com.yarosz.chess.rules.Side.WHITE, 47 * 3_600_000L)))
             for (page in pages) {
                 val heading = wrap(page.heading, HEADING_PX)
@@ -166,7 +170,7 @@ class OnlinePagesFitTest {
             UiCopy.friendRow(UiCopy.INVITE_SENT, UiCopy.expiresIn(47 * 3_600_000L)),
             UiCopy.friendRow("6RSV", UiCopy.expiresIn(47 * 3_600_000L), unseen = true),
             UiCopy.INVITE_TO_GAME, UiCopy.forgetContact("6RSV"), UiCopy.firstPlayed("2026.12.08"),
-            UiCopy.waitingFor("6RSV"), UiCopy.didntAnswer("6RSV"),
+            UiCopy.waitingFor("6RSV"), UiCopy.didntAnswer("6RSV"), UiCopy.inviteEnds("6RSV", 47 * 3_600_000L),
         )
         for (row in rows) assertEquals(1, wrap(row).size, row)
     }

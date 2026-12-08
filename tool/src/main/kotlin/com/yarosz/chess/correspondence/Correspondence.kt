@@ -185,10 +185,13 @@ class Correspondence(
     val contacts: List<Contact> get() = data.contacts
 
     /** What [gameId]'s "Play again sometime" shows. */
-    fun playAgain(gameId: String): PlayAgain = data.game(gameId)?.let { Contacts.playAgain(data, it) } ?: PlayAgain.NOT_AVAILABLE
+    fun playAgain(gameId: String): PlayAgain = data.game(gameId)?.let { Contacts.playAgain(data, it, serverNow()) } ?: PlayAgain.NOT_AVAILABLE
 
     /** Every Game's [PlayAgain], for the screens. */
-    fun playAgain(): Map<String, PlayAgain> = data.let { d -> d.games.associate { it.gameId to Contacts.playAgain(d, it) } }
+    fun playAgain(): Map<String, PlayAgain> = data.let { d -> serverNow().let { now -> d.games.associate { it.gameId to Contacts.playAgain(d, it, now) } } }
+
+    /** Every Game's chain's [SwapAsk], for the screens. */
+    fun swapAsked(): Map<String, SwapAsk> = data.let { d -> d.games.associate { it.gameId to (d.swapAsked[Contacts.chainOf(it)] ?: SwapAsk.NONE) } }
 
     /** The phone's estimate of the Relay's clock now. */
     fun serverNow(): Long = clock() + data.clockOffset
@@ -370,7 +373,9 @@ class Correspondence(
      */
     suspend fun offerContact(gameId: String): Delivery = locked {
         val game = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
-        if (!Contacts.mayOffer(data, game)) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, game)
+        if (Contacts.playAgain(data, game, serverNow()).let { it != PlayAgain.CAN_OFFER && it != PlayAgain.THEY_OFFERED }) {
+            return@locked Delivery.Refused(Refusal.NOT_ALLOWED, game)
+        }
         val chain = Contacts.chainOf(game)
         save(data.with(Contacts.offered(game, newKeys())).copy(offeredChains = (data.offeredChains + chain).distinct()))
         val sent = if (data.game(gameId)?.pending?.entryKind == EntryKind.CONTACT_OFFER) flush(gameId) else Delivery.Done(data.game(gameId))
@@ -391,6 +396,10 @@ class Correspondence(
      */
     suspend fun inviteContact(contactId: String, side: Side, daysPerMove: Int = Protocol.DEFAULT_DAYS_PER_MOVE): Delivery = locked {
         require(daysPerMove in Protocol.DAYS_PER_MOVE) { "days per Move is 1, 3 or 7" }
+        // An incoming invite past its expiry holds id(n) until a read finds it gone: read it first.
+        if (data.contact(contactId)?.incoming?.let { it.expiresAt <= serverNow() } == true && !readContactInvite(contactId)) {
+            return@locked Delivery.Refused(Refusal.OFFLINE)
+        }
         val contact = data.contact(contactId) ?: return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
         if (contact.opening != null || contact.incoming != null || ownInvite(contact) != null) return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
         if (slotsFull()) return@locked Delivery.Refused(Refusal.CAP_REACHED)
@@ -458,24 +467,30 @@ class Correspondence(
         Delivery.Done(null)
     }
 
-    /** The Fax numbers list showed every Contact: none is Unseen News for being new. */
-    suspend fun contactsListed(): Delivery = locked {
-        if (data.contacts.any { !it.listed }) save(data.copy(contacts = data.contacts.map { it.copy(listed = true) }))
-        Delivery.Done(null)
-    }
-
-    /** [contactId]'s page showed: a lapsed invite has been said. */
+    /** [contactId]'s page showed: it is no longer new, and a lapsed invite has been said. */
     suspend fun contactShown(contactId: String): Delivery = locked {
         val contact = data.contact(contactId)
         if (contact != null && (contact.unanswered || !contact.listed)) save(data.with(contact.copy(unanswered = false, listed = true)))
         Delivery.Done(null)
     }
 
-    /** [gameId] put its "Swap fax numbers?" question [ask] to its player by itself: it doesn't again. */
+    /** [gameId]'s chain put its "Swap fax numbers?" question [ask] to its player: no Game of the chain does again. */
     suspend fun swapAsked(gameId: String, ask: SwapAsk): Delivery = locked {
         val game = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
-        if (game.swapAsked.ordinal < ask.ordinal) save(data.with(game.copy(swapAsked = ask)))
+        val chain = Contacts.chainOf(game)
+        if ((data.swapAsked[chain] ?: SwapAsk.NONE).ordinal < ask.ordinal) save(data.copy(swapAsked = data.swapAsked + (chain to ask)))
         Delivery.Done(data.game(gameId))
+    }
+
+    /**
+     * Reads this phone's invite to [contactId] alone, its open sent first if it waits (the Sent page's
+     * poll): taken, its Game starts; lapsed, the Contact says it wasn't answered.
+     */
+    suspend fun readOwnInvite(contactId: String): Delivery = locked {
+        if (data.contact(contactId)?.opening != null) sendOpening(contactId)
+        val contact = data.contact(contactId) ?: return@locked Delivery.Done(null)
+        val game = ownInvite(contact)?.takeIf { it.halt == null && it.invite?.cancelling != true } ?: return@locked Delivery.Done(null)
+        if (refresh(game.gameId)) Delivery.Done(data.game(game.gameId)) else Delivery.Refused(Refusal.OFFLINE, game)
     }
 
     /**
@@ -1173,14 +1188,17 @@ class Correspondence(
     private fun needsRead(game: CorrespondenceGame): Boolean {
         if (game.halt != null || game.invite?.cancelling == true) return false
         // An offer waiting for the other Seat's key, or one the Relay holds until this Seat reads past it (v3.2).
-        if (Contacts.needsRead(game)) return true
+        if (Contacts.needsRead(data, game)) return true
         return when (game.stage) {
             Stage.WAITING, Stage.ACTIVE -> true
             Stage.OVER -> {
                 val rematch = game.log?.rematch
+                val inWindow = serverNow() < (game.closedAt ?: 0) + REMATCH_WINDOW_MS
                 when {
+                    // The other Seat may still offer a Contact here, whatever came of the rematch (PV70).
+                    inWindow && Contacts.mayOffer(data, game) -> true
                     rematch != null -> rematch.offeredBy == game.seat.side && rematch.accepted == null
-                    else -> serverNow() < (game.closedAt ?: 0) + REMATCH_WINDOW_MS
+                    else -> inWindow
                 }
             }
         }

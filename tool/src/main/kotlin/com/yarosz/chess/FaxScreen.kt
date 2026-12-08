@@ -36,6 +36,10 @@ import com.thelightphone.sdk.ui.designVerticalPxToSp
 import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.board.Wheel
 import com.yarosz.chess.correspondence.Delivery
+import com.yarosz.chess.correspondence.IncomingInvite
+import com.yarosz.chess.correspondence.PlayAgain
+import com.yarosz.chess.correspondence.Refusal
+import com.yarosz.chess.correspondence.SwapAsk
 import com.yarosz.chess.games.SideChoice
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.rules.Side
@@ -53,7 +57,13 @@ enum class FaxPage { SWAP, NAME, LIST, CONTACT, INVITE, SENT, INCOMING }
 /** The space between a question's notes, a page line's own padding ([MenuLine]). */
 internal val NOTE_GAP = 8.dp
 
-class FaxViewModel(private val friends: FriendOwner, startPage: FaxPage, val gameId: String?, val contactId: String?) : WheelViewModel<FriendExit?>() {
+class FaxViewModel(
+    private val friends: FriendOwner,
+    startPage: FaxPage,
+    val gameId: String?,
+    val contactId: String?,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : WheelViewModel<FriendExit?>() {
     var page by mutableStateOf(startPage)
         private set
 
@@ -72,8 +82,30 @@ class FaxViewModel(private val friends: FriendOwner, startPage: FaxPage, val gam
     var error by mutableStateOf<String?>(null)
         private set
 
+    /** Whether this page is on screen with the Tool in front. */
+    var onScreen by mutableStateOf(false)
+        private set
+    private var touchedAt = clock()
+
+    /**
+     * The Contact page's "Anna didn't answer", as the Contact was when the page first showed: showing
+     * it clears the news (PV62), and the line stays while the page does.
+     */
+    var unanswered by mutableStateOf(false)
+        private set
+    private var firstShow = true
+
+    /** The invite received as the page last showed it, kept while YES is sent so the page doesn't empty before the board opens. */
+    var shownInvite: IncomingInvite? = null
+
+    /** The user touched the page or turned the wheel: the screen counts as awake for 5 minutes (contradiction 4). */
+    fun touched() {
+        touchedAt = clock()
+    }
+
     /** A first tap on Forget asks for a second, in place; the second forgets. */
     fun forgetTapped(): Boolean {
+        touched()
         if (confirmingForget) return true
         confirmingForget = true
         return false
@@ -86,11 +118,23 @@ class FaxViewModel(private val friends: FriendOwner, startPage: FaxPage, val gam
     private fun refused(delivery: Delivery): String? =
         (delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason, friends.state.value.reach) }
 
-    /** YES to the question: the offer is saved and sent, and "Name them" takes the page's place. */
+    /**
+     * YES to the question: the offer is saved and sent, and "Name them" takes the page's place once it is
+     * saved; a refusal ("Offer not sent" from a Relay before 3.2, "Not allowed now") stays on the
+     * question, and the Menu keeps its row.
+     */
     fun yes() {
         val id = gameId ?: return
-        friends.offerContact(id)
-        page = FaxPage.NAME
+        if (busy) return
+        busy = true
+        error = null
+        friends.offerContact(id) { delivery ->
+            busy = false
+            when (friends.state.value.playAgain[id]) {
+                PlayAgain.OFFERED, PlayAgain.CONTACT_MADE -> page = FaxPage.NAME
+                else -> error = refused(delivery) ?: UiCopy.refusal(Refusal.NOT_ALLOWED)
+            }
+        }
     }
 
     /** INVITE: the open is saved and sent; the Sent page takes the page's place once it is held. */
@@ -109,6 +153,7 @@ class FaxViewModel(private val friends: FriendOwner, startPage: FaxPage, val gam
             val state = friends.state.value
             val contact = state.contact(id)
             if (contact != null && (contact.opening != null || FaxNumbers.invitation(contact, state.games) != null)) {
+                touched()
                 page = FaxPage.SENT
             } else {
                 error = refused(delivery)
@@ -128,16 +173,16 @@ class FaxViewModel(private val friends: FriendOwner, startPage: FaxPage, val gam
         }
     }
 
-    /** YES to the invite received: [done] gets the Game it started. */
+    /** YES to the invite received: [done] gets the Game it started. The page stays busy until then. */
     fun accept(done: (String) -> Unit) {
         val id = contactId ?: return
         if (busy) return
         busy = true
         error = null
         friends.acceptContactInvite(id) { delivery ->
-            busy = false
             val game = (delivery as? Delivery.Done)?.game
             if (game != null) done(game.gameId) else error = refused(delivery) ?: UiCopy.SAVED
+            busy = false
         }
     }
 
@@ -152,23 +197,71 @@ class FaxViewModel(private val friends: FriendOwner, startPage: FaxPage, val gam
         }
     }
 
-    override fun onWheel(key: Wheel): Boolean = false
+    /**
+     * The Sent page reads its invite every 15 seconds only while it is on screen, the Tool in front, the
+     * screen awake (as Find an opponent reads its Ticket, PV28) and the invite still open.
+     */
+    val pollsInvite: Boolean get() = onScreen && page == FaxPage.SENT && clock() - touchedAt < PuzzleOwner.AWAKE_MS && waits()
+
+    private fun waits(): Boolean {
+        val state = friends.state.value
+        val contact = contactId?.let(state::contact) ?: return false
+        return FaxNumbers.sent(contact, state.games, friends.serverNow(), state.reach).waits
+    }
+
+    suspend fun pollInvite() {
+        while (page != FaxPage.SENT || waits()) {
+            delay(FriendOwner.TICKET_POLL_MS)
+            pollOnce()
+        }
+    }
+
+    /** One read of the Sent page's poll: this invite alone. */
+    fun pollOnce() {
+        if (pollsInvite) contactId?.let(friends::readOwnInvite)
+    }
+
+    override fun onWheel(key: Wheel): Boolean {
+        touched()
+        return false
+    }
 
     /** On screen, the notification goes (PV52), and what the page shows is no longer Unseen News. */
-    override fun onScreenShow(screen: SimpleLightScreen<FriendExit?>) {
+    override fun onScreenShow(screen: SimpleLightScreen<FriendExit?>) = shown()
+
+    fun shown() {
+        onScreen = true
+        touched()
         friends.attend(this, true)
         friends.sync()
+        val first = firstShow
+        firstShow = false
         when (page) {
-            FaxPage.LIST -> friends.contactsListed()
-            FaxPage.CONTACT -> contactId?.let(friends::contactShown)
+            FaxPage.CONTACT -> contactId?.let { id ->
+                unanswered = unanswered || friends.state.value.contact(id)?.unanswered == true
+                friends.contactShown(id)
+            }
             FaxPage.INCOMING -> contactId?.let(friends::contactInviteShown)
+            // The question shown, from the board or the Menu, counts as asked for leaving any Game of its chain.
+            FaxPage.SWAP -> if (first) gameId?.let { id ->
+                val answers = friends.state.value.playAgain[id] == PlayAgain.THEY_OFFERED
+                friends.swapAsked(id, if (answers) SwapAsk.THEY_ASKED else SwapAsk.ON_LEAVING)
+            }
             else -> {}
         }
     }
 
-    override fun onScreenHide(screen: SimpleLightScreen<FriendExit?>) = friends.attend(this, false)
+    override fun onScreenHide(screen: SimpleLightScreen<FriendExit?>) = hidden()
 
-    override fun onAppPause() = friends.pause()
+    fun hidden() {
+        onScreen = false
+        friends.attend(this, false)
+    }
+
+    override fun onAppPause() {
+        onScreen = false
+        friends.pause()
+    }
 }
 
 class FaxScreen(
@@ -188,7 +281,19 @@ class FaxScreen(
     /** Opens [page] for [contact] over this one; a Game it hands back leaves this page too. */
     private fun open(page: FaxPage, contact: String) {
         viewModel.leaving()
-        navigateTo({ FaxScreen(it, page, contactId = contact) }) { exit -> if (exit?.open != null) goBack(exit) }
+        navigateTo({ FaxScreen(it, page, contactId = contact) }) { exit -> if (exit?.open != null) pop(exit) }
+    }
+
+    /**
+     * Whether this page has left: a page whose data vanished leaves by itself, and so may the action
+     * that made it vanish (Forget, YES to an invite); only the first leaves, with its result.
+     */
+    private var popped = false
+
+    private fun pop(result: FriendExit? = null) {
+        if (popped) return
+        popped = true
+        if (result != null) goBack(result) else goBack()
     }
 
     @Composable
@@ -221,10 +326,10 @@ class FaxScreen(
      * The question and "Name them" hand back a result however they close, NO and back included: a board
      * left by its back arrow waits for it to leave too (the SDK calls back only with a result).
      */
-    private fun done() = goBack(FriendExit())
+    private fun done() = pop(FriendExit())
 
     @Composable
-    private fun TopBar(title: String, back: () -> Unit = { goBack() }) {
+    private fun TopBar(title: String, back: () -> Unit = { pop() }) {
         LightTopBar(
             leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = back, contentDescription = UiCopy.BACK_DESCRIPTION),
             center = LightTopBarCenter.Text(title),
@@ -261,15 +366,17 @@ class FaxScreen(
     /** "Swap fax numbers with 6RSV?": YES offers and asks for a name; NO and back are "not now", and nothing is sent. */
     @Composable
     private fun ColumnScope.Swap(state: FriendState) {
+        val vm = viewModel
         val game = gameId?.let(state::game)
         if (game == null) {
-            LaunchedEffect(Unit) { goBack() }
+            LaunchedEffect(Unit) { done() }
             return
         }
-        val page = Swap.page(game.label, Swap.question(state.playAgain[game.gameId]))
+        val page = Swap.page(game.label, Swap.question(state.playAgain[game.gameId]), vm.error)
         TopBar(game.label, ::done)
         Question(page.heading, page.notes)
-        YesNo(yes = viewModel::yes, no = ::done)
+        val yes = if (vm.busy) UiCopy.SENDING else UiCopy.YES
+        ActionBar(listOf(StripButton(yes, yes, enabled = !vm.busy, onClick = vm::yes), StripButton(UiCopy.NO, UiCopy.NO, onClick = ::done)))
     }
 
     /** "Name them": the name this phone keeps for the Contact; back keeps the Opponent Label. */
@@ -278,7 +385,7 @@ class FaxScreen(
         val vm = viewModel
         val game = gameId?.let(state::game)
         if (game == null) {
-            LaunchedEffect(Unit) { goBack() }
+            LaunchedEffect(Unit) { done() }
             return
         }
         TopBar(UiCopy.NAME_THEM, ::done)
@@ -327,12 +434,12 @@ class FaxScreen(
         val vm = viewModel
         val contact = contactId?.let(state::contact)
         if (contact == null) {
-            LaunchedEffect(Unit) { goBack() }
+            LaunchedEffect(Unit) { pop() }
             return
         }
         TopBar(contact.name)
         LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
-            MenuItems(FaxNumbers.contactPage(contact, state.games, now, vm.confirmingForget, state.reach)) { entry ->
+            MenuItems(FaxNumbers.contactPage(contact, state.games, now, vm.confirmingForget, state.reach, unanswered = vm.unanswered)) { entry ->
                 when (entry) {
                     ContactEntry.INVITE -> open(FaxPage.INVITE, contact.id)
                     ContactEntry.SENT -> open(FaxPage.SENT, contact.id)
@@ -343,7 +450,7 @@ class FaxScreen(
                             if (result is LightTextEditResult.Submitted) friends.renameContact(contact.id, result.text)
                         }
                     }
-                    ContactEntry.FORGET -> if (vm.forgetTapped()) vm.forget { goBack() }
+                    ContactEntry.FORGET -> if (vm.forgetTapped()) vm.forget { pop() }
                 }
             }
             vm.error?.let { MenuLine(it, lighten = true) }
@@ -356,7 +463,7 @@ class FaxScreen(
         val vm = viewModel
         val contact = contactId?.let(state::contact)
         if (contact == null) {
-            LaunchedEffect(Unit) { goBack() }
+            LaunchedEffect(Unit) { pop() }
             return
         }
         TopBar(UiCopy.inviteTitle(contact.name))
@@ -365,7 +472,7 @@ class FaxScreen(
             MenuChoices(listOf(UiCopy.WHITE, UiCopy.BLACK, UiCopy.RANDOM), vm.side.ordinal) { vm.side = SideChoice.entries[it] }
             MenuLine(UiCopy.DAYS_PER_MOVE)
             MenuChoices(Protocol.DAYS_PER_MOVE.map { "$it" }, Protocol.DAYS_PER_MOVE.indexOf(vm.days)) { vm.days = Protocol.DAYS_PER_MOVE[it] }
-            val error = vm.error ?: UiCopy.refusal(com.yarosz.chess.correspondence.Refusal.CAP_REACHED).takeIf { state.full }
+            val error = vm.error ?: FaxNumbers.capLine(state.contacts, state.games).takeIf { state.full }
             if (error != null) MenuLine(error, lighten = true)
         }
         val label = if (vm.busy) UiCopy.SENDING else UiCopy.INVITE
@@ -378,19 +485,14 @@ class FaxScreen(
         val vm = viewModel
         val contact = contactId?.let(state::contact)
         if (contact == null) {
-            LaunchedEffect(Unit) { goBack() }
+            LaunchedEffect(Unit) { pop() }
             return
         }
         val secret = openedSecret(state)
         val started = state.games.firstOrNull { it.seat.secret == secret && it.startedAt != null }
-        LaunchedEffect(started?.gameId) { started?.let { goBack(FriendExit(it.gameId)) } }
-        // Read while the page waits, as Find an opponent reads its Ticket (PV28), so a yes opens the board here.
-        LaunchedEffect(Unit) {
-            while (true) {
-                delay(FriendOwner.TICKET_POLL_MS)
-                friends.sync()
-            }
-        }
+        LaunchedEffect(started?.gameId) { started?.let { pop(FriendExit(it.gameId)) } }
+        // Read while the page waits (PV28's rule), so a yes opens the board here.
+        LaunchedEffect(Unit) { vm.pollInvite() }
         val sent = FaxNumbers.sent(contact, state.games, now, state.reach)
         TopBar(contact.name)
         Column(Modifier.weight(1f).fillMaxWidth()) {
@@ -399,7 +501,7 @@ class FaxScreen(
         }
         if (sent.cancellable) {
             val label = if (vm.busy) UiCopy.SENDING else UiCopy.CANCEL
-            ActionBar(listOf(StripButton(label, UiCopy.CANCEL_DESCRIPTION, enabled = !vm.busy) { vm.cancel { goBack() } }))
+            ActionBar(listOf(StripButton(label, UiCopy.CANCEL_DESCRIPTION, enabled = !vm.busy) { vm.cancel { pop() } }))
         }
     }
 
@@ -418,18 +520,19 @@ class FaxScreen(
     private fun ColumnScope.Incoming(state: FriendState, now: Long) {
         val vm = viewModel
         val contact = contactId?.let(state::contact)
-        val invite = contact?.let { FaxNumbers.incoming(it, now) }
+        // YES takes the invite away before the board opens: the page keeps it until then.
+        val invite = contact?.let { FaxNumbers.incoming(it, now) }?.also { vm.shownInvite = it } ?: vm.shownInvite.takeIf { vm.busy }
         if (contact == null || invite == null) {
-            LaunchedEffect(Unit) { goBack() }
+            LaunchedEffect(Unit) { pop() }
             return
         }
         TopBar(contact.name)
         Question(UiCopy.playAt(contact.name, invite.daysPerMove), listOfNotNull(UiCopy.youPlay(invite.side, invite.expiresAt - now), vm.error))
         YesNo(
-            yes = { vm.accept { goBack(FriendExit(it)) } },
+            yes = { vm.accept { pop(FriendExit(it)) } },
             no = {
                 friends.declineContactInvite(contact.id)
-                goBack()
+                pop()
             },
         )
     }

@@ -108,9 +108,9 @@ enum class PlayAgain {
 }
 
 /**
- * Which "Swap fax numbers?" question a Game already put to its player by itself (PV70's screens): each
- * comes once. [ON_LEAVING]: asked on leaving the finished board of a Find-an-opponent Game. [THEY_ASKED]:
- * the other Seat's ask, shown on opening the Game.
+ * Which "Swap fax numbers?" question a chain already put to its player by itself (PV70's screens): each
+ * comes once per chain. [ON_LEAVING]: asked on leaving a finished board, or answered from the Menu.
+ * [THEY_ASKED]: the other Seat's ask, shown on opening the Game. A later one implies the earlier.
  */
 @Serializable
 enum class SwapAsk { NONE, ON_LEAVING, THEY_ASKED }
@@ -137,7 +137,7 @@ data class Contact(
     val seen: Long? = null,
     /** The [IncomingInvite.expiresAt] of the incoming invite its player said no to: it shows no more. The other phone isn't told. */
     val declined: Long? = null,
-    /** The Fax numbers list has shown this Contact: until then it is Unseen News. */
+    /** Its own page has shown this Contact: until then it is Unseen News (PV62). */
     val listed: Boolean = false,
     /** This phone's last invite to it lapsed unanswered, and its page hasn't said so yet. */
     val unanswered: Boolean = false,
@@ -199,23 +199,41 @@ object Contacts {
         return !chainOffered(data, game)
     }
 
-    /** The other Seat's offer shows in every Game of its chain, since this Seat's answer pairs with it from any of them. */
-    fun playAgain(data: CorrespondenceData, game: CorrespondenceGame): PlayAgain {
+    /**
+     * The other Seat's offer shows in every Game of its chain, since this Seat's answer pairs with it from
+     * any of them. A first offer is open only while the other phone still reads the Game for one
+     * ([readsForOffer]); an answer, holding the other Seat's key, any time, since the other phone reads
+     * until its offer is answered.
+     */
+    fun playAgain(data: CorrespondenceData, game: CorrespondenceGame, now: Long): PlayAgain {
         val x = game.exchange ?: ContactExchange()
         return when {
             x.contactId != null -> PlayAgain.CONTACT_MADE
             x.own == OwnOffer.SAVED || x.own == OwnOffer.SENT && x.keys != null -> PlayAgain.OFFERED
             !mayOffer(data, game) -> PlayAgain.NOT_AVAILABLE
             data.games.any { chainOf(it) == chainOf(game) && it.exchange?.otherKey != null } -> PlayAgain.THEY_OFFERED
-            else -> PlayAgain.CAN_OFFER
+            readsForOffer(game, now) -> PlayAgain.CAN_OFFER
+            else -> PlayAgain.NOT_AVAILABLE
         }
     }
 
-    /** Whether [game] is read for its exchange: an offer waiting for the other Seat's key, or an offer the Relay holds until this Seat reads past it. */
-    fun needsRead(game: CorrespondenceGame): Boolean {
-        val x = game.exchange ?: return false
+    /**
+     * Whether both phones still read [game] for a first offer: while it is played, and once over for
+     * the rematch window, whatever the rematch's state ([Correspondence]'s needsRead).
+     */
+    fun readsForOffer(game: CorrespondenceGame, now: Long): Boolean =
+        game.stage != Stage.OVER || now < (game.closedAt ?: 0) + Correspondence.REMATCH_WINDOW_MS
+
+    /**
+     * Whether [game] is read for its exchange: an offer of this Seat's in its chain waiting for the other
+     * Seat's key (which may come in any Game of the chain), or an offer the Relay holds until this Seat
+     * reads past it.
+     */
+    fun needsRead(data: CorrespondenceData, game: CorrespondenceGame): Boolean {
         val lastOffer = game.entries.lastOrNull { it.entryKind == EntryKind.CONTACT_OFFER }?.seq ?: 0
-        return x.awaitingKey || x.heldThrough < lastOffer
+        if (game.exchange.let { it != null && it.heldThrough < lastOffer }) return true
+        val chain = chainOf(game)
+        return data.games.any { chainOf(it) == chain && it.exchange?.awaitingKey == true }
     }
 
     /**
@@ -319,7 +337,7 @@ object Contacts {
             c
         }
         val chains = next.games.map(::chainOf).toSet() + next.seats.mapNotNull { it.chain }
-        return next.copy(contacts = contacts, offeredChains = next.offeredChains.filter { it in chains })
+        return next.copy(contacts = contacts, offeredChains = next.offeredChains.filter { it in chains }, swapAsked = next.swapAsked.filterKeys { it in chains })
     }
 
     /** [game] with this Seat's offer saved: a fresh key pair, written before anything is sent. */

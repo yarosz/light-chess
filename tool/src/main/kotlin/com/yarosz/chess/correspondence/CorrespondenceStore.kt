@@ -24,6 +24,8 @@ data class CorrespondenceData(
     val contacts: List<Contact> = emptyList(),
     /** The chains whose Games offered a Contact here: a chain offers once, even after that Game is dropped. */
     val offeredChains: List<String> = emptyList(),
+    /** Each chain's "Swap fax numbers?" question already put to the player by itself (PV70): a chain asks once on leaving and once on opening. */
+    val swapAsked: Map<String, SwapAsk> = emptyMap(),
     /** The one-time notice that online Games are public was shown when Play online first opened (PV1). */
     val noticeShown: Boolean = false,
     /** The version of that notice last shown: a changed notice ([NOTICE_VERSION]) shows once more. */
