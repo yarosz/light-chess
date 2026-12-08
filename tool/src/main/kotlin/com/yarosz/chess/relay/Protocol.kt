@@ -532,8 +532,20 @@ enum class ErrorCode(val wire: String) {
 
     /** 2.1: a Switch named a Time Control at which no older Ticket waits any more; this Ticket still waits, unchanged. */
     NO_TICKET_WAITING("no_ticket_waiting"),
+
+    /** 3.1, the Referee: a `move` whose `uci` is not legal in the Position. */
+    ILLEGAL_MOVE("illegal_move"),
+
+    /** 3.1, the Referee: a `move`'s `end` or `result`, or a `timeResult`'s `result`, that the rules don't give. */
+    WRONG_RESULT("wrong_result"),
+
+    /** 3.1, the Referee: an entry whose `hash` is not the Position's digest. */
+    WRONG_HASH("wrong_hash"),
     UNKNOWN(""),
     ;
+
+    /** The Referee refused the entry (3.1): it was not stored, and the Game goes on. */
+    val referee: Boolean get() = this == ILLEGAL_MOVE || this == WRONG_RESULT || this == WRONG_HASH
 
     companion object {
         fun of(wire: String): ErrorCode = entries.firstOrNull { it.wire == wire && it != UNKNOWN } ?: UNKNOWN

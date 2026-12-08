@@ -101,6 +101,10 @@ data class CorrespondenceGame(
     @Serializable(with = WireSide::class) val ranOut: Side? = null,
     /** v2: the Deadline the Relay last reported, which Outage Grace may have moved past the phone's own. */
     val relayDeadline: RelayDeadline? = null,
+    /** The user's latest entry the Referee refused (protocol 3.1), for the screen to say so; cleared by their next entry. */
+    val refused: Append? = null,
+    /** The Referee refused this phone's `timeResult` (3.1): it is never drafted again for this Game. */
+    val timeResultRefused: Boolean = false,
 ) {
     /** The protocol major the Game is pinned to; the file holds only Games whose version was checked. */
     val major: Major get() = checkNotNull(Major.of(v)) { "a Game of protocol $v" }
