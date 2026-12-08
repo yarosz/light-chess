@@ -373,8 +373,8 @@ class FriendScreen(
 
     /**
      * Find an opponent (v2): Days per move and the note, then FIND OPPONENT in the bar; while the
-     * Ticket waits, "Waiting for an opponent" (or "Saved · will send", PV41), its days per move and "Expires in 7d",
-     * with CANCEL. The Ticket is read every 15 s while the page shows and the screen is awake (PV28);
+     * Ticket waits, "Waiting for an opponent" (or "Saved · will send", PV41), its days per move (or, while
+     * a Switch waits to send, "Switching to 1 day per move") and "Expires in 7d", with CANCEL. The Ticket is read every 15 s while the page shows and the screen is awake (PV28);
      * a pairing of the Ticket this page showed waiting opens the Game's board. When an older Ticket
      * waits at other days (protocol 2.1, PV61), one Switch follows: its line and two rows, "Play at 3
      * days per move" and "Keep waiting at 1 day".
@@ -394,7 +394,7 @@ class FriendScreen(
         }
         if (ticket != null && ticket.open) {
             MenuLine(if (ticket.unsent) UiCopy.saved(state.reach) else UiCopy.WAITING_FOR_OPPONENT)
-            MenuLine(ticket.switchingTo?.let(UiCopy::switchingTo) ?: UiCopy.daysRow(ticket.daysPerMove), lighten = true)
+            MenuLine(ticket.switchingTo?.takeUnless { ticket.cancelling }?.let(UiCopy::switchingTo) ?: UiCopy.daysRow(ticket.daysPerMove), lighten = true)
             ticket.expiresAt?.let { MenuLine(UiCopy.ticketExpiresIn(it - now), lighten = true) }
             ticket.switchDays?.let { other ->
                 MenuLine(UiCopy.switchProposal(ticket.daysPerMove, other))

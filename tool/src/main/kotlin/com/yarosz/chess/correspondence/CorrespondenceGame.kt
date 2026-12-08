@@ -203,7 +203,7 @@ data class OpenTicket(
     val switchesAsked: List<Int> = emptyList(),
 ) {
     /** The days per Move a match of this Ticket may have: its own, and every Switch that may have paired it. */
-    val matchDays: List<Int> get() = listOf(daysPerMove) + switchesAsked
+    val matchDays: List<Int> get() = (listOf(daysPerMove) + listOfNotNull(switchingTo) + switchesAsked).distinct()
 
     /** Still asking the Relay. A matched Ticket is gone: its Game row, with the Ticket's secret as its seat secret, replaces it. */
     val open: Boolean get() = !expired
