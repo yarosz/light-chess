@@ -40,6 +40,11 @@ jobs:
           python3 scripts/export-piece-svgs.py "$RUNNER_TEMP/chessfax-relay" --check
       - name: Unit and property tests
         run: ./gradlew --console=plain :tool:testDebugUnitTest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: The unit tests' 200 random Games replayed through the Relay's rules (protocol/rules)
+        run: scripts/random-games.sh
       - name: Benchmark harness (bench build's JVM test, bench.sh against a fake adb)
         run: |
           ./gradlew --console=plain :tool:testBenchmarkUnitTest --tests com.yarosz.chess.bench.BenchSuiteJvmTest

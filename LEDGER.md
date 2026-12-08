@@ -1,5 +1,13 @@
 # Ledger
 
+## Random Games against the Relay's rules, 2026-12-08 (decision log PV70)
+
+`protocol/` moves to chessfax/protocol's branch that adds `rules/` (tag v3.1.0-rc.4 to come; the
+coordinator tags). `RandomGameLines` (unit tests) writes 200 random Games of the rules core, and
+`scripts/random-games.sh` replays them through `protocol/rules/chess.js`; the `random-games`
+workflow runs 50,000 nightly. Kotlin writes about 490 Games/s and chess.js checks about 300 Games/s
+(a laptop). No disagreement in 5,200 Games. `ProtocolTest` now reads the v3.1 Errors table (39 rows).
+
 ## The Referee's refusals, 2026-12-08 (protocol v3.1; PR 101, on main with 0.7.5; decision log PV67)
 
 The Tool handles protocol 3.1's `422` `illegal_move`, `wrong_result` and `wrong_hash` on every append:
