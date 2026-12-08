@@ -66,8 +66,8 @@ object UiCopy {
      */
     const val WHATS_NEW_VERSION = "0.7.3"
     val WHATS_NEW = listOf(
-        "Find an opponent: when no one waits at your days per move, Chess offers someone waiting at another.",
-        "An asterisk on a Play online game marks news you haven't seen. Home's Play online* follows them.",
+        "Find an opponent can now match you with someone who chose other days per move.",
+        "An asterisk marks an online game with an update: a new move, an offer, a result or a reminder.",
     )
 
     const val PIECES = "Pieces"
