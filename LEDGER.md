@@ -1,5 +1,18 @@
 # Ledger
 
+## Release 0.7.5, 2026-12-08 (versionCode 17; release PR, draft, on PR 95)
+
+0.7.5 ships Play online on protocol v3 (PR 95, PV65: no id in any request path), with the Find
+opponent first-tap fix (PR 97) and the pooled-connection retry (PR 98). Its What's new line is the
+coordinator's, in `docs/release-notes/0.7.5.md` and `UiCopy.WHATS_NEW`. versionCode 17: Light's
+dashboard lists 16 (0.7.4, a31aa5c) as its newest Version. light-sdk stays at v0.4.2, Light's newest
+tag. Production serves protocol 3.0 since 2026-12-08 (`/health` majors [1, 2, 3]), the manual step
+`release-check.sh relay` prints. The checks
+and the upgrade path from v0.7.4 (a Play online Game kept and played on after the update) are in the
+release PR. Still to do, by the maintainer: merge PR 95, then this PR, tag `v0.7.5` on the merge
+commit, the GitHub Release, and "submit build" with `docs/release-notes/0.7.5.md` unshortened (PV63).
+Then an LP3 check of Light's signed build: What's new* after About, gone once opened.
+
 ## Play online on protocol v3, 2026-12-08 (decision log PV65; PR 95, on main with 0.7.4, #97, #98)
 
 Every request the Tool sends goes to a fixed `/v3/` path with its ids in the body, for a Game of any
