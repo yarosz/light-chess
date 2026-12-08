@@ -330,12 +330,14 @@ object UiCopy {
 
     private const val SPOKEN_NEW = ", new"
 
+    private val SHORT_TIME = Regex("""\b(\d+)([dhm])\b""")
+
     private fun asterisk(unseen: Boolean) = if (unseen) "*" else ""
 
     private fun spokenNew(unseen: Boolean) = if (unseen) SPOKEN_NEW else ""
 
     /** "2d", "5h" and "40m" in [text] as words: "2 days", "5 hours", "40 minutes" ("1 day" for one). */
-    private fun spokenTimes(text: String) = Regex("""\b(\d+)([dhm])\b""").replace(text) { match ->
+    private fun spokenTimes(text: String) = SHORT_TIME.replace(text) { match ->
         val (count, unit) = match.destructured
         val word = when (unit) {
             "d" -> "day"

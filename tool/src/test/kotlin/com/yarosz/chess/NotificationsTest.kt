@@ -327,6 +327,27 @@ class NotificationsTest {
         assertTrue("*" in row(owner, second), row(owner, second))
     }
 
+    @Test
+    fun `a Deadline Reminder marks its row with Reminders switched off`() {
+        val owner = owner()
+        val id = joined(owner, friendSide = Side.BLACK)
+        owner.setNotifications(NotificationGroup.REMINDERS, false)
+        job(owner)
+        assertTrue("*" !in row(owner, id), "3 days left: nothing new, ${row(owner, id)}")
+        relay.now = assertNotNull(owner.state.value.game(id)?.deadline) - 3 * 3_600_000L
+        job(owner)
+        assertTrue(notifier.shown.isEmpty(), "Reminders off: nothing posted")
+        assertTrue("*" in row(owner, id), row(owner, id))
+        assertEquals("Play online*", home(owner))
+    }
+
+    @Test
+    fun `a 0_7_2 file's posted news marks its Games' rows after the upgrade`() {
+        val old = """{"unseen":{"g1":{"kind":"MOVE","title":"Your move","text":"ABCD"}},"posted":"Your move"}"""
+        assertEquals(setOf("g1"), NotificationData.decode(old)?.unseenGames)
+        assertEquals(emptySet(), NotificationData.decode("""{"unseen":{"g1":{"kind":"MOVE","title":"t","text":"x"}},"unseenGames":[]}""")?.unseenGames)
+    }
+
     // ---- Match found (owner, 2026-12-06) -------------------------------------------------------
 
     @Test

@@ -77,9 +77,10 @@ data class NotificationData(
     /**
      * The Games with Unseen News (CONTEXT.md, PV62): an asterisk after each one's row, and on Home's Play
      * online. Only that Game's board on screen clears it; every group counts, switched on or not.
-     * Missing from a 0.7.2 file: nothing unseen.
+     * Missing from a 0.7.2 file: the Games its notification tells of, so the rows agree with LightOS's
+     * asterisk after the upgrade.
      */
-    val unseenGames: Set<String> = emptySet(),
+    val unseenGames: Set<String> = unseen.keys,
     val reminded: Map<String, Reminded> = emptyMap(),
     /** The switches the user changed from their [NotificationGroup.on]. */
     val switches: Map<NotificationGroup, Boolean> = emptyMap(),

@@ -2603,10 +2603,14 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     inside Chess interrupts no one, and a Game the opponent resigned is still news on its row. It is
     Chess's own record (`notifications.json`, `unseenGames`), so it works with the permission denied.
     A Stopped Game has none (as PV52), and a Game that left the list (forgotten, or over and past
-    the rematch window) keeps none Home could show.
+    the rematch window) keeps none Home could show. With Reminders off, the background sync keeps
+    its cadence without the reminder times, so a Deadline Reminder's asterisk comes with the next
+    sync rather than at the reminder's time (no extra wake for an asterisk nobody is told of).
+    Upgrading from 0.7.2, the Games the notification already tells of start with Unseen News, so
+    the rows agree with LightOS's asterisk.
   - Code: `NotificationData.unseenGames`, `NotificationCenter.record` and `attend(key, on, gameId)`,
     `FriendRows.of(unseen)` and `anyUnseen`, `UiCopy.friendRow`, `friendRowDescription`,
-    `playOnline(unseen)`. Tests: `NotificationsTest` (the rows, Home, the list, a board, a code,
+    `playOnline(unseen)`. Tests: `NotificationsTest` (the rows, Home, the list, a board, a code, a reminder, a 0.7.2 file,
     notifications off), `FriendPagesTest`, `HomeTest`.
 
 ## The Public Log page: who makes this, in the panel (2026-12-06)
