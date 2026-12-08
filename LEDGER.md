@@ -1,5 +1,12 @@
 # Ledger
 
+## User-Agent `Chess/<versionName>`, 2026-12-08 (decision log PV64; ships in the next release)
+
+Every request to the Relay, the live socket included, now says `User-Agent: Chess/<versionName>`,
+the versionName of `tool/lighttool.toml` through `BuildConfig` (`Chess/0.7.4` on main today), so the
+Relay can count requests per release (chessfax/relay PV62). No other behaviour changes. Not in 0.7.4's release PR; it ships with
+the release after it.
+
 ## Release 0.7.4, 2026-12-08 (versionCode 16; release PR, draft)
 
 0.7.4 ships main at fd470e9: the cross-match switch (PR 90, PV61, protocol 2.1). Its What's new line is
