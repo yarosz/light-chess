@@ -342,8 +342,8 @@ News about a Game the user hasn't seen on its board: what a Notification tells o
 code joined, Match found, a Game the user didn't end, a Deadline Reminder), in every Notification
 Group, switched on or not. It shows as an asterisk after the Game's row on Play online ("4576* · Your
 move · 3d") and on Home's "Play online*" while any row has some; only that Game's board clears it.
-Find an opponent's waiting Ticket has some too while the Relay lists a Switch its page hasn't shown
-nor the user declined: "Find an opponent* · Waiting" (decision log PV61). Chess keeps it itself, so
+Find an opponent's waiting Ticket has some too while the Switch its page would propose (the first
+the Relay lists that the user hasn't declined) hasn't been shown there: "Find an opponent* · Waiting" (decision log PV61). Chess keeps it itself, so
 it shows without LightOS's permission to notify.
 _Avoid_: unread, badge
 

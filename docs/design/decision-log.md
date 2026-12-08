@@ -2711,20 +2711,25 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     "Play at 1 day per move" and "Keep waiting at 3 days per move" (implementer, 2026-12-08; the owner
     to confirm or choose other words that fit). Code: `WaitingPage`, `ActionBarFitTest`, `SwitchTest`.
   - RULING (owner, 2026-12-08): news for an offer the user hasn't seen, since someone else may take it
-    first. A read (the page's, or the background job's every 15 minutes while a Ticket waits) that
-    lists a Switch this Ticket has neither shown on Find an opponent nor declined is Unseen News
-    (CONTEXT.md), through PV62's own record: `OpenTicket.newOffers`, under the key
-    `NotificationData.TICKET` in `unseen` and `unseenGames`. It notifies in the Offers group,
+    first. A read (the page's, or the background job's every 15 minutes while a Ticket waits) whose
+    Switch to propose (the first the Relay lists that the user hasn't declined) this Ticket hasn't
+    shown on Find an opponent is Unseen News (CONTEXT.md), through PV62's own record:
+    `OpenTicket.newOffer`, under the key `NotificationData.TICKET` in `unseen` and `unseenGames`. It notifies in the Offers group,
     "Someone is waiting" over "at 1 day per move", and marks "Find an opponent* · Waiting" and Home's
     "Play online*" in every group, Offers off included. Showing the offer on the page clears it; so
     does declining it, and the Relay no longer listing it (the other player was paired or left), after
     which the notification is cancelled if nothing else is unseen. Opening the Play online list cancels
     LightOS's notification and keeps the row's asterisk, as for a Game. With a Game's news, several
     read "Your move" over "1 game · Someone is waiting".
-    Implementer's choices: the page showing one offer marks every Switch then listed as shown
-    (`OpenTicket.shownDays`), since the rest are reached from it by DECLINE and the row would
-    otherwise keep its asterisk while the page is open; and a Ticket with a Switch or a cancel waiting
-    to send has no new offer, as it proposes none. The Notifications page's note for Offers reads "A
+    Implementer's choices: only the offer the page shows is news, and only it is marked shown
+    (`OpenTicket.shownDays`); one listed behind it becomes news when it comes to the head unseen
+    (the one shown left, say), with its own text, so a notification never names days no longer on
+    offer. Find an opponent attends like a board (`NotificationCenter.attend` with the Ticket's key,
+    on screen with the Tool in front): it cancels the notification and its own asterisk, the
+    background job posts nothing while it shows, and it marks the offer shown only then, for the
+    Ticket it displayed. `FriendOwner.publish` reads the Ticket and records it under one lock, so a
+    stale read can't follow a fresh one and raise a shown offer again. A Ticket with a Switch or a
+    cancel waiting to send has no new offer, as it proposes none. The Notifications page's note for Offers reads "A
     draw or a rematch is offered, or someone waits at other days." Not done: offering a waiting
     player the people who arrive after it, which needs protocol 2.2.
   - The protocol copy in `protocol/` stays at v2.0.0 until chessfax/protocol tags v2.1.0, and

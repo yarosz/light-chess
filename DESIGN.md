@@ -560,8 +560,8 @@ set (`RelayConfig`, W8).
   Their move · 2d", "ABCD-EFGH · Expires in 47h", "ABCD · Rematch sent", "ABCD · Won", "ABCD · Out of
   sync", a Seat being taken as "ABCD-EFGH · Saved · will send"). A Game with Unseen News has an
   asterisk after its code, "ABCD* · Your move · 2d" (TalkBack: "ABCD, new · Your move · 2 days"),
-  until its board shows (PV62). Find an opponent has one after its name while its Ticket has a Switch the
-  page hasn't shown, "Find an opponent* · Waiting" (TalkBack: "Find an opponent, new · Waiting"), until
+  until its board shows (PV62). Find an opponent has one after its name while the Switch its page would
+  propose hasn't been shown there, "Find an opponent* · Waiting" (TalkBack: "Find an opponent, new · Waiting"), until
   the page shows it, the user declines it, or the Relay stops listing it (PV61). At the cap of five (an open Ticket counts)
   both rows are lightened, with "Finish a game first" under them. A row opens the Game's board, or its
   invite; an "ABCD · Game deleted" row opens the Game's Menu, which starts "This game was deleted.
@@ -584,8 +584,9 @@ set (`RelayConfig`, W8).
   Accepting opens the Game's board once paired ("Switching to 3 days per move" while it is sent), or
   shows "No one is waiting there now", lightened, under the Ticket, which keeps waiting; declining
   proposes the next days listed, never one already declined, and brings "CANCEL" back once none is
-  left. Showing a Switch here clears its Unseen News; one the page hasn't shown notifies in Offers,
-  "Someone is waiting" over "at 3 days per move" (PV61). A pairing opens the Game's board only if this page showed the
+  left. The page on screen cancels Chess's notification; showing a Switch here clears its Unseen
+  News. The Switch it would propose, not yet shown here, notifies in Offers, "Someone is waiting" over
+  "at 3 days per move"; one behind it does once it comes first (PV61). A pairing opens the Game's board only if this page showed the
   Ticket waiting; a Ticket paired while the page was closed just becomes the Game's row. A Ticket
   that expired shows "No opponent found" under the choices.
   A Game Find an opponent paired is named by the first four characters of its id, in capitals.
