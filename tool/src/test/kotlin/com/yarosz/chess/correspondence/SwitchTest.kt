@@ -253,6 +253,12 @@ class SwitchTest {
     }
 
     @Test
+    fun `a Switch saved with no record of being asked is still matched at its days`() {
+        val saved = CorrespondenceData.decode("""{"schemaVersion":1,"ticket":{"secret":"s","daysPerMove":3,"expiresAt":9,"switchingTo":1}}""")
+        assertEquals(setOf(3, 1), assertNotNull(saved?.ticket).matchDays.toSet())
+    }
+
+    @Test
     fun `a cancel while a Switch waits to send still takes the Game the Switch made`() = runBlocking<Unit> {
         done(a.c.findOpponent(7))
         done(b.c.findOpponent(3))
