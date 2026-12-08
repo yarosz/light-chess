@@ -15,6 +15,8 @@ one that does not ("web client"), through a Relay that holds no rules of its own
 - `referee.mjs`: a rules module for chess over the page's rules (`relay/public/chess.js`): a
   ruling on one disputed Move from an agreed Position, and a check of the Result at the close.
 - `poc.mjs`: the run, six ways to cheat, and the costs. Writes `trace.json`.
+- `cpu-probe/`: a throwaway Worker that runs the Relay's part on Cloudflare, in a Worker and in a
+  Durable Object, to see what the Workers Free plan refuses. Its README says how.
 
 ```
 npm install
@@ -33,7 +35,8 @@ What the run of 2026-12-06 showed (Node 20 on an Apple-silicon Mac, one thread):
   it and making the new credential is about 148 more. At about 1.2 ms a multiplication here, the
   Relay's part of one Ticket is about 190 ms of CPU, against the 10 ms a Workers Free request
   gets. Nothing was done to reduce it (no multi-scalar multiplication, no precomputed tables), and
-  nothing was measured in workerd or on an LP3.
+  nothing was measured on an LP3. Measured in workerd on 2026-12-08 (`cpu-probe/`): a Durable
+  Object on Workers Free did all of it in one request (118 ms of CPU a Ticket); a Worker was refused.
 - The referee's ruling on one Move and its replay of the Game each took well under a millisecond.
 
 Not covered: the Relay's storage across Durable Objects, retries after a crash on the client,

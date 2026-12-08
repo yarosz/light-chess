@@ -533,7 +533,8 @@ Not a specification. The shape, so the cost can be judged:
   of milliseconds, well over the 10 ms a Workers Free request gets, before the library's one-time
   table building. [estimate] The feature would need Workers Paid (30 s by default) or a proof with
   far fewer operations. This has to be measured in workerd before anything else is designed around
-  it.
+  it. Measured on 2026-12-08 (section 17): a Worker on Free is refused, a Durable Object on Free is
+  not, so the Relay's part runs in a Durable Object.
 - Issuer key: one key for the Commons. Rotating it ends every credential issued under the old key
   unless both are accepted for a time. A tenant (PV42) would have its own key, so a rating would not
   carry between communities.
@@ -706,7 +707,7 @@ Could credentials and pairwise Contacts share machinery?
 | (Not mentioned.) | The Relay takes Results on a phone's word. Rated Results need a check that knows chess (5.7). |
 | (Not mentioned.) | An illegal Move makes the other Seat lose on time, by the protocol text; not tried (5.8). |
 | (Not mentioned.) | One person can play two credentials against each other (9). |
-| (Not mentioned.) | Checking a proof probably exceeds the CPU a Workers Free request gets (6). |
+| (Not mentioned.) | Checking a proof exceeds the CPU a Workers Free request gets (6); a Durable Object on Free is not held to it (17). |
 
 The sketch's other claims hold: the Relay as issuer and verifier is the keyed-verification setting;
 ristretto255 (RFC 9496) is a prime-order group that needs no pairings, though it is not the one
@@ -807,6 +808,24 @@ several points at once and using precomputed tables would cut that by a factor n
 here; it would have to be about 20 to fit. The referee's ruling on one Move and its replay of the
 Game each took under a millisecond, so the referee fits the present plan and the credential does
 not. Nothing was run in workerd, in a browser client or on an LP3.
+
+That last conclusion was measured on Cloudflare on 2026-12-08, on a Workers Free account, with the
+probe in `spikes/anonymous-ratings/cpu-probe/`. The same code runs in workerd, and the Free plan's
+10 ms holds for a Worker but not for a Durable Object:
+
+| Relay's part, 50 requests each | In a Durable Object | In the Worker |
+|---|---|---|
+| Ticket: check and new credential (148 multiplications) | 150 of 150 answered; 118 ms CPU on average | 2 of 50 answered, 48 refused (Error 1102) |
+| End of Game: check and new credential (96) | 100 of 100 answered; 81 ms on average | 0 of 50 answered |
+| A busy loop of about 630 ms CPU | 100 of 100 answered | 2 of 50 answered |
+
+The averages are Cloudflare's own CPU time for the Durable Object, summed over a minute in which
+only that case ran. The refused Worker requests were stopped at 10 ms of CPU. A Worker on Free does
+get some slack, as Cloudflare's limits page says ("each isolate has some built-in flexibility"): a
+rested Worker answered 20 Tickets in a row, and once refusing it answered about one a minute. That
+slack is undocumented in size and gone after a few back-to-back Tickets. So on the Free plan the
+Relay's part of a Ticket and of the end of a Game runs in a Durable Object, in one request, with no
+change to the arithmetic.
 
 On a Playdate (measured 2026-12-06 by the session that builds the Playdate client, on a device and
 not the Simulator; the device reports the second hardware revision, an STM32H7). The library was

@@ -1,0 +1,13 @@
+// A throwaway probe, never part of the Relay. `wrangler deploy` here creates a Worker of its own
+// name on the account you are logged in to, at its workers.dev address only. Delete it afterwards
+// with `wrangler delete`.
+{
+  "name": "chessfax-cpu-probe",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "send_metrics": false,
+  "durable_objects": { "bindings": [{ "name": "PROBE", "class_name": "Probe" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Probe"] }]
+}
