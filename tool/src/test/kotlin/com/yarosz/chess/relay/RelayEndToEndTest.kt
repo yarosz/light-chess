@@ -192,4 +192,21 @@ class RelayEndToEndTest {
         assertEquals(1, black.game(game.gameId)!!.log!!.game.ply)
         println("e2e match: paired ${Correspondence.matchedLabel(game.gameId)}, ${mine.seat.side} and ${game.seat.side}, first Move read by both")
     }
+
+    @Test
+    fun `a Switch over v3 pairs a waiting Ticket with an older one at other days`() = runBlocking<Unit> {
+        assumeTrue("set -Drelay.e2e=<local Worker URL> to run", url != null)
+        val older = phone()
+        val later = phone()
+        assertEquals(null, done(older.findOpponent(7)), "the older Ticket waits at 7 days")
+        assertEquals(null, done(later.findOpponent(3)), "the later Ticket waits at 3 days")
+        assertEquals(7, later.ticket!!.switchDays, "the Relay lists 7 days as waiting longer")
+        val game = assertNotNull(done(later.switchTicket(7)), "the Switch is answered with the Game")
+        assertEquals(7, game.daysPerMove)
+        older.syncAll()
+        val theirs = assertNotNull(older.game(game.gameId), "the older Ticket reads the same Game")
+        assertEquals(game.seat.side.opponent, theirs.seat.side)
+        assertEquals(null, older.ticket)
+        println("e2e switch: ${Correspondence.matchedLabel(game.gameId)} at ${game.daysPerMove} days, read by both")
+    }
 }
