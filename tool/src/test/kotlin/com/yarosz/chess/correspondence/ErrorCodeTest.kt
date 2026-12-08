@@ -117,6 +117,15 @@ class ErrorCodeTest {
                     refused(delivery, Refusal.TOO_EARLY)
                     assertEquals("e2e4", game.rolledBack?.uci)
                 }
+                "illegal_move", "wrong_result", "wrong_hash" -> {
+                    // v3.1: the Referee refused it. Rolled back at once, with no read; the Game goes on.
+                    refused(delivery, Refusal.REFEREE)
+                    assertEquals("e2e4", game.refused?.uci, code)
+                    assertNull(game.pending, code)
+                    assertNull(game.halt, code)
+                    assertTrue(relay.entries(id).isEmpty(), code)
+                    assertTrue(game.yourMove, "$code: the user can play again")
+                }
                 "seq_conflict" -> {
                     // The log didn't move, so the phone reads, finds nothing new and sends again.
                     done(delivery)
@@ -213,7 +222,7 @@ class ErrorCodeTest {
         }
         for (code in codes) {
             val invite = assertNotNull(done(a.c.createInvite(Side.WHITE)))
-            inject(code) { it.method == "DELETE" }
+            inject(code) { it.path == "/v3/invites/cancel" }
             val cancel = a.c.cancelInvite(invite.gameId)
             when (code) {
                 "game_not_found" -> {

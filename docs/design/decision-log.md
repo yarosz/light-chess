@@ -2658,6 +2658,34 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Code: `WhatsNewOwner`, `HomeRows.of(unseen, whatsNew)`, `HomeEntry.WHATS_NEW`,
     `Place.WHATS_NEW`, `MenuPage.WHATS_NEW`, `UiCopy.WHATS_NEW`. Tests: `WhatsNewTest`, `HomeTest`,
     `OnlinePagesFitTest`, `ActionBarFitTest`.
+- PV69 RULING (owner, 2026-12-08; AMENDS PV63): What's new collects. Before, only the current
+  release's lines showed (`WHATS_NEW_VERSION` had to equal `VERSION`), so a user who skipped an update
+  never saw its lines. The owner: "What's new shows what's new in both on the first app opening",
+  for 0.7.5, which is not submitted to Light, and 0.7.6, which ships instead.
+  - The page shows every release's lines newer than the last version opened (`whats_new.txt`, as in
+    PV63) and not newer than `VERSION`, newest release first, each release's lines together under a
+    lightened "Chess 0.7.6" label (coordinator default). The row shows while any are unseen.
+  - The page scrolls when the releases pass one screen, with the wheel (F3): PV63's no-scroll rule is
+    amended. One release's lines still fit one screen (`OnlinePagesFitTest`).
+  - A first install keeps PV63's rule: no row, the current release counts as seen, so only later
+    releases ever show (coordinator default).
+  - An upgrade with no record (from 0.7.2 or older, or a 0.7.3 or 0.7.4 that never opened its page)
+    has opened no page, so it shows every release in the table (coordinator default). The table
+    starts at 0.7.3, the first release with What's new.
+  - The lines live in one table, `UiCopy.WHATS_NEW`, a `ReleaseNotes` per release, newest first.
+    `WhatsNewTest` holds each to `docs/release-notes/<version>.md` and fails when `VERSION` is later
+    than the table's newest release. A release that never ships leaves the table, and the next
+    release's notes carry its changes (0.7.5 into 0.7.6, coordinator default). Versions compare by
+    number (`ReleaseVersions`), so a record naming a release outside the table still counts.
+  - Opened, the row goes at once and the record becomes `VERSION`; the page keeps the releases it
+    showed for the rest of the process (a new process starts at Home). A record that is not a
+    version ("0.7.", a torn write) reads as no record, never a crash.
+  - Copy (owner): a bug fix's line starts "Fixed a bug where ...". A privacy win goes in What's new
+    even when the in-app privacy notice doesn't change. RELEASING.md carries both.
+  - Code: `ReleaseNotes`, `ReleaseVersions` (`parse` guards the record), `WhatsNewOwner.unseen`,
+    `UiCopy.whatsNewRelease`, `MenuPage.WHATS_NEW` (now scrolls). Tests: `WhatsNewTest` (a skipped
+    release, never opened, a first install, an upgrade from 0.7.4 with or without a record),
+    `OnlinePagesFitTest`.
 
 ## The Public Log page: who makes this, in the panel (2026-12-06)
 - PV50 RULING (owner, 2026-12-06): the footer's two lines (ChessFax is independent of Light; the
@@ -2828,11 +2856,98 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     decision is chessfax/relay's ADR 0008; this side is an optional field and a request a later Chess
     could stop sending.
 
+## Play online on protocol v3 (2026-12-07)
+- PV65 RULING (builder, 2026-12-08, for the coordinator's review; protocol v3.0, chessfax/protocol `protocol.md` "v3.0" to
+  "What the phone does with this (v3)" and `migration-v3.md` "The Light Phone Tool"; AMENDS E9 and
+  PV32 for this phone, and G3's and W7's live socket). The Tool sends only v3, keeps each Game's
+  pin, rematches by the pin rule, and follows the live ticket's close rules.
+  - Only v3. Every request goes to a fixed `/v3/` path, with every id in the body and the seat
+    secret as the bearer, never in a path or a query string ("Request shapes (v3)"). One registry,
+    `Route` in `relay/`, holds each request's method and path under its name in
+    `vectors/requests-v3.json`; `RelayClient` sends through nothing else. A read of one Game is a
+    `/v3/sync` of one; an invite's and a Ticket's cancel are `POST`. Every body but an append carries
+    `v` `"3.0"` (`Protocol.REQUEST_VERSION`).
+  - The Pin (CONTEXT.md) is the Game's, for its whole life ("Versions in v3"). `Major` now means
+    only the pin and gains `V3`, read with v2's entries and rules. An append carries the pin, a
+    Pending Entry an older Chess saved included. The phone never chooses a new Game's pin: a new
+    Game, a code and a pairing get the Relay's default, and the answer's `v` is kept. `Major.CURRENT`,
+    `Major.path` and Correspondence's `newGames` are gone. A redeem or a join seats a Game of any pin
+    at once, so the retry on `version_mismatch` went. One background `/v3/sync` reads Games of any
+    pins together.
+  - The pin rule for a rematch (PV32): a rematch asks for its old Game's pin in `gameV`, so a
+    `"2.0"` Game's rematch stays `"2.0"` after the default flips. A v1 Game's rematch asks for none,
+    since the Relay creates no v1 Game; Chess 0.6.x then shows "Update Chess" on it, and its own
+    rematch is joined through `POST /v3/games/join`. Implementer's choice: a v1 Game's rematch keeps
+    whatever pin the Relay gives; any other rematch whose answer is not the pin it asked for stops as
+    "Update Chess", as before.
+  - The live socket ("The live socket (v3)", "What a client does when the socket closes or
+    fails"): before each upgrade, `POST /v3/live/ticket`; the upgrade is `GET /v3/live`, offering
+    exactly `chessfax.v3` and `ticket.<ticket>` in `Sec-WebSocket-Protocol`, with no `Authorization`.
+    Close code 4001: no new socket until the player acts. A refused or failed open: one new ticket at
+    once, then a read of the Game (the poll) and a retry after 5 s, doubling to 60 s, reset when a
+    socket opens. Any other close: a read through `/v3/sync`, then a new ticket. `expiresAt` is never
+    compared with the phone's clock: a ticket is used at once. Implementer's choices: a socket counts
+    as open at the Relay's first presence, so one that is accepted and dropped at once is a failed
+    open; close code 4004, and a ticket refused for the Game or the Seat, stop the socket after one
+    read, whose refusal stops the Game as before; v2's jitter on the wait is gone, as the rules give
+    exact waits.
+  - Refined after review (2026-12-08): only a ticket refused as `game_not_found`, `bad_seat_secret`,
+    `game_not_started` or a refusal that needs an update stops the socket; any other (400, 404
+    `not_found`, 405, 413, 429, ...) is a failed open. A socket counts as open once it heard the
+    Relay's presence and stayed open 5 s (one ping's interval), so a Relay that accepts and drops
+    each socket gets a failed open's waits, up to 60 s, not a new ticket at once in a loop.
+  - Find an opponent: `POST /v3/match`, `GET /v3/match`, `POST /v3/match/cancel`; the Switch is
+    `POST /v3/match/switch` with the Ticket's bearer and `{ v, timeControl }`, chessfax/relay PR 18's
+    shape, which chessfax/protocol v3.0.0 lists (the protocol copy here is v3.0.0). A `matched` answer's `v` is the pin.
+    A `409 ticket_matched` to a cancel or a Switch is followed by a read of the Ticket, whose
+    `matched` answer carries the pin, so v3.0.0's `v` inside that error needs nothing of the Tool.
+    On the rate-limited requests the Tool sends, a `429 rate_limited` to a redeem, a match or a
+    rematch's create keeps the saved request and retries, and to a code's create shows "Try again
+    in a minute". The Tool counts none of its own requests, as v3.0.0's "Rate limits are
+    approximate" asks. A Switch and a cancel are not rate-limited.
+  - Not sent, and not added: Contact Invite and Public Log requests (the Tool had none). The Tool
+    reads no `/health` `majors`.
+  - Tests: the fake Relay serves `/v3/` for Games of pins 1, 2 and 3, and refuses at its door, with a
+    failing test, any Tool request that is not a method and path of `vectors/requests-v3.json` or has
+    a query string. `OlderChess` plays an Opponent on Chess 0.6.x or 0.7.0 through the old paths, so
+    the rows of "Versions in v3" that involve this phone are played both ways.
+- PV66 RULING (owner, 2026-12-08; the privacy plan's phase 3, "tell players"): owner: no change. Play
+  online's first-open notice (`UiCopy.PRIVACY_FRIENDS`) keeps 0.7.1's text, and its version stays 2, so
+  nobody sees it again. A reworded notice for protocol v3 was drafted and not adopted.
+
+## The Relay's Referee (protocol v3.1; coordinator defaults, 2026-12-08; owner may override)
+- PV67 RULING (coordinator default, 2026-12-08; AMENDS ADR 0002; chessfax/relay decision log PV67
+  holds the Relay's side): the Relay judges every append before it stores it, through a rules module
+  it does not contain, and refuses an illegal Move, a Result the rules don't give, or a wrong digest
+  with `422 illegal_move`, `wrong_result` or `wrong_hash`. A refused entry is not stored, the clock
+  keeps running, there is no other penalty, and the Game goes on. On the Tool:
+  1. A refused entry is rolled back at once, with no read and no resend (`Refusal.REFEREE`,
+     `CorrespondenceGame.refused`); a held draw offer goes with it. The `result` and `hash` the refusal
+     returns are never sent back.
+  2. A refused Move shows "ChessFax refused that move" on the strip for 5 s, then "Your move" again;
+     any other refused entry reads "ChessFax refused it".
+  3. A refused `timeResult` is dropped and never drafted again for that Game (`timeResultRefused`,
+     saved), so a rematch no longer waits behind it; the Game stays closed by time.
+  4. The C8 roll-back after a read also drops a held draw offer.
+  Why: a public protocol invites hand-written clients; the Referee is a first line, the Tool's own
+  checks the second. For this Tool a refusal means its rules core and the Relay's disagree, a bug on
+  one side, so it must not loop.
+- PV71 RULING (owner's yes, 2026-12-08; chessfax/relay decision log PV71): the Relay's chess rules
+  are chessfax/protocol's `rules/chess.js`, under MIT. The Tool tests its rules core against them on
+  fresh random Games: `RandomGameLines` writes 200 Games per unit-test run (seed 1), leaning toward
+  castling, en passant, promotions, checks and repetitions, and `scripts/random-games.sh` replays
+  them through `protocol/rules/chess.js` and fails on the first disagreement in legal Moves, digest,
+  Result or the time rule. CI runs it on every PR; the `random-games` workflow runs 50,000 nightly
+  with a fresh seed and prints the seed and the shortest Game on a failure. A disagreement found
+  becomes a conformance vector (`protocol/rules/README.md` "When a run disagrees").
+  Why: the conformance vectors cover only the Positions someone wrote down; a disagreement in any
+  other Position makes the referee refuse this phone's legal Move.
+
 ## The Tool's version in User-Agent (coordinator, 2026-12-08)
 - PV64 Every request Chess sends to the Relay, the live socket's upgrade included, carries
   `User-Agent: Chess/<versionName>`, the versionName of `tool/lighttool.toml` through the build
   (`BuildConfig.VERSION_NAME`), in place of OkHttp's own. Before, the Relay saw `okhttp/<version>`
-  and could not tell which Chess releases still talk to it. The Relay's side is chessfax/relay PV62:
+  and could not tell which Chess releases still talk to it. The Relay's side is chessfax/relay PV64:
   it counts requests per version under its privacy statement's "count totals" clause ("A total
   never includes an IP address, a Game or a side"); C6's "Workers Logs off" and H8's
   "observability off" stand. The header names a release that every copy of it shares, so it adds

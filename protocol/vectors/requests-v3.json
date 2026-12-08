@@ -1,5 +1,5 @@
 {
-  "about": "Protocol v3.0 (protocol.md \"v3.0\"): every request with its method, fixed path, authentication, the v2 request it replaces, an example and its answer; cases of behaviour and errors (each case names the request majors the Relay serves, the Game's pin where one exists, any earlier requests in before, and a repeat count for a rate limit); /v3/sync's per-Game errors; the live socket's subprotocol lists; and the page's own URLs. No path or query string carries an id. A client's tests record every request the client sends and check that its method and path are one of these pairs, with no query string. scripts/check.mjs checks this file against itself, against the Errors and Request shapes tables of protocol.md, and against vectors/log-code.json.",
+  "about": "Protocol v3.0 (protocol.md \"v3.0\"): every request with its method, fixed path, authentication, the v2 request it replaces, an example and its answer; cases of behaviour and errors (each case names the request majors the Relay serves, the Game's pin where one exists, any earlier requests in before, and, for a rate limit, the limit and the request by which the refusal must arrive); /v3/sync's per-Game errors; the live socket's subprotocol lists; and the page's own URLs. No path or query string carries an id. A client's tests record every request the client sends and check that its method and path are one of these pairs, with no query string. Since v3.1 the Relay checks each append against the rules, so an example append carries the true digest of its Position: the Move e7e5 at seq 3 and ply 2 follows the Move f2f3 and a draw offer, and the rematchOffer at seq 9 and ply 8 follows the Moves f2f3 e7e5 a2a3 b8c6 a3a4 c6b4 g2g4 d8h4, Black's checkmate. scripts/check.mjs checks this file against itself, against the Errors and Request shapes tables of protocol.md, and against vectors/log-code.json.",
   "requests": [
     {
       "name": "health",
@@ -211,7 +211,7 @@
           "ply": 2,
           "kind": "move",
           "uci": "e7e5",
-          "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+          "hash": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc"
         }
       },
       "response": {
@@ -225,7 +225,7 @@
             "side": "black",
             "kind": "move",
             "uci": "e7e5",
-            "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+            "hash": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc",
             "serverTime": 1790001000000
           }
         }
@@ -356,6 +356,40 @@
             "startedAt": 1790000500000,
             "serverTime": 1790000600000
           }
+        }
+      }
+    },
+    {
+      "name": "match_switch",
+      "method": "POST",
+      "path": "/v3/match/switch",
+      "auth": "bearer",
+      "replaces": "POST /v2/match/switch",
+      "example": {
+        "headers": {
+          "Authorization": "Bearer Th8xXbK52XAFnm0gvORKvvE3IBmAdIKc-5ggh1XzdpU"
+        },
+        "body": {
+          "v": "3.0",
+          "timeControl": {
+            "kind": "correspondence",
+            "days": 7
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "status": "matched",
+          "v": "2.0",
+          "gameId": "5f0c1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e",
+          "side": "black",
+          "timeControl": {
+            "kind": "correspondence",
+            "days": 7
+          },
+          "startedAt": 1790000500000,
+          "serverTime": 1790000600000
         }
       }
     },
@@ -644,7 +678,7 @@
           "ply": 2,
           "kind": "move",
           "uci": "e7e5",
-          "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+          "hash": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc"
         }
       },
       "status": 404,
@@ -717,7 +751,7 @@
           "ply": 2,
           "kind": "move",
           "uci": "e7e5",
-          "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+          "hash": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc"
         }
       },
       "status": 400,
@@ -838,7 +872,7 @@
           "ply": 2,
           "kind": "move",
           "uci": "e7e5",
-          "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+          "hash": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc"
         }
       },
       "status": 409,
@@ -872,7 +906,7 @@
           "ply": 2,
           "kind": "move",
           "uci": "e7e5",
-          "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+          "hash": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc"
         }
       },
       "status": 400,
@@ -971,7 +1005,7 @@
           "ply": 2,
           "kind": "move",
           "uci": "e7e5",
-          "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+          "hash": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc"
         }
       },
       "status": 201,
@@ -1002,7 +1036,7 @@
           "ply": 2,
           "kind": "move",
           "uci": "e7e5",
-          "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+          "hash": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc"
         }
       },
       "status": 201,
@@ -1441,7 +1475,7 @@
           "seq": 9,
           "ply": 8,
           "kind": "rematchOffer",
-          "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "hash": "da9187d7b4d5cb187c64d9ed258e21f5d8b48f2c89e4ba56a5c47201c26c9609",
           "rematch": {
             "gameId": "ad882fa6affb547f9d81dc41f75384fa62be9f3ec476bcd1c9125b8c69b41cc3",
             "joinToken": "pm4g3yrWpB3CrLtk1Q2tq7QWTVOQmh-CGNOmBX3Htaw"
@@ -1496,7 +1530,7 @@
           "ply": 2,
           "kind": "move",
           "uci": "e7e5",
-          "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+          "hash": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc"
         }
       },
       "status": 400,
@@ -1530,7 +1564,7 @@
           "ply": 2,
           "kind": "move",
           "uci": "e7e5",
-          "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+          "hash": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc"
         }
       },
       "status": 404,
@@ -1559,7 +1593,7 @@
           "ply": 2,
           "kind": "move",
           "uci": "e7e5",
-          "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+          "hash": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc"
         }
       },
       "status": 401,
@@ -1672,7 +1706,7 @@
           "ply": 2,
           "kind": "move",
           "uci": "e7e5",
-          "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+          "hash": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc"
         }
       },
       "status": 201,
@@ -1730,6 +1764,342 @@
       }
     },
     {
+      "name": "switch_pairing_default_pin",
+      "why": "A Ticket opened through /v3/ at 3 days switches to the older Ticket waiting at 7 days. The Game gets the default pin, 2.0 while major 2 is served, not the 3.0 of either Ticket.",
+      "relayMajors": [
+        1,
+        2,
+        3
+      ],
+      "game": null,
+      "before": [
+        {
+          "method": "POST",
+          "path": "/v3/match",
+          "body": {
+            "v": "3.0",
+            "timeControl": {
+              "kind": "correspondence",
+              "days": 7
+            },
+            "seatSecret": "EySCHMhIFaFWuKE4EImaExOzAU6bHY5Sf9V08sTMIP0"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/v3/match",
+          "body": {
+            "v": "3.0",
+            "timeControl": {
+              "kind": "correspondence",
+              "days": 3
+            },
+            "seatSecret": "Th8xXbK52XAFnm0gvORKvvE3IBmAdIKc-5ggh1XzdpU"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v3/match/switch",
+        "query": null,
+        "headers": {
+          "Authorization": "Bearer Th8xXbK52XAFnm0gvORKvvE3IBmAdIKc-5ggh1XzdpU"
+        },
+        "body": {
+          "v": "3.0",
+          "timeControl": {
+            "kind": "correspondence",
+            "days": 7
+          }
+        }
+      },
+      "status": 200,
+      "code": null,
+      "extra": {
+        "status": "matched",
+        "v": "2.0"
+      }
+    },
+    {
+      "name": "switch_pairing_default_pin_after_flip",
+      "why": "The same switch after major 2 is retired: the default pin is 3.0.",
+      "relayMajors": [
+        1,
+        3
+      ],
+      "game": null,
+      "before": [
+        {
+          "method": "POST",
+          "path": "/v3/match",
+          "body": {
+            "v": "3.0",
+            "timeControl": {
+              "kind": "correspondence",
+              "days": 7
+            },
+            "seatSecret": "EySCHMhIFaFWuKE4EImaExOzAU6bHY5Sf9V08sTMIP0"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/v3/match",
+          "body": {
+            "v": "3.0",
+            "timeControl": {
+              "kind": "correspondence",
+              "days": 3
+            },
+            "seatSecret": "Th8xXbK52XAFnm0gvORKvvE3IBmAdIKc-5ggh1XzdpU"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v3/match/switch",
+        "query": null,
+        "headers": {
+          "Authorization": "Bearer Th8xXbK52XAFnm0gvORKvvE3IBmAdIKc-5ggh1XzdpU"
+        },
+        "body": {
+          "v": "3.0",
+          "timeControl": {
+            "kind": "correspondence",
+            "days": 7
+          }
+        }
+      },
+      "status": 200,
+      "code": null,
+      "extra": {
+        "status": "matched",
+        "v": "3.0"
+      }
+    },
+    {
+      "name": "switch_no_ticket_waiting",
+      "why": "No Ticket opened before the caller's waits at 7 days. The caller's Ticket keeps waiting at 3 days.",
+      "relayMajors": [
+        1,
+        2,
+        3
+      ],
+      "game": null,
+      "before": [
+        {
+          "method": "POST",
+          "path": "/v3/match",
+          "body": {
+            "v": "3.0",
+            "timeControl": {
+              "kind": "correspondence",
+              "days": 3
+            },
+            "seatSecret": "Th8xXbK52XAFnm0gvORKvvE3IBmAdIKc-5ggh1XzdpU"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v3/match/switch",
+        "query": null,
+        "headers": {
+          "Authorization": "Bearer Th8xXbK52XAFnm0gvORKvvE3IBmAdIKc-5ggh1XzdpU"
+        },
+        "body": {
+          "v": "3.0",
+          "timeControl": {
+            "kind": "correspondence",
+            "days": 7
+          }
+        }
+      },
+      "status": 409,
+      "code": "no_ticket_waiting"
+    },
+    {
+      "name": "switch_missing_bearer",
+      "why": "A well-formed switch with no bearer: the body is read first (steps 6 to 10), then the bearer (step 11).",
+      "relayMajors": [
+        1,
+        2,
+        3
+      ],
+      "game": null,
+      "request": {
+        "method": "POST",
+        "path": "/v3/match/switch",
+        "query": null,
+        "headers": {},
+        "body": {
+          "v": "3.0",
+          "timeControl": {
+            "kind": "correspondence",
+            "days": 7
+          }
+        }
+      },
+      "status": 401,
+      "code": "bad_seat_secret"
+    },
+    {
+      "name": "switch_bad_time_control",
+      "why": "A switch with no bearer and a live Time Control gets 400, not 401: v3 reads the body before the bearer, v2.1's switch reads the bearer first.",
+      "relayMajors": [
+        1,
+        2,
+        3
+      ],
+      "game": null,
+      "request": {
+        "method": "POST",
+        "path": "/v3/match/switch",
+        "query": null,
+        "headers": {},
+        "body": {
+          "v": "3.0",
+          "timeControl": {
+            "kind": "live"
+          }
+        }
+      },
+      "status": 400,
+      "code": "unsupported_time_control"
+    },
+    {
+      "name": "switch_ticket_matched",
+      "why": "The caller's Ticket was paired at 3 days before its switch to 7 days arrived. The switch gets 409 ticket_matched with the matched answer inside error, the Game's pin included.",
+      "relayMajors": [
+        1,
+        2,
+        3
+      ],
+      "game": null,
+      "before": [
+        {
+          "method": "POST",
+          "path": "/v3/match",
+          "body": {
+            "v": "3.0",
+            "timeControl": {
+              "kind": "correspondence",
+              "days": 3
+            },
+            "seatSecret": "EySCHMhIFaFWuKE4EImaExOzAU6bHY5Sf9V08sTMIP0"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/v3/match",
+          "body": {
+            "v": "3.0",
+            "timeControl": {
+              "kind": "correspondence",
+              "days": 3
+            },
+            "seatSecret": "Th8xXbK52XAFnm0gvORKvvE3IBmAdIKc-5ggh1XzdpU"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v3/match/switch",
+        "query": null,
+        "headers": {
+          "Authorization": "Bearer Th8xXbK52XAFnm0gvORKvvE3IBmAdIKc-5ggh1XzdpU"
+        },
+        "body": {
+          "v": "3.0",
+          "timeControl": {
+            "kind": "correspondence",
+            "days": 7
+          }
+        }
+      },
+      "status": 409,
+      "code": "ticket_matched",
+      "extra": {
+        "status": "matched",
+        "v": "2.0"
+      }
+    },
+    {
+      "name": "switch_ticket_not_found",
+      "why": "A well-formed switch whose bearer opened no Ticket.",
+      "relayMajors": [
+        1,
+        2,
+        3
+      ],
+      "game": null,
+      "request": {
+        "method": "POST",
+        "path": "/v3/match/switch",
+        "query": null,
+        "headers": {
+          "Authorization": "Bearer aID9LfwJQ8PVpyREZsZz-QWo3vOaiMaNvxdKTPHZQE4"
+        },
+        "body": {
+          "v": "3.0",
+          "timeControl": {
+            "kind": "correspondence",
+            "days": 7
+          }
+        }
+      },
+      "status": 404,
+      "code": "ticket_not_found"
+    },
+    {
+      "name": "waiting_time_controls_v3",
+      "why": "A Ticket opened through /v3/ at 3 days while an older one waits at 7 days: the waiting answer lists 7 days in waitingTimeControls, as in v2.1.",
+      "relayMajors": [
+        1,
+        2,
+        3
+      ],
+      "game": null,
+      "before": [
+        {
+          "method": "POST",
+          "path": "/v3/match",
+          "body": {
+            "v": "3.0",
+            "timeControl": {
+              "kind": "correspondence",
+              "days": 7
+            },
+            "seatSecret": "EySCHMhIFaFWuKE4EImaExOzAU6bHY5Sf9V08sTMIP0"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/v3/match",
+        "query": null,
+        "headers": {},
+        "body": {
+          "v": "3.0",
+          "timeControl": {
+            "kind": "correspondence",
+            "days": 3
+          },
+          "seatSecret": "Th8xXbK52XAFnm0gvORKvvE3IBmAdIKc-5ggh1XzdpU"
+        }
+      },
+      "status": 200,
+      "code": null,
+      "extra": {
+        "status": "waiting",
+        "waitingTimeControls": [
+          {
+            "kind": "correspondence",
+            "days": 7
+          }
+        ]
+      }
+    },
+    {
       "name": "not_found",
       "why": "A path that matches no v3 path.",
       "relayMajors": [
@@ -1771,14 +2141,19 @@
     },
     {
       "name": "rate_limited_find",
-      "why": "The 31st /v3/find or /v3/log/entry from one client address within 60 seconds; sends Retry-After: 60.",
+      "why": "/v3/find or /v3/log/entry past 30 per 60 seconds from one client address: a 429 rate_limited with Retry-After: 60 arrives by the 33rd request within 60 seconds (protocol.md \"Rate limits are approximate\").",
       "relayMajors": [
         1,
         2,
         3
       ],
       "game": null,
-      "repeat": 31,
+      "rateLimit": {
+        "limit": 30,
+        "windowSeconds": 60,
+        "by": 33,
+        "retryAfter": 60
+      },
       "request": {
         "method": "POST",
         "path": "/v3/find",
@@ -1797,14 +2172,19 @@
     },
     {
       "name": "rate_limited_create",
-      "why": "The 11th create from one client address within 60 seconds, as v2.",
+      "why": "Creates past 10 per 60 seconds from one client address, as v2: a 429 rate_limited with Retry-After: 60 arrives by the 13th within 60 seconds (protocol.md \"Rate limits are approximate\").",
       "relayMajors": [
         1,
         2,
         3
       ],
       "game": null,
-      "repeat": 11,
+      "rateLimit": {
+        "limit": 10,
+        "windowSeconds": 60,
+        "by": 13,
+        "retryAfter": 60
+      },
       "request": {
         "method": "POST",
         "path": "/v3/games",
@@ -1909,7 +2289,7 @@
           "ply": 2,
           "kind": "move",
           "uci": "e7e5",
-          "hash": "9c1b0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+          "hash": "0d0ec7aaadb6ec80028c5d60d30d1d61458044912bd27e3904f9972c2b1da0dc"
         }
       },
       "status": 401,

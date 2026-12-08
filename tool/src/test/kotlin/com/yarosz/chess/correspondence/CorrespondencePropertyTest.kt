@@ -72,7 +72,8 @@ class CorrespondencePropertyTest {
         val relay = FakeRelay(seed = seed)
         // Half the Games are v1 (claims, late Moves), half v2 (the Relay ends a Game on time).
         val major = if (seed % 2 == 0) Major.V1 else Major.V2
-        val phones = listOf(Phone(relay, seed * 2, "a$seed", major = major), Phone(relay, seed * 2 + 1, "b$seed", major = major))
+        val createsOn = major.takeIf { it == Major.V1 }
+        val phones = listOf(Phone(relay, seed * 2, "a$seed", createsOn = createsOn), Phone(relay, seed * 2 + 1, "b$seed", createsOn = createsOn))
         try {
             val id = start(phones, random)
             stats.games++
@@ -139,7 +140,8 @@ class CorrespondencePropertyTest {
                     assertEquals(Protocol.resultText(checkNotNull(replay(entries.take(e.seq.toInt())).result)), e.result, "seed $seed: the final Move's result")
                 }
             }
-            assertTrue(relay.requests.filter { "/games/$id" in it }.all { major.path in it }, "seed $seed: every request on the Game's major")
+            assertTrue(relay.requests.filter { "/v1/" in it || "/v2/" in it }.all { it == "POST /v1/games" }, "seed $seed: only 0.6.x's create on an old major")
+            assertTrue(relay.entries(id).all { Major.of(it.v) == major }, "seed $seed: every entry in the Game's pin")
             if (a.closed) stats.over++
             val result = a.game.result
             val name = when (result) {
@@ -158,7 +160,7 @@ class CorrespondencePropertyTest {
     /** A Game between [phones], started in clear weather: the first creates it, the second joins. */
     private suspend fun start(phones: List<Phone>, random: Random): String {
         val (a, b) = phones
-        val invite = assertNotNull(done(a.c.createInvite(if (random.nextBoolean()) Side.WHITE else Side.BLACK, Protocol.DAYS_PER_MOVE.random(random))))
+        val invite = assertNotNull(done(a.createInvite(if (random.nextBoolean()) Side.WHITE else Side.BLACK, Protocol.DAYS_PER_MOVE.random(random))))
         done(b.c.redeemInvite(invite.invite!!.code!!))
         a.c.syncAll()
         return invite.gameId

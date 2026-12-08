@@ -5,6 +5,9 @@ import java.io.IOException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 /** What one call to the Relay came to. */
 sealed interface RelayReply<out T> {
@@ -23,98 +26,143 @@ sealed interface RelayReply<out T> {
 }
 
 /**
- * The Relay's endpoints (protocol/protocol.md "Endpoints"), typed. Every call returns a [RelayReply] and
- * never throws for anything the network or the Relay does. A call about a Game goes to its pinned
- * [Major]'s path; an [Append] names its major in its `v`. The live WebSocket (`/live`) is
- * [OkHttpLiveConnector]'s.
+ * The Relay's requests (protocol/protocol.md "Request shapes (v3)"), typed. Every call goes through one
+ * [Route], so every path is a fixed `/v3/` string and every id travels in the body. Every call returns
+ * a [RelayReply] and never throws for anything the network or the Relay does. The live WebSocket
+ * (`GET /v3/live`) is [OkHttpLiveConnector]'s, opened with a [liveTicket].
  */
 class RelayClient(private val transport: RelayTransport) {
 
-    suspend fun health(): RelayReply<Health> = call(RelayRequest("GET", "/health"), Health.serializer())
+    suspend fun health(): RelayReply<Health> = call(Route.HEALTH, null, null, Health.serializer())
 
     /**
-     * Creates a Game on [major] with the creator's [side] and [timeControl] (C2, C3), passed by an
-     * Invite Code or a join token. v1's body carries the days as `daysPerMove`.
+     * Creates a Game with the creator's [side] and [timeControl] (C2, C3), passed by an Invite Code or a
+     * join token. [gameV] is the pin a rematch asks for (PV32); a new Game sends none, and the Relay's
+     * answer says the pin it gave.
      */
-    suspend fun create(side: Side, timeControl: TimeControl.Correspondence, invite: InviteKind, major: Major = Major.CURRENT): RelayReply<Created> {
-        val body = if (major == Major.V1) CreateRequest(major.version, side, daysPerMove = timeControl.days, invite = invite.wire)
-        else CreateRequest(major.version, side, timeControl = timeControl, invite = invite.wire)
-        return post("${major.path}/games", null, body, CreateRequest.serializer(), Created.serializer())
+    suspend fun create(side: Side, timeControl: TimeControl.Correspondence, invite: InviteKind, gameV: String? = null): RelayReply<Created> {
+        val route = Route.GAMES_CREATE
+        return post(route, null, CreateRequest(route.version, gameV, side, timeControl, invite.wire), CreateRequest.serializer(), Created.serializer())
             .checked { Protocol.isGameId(it.gameId) && Protocol.isToken(it.seatSecret) && it.side == side && it.control == timeControl &&
                 if (invite == InviteKind.CODE) it.inviteCode?.let(InviteCodes::normalize) != null else it.joinToken?.let(Protocol::isToken) == true }
     }
 
     /**
      * Takes the other Seat with an Invite Code, already [InviteCodes.normalize]d, and [seatSecret], the
-     * secret this phone chose (W9), on [major]. Sent again with the same secret, it answers the same Seat.
+     * secret this phone chose (W9), in a Game of any pin. Sent again with the same secret, it answers
+     * the same Seat.
      */
-    suspend fun redeem(code: String, seatSecret: String = SeatSecrets.fresh(), major: Major = Major.CURRENT): RelayReply<Redeemed> =
-        post("${major.path}/invites/${requireNotNull(InviteCodes.normalize(code))}/redeem", null, RedeemRequest(major.version, secret(seatSecret)), RedeemRequest.serializer(), Redeemed.serializer())
+    suspend fun redeem(code: String, seatSecret: String = SeatSecrets.fresh()): RelayReply<Redeemed> {
+        val route = Route.INVITE_REDEEM
+        return post(route, null, RedeemRequest(route.version, requireNotNull(InviteCodes.normalize(code)), secret(seatSecret)), RedeemRequest.serializer(), Redeemed.serializer())
             .checked(::seated).withSecret(seatSecret)
+    }
 
     /** Takes the other Seat of a rematch Game with its join token (E8) and [seatSecret], as [redeem] does. */
-    suspend fun join(gameId: String, joinToken: String, seatSecret: String = SeatSecrets.fresh(), major: Major = Major.CURRENT): RelayReply<Redeemed> =
-        post("${major.path}/games/${id(gameId)}/join", null, JoinRequest(major.version, secret(seatSecret), joinToken), JoinRequest.serializer(), Redeemed.serializer())
+    suspend fun join(gameId: String, joinToken: String, seatSecret: String = SeatSecrets.fresh()): RelayReply<Redeemed> {
+        val route = Route.GAME_JOIN
+        return post(route, null, JoinRequest(route.version, id(gameId), joinToken, secret(seatSecret)), JoinRequest.serializer(), Redeemed.serializer())
             .checked { seated(it) && it.gameId == gameId }.withSecret(seatSecret)
+    }
 
     /** Cancels the creator's unredeemed invite, which deletes the Game (G2). */
-    suspend fun cancelInvite(gameId: String, seatSecret: String, major: Major): RelayReply<Cancelled> =
-        call(RelayRequest("DELETE", "${major.path}/games/${id(gameId)}/invite", seatSecret), Cancelled.serializer())
+    suspend fun cancelInvite(gameId: String, seatSecret: String): RelayReply<Cancelled> {
+        val route = Route.INVITE_CANCEL
+        return post(route, seatSecret, GameRef(route.version, id(gameId)), GameRef.serializer(), Cancelled.serializer())
+    }
 
-    /** The Game as [seatSecret]'s Seat sees it, with the entries after [since]. */
-    suspend fun events(gameId: String, seatSecret: String, since: Long, major: Major): RelayReply<GameView> =
-        call(RelayRequest("GET", "${major.path}/games/${id(gameId)}/events?since=$since", seatSecret), GameView.serializer())
+    /**
+     * The Game as [seatSecret]'s Seat sees it, with the entries after [since]: a sync of one. The
+     * Game's own refusal, which a sync answers inside its `200`, comes back as [RelayReply.Refused]
+     * with no HTTP status of its own (0).
+     */
+    suspend fun events(gameId: String, seatSecret: String, since: Long): RelayReply<GameView> =
+        when (val reply = sync(listOf(SyncItem(id(gameId), seatSecret, since)))) {
+            is RelayReply.Ok -> {
+                val result = reply.value.singleOrNull()?.takeIf { it.gameId == gameId }
+                val game = result?.game
+                val error = result?.error
+                when {
+                    result == null -> RelayReply.Unreachable("a sync that answered another Game")
+                    result.ok && game != null -> RelayReply.Ok(game, reply.status)
+                    !result.ok && error != null -> RelayReply.Refused(RelayError(0, error))
+                    else -> RelayReply.Unreachable("a sync result that isn't the protocol's")
+                }
+            }
+            is RelayReply.Refused -> reply
+            is RelayReply.Unreachable -> reply
+        }
 
-    /** Appends one entry to its `v`'s major, compare-and-swap on its seq; a repeat of a stored entry answers 200 with it (C8). */
+    /** Appends one entry, in its Game's pin, compare-and-swap on its seq; a repeat of a stored entry answers 200 with it (C8). */
     suspend fun append(gameId: String, seatSecret: String, append: Append): RelayReply<LogEntry> {
-        val major = requireNotNull(Major.of(append.v)) { "an entry of a major the phone doesn't speak" }
-        return when (val reply = post("${major.path}/games/${id(gameId)}/events", seatSecret, append, Append.serializer(), AppendReply.serializer())) {
+        requireNotNull(Major.of(append.v)) { "an entry of a pin the phone doesn't know" }
+        val entry = Protocol.json.encodeToJsonElement(Append.serializer(), append).jsonObject
+        val body = JsonObject(mapOf("v" to entry.getValue("v"), "gameId" to JsonPrimitive(id(gameId))) + entry)
+        return when (val reply = post(Route.EVENTS_APPEND, seatSecret, body, JsonObject.serializer(), AppendReply.serializer())) {
             is RelayReply.Ok -> RelayReply.Ok(reply.value.entry, reply.status)
             is RelayReply.Refused -> reply
             is RelayReply.Unreachable -> reply
         }
     }
 
-    /** Reads up to [Protocol.MAX_SYNC_GAMES] Games of one [major] at once, in request order (E7). */
-    suspend fun sync(items: List<SyncItem>, major: Major): RelayReply<List<SyncResult>> {
+    /** Reads up to [Protocol.MAX_SYNC_GAMES] Games at once, of any pins, in request order (E7). */
+    suspend fun sync(items: List<SyncItem>): RelayReply<List<SyncResult>> {
         require(items.size in 1..Protocol.MAX_SYNC_GAMES) { "a sync reads 1 to ${Protocol.MAX_SYNC_GAMES} Games" }
-        return when (val reply = post("${major.path}/sync", null, SyncRequest(major.version, items), SyncRequest.serializer(), SyncReply.serializer())) {
+        val route = Route.SYNC
+        return when (val reply = post(route, null, SyncRequest(route.version, items), SyncRequest.serializer(), SyncReply.serializer())) {
             is RelayReply.Ok -> RelayReply.Ok(reply.value.results, reply.status)
             is RelayReply.Refused -> reply
             is RelayReply.Unreachable -> reply
         }
     }
 
-    // ---- Find an opponent (v2) ------------------------------------------------------------------
+    /**
+     * A one-use ticket for [gameId]'s live socket, as [seatSecret]'s Seat (protocol.md "The live socket
+     * (v3)"): asked for before every upgrade, and used at once. The Relay checks the Game and the Seat
+     * here, as v2's upgrade did: `404 game_not_found`, `401 bad_seat_secret`, `409 game_not_started`.
+     * A ticket that isn't [Protocol.isLiveTicket] is no answer the phone can use.
+     */
+    suspend fun liveTicket(gameId: String, seatSecret: String): RelayReply<LiveTicket> {
+        val route = Route.LIVE_TICKET
+        return post(route, seatSecret, GameRef(route.version, id(gameId)), GameRef.serializer(), LiveTicket.serializer())
+            .checked { Protocol.isLiveTicket(it.ticket) }
+    }
+
+    // ---- Find an opponent -------------------------------------------------------------------------
 
     /**
      * Asks the Matchmaker for an opponent with the same [timeControl], as [seatSecret]'s Ticket (W9:
      * the phone chose it and saved it first). The same secret again answers the Ticket as it is now.
      */
-    suspend fun openTicket(timeControl: TimeControl.Correspondence, seatSecret: String): RelayReply<Ticket> =
-        post("${Major.V2.path}/match", null, NewTicket(Major.V2.version, timeControl, secret(seatSecret)), NewTicket.serializer(), TicketBody.serializer()).ticket()
+    suspend fun openTicket(timeControl: TimeControl.Correspondence, seatSecret: String): RelayReply<Ticket> {
+        val route = Route.MATCH_OPEN
+        return post(route, null, NewTicket(route.version, timeControl, secret(seatSecret)), NewTicket.serializer(), TicketBody.serializer()).ticket()
+    }
 
     /** [seatSecret]'s Ticket as it is now: `404 ticket_not_found` once it expired, was cancelled or never arrived. */
-    suspend fun ticket(seatSecret: String): RelayReply<Ticket> =
-        call(RelayRequest("GET", "${Major.V2.path}/match", secret(seatSecret)), TicketBody.serializer()).ticket()
+    suspend fun ticket(seatSecret: String): RelayReply<Ticket> = call(Route.MATCH_READ, secret(seatSecret), null, TicketBody.serializer()).ticket()
 
     /** Withdraws [seatSecret]'s Ticket; `409 ticket_matched` when the Matchmaker paired it first. */
-    suspend fun cancelTicket(seatSecret: String): RelayReply<TicketCancelled> =
-        call(RelayRequest("DELETE", "${Major.V2.path}/match", secret(seatSecret)), TicketCancelled.serializer())
+    suspend fun cancelTicket(seatSecret: String): RelayReply<TicketCancelled> {
+        val route = Route.MATCH_CANCEL
+        return post(route, secret(seatSecret), Versioned(route.version), Versioned.serializer(), TicketCancelled.serializer())
+    }
 
     /**
-     * Switches [seatSecret]'s waiting Ticket to [timeControl] (2.1, PV61): it pairs with the older
-     * Ticket waiting there, and the answer is the matched one, at [timeControl]. `409
-     * no_ticket_waiting` when none waits there any more (the Ticket still waits at its own);
-     * `409 ticket_matched` when it was paired first, by a Switch whose answer was lost included.
-     * A Switch never answers `waiting`: such an answer is no answer the phone can use.
+     * Switches [seatSecret]'s waiting Ticket to [timeControl] (PV61): it pairs with the older Ticket
+     * waiting there, and the answer is the matched one, at [timeControl]. `409 no_ticket_waiting` when
+     * none waits there any more (the Ticket still waits at its own); `409 ticket_matched` when it was
+     * paired first, by a Switch whose answer was lost included. A Switch never answers `waiting`: such
+     * an answer is no answer the phone can use.
      */
-    suspend fun switchTicket(seatSecret: String, timeControl: TimeControl.Correspondence): RelayReply<Ticket.Matched> =
-        when (val reply = post("${Major.V2.path}/match/switch", secret(seatSecret), SwitchTicket(Protocol.SWITCH_VERSION, timeControl), SwitchTicket.serializer(), TicketBody.serializer()).ticket()) {
+    suspend fun switchTicket(seatSecret: String, timeControl: TimeControl.Correspondence): RelayReply<Ticket.Matched> {
+        val route = Route.MATCH_SWITCH
+        return when (val reply = post(route, secret(seatSecret), SwitchTicket(route.version, timeControl), SwitchTicket.serializer(), TicketBody.serializer()).ticket()) {
             is RelayReply.Ok -> (reply.value as? Ticket.Matched)?.let { RelayReply.Ok(it, reply.status) } ?: RelayReply.Unreachable("a Switch answered waiting")
             is RelayReply.Refused -> reply
             is RelayReply.Unreachable -> reply
         }
+    }
 
     /**
      * A Ticket body as a [Ticket], or no answer the phone can use when it is neither. A waiting
@@ -136,8 +184,8 @@ class RelayClient(private val transport: RelayTransport) {
             }
             "matched" -> {
                 val gameId = b.gameId?.takeIf(Protocol::isGameId)
-                if (gameId != null && b.side != null && b.timeControl != null && b.startedAt != null) {
-                    Ticket.Matched(gameId, b.side, b.timeControl, b.startedAt, b.serverTime ?: b.startedAt, b.v ?: Major.V2.version)
+                if (gameId != null && b.v != null && b.side != null && b.timeControl != null && b.startedAt != null) {
+                    Ticket.Matched(gameId, b.side, b.timeControl, b.startedAt, b.serverTime ?: b.startedAt, b.v)
                 } else null
             }
             else -> null
@@ -152,22 +200,23 @@ class RelayClient(private val transport: RelayTransport) {
     private fun RelayReply<Redeemed>.withSecret(seatSecret: String): RelayReply<Redeemed> =
         if (this is RelayReply.Ok) copy(value = value.copy(seatSecret = seatSecret)) else this
 
-    /** A Game id goes into a path only as the Relay handed it out. */
+    /** A Game id is sent only as the Relay handed it out. */
     private fun id(gameId: String): String = gameId.also { require(Protocol.isGameId(it)) { "not a Game id" } }
 
     /** An Ok reply whose value fails [valid] is no answer the phone can use. */
     private inline fun <T> RelayReply<T>.checked(valid: (T) -> Boolean): RelayReply<T> =
         if (this is RelayReply.Ok && !valid(value)) RelayReply.Unreachable("a reply that isn't the protocol's") else this
 
-    private suspend fun <B, T> post(path: String, bearer: String?, body: B, bodySerializer: KSerializer<B>, serializer: KSerializer<T>): RelayReply<T> {
+    private suspend fun <B, T> post(route: Route, bearer: String?, body: B, bodySerializer: KSerializer<B>, serializer: KSerializer<T>): RelayReply<T> {
         val text = Protocol.json.encodeToString(bodySerializer, body)
         check(text.length <= Protocol.MAX_BODY_BYTES) { "a request body is at most ${Protocol.MAX_BODY_BYTES} bytes" }
-        return call(RelayRequest("POST", path, bearer, text), serializer)
+        return call(route, bearer, text, serializer)
     }
 
-    private suspend fun <T> call(request: RelayRequest, serializer: KSerializer<T>): RelayReply<T> {
+    private suspend fun <T> call(route: Route, bearer: String?, body: String?, serializer: KSerializer<T>): RelayReply<T> {
+        check(route != Route.LIVE) { "the live socket is the connector's" }
         val response = try {
-            transport.exchange(request)
+            transport.exchange(RelayRequest(route.method, route.path, bearer, body))
         } catch (e: IOException) {
             return RelayReply.Unreachable("no response: ${e.message ?: "I/O error"}")
         }

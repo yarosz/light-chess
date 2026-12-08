@@ -44,18 +44,22 @@ class ProtocolTest {
     }
 
     @Test
-    fun `create, redeem, join and sync requests match the doc`() {
+    fun `a rematch's create matches the doc, and toString leaves the secrets out`() {
+        val example = """{ "v": "3.0", "gameV": "2.0", "side": "black", "timeControl": { "kind": "correspondence", "days": 3 }, "invite": "token" }"""
+        assertTrue(example in doc)
         assertEquals(
-            minified("""{ "v": "1.0", "side": "white", "daysPerMove": 3, "invite": "code" }"""),
-            json.encodeToString(CreateRequest.serializer(), CreateRequest("1.0", side = Side.WHITE, daysPerMove = 3, invite = InviteKind.CODE.wire)),
+            minified(example),
+            json.encodeToString(CreateRequest.serializer(), CreateRequest(Protocol.REQUEST_VERSION, "2.0", Side.BLACK, TimeControl.Correspondence(3), InviteKind.TOKEN.wire)),
         )
-        assertEquals("""{"v":"1.0","seatSecret":"s"}""", json.encodeToString(RedeemRequest.serializer(), RedeemRequest("1.0", seatSecret = "s")))
-        assertEquals("""{"v":"1.0","seatSecret":"s","joinToken":"t"}""", json.encodeToString(JoinRequest.serializer(), JoinRequest("1.0", seatSecret = "s", joinToken = "t")))
-        assertEquals("RedeemRequest(1.0)", RedeemRequest("1.0", seatSecret = "s").toString(), "toString leaves the secret out")
         assertEquals(
-            minified("""{ "v": "1.0", "games": [ { "gameId": "…", "seatSecret": "…", "since": 3 } ] }"""),
-            json.encodeToString(SyncRequest.serializer(), SyncRequest("1.0", games = listOf(SyncItem("…", "…", 3)))),
+            minified("""{ "v": "3.0", "side": "white", "timeControl": { "kind": "correspondence", "days": 3 }, "invite": "code" }"""),
+            json.encodeToString(CreateRequest.serializer(), CreateRequest(Protocol.REQUEST_VERSION, null, Side.WHITE, TimeControl.Correspondence(3), InviteKind.CODE.wire)),
+            "a new Game asks for no pin",
         )
+        assertEquals("RedeemRequest(3.0)", RedeemRequest("3.0", "ABCDEFGH", "s".repeat(43)).toString())
+        assertFalse("t".repeat(43) in JoinRequest("3.0", "a".repeat(64), "t".repeat(43), "s".repeat(43)).toString())
+        assertFalse("s".repeat(43) in SyncItem("a".repeat(64), "s".repeat(43), 3).toString())
+        assertEquals("LiveTicket", LiveTicket("x".repeat(134)).toString())
     }
 
     @Test
@@ -136,7 +140,7 @@ class ProtocolTest {
     @Test
     fun `every error code in the doc's table is known, with its status, and nothing else is`() {
         val pinned = Regex("""^\| (\d{3}) \| `([a-z_]+)` \| (v3:)?""", RegexOption.MULTILINE).findAll(doc).toList()
-        assertEquals(33, pinned.size)
+        assertEquals(39, pinned.size)
         // A code only v3 answers (its row starts "v3:") is not one this phone, on v1 and v2, can get.
         val rows = pinned.filter { it.groupValues[3].isEmpty() }.map { it.groupValues[2] to it.groupValues[1].toInt() }
         assertEquals(listOf("bad_live_ticket"), pinned.map { it.groupValues[2] } - rows.map { it.first }.toSet())
@@ -163,7 +167,8 @@ class ProtocolTest {
     fun `the version is major dot minor`() {
         assertEquals(Major.V1, Major.of("1.0"))
         assertEquals(Major.V2, Major.of("2.0"))
-        assertEquals(null, Major.of("3.0"))
+        assertEquals(Major.V3, Major.of("3.0"), "a Game may be pinned 3.0 (\"Versions in v3\")")
+        assertEquals(null, Major.of("4.0"))
         assertEquals(12, Protocol.majorOf("12.3"))
         assertNull(Protocol.majorOf("1"))
         assertNull(Protocol.majorOf("v1.0"))
@@ -243,13 +248,13 @@ class ProtocolTest {
     }
 
     @Test
-    fun `the live endpoint is WSS, or WS to a local Worker`() {
-        val id = "a".repeat(64)
-        assertEquals("wss://chess-relay.example.com/v1/games/$id/live", OkHttpLiveConnector.url("https://chess-relay.example.com/", id, Major.V1))
-        assertEquals("ws://10.0.2.2:8787/v1/games/$id/live", OkHttpLiveConnector.url("http://10.0.2.2:8787", id, Major.V1))
-        assertEquals("wss://r.example.com/v2/games/$id/live", OkHttpLiveConnector.url("https://r.example.com", id, Major.V2))
-        assertTrue("`GET /v1/games/{gameId}/live`" in doc)
-        assertFalse(runCatching { OkHttpLiveConnector.url("https://relay", "../x", Major.V2) }.isSuccess, "a Game id only as the Relay handed it out")
+    fun `the live endpoint is WSS, or WS to a local Worker, at the one fixed path, and offers the ticket`() {
+        assertEquals("wss://chess-relay.example.com/v3/live", OkHttpLiveConnector.url("https://chess-relay.example.com/"))
+        assertEquals("ws://10.0.2.2:8787/v3/live", OkHttpLiveConnector.url("http://10.0.2.2:8787"))
+        assertTrue("GET /v3/live\n   Upgrade: websocket\n   Sec-WebSocket-Protocol: chessfax.v3, ticket.x-q5" in doc)
+        val ticket = "x-q5".padEnd(133, 'z') + "A"
+        assertEquals("chessfax.v3, ticket.$ticket", OkHttpLiveConnector.subprotocols(ticket))
+        assertFalse(runCatching { OkHttpLiveConnector.subprotocols("a, game.b") }.isSuccess, "a ticket is one value")
         assertFalse(runCatching { OkHttpLiveConnector("http://relay.example.com", OkHttpTransport.defaultClient()) }.isSuccess, "no cleartext")
     }
 }

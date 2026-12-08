@@ -175,9 +175,9 @@ Sizes are fractions of a square (39 dp), in `Marks` next to the shades.
   alone: no last-move shade, so its squares keep their own. Nothing new is drawn: the same marks
   and shades, one of them left out (`LastMoveMark.UNSENT`). Once the Relay stores it, the shade
   comes in and it is the last Move like any other; when the Relay refuses it (rolled back,
-  "The game moved on", `time_up`), the board returns to the Relay's Position. A Stopped Game's
-  board shows the Relay's Position. Review steps through the Relay's log; the latest Position
-  shows the unsent Move again.
+  "The game moved on", `time_up`, the Referee's "ChessFax refused that move"), the board returns to
+  the Relay's Position. A Stopped Game's board shows the Relay's Position. Review steps through the
+  Relay's log; the latest Position shows the unsent Move again.
 - Drag: the square under the finger gets a thin outline (0.06, 2.3 dp).
 - Coordinates: inside the edge squares, rank numbers top-left of the left column, file letters
   bottom-right of the bottom row, 0.26 of a square high, drawn under the pieces. None on a square
@@ -407,9 +407,11 @@ copy for the object on screen, while code names the chess state a Position.
   - No Puzzle id since N18: "Puzzle 00sHx" over "lichess.org/training/00sHx" is the Puzzle board's
     Menu's (A9 with D7, S1). The address has its own line, since Android breaks it at a slash;
     `StripFitTest` checks that each line fits 360 dp.
-- What's new (PV63): the title "What's new", then this release's lines, in Play online's notice
-  spacing (`NoticeLine`) so they fit one screen (`OnlinePagesFitTest`). The lines live in
-  `docs/release-notes/<version>.md` and `UiCopy.WHATS_NEW`, which `WhatsNewTest` holds equal.
+- What's new (PV63, PV69): the title "What's new", then every release the user hasn't opened, newest
+  first: a lightened "Chess 0.7.6" label (`MenuLine`), then that release's lines in Play online's
+  notice spacing (`NoticeLine`). One release fits one screen (`OnlinePagesFitTest`); several scroll,
+  with the wheel. The lines live in `docs/release-notes/<version>.md` and the table
+  `UiCopy.WHATS_NEW`, which `WhatsNewTest` holds equal.
 
 ## The game screen (v2 PR 4)
 
@@ -638,7 +640,7 @@ set (`RelayConfig`, W8).
 | The Result | R4.13's copy, "You won on time", "You lost on time", "Draw: dead position" | Rematch, the mark |
 | Our rematch offer | "Rematch sent" | the mark |
 | Theirs | "Rematch?" | Accept, Decline, the mark |
-| For 5 s after a rollback or refusal | "Not yet", "Offer not sent", or the Refusal's copy | the mark |
+| For 5 s after a rollback or refusal | "Not yet", "Offer not sent", "ChessFax refused that move", or the Refusal's copy | the mark |
 | Review | "Review · 12 of 40" | Latest |
 
   With a Move chosen, the Menu holds "Send and offer draw". "Draw: dead position" replaces "Draw:
@@ -647,7 +649,8 @@ set (`RelayConfig`, W8).
 - The Refusals' copy: "Not allowed now", "Finish a game first", "Game deleted", "This game stopped",
   "Not a code", "No such code", "Code already used", "Your friend joined", "Try again in a minute",
   "Update Chess", "No connection" (or, by PV41, "ChessFax can't be reached", "Couldn't reach
-  ChessFax"), "The game moved on", "Not yet", "Couldn't save".
+  ChessFax"), "The game moved on", "ChessFax refused it" (the Referee, protocol 3.1;
+  "ChessFax refused that move" for a Move), "Not yet", "Couldn't save".
 - The game's Menu (`FriendMenu`, N5: this Game's actions only): "This game stopped: the two phones
   disagree." or "Update Chess to continue this game" first when stopped, then "Send and offer draw"
   (a Move chosen), "Offer draw" (after one's own Move) or "Offer draw after your move", "Resign" /

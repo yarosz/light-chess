@@ -18,11 +18,17 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /**
- * An in-memory Relay that follows protocol/protocol.md 1.0 and 2.0 the way chessfax/relay src/ does (game.ts,
- * index.ts, protocol.ts): the same routes, checks, error codes and bookkeeping, with a clock the test
- * moves ([now]). It knows no chess, like the real one. On v2 it ends a Game whose Deadline has passed
- * (`time_up`, `ended`), with [extension] standing for Outage Grace, and runs the Matchmaker
- * (`/v2/match`), with 2.1's `waitingTimeControls` and `/v2/match/switch` unless [switches] is off.
+ * An in-memory Relay that follows protocol/protocol.md 1.0, 2.0 and 3.0 the way chessfax/relay src/ does
+ * (game.ts, index.ts, protocol.ts): the same routes, checks, error codes and bookkeeping, with a clock
+ * the test moves ([now]). It knows no chess, like the real one. `/v3/` serves a Game of every pin, with
+ * its ids in the body; `/v1/` and `/v2/` act only on a Game of their own pin. On a v2 or v3 Game it ends
+ * a Game whose Deadline has passed (`time_up`, `ended`), with [extension] standing for Outage Grace,
+ * and runs the Matchmaker (`/v3/match`, `/v2/match`), with `waitingTimeControls` and the Switch unless
+ * [switches] is off.
+ *
+ * Two doors: [handle] (and [exchange], [live]) is the Tool's, and holds every request to the Tool's
+ * own [Route]s with the bearer protocol/vectors/requests-v3.json gives each ([RequestsV3]); [serve] is an Opponent's on an older Chess
+ * ([OlderChess]) and a test's of the Relay itself, which may send `/v1/` and `/v2/` requests.
  *
  * For the tests that a real Relay can't stage, [tamper] appends an entry without any check (a
  * Relay bug, or a phone the protocol can't catch), and [rewrite] changes a stored entry.
@@ -37,12 +43,16 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     private val games = LinkedHashMap<String, Stored>()
     private val redemptions = ArrayDeque<Long>()
 
-    /** Every request handled, as "METHOD path" (secrets never recorded). */
+    /** Every request handled, through either door, as "METHOD path" (secrets never recorded). */
     val requests = mutableListOf<String>()
 
-    var majors = listOf(1, 2)
+    /** Every request through the Tool's door that isn't one of the Tool's [Route]s, with the bearer protocol/vectors/requests-v3.json gives it. */
+    val violations = mutableListOf<String>()
 
-    /** A 2.1 Relay (matchmaker.ts with ADR 0008): waiting answers list `waitingTimeControls`, and `POST /v2/match/switch` is served. Off, a 2.0 Relay. */
+    /** The request majors served; taking 1 or 2 out retires it ("Retiring a major"). */
+    var majors = listOf(1, 2, 3)
+
+    /** Waiting answers list `waitingTimeControls`, and the Switch is served (`/v3/match/switch`, `/v2/match/switch`). Off, a Relay without them. */
     var switches = true
 
     /** Outage Grace added to every v2 Deadline (the heartbeat's gaps, protocol/protocol.md "Losing on time"). */
@@ -53,7 +63,14 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     override suspend fun exchange(request: RelayRequest): RelayResponse = handle(request)
 
-    fun handle(request: RelayRequest): RelayResponse = outer {
+    /** The Tool's door: a request that isn't the protocol's fails the test where it was sent, and stays in [violations]. */
+    fun handle(request: RelayRequest): RelayResponse {
+        tool(request.method, request.path, request.bearer != null)
+        return serve(request)
+    }
+
+    /** Any request, unchecked: an Opponent on an older Chess, or a test of the Relay's own answers. */
+    fun serve(request: RelayRequest): RelayResponse = outer {
         requests += request.toString()
         try {
             route(request)
@@ -62,6 +79,16 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             e.response
         }
     }
+
+    private fun tool(method: String, path: String, bearer: Boolean) {
+        RequestsV3.why(method, path, bearer)?.let { why ->
+            synchronized(violations) { violations += "$method $path" }
+            throw AssertionError("the Tool sent $method $path: $why")
+        }
+    }
+
+    /** The default pin of a new Game: "2.0" while major 2 is served, "3.0" after (protocol.md "Versions in v3"). */
+    val defaultPin: String get() = if (2 in majors) "2.0" else "3.0"
 
     fun entries(gameId: String): List<LogEntry> = games.getValue(gameId).entries.toList()
 
@@ -117,8 +144,25 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     var liveOpens = 0
         private set
 
-    /** The live endpoint as a [LiveConnector]. */
-    fun live(): LiveConnector = LiveConnector { gameId, secret, major, listener -> openLive(gameId, secret, major, listener) }
+    /** How many live tickets were made. */
+    var liveTicketsMade = 0
+        private set
+
+    /** While on, every upgrade is refused as `401 bad_live_ticket`, its ticket used up: a Relay whose ticket key keeps being replaced. */
+    var refuseUpgrades = false
+
+    private class LiveGrant(val gameId: String, val side: Side, val expiresAt: Long)
+
+    private val liveTickets = HashMap<String, LiveGrant>()
+
+    /** Every ticket made so far stops opening, as when Cloudflare evicts the `live-ticket` instance and its key with it. */
+    fun evictTicketKey() = outer { liveTickets.clear() }
+
+    /** The live endpoint, `GET /v3/live`, as a [LiveConnector]: the Tool's door. */
+    fun live(): LiveConnector = LiveConnector { ticket, listener ->
+        tool(Route.LIVE.method, Route.LIVE.path, bearer = false)
+        openLive(ticket, listener)
+    }
 
     /** The open sockets of [gameId]. */
     fun liveSockets(gameId: String): Int = sockets[gameId].orEmpty().count { it.open }
@@ -161,25 +205,27 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         }
     }
 
-    private fun openLive(gameId: String, secret: String, major: Major, listener: LiveListener): LiveSocket = outer {
+    /** index.ts's upgrade: the ticket opened once, then the Game's checks, as the Durable Object makes them. */
+    private fun openLive(ticket: String, listener: LiveListener): LiveSocket = outer {
         liveOpens++
-        requests += "GET ${major.path}/games/$gameId/live"
-        val game = live(gameId)
-        val side = game?.seatOf(secret)
+        requests += "${Route.LIVE.method} ${Route.LIVE.path}"
+        val grant = liveTickets.remove(ticket)?.takeIf { now < it.expiresAt && !refuseUpgrades }
+        val game = grant?.let { live(it.gameId) }
+        val side = grant?.side?.takeIf { game?.seats?.get(it) != null }
         val status = when {
+            grant == null -> 401
             game == null -> 404
             side == null -> 401
-            game.invite != null -> 409
-            game.major != major.number -> 409
             else -> null
         }
-        if (status != null || side == null) {
+        if (status != null || side == null || game == null) {
             later { listener.onFailure(status) }
             return@outer object : LiveSocket {
                 override fun send(text: String) {}
                 override fun close() {}
             }
         }
+        val gameId = game.gameId
         val list = sockets.getOrPut(gameId) { mutableListOf() }
         for (old in list.filter { it.side == side }) {
             old.open = false
@@ -191,6 +237,19 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         later { listener.onOpen() }
         broadcastPresence(gameId)
         socket
+    }
+
+    /** `POST /v3/live/ticket`: the Game and the Seat checked as v2's `/live` did, then a ticket good for one open within 60 seconds. */
+    private fun liveTicket(gameId: String, secret: String): RelayResponse {
+        if (!Protocol.isGameId(gameId)) fail("game_not_found")
+        val game = live(gameId) ?: fail("game_not_found")
+        val side = game.seatOf(secret) ?: fail("bad_seat_secret")
+        if (game.invite != null) fail("game_not_started")
+        val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+        val ticket = String(CharArray(133) { alphabet[random.nextInt(64)] }) + "AQgw"[random.nextInt(4)]
+        liveTickets[ticket] = LiveGrant(gameId, side, now + LIVE_TICKET_TTL)
+        liveTicketsMade++
+        return ok(buildJsonObject { put("ticket", ticket); put("expiresAt", now + LIVE_TICKET_TTL) })
     }
 
     private fun isHere(gameId: String, side: Side): Boolean =
@@ -236,6 +295,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     // ---- Routing (index.ts) ------------------------------------------------------------------
 
     private fun route(request: RelayRequest): RelayResponse {
+        if (request.path.startsWith("/v3/")) return routeV3(request)
         val path = request.path.substringBefore('?')
         val query = request.path.substringAfter('?', "")
         if (path == "/health") {
@@ -244,33 +304,114 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         }
         val versioned = Regex("""^/v(\d+)(/.*)$""").matchEntire(path) ?: fail("not_found")
         val major = versioned.groupValues[1].toInt()
-        if (major !in majors) fail("unsupported_version", extra = mapOf("majors" to JsonArray(majors.map { JsonPrimitive(it) })))
+        if (major !in majors) fail("unsupported_version", extra = majorsField())
         val rest = versioned.groupValues[2]
         fun methods(vararg allowed: String) { if (request.method !in allowed) fail("method_not_allowed") }
-        Regex("^/games$").matchEntire(rest)?.let { methods("POST"); return create(body(request), major) }
-        Regex("^/invites/([^/]+)/redeem$").matchEntire(rest)?.let { methods("POST"); return redeemCode(request, major, it.groupValues[1]) }
-        Regex("^/games/([^/]+)/join$").matchEntire(rest)?.let { methods("POST"); return redeemToken(body(request), major, it.groupValues[1]) }
-        Regex("^/games/([^/]+)/invite$").matchEntire(rest)?.let { methods("DELETE"); return cancel(request, it.groupValues[1]) }
+        Regex("^/games$").matchEntire(rest)?.let { methods("POST"); val o = body(request); return create(checkVersion(o["v"], major), o) }
+        Regex("^/invites/([^/]+)/redeem$").matchEntire(rest)?.let {
+            methods("POST")
+            limitRedeems()
+            val o = body(request)
+            val v = checkVersion(o["v"], major)
+            val seat = seatSecret(o)
+            return redeemCode(it.groupValues[1], v, seat)
+        }
+        Regex("^/games/([^/]+)/join$").matchEntire(rest)?.let {
+            methods("POST")
+            val o = body(request)
+            return redeemToken(it.groupValues[1], o, checkVersion(o["v"], major))
+        }
+        Regex("^/games/([^/]+)/invite$").matchEntire(rest)?.let { methods("DELETE"); return cancel(bearer(request), it.groupValues[1]) }
         Regex("^/games/([^/]+)/events$").matchEntire(rest)?.let {
             methods("GET", "POST")
             val game = it.groupValues[1]
-            return if (request.method == "GET") read(game, bearer(request), since(query), major) else append(game, bearer(request), body(request), major)
+            if (request.method == "GET") return read(game, bearer(request), since(query), major)
+            val secret = bearer(request)
+            val o = body(request)
+            return append(game, secret, parseAppend(o, checkVersion(o["v"], major)))
         }
         Regex("^/games/([^/]+)/live$").matchEntire(rest)?.let { methods("GET"); fail("upgrade_required") }
-        Regex("^/sync$").matchEntire(rest)?.let { methods("POST"); return sync(body(request), major) }
+        Regex("^/sync$").matchEntire(rest)?.let { methods("POST"); val o = body(request); checkVersion(o["v"], major); return sync(o, major) }
         if (major >= 2) Regex("^/match$").matchEntire(rest)?.let {
             methods("POST", "GET", "DELETE")
             return when (request.method) {
-                "POST" -> match(body(request), major)
-                "GET" -> bearer(request).let { ok(ticketBody(it, tickets[it] ?: fail("ticket_not_found"))) }
+                "POST" -> body(request).let { o -> checkVersion(o["v"], major); match(o) }
+                "GET" -> readTicket(bearer(request))
                 else -> cancelTicket(bearer(request))
             }
         }
         if (major >= 2 && switches) Regex("^/match/switch$").matchEntire(rest)?.let {
             methods("POST")
-            return switchTicket(bearer(request), body(request), major)
+            val secret = bearer(request)
+            if (!Protocol.isToken(secret)) fail("bad_seat_secret")
+            val o = body(request)
+            checkVersion(o["v"], major)
+            return switchTicket(secret, o)
         }
         fail("not_found")
+    }
+
+    /**
+     * index.ts's `/v3/` (protocol.md "Order of checks (v3)"): the path and the method, then no query
+     * string, the body and its `v`, the ids in the body, and only then the bearer and the Game.
+     */
+    private fun routeV3(request: RelayRequest): RelayResponse {
+        // A Relay before v3 reads /v3/ as a major it doesn't serve.
+        if (3 !in majors) fail("unsupported_version", extra = majorsField())
+        val path = request.path.substringBefore('?')
+        val methods = V3_ROUTES[path] ?: fail("not_found")
+        if (path == "/v3/match/switch" && !switches) fail("not_found")
+        if (request.method !in methods) fail("method_not_allowed")
+        if ('?' in request.path) fail("bad_request")
+        if (path == "/v3/live") fail("upgrade_required")
+        if (request.method == "GET") return when (path) {
+            "/v3/match" -> readTicket(bearer(request))
+            else -> fail("not_found")
+        }
+        if (path == "/v3/invites/redeem") limitRedeems()
+        val o = body(request)
+        if (path == "/v3/events") {
+            val v = (o["v"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { VERSION.matches(it) } ?: fail("bad_request")
+            if (v.substringBefore('.').toInt() !in 1..3) fail("unsupported_version", extra = majorsField())
+            val gameId = o.string("gameId") ?: fail("bad_request")
+            val e = parseAppend(o, v)
+            return append(gameId, bearer(request), e)
+        }
+        requestVersion(o["v"])
+        return when (path) {
+            "/v3/games" -> create(newPin(o["gameV"]), o)
+            "/v3/invites/redeem" -> {
+                val code = o.string("inviteCode") ?: fail("bad_request")
+                redeemCode(code, null, seatSecret(o))
+            }
+            "/v3/games/join" -> redeemToken(o.string("gameId") ?: fail("bad_request"), o, null)
+            "/v3/invites/cancel" -> cancel(bearer(request), o.gameId())
+            "/v3/sync" -> sync(o, 3)
+            "/v3/live/ticket" -> o.gameId().let { liveTicket(it, bearer(request)) }
+            "/v3/match" -> match(o)
+            "/v3/match/cancel" -> cancelTicket(bearer(request))
+            "/v3/match/switch" -> switchTicket(bearer(request), o)
+            else -> fail("not_found")
+        }
+    }
+
+    private fun JsonObject.gameId(): String = string("gameId") ?: fail("bad_request")
+
+    private fun majorsField() = mapOf("majors" to JsonArray(majors.map { JsonPrimitive(it) }))
+
+    /** A v3 body's `v`: `major.minor` of request major 3, any minor ("Versions in v3"). */
+    private fun requestVersion(v: JsonElement?) {
+        val text = (v as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if (text == null || !VERSION.matches(text)) fail("bad_request")
+        val major = text.substringBefore('.').toInt()
+        if (major !in majors) fail("unsupported_version", extra = majorsField())
+        if (major != 3) fail("bad_request")
+    }
+
+    /** `gameV` of `POST /v3/games`: `"2.0"` or `"3.0"`, or absent for the [defaultPin]. A v1 Game is never created through `/v3/`. */
+    private fun newPin(gameV: JsonElement?): String {
+        if (gameV == null || gameV is JsonNull) return defaultPin
+        return (gameV as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it == "2.0" || it == "3.0" } ?: fail("bad_request")
     }
 
     private fun body(request: RelayRequest): JsonObject {
@@ -291,11 +432,12 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     // ---- Validation (protocol.ts) ------------------------------------------------------------
 
+    /** A v1 or v2 body's `v`, which names the path's major. */
     private fun checkVersion(v: JsonElement?, pathMajor: Int): String {
         val text = (v as? JsonPrimitive)?.takeIf { it.isString }?.content
-        if (text == null || !Regex("""\d{1,4}\.\d{1,4}""").matches(text)) fail("bad_request")
+        if (text == null || !VERSION.matches(text)) fail("bad_request")
         val major = text.substringBefore('.').toInt()
-        if (major !in majors || major != pathMajor) fail("unsupported_version", extra = mapOf("majors" to JsonArray(majors.map { JsonPrimitive(it) })))
+        if (major !in majors || major != pathMajor) fail("unsupported_version", extra = majorsField())
         return text
     }
 
@@ -317,8 +459,9 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         else put("timeControl", buildJsonObject { put("kind", "correspondence"); put("days", days) })
     }
 
-    private fun parseAppend(o: JsonObject, major: Int): Pending {
-        val v = checkVersion(o["v"], major)
+    /** An append read by the parser of [v]'s pin: v1's for `"1.0"`, v2's for `"2.0"` and `"3.0"`. */
+    private fun parseAppend(o: JsonObject, v: String): Pending {
+        val major = v.substringBefore('.').toInt()
         val seq = o.count("seq")?.takeIf { it >= 1 } ?: fail("bad_request")
         val ply = o.count("ply")?.toInt() ?: fail("bad_request")
         val kind = o.string("kind")?.takeIf { EntryKind.of(it) != null } ?: fail("bad_request")
@@ -403,8 +546,9 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         return game
     }
 
-    private fun create(o: JsonObject, major: Int): RelayResponse {
-        val v = checkVersion(o["v"], major)
+    /** A new Game pinned [v]: v1's body carries `daysPerMove`, every later one a `timeControl`. */
+    private fun create(v: String, o: JsonObject): RelayResponse {
+        val major = v.substringBefore('.').toInt()
         val side = when (o.string("side")) { "white" -> Side.WHITE; "black" -> Side.BLACK; else -> fail("bad_request") }
         val days = days(o, major)
         val invite = if (o["invite"] == null || o["invite"] is JsonNull) "code" else o.string("invite") ?: fail("bad_request")
@@ -422,19 +566,20 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         }, 201)
     }
 
-    private fun redeemCode(request: RelayRequest, major: Int, raw: String): RelayResponse {
+    /** The redeem limit, counted before the body is read. */
+    private fun limitRedeems() {
         while (redemptions.isNotEmpty() && redemptions.first() <= now - 60_000) redemptions.removeFirst()
-        if (redemptions.size >= REDEEM_LIMIT) return RelayResponse(429, error("rate_limited"), "60")
+        if (redemptions.size >= REDEEM_LIMIT) throw Refusal("rate_limited", RelayResponse(429, error("rate_limited"), "60"))
         redemptions.addLast(now)
-        val o = body(request)
-        val v = checkVersion(o["v"], major)
-        val seat = seatSecret(o)
+    }
+
+    /** [v] is the request's version on `/v1/` and `/v2/`, null on `/v3/`, which seats a Game of any pin. */
+    private fun redeemCode(raw: String, v: String?, seat: String): RelayResponse {
         val code = InviteCodes.normalize(raw) ?: fail("bad_request")
         return redeem(hex("invite:$code"), v, code, seat)
     }
 
-    private fun redeemToken(o: JsonObject, major: Int, gameId: String): RelayResponse {
-        val v = checkVersion(o["v"], major)
+    private fun redeemToken(gameId: String, o: JsonObject, v: String?): RelayResponse {
         val seat = seatSecret(o)
         val token = o.string("joinToken")?.takeIf { Protocol.isToken(it) } ?: fail("bad_request")
         if (!Protocol.isGameId(gameId)) fail("game_not_found")
@@ -445,7 +590,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     private fun seatSecret(o: JsonObject): String = o.string("seatSecret")?.takeIf { Protocol.isToken(it) } ?: fail("bad_request")
 
     /** game.ts redeem: the Seat for [seat]'s secret; the same invite and secret again answer the same Seat (W9). */
-    private fun redeem(gameId: String, v: String, secret: String, seat: String): RelayResponse {
+    private fun redeem(gameId: String, v: String?, secret: String, seat: String): RelayResponse {
         val game = live(gameId) ?: fail("invite_not_found")
         val side = game.creatorSide.opponent
         fun seated() = ok(buildJsonObject {
@@ -458,7 +603,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             return if (game.seats[side] == seat) seated() else fail("invite_used")
         }
         if (invite.secret != secret) fail("invite_not_found")
-        if (v.substringBefore('.') != game.v.substringBefore('.')) fail("version_mismatch", extra = mapOf("gameV" to JsonPrimitive(game.v)))
+        if (v != null && v.substringBefore('.') != game.v.substringBefore('.')) fail("version_mismatch", extra = mapOf("gameV" to JsonPrimitive(game.v)))
         if (game.seats[game.creatorSide] == seat) fail("bad_request")
         game.seats[side] = seat
         game.usedInvite = invite.secret
@@ -468,8 +613,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         return seated()
     }
 
-    private fun cancel(request: RelayRequest, gameId: String): RelayResponse {
-        val secret = bearer(request)
+    private fun cancel(secret: String, gameId: String): RelayResponse {
         if (!Protocol.isGameId(gameId)) fail("game_not_found")
         val game = live(gameId) ?: fail("game_not_found")
         if (game.seats[game.creatorSide] != secret) fail("bad_seat_secret")
@@ -478,11 +622,12 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         return ok(buildJsonObject { put("cancelled", true); put("gameId", gameId) })
     }
 
+    /** The Game as [secret]'s Seat sees it, on request major [major]: `/v3/` (3) reads a Game of any pin. */
     private fun view(gameId: String, secret: String, since: Long, major: Int): JsonObject {
         if (!Protocol.isGameId(gameId)) fail("game_not_found")
         val game = live(gameId) ?: fail("game_not_found")
         val side = game.seatOf(secret) ?: fail("bad_seat_secret")
-        if (game.major != major) fail("version_mismatch", extra = mapOf("gameV" to JsonPrimitive(game.v)))
+        if (major != 3 && game.major != major) fail("version_mismatch", extra = mapOf("gameV" to JsonPrimitive(game.v)))
         closeIfTimeUp(game)
         return buildJsonObject {
             put("v", game.v); put("gameId", game.gameId)
@@ -507,8 +652,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     private fun read(gameId: String, secret: String, since: Long, major: Int) = ok(view(gameId, secret, since, major))
 
-    private fun append(gameId: String, secret: String, o: JsonObject, major: Int): RelayResponse {
-        val e = parseAppend(o, major)
+    private fun append(gameId: String, secret: String, e: Pending): RelayResponse {
         if (!Protocol.isGameId(gameId)) fail("game_not_found")
         val game = live(gameId) ?: fail("game_not_found")
         val side = game.seatOf(secret) ?: fail("bad_seat_secret")
@@ -611,7 +755,6 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     }
 
     private fun sync(o: JsonObject, major: Int): RelayResponse {
-        checkVersion(o["v"], major)
         val items = o["games"] as? JsonArray ?: fail("bad_request")
         if (items.size !in 1..Protocol.MAX_SYNC_GAMES) fail("bad_request")
         val results = items.map { raw ->
@@ -631,7 +774,8 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     // ---- The Matchmaker (v2) ------------------------------------------------------------------
 
-    private class FakeTicket(var days: Int, val v: String, val openedAt: Long, val expiresAt: Long, var gameId: String? = null, var side: Side? = null, var startedAt: Long? = null)
+    /** A Ticket; once paired, its Game's [gameId], [side], [startedAt] and pin [v]. */
+    private class FakeTicket(var days: Int, val openedAt: Long, val expiresAt: Long, var gameId: String? = null, var side: Side? = null, var startedAt: Long? = null, var v: String? = null)
 
     private val tickets = LinkedHashMap<String, FakeTicket>()
 
@@ -648,31 +792,35 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
                     put("waitingTimeControls", JsonArray(elsewhere.map { d -> buildJsonObject { put("kind", "correspondence"); put("days", d) } }))
                 }
             } else {
-                put("status", "matched"); put("gameId", t.gameId); put("side", WireSide.name(t.side!!))
+                put("status", "matched"); put("v", t.v); put("gameId", t.gameId); put("side", WireSide.name(t.side!!))
                 timeControl(2, t.days); put("startedAt", t.startedAt!!); put("serverTime", now)
             }
         }
     }
 
-    private fun match(o: JsonObject, major: Int): RelayResponse {
-        val v = checkVersion(o["v"], major)
+    private fun readTicket(secret: String): RelayResponse = ok(ticketBody(secret, tickets[secret] ?: fail("ticket_not_found")))
+
+    /** `POST /v3/match` or `/v2/match`, its `v` checked: a Ticket opened through either pairs with one opened through the other. */
+    private fun match(o: JsonObject): RelayResponse {
         val secret = seatSecret(o)
         tickets[secret]?.takeIf { it.gameId != null || now < it.expiresAt }?.let { return ok(ticketBody(secret, it)) }
-        val days = days(o, major)
+        val days = days(o, 2)
         val waiting = tickets.entries.firstOrNull { (_, t) -> t.gameId == null && now < t.expiresAt && t.days == days }
-        val ticket = FakeTicket(days, v, now, now + TICKET_TTL)
+        val ticket = FakeTicket(days, now, now + TICKET_TTL)
         tickets.remove(secret)
         tickets[secret] = ticket
-        if (waiting != null) {
-            val (otherSecret, other) = waiting
-            val gameId = hex("unique:${random.nextLong()}")
-            val otherSide = if (random.nextBoolean()) Side.WHITE else Side.BLACK
-            val game = Stored(other.v, gameId, now, days, otherSide, mutableMapOf(otherSide to otherSecret, otherSide.opponent to secret), null, startedAt = now, deleteAt = now + RETENTION)
-            games[gameId] = game
-            other.gameId = gameId; other.side = otherSide; other.startedAt = now
-            ticket.gameId = gameId; ticket.side = otherSide.opponent; ticket.startedAt = now
-        }
+        if (waiting != null) pair(waiting.key, waiting.value, secret, ticket)
         return ok(ticketBody(secret, ticket))
+    }
+
+    /** A new Game for two Tickets, at [ticket]'s days, with the [defaultPin] whatever request major opened them. */
+    private fun pair(otherSecret: String, other: FakeTicket, secret: String, ticket: FakeTicket) {
+        val gameId = hex("unique:${random.nextLong()}")
+        val otherSide = if (random.nextBoolean()) Side.WHITE else Side.BLACK
+        val pin = defaultPin
+        games[gameId] = Stored(pin, gameId, now, ticket.days, otherSide, mutableMapOf(otherSide to otherSecret, otherSide.opponent to secret), null, startedAt = now, deleteAt = now + RETENTION)
+        other.gameId = gameId; other.side = otherSide; other.startedAt = now; other.v = pin
+        ticket.gameId = gameId; ticket.side = otherSide.opponent; ticket.startedAt = now; ticket.v = pin
     }
 
     /** The waiting Tickets opened before [secret]'s, oldest first (2.1: the only ones it hears of, or may Switch to). */
@@ -694,20 +842,15 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         return groups.flatMap { group -> group.sortedWith(nearest).map { it.first } }
     }
 
-    /** `POST /v2/match/switch` (2.1), in protocol.md's order of checks. */
-    private fun switchTicket(secret: String, o: JsonObject, major: Int): RelayResponse {
+    /** The Switch (`/v3/match/switch`, `/v2/match/switch`), its `v` checked, in protocol.md's order of checks. */
+    private fun switchTicket(secret: String, o: JsonObject): RelayResponse {
         if (!Protocol.isToken(secret)) fail("bad_seat_secret")
-        checkVersion(o["v"], major)
-        val days = days(o, major)
+        val days = days(o, 2)
         val ticket = tickets[secret]?.takeIf { it.gameId != null || now < it.expiresAt } ?: fail("ticket_not_found")
         if (ticket.gameId != null) fail("ticket_matched", extra = ticketBody(secret, ticket))
         val (otherSecret, other) = olderWaiting(secret).firstOrNull { it.value.days == days } ?: fail("no_ticket_waiting")
         ticket.days = days
-        val gameId = hex("unique:${random.nextLong()}")
-        val otherSide = if (random.nextBoolean()) Side.WHITE else Side.BLACK
-        games[gameId] = Stored(other.v, gameId, now, days, otherSide, mutableMapOf(otherSide to otherSecret, otherSide.opponent to secret), null, startedAt = now, deleteAt = now + RETENTION)
-        other.gameId = gameId; other.side = otherSide; other.startedAt = now
-        ticket.gameId = gameId; ticket.side = otherSide.opponent; ticket.startedAt = now
+        pair(otherSecret, other, secret, ticket)
         return ok(ticketBody(secret, ticket))
     }
 
@@ -754,6 +897,17 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         const val REDEEM_LIMIT = 10
         const val TICKET_TTL = 7 * Protocol.DAY_MS
         const val SIMILAR_WAIT = 3_600_000L
+        const val LIVE_TICKET_TTL = 60_000L
+
+        private val VERSION = Regex("""\d{1,4}\.\d{1,4}""")
+
+        /** Every `/v3/` path and its methods (protocol.md "Request shapes (v3)"), the Contact Invites and the Public Log aside. */
+        private val V3_ROUTES = mapOf(
+            "/v3/games" to setOf("POST"), "/v3/invites/redeem" to setOf("POST"), "/v3/games/join" to setOf("POST"),
+            "/v3/invites/cancel" to setOf("POST"), "/v3/sync" to setOf("POST"), "/v3/events" to setOf("POST"),
+            "/v3/live/ticket" to setOf("POST"), "/v3/live" to setOf("GET"), "/v3/match" to setOf("POST", "GET"),
+            "/v3/match/cancel" to setOf("POST"), "/v3/match/switch" to setOf("POST"),
+        )
 
         /** game.ts: PRESENCE_TIMEOUT_MS and MAX_WS_MESSAGE_BYTES. */
         const val PRESENCE_TIMEOUT = 10_000L
@@ -768,6 +922,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             "game_not_over" to 409, "log_full" to 409, "body_too_large" to 413, "upgrade_required" to 426, "rate_limited" to 429,
             "unsupported_time_control" to 400, "ticket_not_found" to 404, "time_up" to 409, "ticket_matched" to 409,
             "contact_already_offered" to 409, "matchmaker_full" to 429, "no_ticket_waiting" to 409,
+            "illegal_move" to 422, "wrong_result" to 422, "wrong_hash" to 422,
         )
     }
 }
@@ -791,6 +946,8 @@ class FlakyTransport(
     private val random: Random,
     var weather: Weather = Weather(),
     var beforeDelivery: (suspend (RelayRequest) -> Unit)? = null,
+    /** The Relay's door this phone knocks at: the Tool's, or an older Chess's ([FakeRelay.serve]). */
+    private val door: (FakeRelay, RelayRequest) -> RelayResponse = FakeRelay::handle,
 ) : RelayTransport {
     var delivered = 0
         private set
@@ -801,8 +958,8 @@ class FlakyTransport(
         if (random.nextDouble() < w.restart) return RelayResponse(503, "<html>restarting</html>")
         beforeDelivery?.invoke(request)
         delivered++
-        var response = relay.handle(request)
-        if (random.nextDouble() < w.duplicate) response = relay.handle(request)
+        var response = door(relay, request)
+        if (random.nextDouble() < w.duplicate) response = door(relay, request)
         if (random.nextDouble() < w.lostResponse) throw IOException("the response was lost")
         return response
     }

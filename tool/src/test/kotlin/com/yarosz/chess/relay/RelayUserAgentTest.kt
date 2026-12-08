@@ -13,7 +13,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
-/** What the Relay reads from every request's `User-Agent` to count it by version (PV64, chessfax/relay PV62). */
+/** What the Relay reads from every request's `User-Agent` to count it by version (PV64, chessfax/relay PV64). */
 class RelayUserAgentTest {
     private val server = ServerSocket(0)
     private val userAgents = LinkedBlockingQueue<String>()
@@ -67,7 +67,7 @@ class RelayUserAgentTest {
 
             override fun onFailure(status: Int?) {}
         }
-        val socket = OkHttpLiveConnector(root, OkHttpTransport.defaultClient()).open("a".repeat(64), "secret", Major.V2, listener)
+        val socket = OkHttpLiveConnector(root, OkHttpTransport.defaultClient()).open("x".repeat(133) + "A", listener)
         val userAgent = userAgents.poll(5, TimeUnit.SECONDS)
         socket.close()
         assertChess(userAgent)

@@ -110,7 +110,7 @@ class FriendOwnerTest {
     /** An owner with a live socket on the fake Relay, under virtual time: the test ticks it. */
     private fun liveOwner(): FriendOwner {
         val correspondence = Correspondence(RelayClient(transport), CorrespondenceStore(dir)) { relay.now }
-        val live = LiveConnector { id, secret, major, listener -> opens++; relay.live().open(id, secret, major, listener) }
+        val live = LiveConnector { ticket, listener -> opens++; relay.live().open(ticket, listener) }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         return FriendOwner(correspondence, jobs, scope, Dispatchers.Unconfined, live = live, clock = { relay.now }, liveTickMs = null)
     }

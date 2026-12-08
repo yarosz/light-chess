@@ -60,13 +60,34 @@ object UiCopy {
     const val WHATS_NEW_DESCRIPTION = "What's new in this update"
     const val WHATS_NEW_TITLE = "What's new"
 
+    /** Above each release's lines on the What's new page (PV69). */
+    fun whatsNewRelease(version: String) = "Chess $version"
+
     /**
-     * The release whose lines [WHATS_NEW] holds (PV63): they show only while it is [VERSION], and
-     * `WhatsNewTest` holds them to `docs/release-notes/<WHATS_NEW_VERSION>.md`.
+     * Every release's What's new lines since 0.7.3, the first with the page, newest first (PV63, PV69).
+     * `WhatsNewTest` holds each to `docs/release-notes/<version>.md`. A release that never ships
+     * leaves the table, and the next release's lines carry its changes: 0.7.6's carry 0.7.5's.
      */
-    const val WHATS_NEW_VERSION = "0.7.4"
     val WHATS_NEW = listOf(
-        "While you wait for an opponent, Chess can offer you someone already waiting at a different number of days per move.",
+        ReleaseNotes(
+            "0.7.6",
+            listOf(
+                "Fixed a bug where Find opponent needed a second tap to open your game.",
+                "Fixed a bug where your opponent's move could take a while to show.",
+                "Online games no longer send game codes in web addresses.",
+            ),
+        ),
+        ReleaseNotes(
+            "0.7.4",
+            listOf("While you wait for an opponent, Chess can offer you someone already waiting at a different number of days per move."),
+        ),
+        ReleaseNotes(
+            "0.7.3",
+            listOf(
+                "An asterisk marks an online game with an update: a new move, an offer, a result or a reminder.",
+                "After each update, What's new shows what changed.",
+            ),
+        ),
     )
 
     const val PIECES = "Pieces"
@@ -131,7 +152,7 @@ object UiCopy {
     const val REPLACE_NOTE = "Your current Game will be saved to Games as unfinished."
 
     /** The Tool's version; `ToolMetadataTest` holds it equal to `versionName` in `tool/lighttool.toml`. */
-    const val VERSION = "0.7.4"
+    const val VERSION = "0.7.6"
     const val SOURCE = "github.com/yarosz/light-chess"
 
     /**
@@ -299,6 +320,9 @@ object UiCopy {
     const val REMATCH_OFFERED = "Rematch?"
     const val NOT_YET = "Not yet"
     const val OFFER_NOT_SENT = "Offer not sent"
+
+    /** A Move the Referee refused (protocol 3.1): the board is back to the Relay's Position, the user's to move again. */
+    const val MOVE_REFUSED = "ChessFax refused that move"
     const val SEND_AND_OFFER_DRAW = "Send and offer draw"
     const val OFFER_DRAW_AFTER_MOVE = "Offer draw after your move"
     const val RENAME = "Rename"
@@ -489,6 +513,7 @@ object UiCopy {
         Refusal.NEEDS_UPDATE -> UPDATE_CHESS
         Refusal.OFFLINE -> unreachable(reach)
         Refusal.ROLLED_BACK -> "The game moved on"
+        Refusal.REFEREE -> "ChessFax refused it"
         Refusal.TOO_EARLY -> NOT_YET
         Refusal.NOT_SAVED -> "Couldn't save"
         Refusal.TIME_UP -> TIME_IS_UP

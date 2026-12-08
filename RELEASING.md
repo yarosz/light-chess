@@ -16,7 +16,8 @@ tagged commit on `main`, not an APK we build.
     lower one over a higher one. 0.1.0 is `versionCode = 1`, 0.2.0 is `2`, 0.3.0 is `3`,
     0.3.1 is `4`, 0.4.0 is `5`, 0.4.1 is `6`, 0.5.0 is `7`, 0.5.1 is `8`,
     0.6.0 is `9`, 0.6.1 is `10`, 0.6.2 is `11`, 0.7.0 is `12`, 0.7.1 is `13`,
-    0.7.2 is `14`, 0.7.3 is `15`, 0.7.4 is `16`.
+    0.7.2 is `14`, 0.7.3 is `15`, 0.7.4 is `16`,
+    0.7.5 is `17` (tagged, never submitted), 0.7.6 is `18`.
 - The Tool id `com.yarosz.chess` is permanent from the first published build. Never change it.
 - Tag the merged release commit `vX.Y.Z`. The GitHub Release carries notes only, no APK.
 - Release notes users see are the changelog entered on Light's dashboard: one to three lines, in the
@@ -28,6 +29,8 @@ tagged commit on `main`, not an APK we build.
   answers 500 and the page does nothing). Keep the submitted text at most 255 characters: 0.5.1's
   two lines (287) went in as one shortened line (227). Since PV63 the notes file is what both the
   dashboard and What's new get, so write it within 255 and submit it unshortened (`WhatsNewTest`).
+- Copy (owner, PV69): a bug fix's line starts "Fixed a bug where ...". A privacy win gets its own
+  line even when the in-app privacy notice doesn't change.
 
 ## Why we never publish our own APKs
 
@@ -60,12 +63,12 @@ Release PR (version bump, notes, and the `light-sdk` submodule at Light's newest
       `https://staging.chessfax.com` (PV58, `BoundaryTest`). Test online Games on those, or with
       chessfax/relay's `node scripts/play-games.mjs` (staging by default): production's Public Log is permanent,
       for real players' Games and the owner's famous Games played on Light's signed release.
-- [ ] Release order for protocol v2: the deployed Relay must serve major 2 before any Chess that
-      creates v2 Games is submitted to Light. `scripts/release-check.sh relay` reads the major this
-      build creates new Games on (`Major.CURRENT` in `relay/Protocol.kt`) and, for 2, prints the
-      step: `curl -s https://chessfax.com/health` must list `2` in `majors` (for example
-      `"majors":[1,2]`). It stays offline, so this check is by hand: a Chess on a Relay without
-      major 2 could create no Game, and Find an opponent would not exist.
+- [ ] Release order for a protocol major: the deployed Relay must serve major N before any Chess
+      whose requests go through `/vN/` is submitted to Light. `scripts/release-check.sh relay` reads
+      N from `Protocol.REQUEST_VERSION` in `relay/Protocol.kt` and prints the step: `curl -s
+      https://chessfax.com/health` must list N in `majors`. It stays offline, so this check is by
+      hand: a Chess on a Relay without its major could send no request, and Play online would not
+      work.
 - [ ] `scripts/release-check.sh apk`: the unsigned, minified release, as Light builds it. It checks
       the package, `versionCode` and `versionName` with `aapt dump badging`, fails on any permission
       beyond the set Light's SDK merges in, and prints the APK's size.
@@ -81,9 +84,11 @@ Release PR (version bump, notes, and the `light-sdk` submodule at Light's newest
       offline, unsigned, minified release against the pinned SDK, with the Gradle flags Light's builder
       passes (arm64-v8a only, `toolOnly`). Uncommitted work is invisible to it.
 - [ ] Release notes: one to three lines in `docs/release-notes/X.Y.Z.md`, at most 255 characters for the dashboard.
-      The same PR sets `UiCopy.WHATS_NEW_VERSION` to X.Y.Z and `UiCopy.WHATS_NEW` to the notes' lines,
-      exactly: What's new shows them (PV63), and `WhatsNewTest` holds them equal. The lines also
-      replace the previous release's in `docs/domain-ignore.txt`.
+      The same PR adds `ReleaseNotes("X.Y.Z", <the notes' lines, exactly>)` at the top of
+      `UiCopy.WHATS_NEW`: What's new shows every release a user hasn't opened (PV63, PV69), and
+      `WhatsNewTest` holds each to its notes file. A release that was tagged but never submitted
+      leaves the table, and this release's notes carry its changes. The lines also go in
+      `docs/domain-ignore.txt`.
 
 After merge and tag. These follow "Submitting Your Tool" in
 [Light's SDK README](https://github.com/lightphone/light-sdk#submitting-your-tool) (announced in

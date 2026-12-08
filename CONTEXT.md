@@ -179,6 +179,13 @@ Time Control, however the players met. It is Live while both players have it on 
 a state of the Game, not a different kind of Game.
 _Avoid_: online game, match, live game, friend game
 
+**Pin**:
+A Correspondence Game's protocol version, "1.0", "2.0" or "3.0", which the Relay sets when the Game
+is created and which never changes: it picks the Game's Game Events and rules ("3.0" has v2's). A
+rematch keeps its Game's pin, but a v1 Game's rematch gets the Relay's default. The pin is not how a
+request is sent: this phone sends every request as v3, whatever the pin (decision log PV65).
+_Avoid_: Game version, protocol (for a Game)
+
 **Live**:
 The state of a Correspondence Game while both players have its board open: each phone holds a live
 socket to the Relay, and the Relay has heard from both in the last 10 seconds. Game Events then
@@ -186,6 +193,12 @@ arrive at once, and the board says "Live" in place of the Time Left. Nothing els
 changes: the same Time Control and Deadline (decision log G3, U1-U6). Not the reserved Live Time
 Control.
 _Avoid_: online, real-time
+
+**Live ticket**:
+A one-use pass the Relay gives a Seat for one live socket of one Game, asked for before every
+socket opens and used at once (protocol v3, decision log PV65). The socket carries no Game id and
+no seat secret, only the live ticket. Not a Ticket of Find an opponent.
+_Avoid_: ticket (alone, for this), token, session
 
 **Seat**:
 One side's place in a Correspondence Game, held by one phone. Losing the phone, or removing the
@@ -238,9 +251,17 @@ _Avoid_: friend request, challenge
 
 **Relay**:
 The server that keeps each Correspondence Game's Game Events in order and passes them between the
-two phones. It knows nothing about chess: each phone checks every Game Event itself. It decides when
-a Deadline has passed, never a Result (ADR 0006).
+two phones. Each phone checks every Game Event itself; since protocol 3.1 the Relay's Referee checks
+them too. It decides when a Deadline has passed, never a Result (ADR 0006).
 _Avoid_: server (alone), backend, lobby
+
+**Referee**:
+The Relay's check of every entry a phone appends against the rules, before it stores it (protocol
+3.1): an illegal Move, a wrong Result or a wrong digest is refused and not stored, and the Game goes
+on. The phone rolls the Pending Entry back at once, never resends it, and says "ChessFax refused that
+move"; its own report of a time loss, refused, is dropped for good. For Chess a refusal means its
+rules core and the Relay's disagree: a bug on one side.
+_Avoid_: validator, judge, arbiter
 
 **ChessFax**:
 The service's name: the Relay as people see it, at https://chessfax.com, with the Public Log on its

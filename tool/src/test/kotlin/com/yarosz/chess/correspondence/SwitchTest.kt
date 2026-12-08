@@ -7,6 +7,7 @@ import com.yarosz.chess.FindTap
 import com.yarosz.chess.UiCopy
 import com.yarosz.chess.WaitingPage
 import com.yarosz.chess.relay.FakeRelay
+import com.yarosz.chess.relay.Major
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.RelayClient
 import com.yarosz.chess.relay.RelayReply
@@ -30,7 +31,7 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * Find an opponent's Switch (protocol 2.1, chessfax/relay ADR 0008, decision log PV61): a waiting
- * answer's `waitingTimeControls`, the one Switch the phone proposes, `POST /v2/match/switch` and its
+ * answer's `waitingTimeControls`, the one Switch the phone proposes, `POST /v3/match/switch` and its
  * answers. The Ticket that waited first is never asked anything and gets its own Time Control.
  */
 class SwitchTest {
@@ -145,16 +146,17 @@ class SwitchTest {
         assertNull(b.c.ticket)
         val request = sent.last()
         assertEquals("POST", request.method)
-        assertEquals("/v2/match/switch", request.path)
+        assertEquals("/v3/match/switch", request.path)
         assertEquals(secret, request.bearer)
-        assertEquals("""{"v":"2.1","timeControl":{"kind":"correspondence","days":7}}""", request.body)
+        assertEquals("""{"v":"3.0","timeControl":{"kind":"correspondence","days":7}}""", request.body)
         a.c.syncAll()
         val theirs = a.game(game.gameId)
         assertEquals(7, theirs.daysPerMove, "the waiting player gets exactly the days they chose")
         assertEquals(game.seat.side.opponent, theirs.seat.side)
         assertNull(a.c.ticket)
-        val opening = sent.filter { it.path == "/v2/match" && it.method == "POST" }.single().body!!
-        assertTrue(""""v":"2.0"""" in opening, "a Ticket is still opened on 2.0: $opening")
+        val opening = sent.filter { it.path == "/v3/match" && it.method == "POST" }.single().body!!
+        assertTrue(""""v":"3.0"""" in opening, "a Ticket is opened on 3.0: $opening")
+        assertEquals(Major.V2, game.major, "the matched answer's v is the pin: the Relay's default, 2.0")
     }
 
     @Test
