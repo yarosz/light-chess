@@ -2870,7 +2870,11 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     each socket gets a failed open's waits, up to 60 s, not a new ticket at once in a loop.
   - Find an opponent: `POST /v3/match`, `GET /v3/match`, `POST /v3/match/cancel`; the Switch is
     `POST /v3/match/switch` with the Ticket's bearer and `{ v, timeControl }`, chessfax/relay PR 18's
-    shape, which chessfax/protocol v3.0.0-rc.2 lists (the protocol copy here is rc.2). A `matched` answer's `v` is the pin.
+    shape, which chessfax/protocol v3.0.0 lists (the protocol copy here is v3.0.0). A `matched` answer's `v` is the pin.
+    A `409 ticket_matched` to a cancel or a Switch is followed by a read of the Ticket, whose
+    `matched` answer carries the pin, so v3.0.0's `v` inside that error needs nothing of the Tool.
+    A `429 rate_limited` is a refusal to retry on any request; the Tool counts none of its own
+    requests, as v3.0.0's "Rate limits are approximate" asks.
   - Not sent, and not added: Contact Invite and Public Log requests (the Tool had none). The Tool
     reads no `/health` `majors`.
   - Tests: the fake Relay serves `/v3/` for Games of pins 1, 2 and 3, and refuses at its door, with a

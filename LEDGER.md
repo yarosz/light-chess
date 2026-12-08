@@ -1,6 +1,6 @@
 # Ledger
 
-## Play online on protocol v3, 2026-12-08 (decision log PV65; branch `v3-client`, on PR 90)
+## Play online on protocol v3, 2026-12-08 (decision log PV65; PR 95, on main with 0.7.4, #97, #98)
 
 Every request the Tool sends goes to a fixed `/v3/` path with its ids in the body, for a Game of any
 pin; a Game keeps its pin (v1, v2, v3), a rematch asks for its old Game's (a v1 Game's gets the
@@ -9,10 +9,12 @@ rules. Code: `relay/Route.kt` (the registry), `RelayClient`, `Protocol` (`Major`
 `Correspondence`, `LiveConnection`, `LiveOwner`, `OkHttpLiveConnector`. Tests: the fake Relay's door
 fails any Tool request whose method, path or bearer isn't in `protocol/vectors/requests-v3.json`;
 `RequestsV3Test`, `ProtocolV3Test`, and `OlderChess` for an Opponent on 0.6.x or 0.7.0. The protocol
-copy is v3.0.0-rc.2; the release pins v3.0.0. Play online's notice does not change (owner, PV66). Checked against a local Worker of chessfax/relay's v3 stack
-(`RelayEndToEndTest`, a Switch included) and on the Chess emulator. Open: no release before a Relay that serves v3 is on production. Found, older than this branch:
-the first live socket of a Game opened from Play online does not read a pushed entry (the Opponent's
-Move shows only after the board is left and opened again); the same on PR 90's branch.
+copy is v3.0.0, which production serves since 2026-12-08. Play online's notice does not change
+(owner, PV66). Checked against a local Worker of chessfax/relay main (`RelayEndToEndTest`, a Switch
+included) and on the Chess emulator against it: a code created and joined from the JVM second phone
+(`SecondPhoneTest`, which now also has `match DAYS` and `ticket`), a Move each way (the Opponent's
+pushed to the open board), Find an opponent paired on its first tap, and a Switch to 7 days. Ships
+as 0.7.5.
 
 ## Release 0.7.4, 2026-12-08 (versionCode 16; release PR, draft)
 

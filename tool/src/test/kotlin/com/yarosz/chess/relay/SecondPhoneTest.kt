@@ -22,7 +22,8 @@ import org.junit.Assume.assumeTrue
  *     ./gradlew :tool:testDebugUnitTest --tests '*SecondPhoneTest' -Drelay.phone=http://127.0.0.1:8787 \
  *       -Drelay.phone.dir=/tmp/phone -Drelay.phone.cmd="redeem ABCD-EFGH; sync"
  *
- * Commands: `create white|black DAYS`, `redeem CODE`, `sync`, `play UCI [draw]`, `offer`, `accept`,
+ * Commands: `create white|black DAYS`, `redeem CODE`, `match DAYS` (Find an opponent), `ticket` (read
+ * the Ticket), `sync`, `play UCI [draw]`, `offer`, `accept`,
  * `decline`, `resign`, `claim`, `rematch`, `acceptRematch`, `declineRematch`, `show`. The Game acted on
  * is the newest one not over, else the newest.
  */
@@ -44,6 +45,8 @@ class SecondPhoneTest {
                 val result: Any? = when (words[0]) {
                     "create" -> c.createInvite(if (words[1] == "black") Side.BLACK else Side.WHITE, words[2].toInt())
                     "redeem" -> c.redeemInvite(words[1])
+                    "match" -> c.findOpponent(words[1].toInt())
+                    "ticket" -> c.readTicket()
                     "sync" -> c.syncAll()
                     "play" -> {
                         val move = checkNotNull(game?.log?.game?.position?.moveFromUci(words[1])) { "${words[1]} isn't legal here" }
@@ -65,6 +68,7 @@ class SecondPhoneTest {
         }
         for (game in c.games) out.appendLine(describe(game))
         for (seat in c.seats) out.appendLine("seat being taken: $seat")
+        c.ticket?.let { out.appendLine("ticket: $it") }
         File(dir, "last.txt").writeText(out.toString())
         println(out)
     }
