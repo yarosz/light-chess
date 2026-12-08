@@ -1,5 +1,6 @@
 package com.yarosz.chess.relay
 
+import java.io.File
 import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -9,6 +10,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** The real connector against a local server: one that never answers the upgrade (U5), and one that reads it and refuses it. */
 class OkHttpLiveConnectorTest {
@@ -102,6 +107,24 @@ class OkHttpLiveConnectorTest {
             assertTrue(headers.none { it.first == "authorization" || it.first == "cookie" }, "$lines")
         } finally {
             refusing.close()
+        }
+    }
+
+    @Test
+    fun `the offered list is a valid one of the vectors, and no ticket makes an invalid one`() {
+        val live = Json.parseToJsonElement(File("../protocol/vectors/requests-v3.json").readText()).jsonObject.getValue("live").jsonObject
+        fun cases(key: String) = live.getValue(key).jsonArray.map { it.jsonObject }
+        val valid = cases("valid").map { it.getValue("header").jsonPrimitive.content }.toSet()
+        for (case in cases("valid")) {
+            val ticket = case.getValue("ticket").jsonPrimitive.content
+            assertTrue(OkHttpLiveConnector.subprotocols(ticket) in valid, ticket)
+        }
+        val invalid = cases("invalid").map { it.getValue("header").jsonPrimitive.content }
+        val tickets = invalid.flatMap { header -> header.split(',').map(String::trim).filter { it.startsWith("ticket.") }.map { it.removePrefix("ticket.") } }
+        assertTrue(tickets.isNotEmpty())
+        for (ticket in tickets) {
+            val offered = runCatching { OkHttpLiveConnector.subprotocols(ticket) }.getOrNull()
+            assertTrue(offered == null || offered !in invalid, "'$ticket' offered as $offered")
         }
     }
 

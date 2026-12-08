@@ -120,11 +120,12 @@ class RelayClient(private val transport: RelayTransport) {
      * A one-use ticket for [gameId]'s live socket, as [seatSecret]'s Seat (protocol.md "The live socket
      * (v3)"): asked for before every upgrade, and used at once. The Relay checks the Game and the Seat
      * here, as v2's upgrade did: `404 game_not_found`, `401 bad_seat_secret`, `409 game_not_started`.
+     * A ticket that isn't [Protocol.isLiveTicket] is no answer the phone can use.
      */
     suspend fun liveTicket(gameId: String, seatSecret: String): RelayReply<LiveTicket> {
         val route = Route.LIVE_TICKET
         return post(route, seatSecret, GameRef(route.version, id(gameId)), GameRef.serializer(), LiveTicket.serializer())
-            .checked { it.ticket.isNotEmpty() }
+            .checked { Protocol.isLiveTicket(it.ticket) }
     }
 
     // ---- Find an opponent -------------------------------------------------------------------------

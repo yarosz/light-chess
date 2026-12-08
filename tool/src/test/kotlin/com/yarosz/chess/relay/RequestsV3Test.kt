@@ -48,8 +48,12 @@ class RequestsV3Test {
         assertTrue(sent.none { it.startsWith("/v3/contact-invites") || it.startsWith("/v3/log") || it == "/v3/find" }, "$sent")
     }
 
+    /** The vectors' requests [exchange] has sent, by name. */
+    private val exchanged = mutableSetOf<String>()
+
     /** The one request [send] makes, answered with the vector's example response. */
     private fun exchange(name: String, send: suspend (RelayClient) -> RelayReply<*>): Pair<RelayRequest, RelayReply<*>> = runBlocking {
+        exchanged += name
         val vector = requests.getValue(name)
         val response = vector.getValue("response").jsonObject
         var sent: RelayRequest? = null
@@ -106,6 +110,10 @@ class RequestsV3Test {
         val (_, matched) = exchange("match_read") { it.ticket(bearer("match_read")) }
         assertEquals("2.0", assertIs<Ticket.Matched>((matched as RelayReply.Ok<*>).value).v, "a matched answer's v is the pin")
         exchange("match_cancel") { it.cancelTicket(bearer("match_cancel")) }
+        val days = example("match_switch").getValue("timeControl").jsonObject.getValue("days").jsonPrimitive.int
+        val (_, switched) = exchange("match_switch") { it.switchTicket(bearer("match_switch"), TimeControl.Correspondence(days)) }
+        assertEquals(TimeControl.Correspondence(days), assertIs<Ticket.Matched>((switched as RelayReply.Ok<*>).value).timeControl)
+        assertEquals((Route.entries - Route.LIVE).map { it.wire }.toSet(), exchanged, "every request the client sends; the socket is the connector's")
     }
 
     @Test
@@ -117,5 +125,42 @@ class RequestsV3Test {
         }
         assertEquals(listOf("GET /v2/match", "POST /v3/sync?since=3", "DELETE /v3/match", "GET /v3/games/x/events"), relay.violations.toList())
         assertEquals(400, relay.serve(RelayRequest("POST", "/v3/sync?since=3", body = """{"v":"3.0","games":[]}""")).status, "the Relay's own answer to a query string")
+        val notTheTools = """{"v":"3.0","day":"2026-12-05"}"""
+        val failure = assertFailsWith<AssertionError> { relay.handle(RelayRequest("POST", "/v3/log/day", body = notTheTools)) }
+        assertTrue("none of the Tool's" in failure.message.orEmpty(), failure.message)
+        val secret = bearer("live_ticket")
+        val wrongBearer = listOf(
+            RelayRequest("POST", Route.LIVE_TICKET.path, body = """{"v":"3.0","gameId":"${"a".repeat(64)}"}"""),
+            RelayRequest("POST", Route.SYNC.path, secret, """{"v":"3.0","games":[]}"""),
+            RelayRequest("POST", Route.GAMES_CREATE.path, secret, """{"v":"3.0"}"""),
+            RelayRequest("GET", Route.HEALTH.path, secret),
+        )
+        for (request in wrongBearer) {
+            val wrong = assertFailsWith<AssertionError>("$request") { relay.handle(request) }
+            assertTrue("bearer" in wrong.message.orEmpty(), wrong.message)
+        }
+    }
+
+    @Test
+    fun `no request body prints an id or a secret`() {
+        val id = "5f0c".padEnd(64, '1')
+        val secret = bearer("live_ticket")
+        val token = example("game_join").str("joinToken")
+        val code = "ABCDEFGH"
+        val bodies = listOf(
+            CreateRequest("3.0", "2.0", Side.WHITE, TimeControl.Correspondence(3), "code"),
+            RedeemRequest("3.0", code, secret),
+            JoinRequest("3.0", id, token, secret),
+            GameRef("3.0", id),
+            Versioned("3.0"),
+            SyncItem(id, secret, 3),
+            SyncRequest("3.0", listOf(SyncItem(id, secret, 3))),
+            NewTicket("3.0", TimeControl.Correspondence(3), secret),
+            SwitchTicket("3.0", TimeControl.Correspondence(7)),
+        )
+        for (body in bodies) {
+            val text = body.toString()
+            assertTrue(listOf(id, secret, token, code).none { it in text }, text)
+        }
     }
 }

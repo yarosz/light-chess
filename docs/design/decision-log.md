@@ -2817,6 +2817,11 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     open; close code 4004, and a ticket refused for the Game or the Seat, stop the socket after one
     read, whose refusal stops the Game as before; v2's jitter on the wait is gone, as the rules give
     exact waits.
+  - Refined after review (2026-12-08): only a ticket refused as `game_not_found`, `bad_seat_secret`,
+    `game_not_started` or a refusal that needs an update stops the socket; any other (400, 404
+    `not_found`, 405, 413, 429, ...) is a failed open. A socket counts as open once it heard the
+    Relay's presence and stayed open 5 s (one ping's interval), so a Relay that accepts and drops
+    each socket gets a failed open's waits, up to 60 s, not a new ticket at once in a loop.
   - Find an opponent: `POST /v3/match`, `GET /v3/match`, `POST /v3/match/cancel`; the Switch is
     `POST /v3/match/switch` with the Ticket's bearer and `{ v, timeControl }`, chessfax/relay PR 18's
     shape, which chessfax/protocol v3.0.0-rc.2 lists (the protocol copy here is rc.2). A `matched` answer's `v` is the pin.

@@ -186,6 +186,21 @@ class RelayClientTest {
     }
 
     @Test
+    fun `a live ticket is 134 base64url characters with a canonical last, or no answer`() = runBlocking<Unit> {
+        val good = "x-q5".padEnd(133, '_')
+        for (last in "AQgw") {
+            val ticket = good + last
+            val client = RelayClient { RelayResponse(200, """{"ticket":"$ticket","expiresAt":1}""") }
+            assertEquals(ticket, ok(client.liveTicket("5f0c".padEnd(64, '1'), "s".repeat(43))).ticket)
+        }
+        val malformed = listOf("", good, good + "AA", good + "B", good.drop(1) + ",A", good.drop(1) + " A", good.drop(1) + "+A", good.drop(1) + "=A")
+        for (ticket in malformed) {
+            val client = RelayClient { RelayResponse(200, """{"ticket":"$ticket","expiresAt":1}""") }
+            assertIs<RelayReply.Unreachable>(client.liveTicket("5f0c".padEnd(64, '1'), "s".repeat(43)), "'$ticket'")
+        }
+    }
+
+    @Test
     fun `redemptions by code are rate limited`() = runBlocking<Unit> {
         repeat(FakeRelay.REDEEM_LIMIT) { refused(client.redeem("ABCDEFGH"), ErrorCode.INVITE_NOT_FOUND) }
         val limited = refused(client.redeem("ABCDEFGH"), ErrorCode.RATE_LIMITED)

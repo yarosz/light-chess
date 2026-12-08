@@ -57,6 +57,12 @@ object Protocol {
     /** A seat secret or a join token: 32 bytes as unpadded base64url, 43 characters. */
     fun isToken(text: String): Boolean = TOKEN.matches(text)
 
+    /**
+     * A live ticket as the Relay writes it: 134 base64url characters, the last canonical (`A`, `Q`, `g`
+     * or `w`), protocol.md "The ticket". The Relay refuses any other upgrade with `400 bad_request`.
+     */
+    fun isLiveTicket(text: String): Boolean = LIVE_TICKET.matches(text)
+
     /** A digest (`hash`): the rules core's Position.digest, 64 lowercase hex characters. */
     fun isDigest(text: String): Boolean = GAME_ID.matches(text)
 
@@ -83,6 +89,7 @@ object Protocol {
     private val VERSION_TEXT = Regex("""(\d{1,4})\.\d{1,4}""")
     private val GAME_ID = Regex("[0-9a-f]{64}")
     private val TOKEN = Regex("[A-Za-z0-9_-]{43}")
+    private val LIVE_TICKET = Regex("[A-Za-z0-9_-]{133}[AQgw]")
 }
 
 /**
@@ -318,12 +325,14 @@ data class RedeemRequest(val v: String, val inviteCode: String, val seatSecret: 
 /** `POST /v3/games/join`, with the seat secret this phone chose (W9). */
 @Serializable
 data class JoinRequest(val v: String, val gameId: String, val joinToken: String, val seatSecret: String) {
-    override fun toString() = "JoinRequest($v, $gameId)"
+    override fun toString() = "JoinRequest($v)"
 }
 
 /** A body that names one Game: `POST /v3/invites/cancel` and `POST /v3/live/ticket`, each with the Seat's bearer. */
 @Serializable
-data class GameRef(val v: String, val gameId: String)
+data class GameRef(val v: String, val gameId: String) {
+    override fun toString() = "GameRef($v)"
+}
 
 /** A body with nothing but its version: `POST /v3/match/cancel`, whose Ticket is its bearer's. */
 @Serializable
@@ -407,7 +416,7 @@ data class GameView(
 /** `POST /v3/sync`: one Game to read, with its own Seat's secret. */
 @Serializable
 data class SyncItem(val gameId: String, val seatSecret: String, val since: Long) {
-    override fun toString() = "SyncItem($gameId, since=$since)"
+    override fun toString() = "SyncItem(since=$since)"
 }
 
 @Serializable

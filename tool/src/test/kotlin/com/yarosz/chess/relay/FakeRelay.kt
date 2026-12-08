@@ -26,8 +26,8 @@ import kotlinx.serialization.json.put
  * and runs the Matchmaker (`/v3/match`, `/v2/match`), with `waitingTimeControls` and the Switch unless
  * [switches] is off.
  *
- * Two doors: [handle] (and [exchange], [live]) is the Tool's, and holds every request to
- * protocol/vectors/requests-v3.json ([RequestsV3]); [serve] is an Opponent's on an older Chess
+ * Two doors: [handle] (and [exchange], [live]) is the Tool's, and holds every request to the Tool's
+ * own [Route]s with the bearer protocol/vectors/requests-v3.json gives each ([RequestsV3]); [serve] is an Opponent's on an older Chess
  * ([OlderChess]) and a test's of the Relay itself, which may send `/v1/` and `/v2/` requests.
  *
  * For the tests that a real Relay can't stage, [tamper] appends an entry without any check (a
@@ -46,7 +46,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     /** Every request handled, through either door, as "METHOD path" (secrets never recorded). */
     val requests = mutableListOf<String>()
 
-    /** Every request through the Tool's door that isn't one of protocol/vectors/requests-v3.json's. */
+    /** Every request through the Tool's door that isn't one of the Tool's [Route]s, with the bearer protocol/vectors/requests-v3.json gives it. */
     val violations = mutableListOf<String>()
 
     /** The request majors served; taking 1 or 2 out retires it ("Retiring a major"). */
@@ -65,7 +65,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     /** The Tool's door: a request that isn't the protocol's fails the test where it was sent, and stays in [violations]. */
     fun handle(request: RelayRequest): RelayResponse {
-        tool(request.method, request.path)
+        tool(request.method, request.path, request.bearer != null)
         return serve(request)
     }
 
@@ -80,8 +80,8 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         }
     }
 
-    private fun tool(method: String, path: String) {
-        RequestsV3.why(method, path)?.let { why ->
+    private fun tool(method: String, path: String, bearer: Boolean) {
+        RequestsV3.why(method, path, bearer)?.let { why ->
             synchronized(violations) { violations += "$method $path" }
             throw AssertionError("the Tool sent $method $path: $why")
         }
@@ -160,7 +160,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     /** The live endpoint, `GET /v3/live`, as a [LiveConnector]: the Tool's door. */
     fun live(): LiveConnector = LiveConnector { ticket, listener ->
-        tool(Route.LIVE.method, Route.LIVE.path)
+        tool(Route.LIVE.method, Route.LIVE.path, bearer = false)
         openLive(ticket, listener)
     }
 

@@ -18,8 +18,8 @@ enum class LiveCommand {
     /**
      * Read the Game (`Correspondence.sync`, `POST /v3/sync`): on every open, since a push may have been
      * missed while the socket was down, after a pushed entry, after a close (the read says why), while
-     * no socket opens (the poll), and once more when the Relay refuses the ticket, so the Game's own
-     * state says why (Game deleted, Seat lost, Update Chess).
+     * no socket opens (the poll), and once more when the Relay refuses the ticket for the Game, the
+     * Seat or the version, so the Game's own state says why (Game deleted, Seat lost, Update Chess).
      */
     SYNC,
 
@@ -38,7 +38,7 @@ enum class LiveStop {
     /** Another socket of this Seat took its place (close code 4001): none again until the player opens the Game. */
     REPLACED,
 
-    /** The Relay refused the Game: deleted (close code 4004), or its ticket refused for the Game or the Seat. */
+    /** The Relay refused the Game: deleted (close code 4004), or its ticket refused for the Game, the Seat or the version. */
     REFUSED,
 }
 
@@ -48,11 +48,11 @@ sealed interface LiveState {
     data class Connecting(val failures: Int, val since: Long) : LiveState
 
     /**
-     * The socket is open: the latest [presence], when the Relay was last heard from, and when the next
-     * ping goes. [failures] carries over from before the open until the Relay's first presence, so a
-     * Relay that accepts and drops at once counts as an open that failed.
+     * The socket is open since [openedAt]: the latest [presence], when the Relay was last heard from,
+     * and when the next ping goes. [failures] carries over from before the open, so a Relay that
+     * accepts and drops a socket within [LiveConnection.PING_MS] counts it as an open that failed.
      */
-    data class Open(val presence: LivePresence?, val heardAt: Long, val pingAt: Long, val failures: Int = 0) : LiveState
+    data class Open(val openedAt: Long, val presence: LivePresence?, val heardAt: Long, val pingAt: Long, val failures: Int) : LiveState
 
     /** No socket after [failures] failed opens in a row; the next ticket is asked for at [until]. */
     data class Backoff(val failures: Int, val until: Long) : LiveState
@@ -74,14 +74,18 @@ data class LiveStep(val connection: LiveConnection, val commands: List<LiveComma
  *   ping. [SILENCE_MS] without a message drops the socket: the network may have gone without a close.
  * - Opening: a socket that hasn't opened [CONNECT_TIMEOUT_MS] after its ticket was asked for is
  *   abandoned, since OkHttp bounds the TCP connect and the handshake reads but no whole upgrade.
- * - A refused or failed open (the upgrade refused, `bad_live_ticket` included, no answer, or no ticket
- *   for want of an answer): one new ticket at once. If that fails too, a read of the Game (the poll)
- *   and another ticket after [FIRST_RETRY_MS], doubling to [MAX_BACKOFF_MS], a read each time. The
- *   count resets on the Relay's first presence on an open socket.
+ * - A refused or failed open (the upgrade refused, `bad_live_ticket` included, no answer, a ticket
+ *   refused for any reason but the Game, the Seat or the version, or no ticket for want of an
+ *   answer): one new ticket at once. If that fails too, a read of the Game (the poll) and another
+ *   ticket after [FIRST_RETRY_MS], doubling to [MAX_BACKOFF_MS], a read each time. A socket closed
+ *   before it was open [PING_MS], or before the Relay's first presence, failed too, so a Relay that
+ *   accepts and drops each socket gets the same waits.
  * - Close code 4001 stops it until the player acts ([LiveStop.REPLACED]): two sockets of one Seat
- *   would take the socket from each other forever. Close code 4004, or a ticket refused for the Game
- *   or the Seat, stops it after one [LiveCommand.SYNC], whose refusal stops the Game itself.
- * - Any other close of a socket the Relay confirmed: a read of the Game, then a new ticket at once.
+ *   would take the socket from each other forever. Close code 4004, or a ticket refused for the
+ *   Game, the Seat or the version, stops it after one [LiveCommand.SYNC], whose refusal stops the
+ *   Game itself.
+ * - Any other close of a socket that stayed open [PING_MS] and heard the Relay's presence: a read of
+ *   the Game, then a new ticket at once, and the count of failed opens starts over.
  */
 data class LiveConnection(val state: LiveState) {
     /** Whether the socket is open: the board needs no poll (Y12) while it is. */
@@ -95,7 +99,7 @@ data class LiveConnection(val state: LiveState) {
     /** The socket opened: read the Game, in case an entry came while it was down, and ping from now on. */
     fun opened(now: Long): LiveStep = when (state) {
         is LiveState.Connecting ->
-            LiveStep(LiveConnection(LiveState.Open(null, now, now + PING_MS, state.failures)), listOf(LiveCommand.SYNC))
+            LiveStep(LiveConnection(LiveState.Open(now, null, now, now + PING_MS, state.failures)), listOf(LiveCommand.SYNC))
         else -> LiveStep(this)
     }
 
@@ -103,8 +107,7 @@ data class LiveConnection(val state: LiveState) {
     fun heard(now: Long, message: LiveFrame?): LiveStep {
         val open = state as? LiveState.Open ?: return LiveStep(this)
         val presence = message as? LivePresence
-        // The Relay's first presence shows the socket really works: the back-off starts over.
-        val next = open.copy(heardAt = now, presence = presence ?: open.presence, failures = if (presence != null) 0 else open.failures)
+        val next = open.copy(heardAt = now, presence = presence ?: open.presence)
         val read = when {
             message !is LiveEntry -> emptyList()
             message.entry.entryKind?.isRematch == true -> listOf(LiveCommand.SYNC_ALL)
@@ -124,7 +127,7 @@ data class LiveConnection(val state: LiveState) {
         else -> lost(now)
     }
 
-    /** The Relay refused the ticket, for the Game or the Seat: no socket can open; the read says why. */
+    /** The Relay refused the ticket, for the Game, the Seat or the version: no socket can open; the read says why. */
     fun ticketRefused(): LiveStep =
         if (stopped) LiveStep(this) else LiveStep(LiveConnection(LiveState.Stopped(LiveStop.REFUSED)), listOf(LiveCommand.SYNC))
 
@@ -153,14 +156,14 @@ data class LiveConnection(val state: LiveState) {
     }
 
     /**
-     * No socket any more. A socket the Relay confirmed closed: read the Game, then a new ticket at once.
-     * Anything else is an open that failed: the first gets a new ticket at once, each after it a read and
-     * a wait.
+     * No socket any more. One that heard the Relay's presence and stayed open [PING_MS] closed: read the
+     * Game, then a new ticket at once. Anything else is an open that failed: the first gets a new ticket
+     * at once, each after it a read and a wait.
      */
     private fun lost(now: Long): LiveStep {
         val failures = when (val s = state) {
             is LiveState.Open ->
-                if (s.presence != null) return LiveStep(LiveConnection(LiveState.Connecting(0, now)), listOf(LiveCommand.SYNC, LiveCommand.CONNECT))
+                if (s.presence != null && now - s.openedAt >= PING_MS) return LiveStep(LiveConnection(LiveState.Connecting(0, now)), listOf(LiveCommand.SYNC, LiveCommand.CONNECT))
                 else s.failures + 1
             is LiveState.Connecting -> s.failures + 1
             is LiveState.Backoff, is LiveState.Stopped -> return LiveStep(this)

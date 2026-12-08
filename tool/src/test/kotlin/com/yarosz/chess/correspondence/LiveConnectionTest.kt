@@ -107,9 +107,39 @@ class LiveConnectionTest {
         }
         assertEquals(listOf(5_000L, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000), waits)
         connection = connection.opened(now).connection.heard(now, here).connection
+        now += LiveConnection.PING_MS
         val after = connection.closed(now, 1006)
-        assertEquals(LiveState.Connecting(0, now), after.connection.state, "a socket that opened reset the wait")
+        assertEquals(LiveState.Connecting(0, now), after.connection.state, "a socket that stayed open reset the wait")
         assertEquals(listOf(LiveCommand.CONNECT), after.connection.closed(now, null).commands, "and the next failure gets its new ticket at once again")
+    }
+
+    @Test
+    fun `a Relay that accepts, reports presence and drops within 5 seconds counts as a failed open each time`() {
+        var now = 0L
+        var connection = LiveConnection.start(0).connection
+        val waits = mutableListOf<Long>()
+        repeat(8) {
+            connection = connection.opened(now).connection.heard(now, here).connection
+            assertTrue(connection.live)
+            now += LiveConnection.PING_MS - 1
+            val closed = connection.closed(now, 1011)
+            connection = closed.connection
+            val state = connection.state
+            if (state is LiveState.Backoff) {
+                assertEquals(listOf(LiveCommand.SYNC), closed.commands, "the poll, not a read and a ticket at once")
+                waits += state.until - now
+                now = state.until
+                connection = connection.tick(now).connection
+            } else {
+                assertEquals(listOf(LiveCommand.CONNECT), closed.commands, "only the first gets a new ticket at once")
+            }
+        }
+        assertEquals(listOf(5_000L, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000), waits, "not a reconnect and a read in a loop")
+        connection = connection.opened(now).connection.heard(now, here).connection
+        now += LiveConnection.PING_MS
+        val lasted = connection.closed(now, 1011)
+        assertEquals(listOf(LiveCommand.SYNC, LiveCommand.CONNECT), lasted.commands, "a socket open 5 seconds was a real one")
+        assertEquals(LiveState.Connecting(0, now), lasted.connection.state)
     }
 
     @Test

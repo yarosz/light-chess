@@ -175,7 +175,7 @@ class OkHttpLiveConnector(baseUrl: String, private val client: OkHttpClient) : L
 
         /** The two values the upgrade offers: the protocol's name and the ticket, as the Relay made it. */
         fun subprotocols(ticket: String): String {
-            require(ticket.isNotEmpty() && ticket.none { it == ',' || it.isWhitespace() }) { "a ticket is one token" }
+            require(Protocol.isLiveTicket(ticket)) { "a ticket is 134 base64url characters" }
             return "chessfax.v3, ticket.$ticket"
         }
     }

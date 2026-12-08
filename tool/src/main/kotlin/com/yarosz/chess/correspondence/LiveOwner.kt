@@ -1,5 +1,6 @@
 package com.yarosz.chess.correspondence
 
+import com.yarosz.chess.relay.ErrorCode
 import com.yarosz.chess.relay.LiveConnector
 import com.yarosz.chess.relay.LiveListener
 import com.yarosz.chess.relay.LiveFrame
@@ -173,25 +174,41 @@ class LiveOwner(
         socket = null
         effects += {
             scope.launch {
-                val reply = correspondence.liveTicket(id)
+                val reply = try {
+                    correspondence.liveTicket(id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    RelayReply.Unreachable(e.toString())
+                }
                 act { if (mine == generation) ticketed(mine, reply) }
             }
         }
     }
 
-    /** The ticket for socket [mine] came back as [reply] (null: the Game is no longer on this phone). */
+    /**
+     * The ticket for socket [mine] came back as [reply] (null: the Game is no longer on this phone). A
+     * refusal for the Game, the Seat or the version stops the socket; any other is a failed open.
+     */
     private fun ticketed(mine: Int, reply: RelayReply<LiveTicket>?) {
         val current = connection?.takeIf { it.state is LiveState.Connecting } ?: return
         when (reply) {
             is RelayReply.Ok -> effects += { open(mine, reply.value.ticket) }
-            is RelayReply.Refused -> step(current.ticketRefused())
+            is RelayReply.Refused ->
+                if (reply.error.code in REFUSED_FOR_GOOD || reply.error.needsUpdate) step(current.ticketRefused())
+                else step(current.closed(clock(), null))
             is RelayReply.Unreachable -> step(current.closed(clock(), null))
             null -> step(current.stop())
         }
     }
 
     private fun open(mine: Int, ticket: String) {
-        val opened = connector.open(ticket, listener(mine))
+        val opened = try {
+            connector.open(ticket, listener(mine))
+        } catch (e: Exception) {
+            act { if (mine == generation) connection?.let { step(it.closed(clock(), null)) } }
+            return
+        }
         var stale = false
         synchronized(lock) {
             val state = connection?.state
@@ -258,5 +275,8 @@ class LiveOwner(
 
         /** The key of a read of every Game in [reading]: no Game id is this. */
         private const val ALL = "*"
+
+        /** A ticket refused with one of these can't be had by asking again: the Game, or the Seat, is the reason. */
+        private val REFUSED_FOR_GOOD = setOf(ErrorCode.GAME_NOT_FOUND, ErrorCode.BAD_SEAT_SECRET, ErrorCode.GAME_NOT_STARTED)
     }
 }

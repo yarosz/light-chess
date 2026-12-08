@@ -2,12 +2,16 @@ package com.yarosz.chess.correspondence
 
 import com.yarosz.chess.relay.FakeRelay
 import com.yarosz.chess.relay.Major
+import com.yarosz.chess.relay.RelayClient
 import com.yarosz.chess.relay.RelayRequest
 import com.yarosz.chess.relay.RelayTransport
 import com.yarosz.chess.relay.RequestsV3
+import com.yarosz.chess.rules.Position
 import com.yarosz.chess.rules.Result
 import com.yarosz.chess.rules.Side
 import com.yarosz.chess.rules.WinReason
+import java.io.File
+import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -174,5 +178,41 @@ class ProtocolV3Test {
         black.c.syncAll()
         assertEquals(1, black.log(game.gameId).game.ply)
         assertEquals(listOf("POST /v2/match", "POST /v3/match"), relay.requests.filter { it.endsWith("/match") && it.startsWith("POST") })
+    }
+
+    /** correspondence.json as Chess 0.7.0 wrote it: White's Seat of [id], started, with e2e4 saved and not yet sent. */
+    private fun v070(id: String, pin: String, secret: String, startedAt: Long): String {
+        val after = Position.START.play(checkNotNull(Position.START.moveFromUci("e2e4"))).digest
+        return """{"schemaVersion":1,"games":[{"gameId":"$id","seat":{"side":"white","secret":"$secret"},"v":"$pin","daysPerMove":3,
+            "label":"ABCD-EFGH","invite":null,"startedAt":$startedAt,"entries":[],
+            "pending":{"v":"$pin","seq":1,"ply":1,"kind":"move","uci":"e2e4","end":null,"hash":"$after","rematch":null,"result":null},
+            "rolledBack":null,"halt":null,"serverTime":$startedAt,"closedAt":null,"rematchOf":null,"drawOfferHeld":false,"relayDeadline":null}],
+            "clockOffset":0,"seats":[],"ticket":null,"noticeShown":true}"""
+    }
+
+    @Test
+    fun `a Pending Entry in a file Chess 0_7_0 wrote goes through v3 with its Game's pin`() = runBlocking<Unit> {
+        val six = Phone(relay, 5, "six", olderChess = Major.V1)
+        val dir = Files.createTempDirectory("v070").toFile()
+        try {
+            for ((white, pin) in listOf(seven to "2.0", six to "1.0")) {
+                val id = started(white, b)
+                val game = white.game(id)
+                assertEquals(pin, game.v)
+                File(dir, CorrespondenceStore.FILE).writeText(v070(id, pin, game.seat.secret, checkNotNull(game.startedAt)))
+                sent.clear()
+                val updated = Correspondence(RelayClient(recording(relay)), CorrespondenceStore(dir)) { relay.now }
+                assertEquals("e2e4", updated.game(id)?.pending?.uci, "the file reads, its Pending Entry kept")
+                updated.syncAll()
+                val append = body(sent.single { it.path == "/v3/events" })
+                assertEquals(pin, append.getValue("v").jsonPrimitive.content, "the append carries the Game's pin")
+                assertEquals(id, append.getValue("gameId").jsonPrimitive.content)
+                assertEquals(listOf("e2e4" to pin), relay.entries(id).map { it.uci to it.v })
+                assertEquals(null, updated.game(id)?.pending)
+            }
+        } finally {
+            six.clean()
+            dir.deleteRecursively()
+        }
     }
 }

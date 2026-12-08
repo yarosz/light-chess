@@ -5,7 +5,11 @@ import com.yarosz.chess.relay.LiveConnector
 import com.yarosz.chess.relay.LiveListener
 import com.yarosz.chess.relay.LiveSocket
 import com.yarosz.chess.relay.LiveTicket
+import com.yarosz.chess.relay.OkHttpLiveConnector
 import com.yarosz.chess.relay.RelayReply
+import com.yarosz.chess.relay.RelayResponse
+import com.yarosz.chess.relay.RelayTransport
+import com.yarosz.chess.relay.Route
 import com.yarosz.chess.rules.Side
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -14,6 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,8 +31,16 @@ import kotlinx.coroutines.runBlocking
 class LiveOwnerTest {
     private val relay = FakeRelay()
     private val a = Phone(relay, 1, "a")
-    private val b = Phone(relay, 2, "b")
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+
+    /** While set, B's `POST /v3/live/ticket` gets this answer, or throws what it gives. */
+    private var ticketAnswer: (() -> RelayResponse)? = null
+    private val b = Phone(relay, 2, "b", wrap = { inner ->
+        RelayTransport { request -> ticketAnswer?.takeIf { request.path == Route.LIVE_TICKET.path }?.invoke() ?: inner.exchange(request) }
+    })
+
+    /** What escaped a coroutine of the owners: on the phone, FriendOwner's scope would crash the Tool with it. */
+    private val uncaught = mutableListOf<Throwable>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + CoroutineExceptionHandler { _, e -> uncaught += e })
 
     private fun liveOwner(phone: Phone) = LiveOwner(phone.c, relay.live(), scope, clock = { relay.now }, tickMs = null)
 
@@ -38,6 +51,7 @@ class LiveOwnerTest {
     fun cleanUp() {
         a.clean()
         b.clean()
+        assertEquals(emptyList(), uncaught, "nothing escaped the owners' coroutines")
         assertEquals(emptyList(), relay.violations, "every request the Tool sent, on the live owner's threads too, is a v3 request")
     }
 
@@ -130,6 +144,7 @@ class LiveOwnerTest {
     fun `an ordinary close reads the Game, then opens again with a new ticket at once`() = runBlocking<Unit> {
         val id = started()
         liveB.watch(id)
+        pass(LiveConnection.PING_MS, liveB)
         done(a.c.play(id, a.move(id, "e2e4")))
         val before = relay.requests.size
         relay.breakLive(id, Side.BLACK)
@@ -157,6 +172,7 @@ class LiveOwnerTest {
         relay.refuseUpgrades = false
         pass(assertIs<LiveState.Backoff>(liveB.state).until - relay.now, liveB)
         assertTrue(liveB.view.open, "a socket opens at the next try")
+        pass(LiveConnection.PING_MS, liveB)
         relay.breakLive(id, Side.BLACK)
         assertTrue(liveB.view.open, "the wait started over: the next socket opens at once")
     }
@@ -174,6 +190,58 @@ class LiveOwnerTest {
         assertTrue(owner.view.open)
         assertEquals(2, ticketRequests)
         assertEquals(2, relay.liveOpens, "the refused open and the one that took")
+    }
+
+    /** The upgrade as OkHttp makes it: the offered list first, which refuses a ticket that can't be one. */
+    private val offering = LiveConnector { ticket, listener ->
+        OkHttpLiveConnector.subprotocols(ticket)
+        relay.live().open(ticket, listener)
+    }
+
+    @Test
+    fun `a malformed ticket is a failed open, and nothing throws`() = runBlocking<Unit> {
+        val id = started()
+        for (ticket in listOf("", "x y", "x-q5".padEnd(134, 'z'), "x-q5".padEnd(133, 'z') + "B", "x-q5".padEnd(135, 'A'))) {
+            ticketAnswer = { RelayResponse(200, """{"ticket":"$ticket","expiresAt":${relay.now + 60_000}}""") }
+            val owner = LiveOwner(b.c, offering, scope, clock = { relay.now }, tickMs = null)
+            owner.watch(id)
+            assertEquals(LiveState.Backoff(2, relay.now + 5_000), owner.state, "'$ticket': two failed opens, the second waits")
+            owner.pause()
+        }
+        assertEquals(0, relay.liveOpens, "no upgrade with a ticket that can't be one")
+        ticketAnswer = null
+        liveB.watch(id)
+        assertTrue(liveB.view.open)
+    }
+
+    @Test
+    fun `a ticket request that throws is a failed open, and a connector that throws too`() = runBlocking<Unit> {
+        val id = started()
+        ticketAnswer = { throw IllegalStateException("a bug below the client") }
+        liveB.watch(id)
+        assertEquals(LiveState.Backoff(2, relay.now + 5_000), liveB.state)
+        liveB.pause()
+        ticketAnswer = null
+        val throwing = LiveConnector { _, _ -> throw IllegalStateException("a bug in the connector") }
+        val owner = LiveOwner(b.c, throwing, scope, clock = { relay.now }, tickMs = null)
+        owner.watch(id)
+        assertEquals(LiveState.Backoff(2, relay.now + 5_000), owner.state)
+    }
+
+    @Test
+    fun `only a ticket refused for the Game, the Seat or the version stops the socket, and any other refusal is a failed open`() = runBlocking<Unit> {
+        val id = started()
+        val stops = listOf(404 to "game_not_found", 401 to "bad_seat_secret", 409 to "game_not_started", 400 to "unsupported_version", 409 to "version_mismatch")
+        val retries = listOf(400 to "bad_request", 404 to "not_found", 405 to "method_not_allowed", 413 to "body_too_large", 429 to "rate_limited", 401 to "bad_live_ticket", 418 to "a_later_code")
+        for ((status, code) in stops + retries) {
+            ticketAnswer = { RelayResponse(status, """{"error":{"code":"$code","message":"injected"}}""") }
+            val owner = LiveOwner(b.c, relay.live(), scope, clock = { relay.now }, tickMs = null)
+            owner.watch(id)
+            if ((status to code) in stops) assertEquals(LiveState.Stopped(LiveStop.REFUSED), owner.state, code)
+            else assertEquals(LiveState.Backoff(2, relay.now + 5_000), owner.state, "$code: one new ticket at once, then the wait")
+            owner.pause()
+        }
+        assertEquals(null, b.game(id).halt, "the read after each says the Game is fine")
     }
 
     @Test
