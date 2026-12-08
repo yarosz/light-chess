@@ -206,6 +206,17 @@ class WhatsNewTest {
     }
 
     @Test
+    fun `0_7_5, tagged but never submitted, is out of the table, and a phone that opened it sees what came after`() {
+        assertFalse(UiCopy.WHATS_NEW.any { it.version == "0.7.5" }, "0.7.6's lines carry 0.7.5's")
+        upgraded()
+        seen("0.7.5")
+        WhatsNewOwner.forget(filesDir)
+        val shown = WhatsNewOwner.of(filesDir).unseen.map { it.version }
+        assertTrue(UiCopy.VERSION in shown, "this release's lines")
+        assertTrue(shown.all { ReleaseVersions.compare(it, "0.7.5") > 0 }, "nothing from 0.7.5 or before: $shown")
+    }
+
+    @Test
     fun `the row has its spoken label, and opening it writes no mode`() {
         val row = HomeRows.of(unseen = null, whatsNew = true).last()
         assertEquals(HomeEntry.WHATS_NEW, row.entry)
