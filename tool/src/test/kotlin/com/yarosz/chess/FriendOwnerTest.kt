@@ -436,6 +436,20 @@ class FriendOwnerTest {
     }
 
     @Test
+    fun `FIND OPPONENT paired at once opens the Game on the first tap`() {
+        val owner = owner()
+        val stranger = Phone(relay, 8, "stranger")
+        assertNull(runBlocking { (stranger.c.findOpponent(3) as Delivery.Done).game }, "the stranger's Ticket waits")
+        val page = FriendViewModel(owner, FriendPage.FIND, null)
+        assertNull(page.paired(owner.state.value))
+        page.days = 3
+        page.find()
+        assertNull(owner.state.value.ticket, "the Relay paired the Ticket in its answer")
+        val game = assertNotNull(owner.state.value.games.singleOrNull())
+        assertEquals(game.gameId, page.paired(owner.state.value), "the page that sent the Ticket opens its Game")
+    }
+
+    @Test
     fun `the Ticket is read every 15 seconds only on Find an opponent, on screen and awake, never after a pause`() {
         var now = 0L
         val owner = owner()
