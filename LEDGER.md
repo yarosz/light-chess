@@ -1,6 +1,6 @@
 # Ledger
 
-## Random Games against the Relay's rules, 2026-12-08 (decision log PV70)
+## Random Games against the Relay's rules, 2026-12-08 (decision log PV71)
 
 `protocol/` moves to chessfax/protocol's branch that adds `rules/` (tag v3.1.0-rc.4 to come; the
 coordinator tags). `RandomGameLines` (unit tests) writes 200 random Games of the rules core, and
