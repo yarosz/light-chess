@@ -1,5 +1,16 @@
 # Ledger
 
+## The Referee's refusals, 2026-12-08 (protocol v3.1; PR 101, on main with 0.7.5; decision log PV67)
+
+The Tool handles protocol 3.1's `422` `illegal_move`, `wrong_result` and `wrong_hash` on every append:
+the Pending Entry rolls back at once, with no read and no resend (`Refusal.REFEREE`,
+`CorrespondenceGame.refused`), a held draw offer goes with it, and the board's strip says "ChessFax
+refused that move" ("ChessFax refused it" for another entry) for 5 s, from the request or from a sync
+that found it. A refused `timeResult` is dropped and never drafted again for that Game
+(`timeResultRefused`, saved), so a rematch is not held behind it. The C8 rollback after a read now
+also drops a held draw offer. `protocol/` stays v3.0.0: `ProtocolTest` adds the three codes to the
+pinned Errors table meanwhile. Tests: `RefereeTest`, `ErrorCodeTest`. Not run on the emulator.
+
 ## Release 0.7.5, 2026-12-08 (versionCode 17; release PR, draft, on PR 95)
 
 0.7.5 ships Play online on protocol v3 (PR 95, PV65: no id in any request path), with the Find

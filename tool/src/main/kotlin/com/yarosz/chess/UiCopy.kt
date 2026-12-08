@@ -299,6 +299,9 @@ object UiCopy {
     const val REMATCH_OFFERED = "Rematch?"
     const val NOT_YET = "Not yet"
     const val OFFER_NOT_SENT = "Offer not sent"
+
+    /** A Move the Referee refused (protocol 3.1): the board is back to the Relay's Position, the user's to move again. */
+    const val MOVE_REFUSED = "ChessFax refused that move"
     const val SEND_AND_OFFER_DRAW = "Send and offer draw"
     const val OFFER_DRAW_AFTER_MOVE = "Offer draw after your move"
     const val RENAME = "Rename"
@@ -489,6 +492,7 @@ object UiCopy {
         Refusal.NEEDS_UPDATE -> UPDATE_CHESS
         Refusal.OFFLINE -> unreachable(reach)
         Refusal.ROLLED_BACK -> "The game moved on"
+        Refusal.REFEREE -> "ChessFax refused it"
         Refusal.TOO_EARLY -> NOT_YET
         Refusal.NOT_SAVED -> "Couldn't save"
         Refusal.TIME_UP -> TIME_IS_UP

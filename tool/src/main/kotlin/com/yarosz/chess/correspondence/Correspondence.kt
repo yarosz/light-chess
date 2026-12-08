@@ -68,6 +68,9 @@ enum class Refusal {
     /** The log moved on before the entry was stored, and it no longer made sense (C8); [CorrespondenceGame.rolledBack] holds it. */
     ROLLED_BACK,
 
+    /** The Referee refused the entry (protocol 3.1): rolled back at once, [CorrespondenceGame.refused] holds it. */
+    REFEREE,
+
     /** A timeout claim before the deadline, by the phone's estimate or the Relay's clock. */
     TOO_EARLY,
 
@@ -304,9 +307,9 @@ class Correspondence(
         )
         val offer = log.draft(old.seat.side, EntryKind.REMATCH_OFFER, rematch = RematchRef(created.gameId, checkNotNull(created.joinToken)))
             ?: error("a closed log without a rematch takes an offer")
-        save(data.with(fresh).with(old.copy(pending = offer, rolledBack = null)))
+        save(data.with(fresh).with(old.copy(pending = offer, rolledBack = null, refused = null)))
         val sent = flush(gameId)
-        if (sent is Delivery.Refused && sent.reason == Refusal.ROLLED_BACK) {
+        if (sent is Delivery.Refused && (sent.reason == Refusal.ROLLED_BACK || sent.reason == Refusal.REFEREE)) {
             data.game(created.gameId)?.let { save(data.with(it.copy(invite = it.invite?.copy(cancelling = true)))) }
             sendCancel(created.gameId)
         }
@@ -582,7 +585,7 @@ class Correspondence(
             log.rematch?.takeIf { it.accepted == null && it.offeredBy != old.seat.side && it.ref.gameId == given.gameId }
                 ?.let { log.draft(old.seat.side, EntryKind.REMATCH_ACCEPT) }
         }
-        if (old != null && answer != null) next = next.with(old.copy(pending = answer, rolledBack = null))
+        if (old != null && answer != null) next = next.with(old.copy(pending = answer, rolledBack = null, refused = null))
         save(next)
         if (old != null && answer != null) flush(old.gameId)
         return Delivery.Done(data.game(given.gameId))
@@ -598,7 +601,7 @@ class Correspondence(
             val early = kind == EntryKind.CLAIM && log.draft(game.seat.side, kind) != null
             return Delivery.Refused(if (early) Refusal.TOO_EARLY else Refusal.NOT_ALLOWED, game)
         }
-        save(data.with(game.copy(pending = append, rolledBack = null, drawOfferHeld = holdOffer && kind == EntryKind.MOVE)))
+        save(data.with(game.copy(pending = append, rolledBack = null, refused = null, drawOfferHeld = holdOffer && kind == EntryKind.MOVE)))
         return flush(gameId)
     }
 
@@ -634,6 +637,14 @@ class Correspondence(
                             save(afterRefusedRead(game, error))
                             return Delivery.Refused(Refusal.HALTED, data.game(gameId))
                         }
+                        error.code.referee -> {
+                            // v3.1: the rules core and the Referee disagree. No read and no resend: the
+                            // Game goes on, and the user may play another Move.
+                            val next = if (pending.entryKind == EntryKind.TIME_RESULT) game.copy(pending = null, timeResultRefused = true)
+                            else game.copy(pending = null, refused = pending, drawOfferHeld = false)
+                            save(data.with(next))
+                            return if (next.refused == null) Delivery.Done(next) else Delivery.Refused(Refusal.REFEREE, next)
+                        }
                         error.code == ErrorCode.CLAIM_TOO_EARLY -> {
                             save(data.with(game.copy(pending = null, rolledBack = pending)))
                             refresh(gameId)
@@ -656,7 +667,7 @@ class Correspondence(
                     val now = data.game(gameId) ?: return Delivery.Done(null)
                     if (error.code != ErrorCode.SEQ_CONFLICT && now.pending == pending) {
                         // The log didn't move, and the Relay still refuses it: roll it back (C8).
-                        val rolled = now.copy(pending = null, rolledBack = pending)
+                        val rolled = now.copy(pending = null, rolledBack = pending, drawOfferHeld = false)
                         save(data.with(rolled))
                         return Delivery.Refused(Refusal.ROLLED_BACK, rolled)
                     }
@@ -864,7 +875,7 @@ class Correspondence(
      * phone's report is stored first, [reconcile] drops this one and [GameLog.check] compares the two.
      */
     private fun reportTime(game: CorrespondenceGame): CorrespondenceGame {
-        if (game.halt != null || game.pending != null || game.ranOut == null) return game
+        if (game.halt != null || game.pending != null || game.ranOut == null || game.timeResultRefused) return game
         val log = game.log ?: return game
         if (log.timeResult != null) return game
         return log.draft(game.seat.side, EntryKind.TIME_RESULT)?.let { game.copy(pending = it) } ?: game

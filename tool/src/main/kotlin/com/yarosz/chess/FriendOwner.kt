@@ -194,10 +194,16 @@ class FriendOwner(
 
     /** The rolled-back entry each Game last showed a notice for, so a notice shows once. */
     private val shownRollbacks = HashMap<String, Append?>()
+
+    /** The entry the Referee refused that each Game last showed a notice for. */
+    private val shownRefusals = HashMap<String, Append?>()
     private val recording = Any()
 
     init {
-        for (game in correspondence.games) shownRollbacks[game.gameId] = game.rolledBack
+        for (game in correspondence.games) {
+            shownRollbacks[game.gameId] = game.rolledBack
+            shownRefusals[game.gameId] = game.refused
+        }
         schedule(afterUserAction = true)
     }
 
@@ -401,9 +407,13 @@ class FriendOwner(
             // Shown by the Game's own state: stopped, "Update Chess", or what rolled the entry back (a draw
             // offer, a Result), with its own notice for a claim or an offer.
             Refusal.HALTED, Refusal.NEEDS_UPDATE, Refusal.ROLLED_BACK -> {}
+            // Also shown by publish when a sync finds it; a request shows it even for the same entry again.
+            Refusal.REFEREE -> correspondence.game(gameId)?.refused?.let { notice(gameId, refusedCopy(it)) }
             else -> notice(gameId, UiCopy.refusal(reason, reach()))
         }
     }
+
+    private fun refusedCopy(entry: Append) = if (entry.entryKind == EntryKind.MOVE) UiCopy.MOVE_REFUSED else UiCopy.refusal(Refusal.REFEREE)
 
     private fun notice(gameId: String, text: String) {
         val notice = Notice(text, ++noticeIds)
@@ -437,6 +447,12 @@ class FriendOwner(
                     EntryKind.DRAW_OFFER -> notice(game.gameId, UiCopy.OFFER_NOT_SENT)
                     else -> {}
                 }
+            }
+            for (game in games) {
+                val refused = game.refused
+                if (shownRefusals.containsKey(game.gameId) && shownRefusals[game.gameId] == refused) continue
+                shownRefusals[game.gameId] = refused
+                if (refused != null) notice(game.gameId, refusedCopy(refused))
             }
         }
         states.update { state ->

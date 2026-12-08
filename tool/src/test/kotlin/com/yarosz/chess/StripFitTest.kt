@@ -112,7 +112,7 @@ class StripFitTest {
                 add(FriendStrip.invite(invite, scenes.now, confirming = true))
                 // A cancel waiting to send, in every reason's words (PV41): the page has two lines for ChessFax's.
                 for (reach in Reach.entries) add(FriendStrip.invite(invite.copy(invite = invite.invite?.copy(cancelling = true)), scenes.now, reach = reach))
-                for (text in listOf(UiCopy.NOT_YET, UiCopy.OFFER_NOT_SENT) + refusals) {
+                for (text in listOf(UiCopy.NOT_YET, UiCopy.OFFER_NOT_SENT, UiCopy.MOVE_REFUSED) + refusals) {
                     add(FriendStrip.invite(invite, scenes.now, notice = text))
                 }
                 for (left in listOf(59 * 60_000L, 47 * 3_600_000L + 29 * 60_000L, 48 * 3_600_000L)) {
@@ -168,7 +168,7 @@ class StripFitTest {
                     add(FriendStrip(UiCopy.friendResult(result, side), listOf(FriendButton.REMATCH), StripLayout.STATUS_MAX_LINES))
                     add(FriendStrip(UiCopy.friendResult(result, side), emptyList(), StripLayout.STATUS_MAX_LINES))
                 }
-                for (text in listOf(UiCopy.NOT_YET, UiCopy.OFFER_NOT_SENT) + refusals) {
+                for (text in listOf(UiCopy.NOT_YET, UiCopy.OFFER_NOT_SENT, UiCopy.MOVE_REFUSED) + refusals) {
                     add(FriendStrip.of(yours, now, notice = text))
                 }
             }
