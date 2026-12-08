@@ -103,8 +103,10 @@ class OkHttpTransport(
          * Short timeouts: a background sync has minutes, and a lost response is retried anyway.
          * OkHttp's retry on a connection failure stays on: a pooled connection that the Relay or the
          * network dropped while idle fails at once, and without the retry the read that a pushed
-         * entry asks for fails with it. Every request is safe to repeat (C8, W9) except creating an
-         * Invite Code, whose repeat leaves an unused code that expires.
+         * entry asks for fails with it. Every request is safe to repeat (C8, W9) except two: creating
+         * a Game (an Invite Code, or a rematch's Game) may leave one unused, which expires; and the
+         * live socket's upgrade spends its one-use ticket, so a repeat gets `bad_live_ticket`, which
+         * the live socket takes as a failed open.
          */
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)

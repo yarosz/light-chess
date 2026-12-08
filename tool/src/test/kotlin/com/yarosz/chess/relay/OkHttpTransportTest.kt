@@ -23,7 +23,13 @@ class OkHttpTransportTest {
                     server.accept().use { socket ->
                         connections.incrementAndGet()
                         val input = socket.getInputStream().bufferedReader()
-                        while (input.readLine().orEmpty().isNotEmpty()) Unit
+                        var length = 0
+                        while (true) {
+                            val line = input.readLine().orEmpty()
+                            if (line.isEmpty()) break
+                            if (line.startsWith("Content-Length:", ignoreCase = true)) length = line.substringAfter(':').trim().toInt()
+                        }
+                        repeat(length) { input.read() }
                         val body = """{"status":"ok"}"""
                         socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n\r\n$body".toByteArray())
                         socket.getOutputStream().flush()
@@ -42,6 +48,16 @@ class OkHttpTransportTest {
         assertEquals(200, transport.exchange(RelayRequest("GET", "/health")).status)
         Thread.sleep(200)
         assertEquals(200, transport.exchange(RelayRequest("GET", "/health")).status, "the dropped connection is not the answer")
+        assertEquals(2, connections.get())
+    }
+
+    @Test
+    fun `a v3 sync, a POST with a body, on a pooled connection the server dropped is answered on a new one`() = runBlocking {
+        val transport = OkHttpTransport("http://127.0.0.1:${server.localPort}")
+        val sync = RelayRequest(Route.SYNC.method, Route.SYNC.path, body = """{"v":"3.0","games":[]}""")
+        assertEquals(200, transport.exchange(sync).status)
+        Thread.sleep(200)
+        assertEquals(200, transport.exchange(sync).status, "the dropped connection is not the answer")
         assertEquals(2, connections.get())
     }
 }
