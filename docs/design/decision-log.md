@@ -2831,17 +2831,6 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     failing test, any Tool request that is not a method and path of `vectors/requests-v3.json` or has
     a query string. `OlderChess` plays an Opponent on Chess 0.6.x or 0.7.0 through the old paths, so
     the rows of "Versions in v3" that involve this phone are played both ways.
-- PV66 DRAFT (builder, 2026-12-08; the privacy plan's phase 3, "tell players"; AMENDS PV1's and
-  PV49's notice; the wording is the owner's to approve). Play online's first-open notice
-  (`UiCopy.PRIVACY_FRIENDS`) is made exact against what the Relay does today and what protocol v3
-  (PV65) changes:
-  - The server, not Chess, scrambles the address. The old line said "Chess uses your address only in
-    scrambled form"; ChessFax's privacy statement says the relay scrambles it with a key held only
-    in memory and replaced at least once a day.
-  - "Chess's requests name no game in it": on v3 no request path carries a Game id, code or secret,
-    so Cloudflare's record of this phone's requests names no Game. It does not say the record cannot
-    tie an address to a Game: an Opponent on an older Chess still names the Game in its paths, and
-    times can link two addresses ("What the record still shows (v3)"). ChessFax's statement says so.
-  - The notice's version goes from 2 to 3, so a phone that saw 0.7.1's notice sees this one once
-    (the owner's decision of 2026-12-06: players who saw the old notice see the new one).
-  - It still fits the LP3 above OK without scrolling: checked by screenshot on the Chess emulator.
+- PV66 RULING (owner, 2026-12-08; the privacy plan's phase 3, "tell players"): owner: no change. Play
+  online's first-open notice (`UiCopy.PRIVACY_FRIENDS`) keeps 0.7.1's text, and its version stays 2, so
+  nobody sees it again. A reworded notice for protocol v3 was drafted and not adopted.

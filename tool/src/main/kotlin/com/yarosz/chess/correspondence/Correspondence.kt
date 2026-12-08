@@ -1073,5 +1073,5 @@ class Correspondence(
     }
 }
 
-/** The online notice's version: 1 said Games are public (0.7.0), 2 says who receives the IP address (0.7.1), 3 says the server scrambles it and Chess's requests name no Game (protocol v3, PV66). */
-const val NOTICE_VERSION = 3
+/** The online notice's version: 1 said Games are public (0.7.0), 2 says who receives the IP address (0.7.1). */
+const val NOTICE_VERSION = 2
