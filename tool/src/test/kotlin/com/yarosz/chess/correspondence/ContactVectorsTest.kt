@@ -25,7 +25,7 @@ class ContactVectorsTest {
 
     private fun JsonObject.s(key: String) = getValue(key).jsonPrimitive.content
 
-    private fun seat(o: JsonObject) = ContactKeyPair(o.s("privateKey"), o.s("contactKey"))
+    private fun seat(o: JsonObject) = ContactKeys(o.s("privateKey"), o.s("contactKey"))
 
     @Test
     fun `every pair derives the vectors' z, info, secret and ids from both Seats`() {
@@ -74,7 +74,7 @@ class ContactVectorsTest {
             assertEquals(ContactCrypto.hex(ContactCrypto.contactSecret(a, b.contactKey)), ContactCrypto.hex(ContactCrypto.contactSecret(b, a.contactKey)))
         }
         assertNull(ContactCrypto.parse(""))
-        assertEquals("ContactKeyPair(x)", ContactKeyPair("secret", "x").toString(), "toString leaves the private key out")
+        assertEquals("ContactKeys(x)", ContactKeys("secret", "x").toString(), "toString leaves the private key out")
     }
 
     @Test

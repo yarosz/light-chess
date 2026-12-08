@@ -2136,7 +2136,8 @@ time).
   a Game.
 - PV10 Contacts ship as protocol and Relay support only; the phone's Contact screens ("Play again
   sometime", Contact Invites) wait for the owner's design review. Decided overnight, owner to
-  confirm.
+  confirm. AMENDED by PV70: the phone now holds the core (offers, Contacts, Contact Invites) with
+  no screens yet.
 - PV11 Find an opponent pairs first in, first out among Tickets with an identical Time Control (the
   same canonical JSON). No rating, no region, no other preference. Decided overnight, owner to
   confirm.
@@ -2904,3 +2905,57 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Why: a public protocol invites hand-written clients; the Referee is a first line, the Tool's own
   checks the second. For this Tool a refusal means its rules core and the Relay's disagree, a bug on
   one side, so it must not loop.
+
+## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
+- PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
+  phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an
+  ECDH exchange on P-256, not from two halves. Each Seat that offers sends a fresh Contact key (SEC1
+  uncompressed, 87 base64url characters) in its `contactOffer`; the secret is HKDF-SHA256 of the
+  shared X coordinate `z` (32 bytes, no salt, info `chessfax-contact-3.2.<lower key>.<higher key>`,
+  the keys compared as ASCII). The Contact Invite ids, id(n), are PV21's, from this secret. On the
+  Tool:
+  1. Crypto on the platform's JCA only (`EC` secp256r1, `ECDH`, `HmacSHA256`), no Bouncy Castle and
+     no new dependency. The phone checks the other Seat's key itself: canonical form, X and Y below p,
+     on the curve, not its own (`ContactCrypto.parse`). Held to every vector of
+     `contacts-v3.2.json`, from both Seats.
+  2. The key pair is saved with the Contact Offer, before the first send, in `correspondence.json`
+     in `no_backup` with the seat secrets (C3, F10); a retry sends the same key. The other Seat's key
+     is saved on first read, in the save that records the entry, while this phone could still use
+     it. The log keeps no Contact key. Holding both keys, with its own offer stored, the phone makes
+     the Contact and deletes both keys in one save. A refused key deletes this Seat's private key at
+     once. `contact_already_offered` makes no Contact from that Game. A `400` (a Relay before 3.2)
+     is an offer not sent: the key pair goes and the player may offer again.
+  3. One offer per chain (a Game and its rematches), by Origin: an Invite Code's first Game offers
+     once started, by itself; its rematches don't. After Find an opponent only on "Play again
+     sometime". Never in a Game from a Contact Invite or its rematches. A Game saved before Contacts
+     has Origin unknown: it never offers by itself, and its player may offer on a tap (no Contact
+     Invite existed before, so it can't be one's). A chain that offered is remembered after its Game
+     is dropped.
+  4. A Contact offer is the Pending Entry only while no other entry waits, and yields to any the
+     player makes (a Move, a resignation, a rematch, the phone's `timeResult`), which go first. It
+     never hides "Your move".
+  5. Each sync reads each Contact's id(n), except while this phone's own invite is there. A found
+     invite starts a Game only on the player's yes, redeemed with a seat secret saved first (W9);
+     `n` moves in the save that stores the Game started through id(n), on both phones. The opener's
+     seat secret is saved before the open (W9). If the other phone opened id(n) first
+     (`invite_used`), its invite shows instead.
+  6. Deleting a Contact deletes its secret and `n` and cancels this phone's open invite; an open
+     still unanswered is sent first, and with no answer nothing is deleted. The other phone is never
+     told.
+  7. A Game's offer lapses (both keys deleted) when the Relay deleted it or its Seat is lost, or when
+     the phone drops it. An offer stored and waiting for the other Seat's key keeps its Game read,
+     however long ago it ended.
+  8. Games whose chain began with a Contact Invite are marked never rated (`Origin.CONTACT`,
+     `CorrespondenceGame.mayBeRated`); there is no online rating yet.
+  Implementer's choices: every save runs `Contacts.settle`, which makes each rule above a function
+  of the file, so a save interrupted anywhere is finished by the next one; an auto offer to a Relay
+  before 3.2 shows no notice (the Game's Play again shows it can be offered again).
+  Why: from what the Relay stores, two public keys, it can't compute the secret, then or later
+  (protocol.md "What the Relay can and cannot learn (v3.2)").
+- Coordinator decision 6 (coordinator default, 2026-12-08; owner may override): the Contacts
+  screens ("Play again sometime", the Contacts list, an invite and its answer) are designed with mocks
+  and reviewed by the coordinator before they are built; until then the Tool has the core and the
+  owner API only. Games between Contacts stay unrated.
+- Coordinator decision 7 (coordinator default, 2026-12-08; owner may override): new protocol
+  requests and fields ship as additive minors (3.1, 3.2, ...): no new major, path or pin, and a phone
+  of an older minor keeps working.

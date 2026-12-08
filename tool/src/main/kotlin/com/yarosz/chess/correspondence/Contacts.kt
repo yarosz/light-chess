@@ -69,7 +69,7 @@ enum class OtherOffer {
 @Serializable
 data class ContactExchange(
     val own: OwnOffer = OwnOffer.NONE,
-    val keys: ContactKeyPair? = null,
+    val keys: ContactKeys? = null,
     val other: OtherOffer = OtherOffer.NONE,
     val otherKey: String? = null,
     val contactId: String? = null,
@@ -232,7 +232,7 @@ object Contacts {
      *   open of an older `n` goes.
      * - A chain no Game here belongs to any more is forgotten.
      */
-    fun settle(data: CorrespondenceData, newKeys: () -> ContactKeyPair, newId: () -> String, autoOffer: Boolean = true): CorrespondenceData {
+    fun settle(data: CorrespondenceData, newKeys: () -> ContactKeys, newId: () -> String, autoOffer: Boolean = true): CorrespondenceData {
         var next = data
         for (original in data.games) {
             var game = original
@@ -267,7 +267,7 @@ object Contacts {
     }
 
     /** [game] with this Seat's offer saved: a fresh key pair, written before anything is sent. */
-    fun offered(game: CorrespondenceGame, keys: ContactKeyPair): CorrespondenceGame =
+    fun offered(game: CorrespondenceGame, keys: ContactKeys): CorrespondenceGame =
         game.copy(exchange = (game.exchange ?: ContactExchange()).copy(own = OwnOffer.SAVED, keys = keys))
 
     /** A saved offer as the Pending Entry, once no other entry waits (C8: one per Game). */

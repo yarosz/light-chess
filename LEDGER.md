@@ -1,5 +1,24 @@
 # Ledger
 
+## Contacts core on protocol v3.2, 2026-12-08 (decision log PV70; draft PR, no screens)
+
+The Tool holds Contacts by a Diffie-Hellman exchange (protocol v3.2): P-256 Contact keys on the
+platform's JCA (`ContactCrypto`, every vector of `contacts-v3.2.json` from both Seats), each Game's
+Origin and chain, its `ContactExchange`, the `Contact` list with each one's open, incoming invite and
+`n`, and the four Contact Invite requests. `Contacts.settle` runs in every save: a code's Game offers
+once started, a saved offer becomes the Pending Entry once nothing else waits, a Contact is made and
+both keys deleted in one save, and `n` moves in the save that stores the Game started through id(n).
+The owner API for the screens is on `FriendOwner` (`offerContact`, `inviteContact`,
+`cancelContactInvite`, `acceptContactInvite`, `renameContact`, `deleteContact`,
+`contactInviteShown`) and `FriendState` (`contacts`, `playAgain`, `invitation`). `protocol/` is
+chessfax/protocol v3.2.0-rc.1, which brings v3.1 too. Tests: `ContactVectorsTest`, `ContactsTest`,
+and the property tests now play with Contact offers on (both phones end with one Contact, the same
+secret). Not on the emulator. Still to do: the screens (coordinator decision 6: mocks first), the
+"$name invites you" notification, whether Contacts keep the periodic job running, and the privacy
+page's line on when Chess contacts the Relay (a Contact's id is read on every sync). Main must not
+ship a release with this before the screens: code Games would make Contacts the player can't see or
+delete, and every sync would read their ids.
+
 ## The Referee's refusals, 2026-12-08 (protocol v3.1; PR 101, on main with 0.7.5; decision log PV67)
 
 The Tool handles protocol 3.1's `422` `illegal_move`, `wrong_result` and `wrong_hash` on every append:

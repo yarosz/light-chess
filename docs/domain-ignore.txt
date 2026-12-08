@@ -519,3 +519,20 @@ Find opponent opens your game on the first tap, and your opponent's move shows a
 # reads ChessFax's _Avoid_ word "Chessfax" without its case, so it flags the service's own name.
 ChessFax refused it
 ChessFax refused that move
+# Contacts on protocol v3.2 (decision log PV70): the crypto module, one Game's exchange state and its
+# two sides' offers, the open and incoming invites a Contact holds, the request and answer bodies of
+# the Contact Invites, the screens' "Play again sometime" state, and a toString. The domain words are
+# the glossary's (Contact, Contact key, Contact Offer, Contact Invite, Origin).
+ContactCrypto
+ContactExchange
+ContactOpening
+IncomingInvite
+OwnOffer
+OtherOffer
+PlayAgain
+ContactInviteOpen
+ContactInviteOpened
+ContactInviteRedeem
+ContactInviteRef
+ContactInviteView
+PendingSeat(${code ?: gameId ?: 

@@ -148,7 +148,7 @@ class Correspondence(
     /** This Tool's version, recorded in every "Update Chess" stop ([Halt.toolVersion]). */
     private val toolVersion: String = UiCopy.VERSION,
     /** A fresh key pair for each Contact offer (PV70). */
-    private val newKeys: () -> ContactKeyPair = ContactCrypto::newKeyPair,
+    private val newKeys: () -> ContactKeys = ContactCrypto::newKeyPair,
     /** A code's Game offers a Contact once started (PV70); the tests of other rules turn it off to keep their logs exact. */
     private val autoOffer: Boolean = true,
     private val clock: () -> Long = System::currentTimeMillis,

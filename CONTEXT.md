@@ -237,16 +237,36 @@ of a new Correspondence Game: Share or enter a code, in Play online. It works on
 _Avoid_: game code, link, token
 
 **Contact**:
-Two players who have played once and can play again: a secret only their two phones hold, built from
-two halves passed through a Game. The Relay holds the halves until both phones have read them (at
-most until the Game is deleted), then forgets them. From then on no one else, the Relay included,
-can link a Contact Invite to that Game or tell that the two phones know each other. Its screens are
-parked (decision log PV10).
+Two players who have played once and can play again: a secret only their two phones hold, made from
+the two Contact keys passed through a Game (protocol v3.2, decision log PV70). From the two public
+keys the Relay holds, until both phones have read them, it can't compute the secret; it forgets them
+then. A phone keeps each Contact, by a name that starts as the Opponent Label, until its player
+deletes it; the other phone is never told. Its screens wait for the owner's design review.
 _Avoid_: friend list, buddy, follower
+
+**Contact key**:
+A fresh P-256 public key one Seat sends in its Contact Offer, never used again. Its private half
+stays on the phone, out of every backup, until the Contact is made or the offer lapses.
+_Avoid_: public key, half
+
+**Contact Offer**:
+One Seat's `contactOffer` entry, carrying its Contact key: "Play again sometime". A Contact exists
+only when both Seats of a Game offered. A phone offers at most once per chain of Games (a Game and its
+rematches): by itself in the Game an Invite Code started, only on its player's tap after Find an
+opponent, and never in a Game from a Contact Invite.
+_Avoid_: friend request, half
+
+**Origin**:
+How a chain of Games began: an Invite Code, Find an opponent, or a Contact Invite (unknown for a Game
+saved before Contacts). A rematch keeps its Game's. It decides whether a Game offers a Contact, and a
+Game whose chain began with a Contact Invite is never rated.
+_Avoid_: source, kind
 
 **Contact Invite**:
 An invite between the two phones of a Contact, opened at an id both phones derive from the Contact's
-secret. To the Relay it looks like any invite, with the same 48-hour expiry.
+secret and a counter that moves only when a Game starts through it. To the Relay it looks like any
+invite, with the same 48-hour expiry. The invited phone reads it on each sync and starts the Game only
+on its player's yes.
 _Avoid_: friend request, challenge
 
 **Relay**:

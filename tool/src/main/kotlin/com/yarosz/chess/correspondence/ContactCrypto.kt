@@ -25,8 +25,8 @@ import kotlinx.serialization.Serializable
  * leaves the private key out.
  */
 @Serializable
-data class ContactKeyPair(val privateKey: String, val contactKey: String) {
-    override fun toString() = "ContactKeyPair($contactKey)"
+data class ContactKeys(val privateKey: String, val contactKey: String) {
+    override fun toString() = "ContactKeys($contactKey)"
 }
 
 /**
@@ -52,11 +52,11 @@ object ContactCrypto {
     private fun generator() = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1"), random) }
 
     /** A fresh key pair for one offer, never used for another Game, Seat or purpose. */
-    fun newKeyPair(): ContactKeyPair {
+    fun newKeyPair(): ContactKeys {
         val pair = generator().generateKeyPair()
         val d = (pair.private as ECPrivateKey).s
         val w = (pair.public as ECPublicKey).w
-        return ContactKeyPair(hex(fixed(d)), encode(w.affineX, w.affineY))
+        return ContactKeys(hex(fixed(d)), encode(w.affineX, w.affineY))
     }
 
     /**
@@ -81,7 +81,7 @@ object ContactCrypto {
     }
 
     /** z: the X coordinate of own private key × the other Seat's key, always 32 bytes. [other] must pass [parse]. */
-    fun sharedZ(own: ContactKeyPair, other: String): ByteArray {
+    fun sharedZ(own: ContactKeys, other: String): ByteArray {
         val point = requireNotNull(parse(other)) { "a Contact key the phone refuses" }
         val factory = KeyFactory.getInstance("EC")
         val priv = factory.generatePrivate(ECPrivateKeySpec(BigInteger(own.privateKey, 16), params))
@@ -100,7 +100,7 @@ object ContactCrypto {
     }
 
     /** The contact secret two Seats share, from own key pair and the other Seat's checked key. */
-    fun contactSecret(own: ContactKeyPair, other: String): ByteArray = secret(sharedZ(own, other), info(own.contactKey, other))
+    fun contactSecret(own: ContactKeys, other: String): ByteArray = secret(sharedZ(own, other), info(own.contactKey, other))
 
     /** id(n): lowercase hex of HMAC-SHA256(key = the contact secret, message = ASCII decimal of n). */
     fun inviteId(secret: ByteArray, n: Long): String = hex(hmac(secret, n.toString().toByteArray(Charsets.US_ASCII)))
