@@ -432,7 +432,8 @@ data class TicketBody(
     val serverTime: Long? = null,
     /**
      * 2.1, on a `waiting` answer: the other Time Controls at which a Ticket opened before this one
-     * waits, sorted by days; absent when there are none (protocol.md "Switching Time Control (v2.1)").
+     * waits, in the Relay's offer order; absent when there are none (protocol.md "Switching Time
+     * Control (v2.1)").
      * Kept as JSON so that one element this phone can't read is dropped, not the whole answer.
      */
     val waitingTimeControls: List<JsonElement>? = null,
