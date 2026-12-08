@@ -342,12 +342,14 @@ News about a Game the user hasn't seen on its board: what a Notification tells o
 code joined, Match found, a Game the user didn't end, a Deadline Reminder), in every Notification
 Group, switched on or not. It shows as an asterisk after the Game's row on Play online ("4576* · Your
 move · 3d") and on Home's "Play online*" while any row has some; only that Game's board clears it.
-Chess keeps it itself, so it shows without LightOS's permission to notify.
+Find an opponent's waiting Ticket has some too while the Relay lists a Switch its page hasn't shown
+nor the user declined: "Find an opponent* · Waiting" (decision log PV61). Chess keeps it itself, so
+it shows without LightOS's permission to notify.
 _Avoid_: unread, badge
 
 **Notification Group**:
 What one switch on Chess's Notifications page turns on or off: Moves (the opponent's Move, a code
-joined, Match found), Offers (a draw or a rematch), Game over, and Reminders (Deadline Reminders).
+joined, Match found), Offers (a draw, a rematch, or a Switch Find an opponent hasn't shown), Game over, and Reminders (Deadline Reminders).
 LightOS has no per-Tool notification settings, so Chess has its own. They are first set on a
 one-time Notifications page right after Play online's notice, whose Continue asks LightOS for
 permission when one is on.

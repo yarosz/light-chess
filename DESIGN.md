@@ -560,7 +560,9 @@ set (`RelayConfig`, W8).
   Their move · 2d", "ABCD-EFGH · Expires in 47h", "ABCD · Rematch sent", "ABCD · Won", "ABCD · Out of
   sync", a Seat being taken as "ABCD-EFGH · Saved · will send"). A Game with Unseen News has an
   asterisk after its code, "ABCD* · Your move · 2d" (TalkBack: "ABCD, new · Your move · 2 days"),
-  until its board shows (PV62). At the cap of five (an open Ticket counts)
+  until its board shows (PV62). Find an opponent has one after its name while its Ticket has a Switch the
+  page hasn't shown, "Find an opponent* · Waiting" (TalkBack: "Find an opponent, new · Waiting"), until
+  the page shows it, the user declines it, or the Relay stops listing it (PV61). At the cap of five (an open Ticket counts)
   both rows are lightened, with "Finish a game first" under them. A row opens the Game's board, or its
   invite; an "ABCD · Game deleted" row opens the Game's Menu, which starts "This game was deleted.
   Forget it to free its place." and has "Forget game" (W13).
@@ -574,10 +576,16 @@ set (`RelayConfig`, W8).
   "Match found" (PV52). The read never opens a Ticket, and while a cancel
   waits to send it sends the cancel. When an older Ticket waits at other days (protocol 2.1, PV61),
   one Switch follows the waiting lines, for the first days the Relay lists (its offer order: the
-  longest wait first, within an hour the nearest days; owner, 2026-12-08): "No one else is waiting at 1 day per move. Someone is waiting
-  at 3 days." then two rows, "Play at 3 days per move" and "Keep waiting at 1 day". Playing there opens
-  the Game's board once paired, or shows "No one is waiting there now" under the Ticket, which keeps
-  waiting; keeping waiting proposes the next days listed, never one already declined. A pairing opens the Game's board only if this page showed the
+  longest wait first, within an hour the nearest days; owner, 2026-12-08), as two more lightened
+  lines, "No one else is waiting at 1 day." and "Someone is waiting at 3 days.", with nothing in the
+  page to tap: the bar holds "ACCEPT" and "DECLINE" in place of "CANCEL" (owner, 2026-12-08, who
+  approved "PLAY 3 DAYS" and "KEEP WAITING"; those measure 174 and 195 dp against the half bar's
+  153 in `ActionBarFitTest`), spoken "Play at 3 days per move" and "Keep waiting at 1 day per move".
+  Accepting opens the Game's board once paired ("Switching to 3 days per move" while it is sent), or
+  shows "No one is waiting there now", lightened, under the Ticket, which keeps waiting; declining
+  proposes the next days listed, never one already declined, and brings "CANCEL" back once none is
+  left. Showing a Switch here clears its Unseen News; one the page hasn't shown notifies in Offers,
+  "Someone is waiting" over "at 3 days per move" (PV61). A pairing opens the Game's board only if this page showed the
   Ticket waiting; a Ticket paired while the page was closed just becomes the Game's row. A Ticket
   that expired shows "No opponent found" under the choices.
   A Game Find an opponent paired is named by the first four characters of its id, in capitals.
@@ -661,9 +669,11 @@ set (`RelayConfig`, W8).
   over `"$label offered a rematch"`; "Your move" or "Game started" over `"$label joined"`; "Match
   found" over "ABCD · You play Black" (`"You play ${sideName(side)}"`); "Game over" over "ABCD · You
   won by resignation"; "Your move" over "ABCD · 4h left" (`"${timeLeft(left)} left"`). Several:
-  "Your move" over "2 games" (`"$count games"`). The page's last row, "Notifications", opens a page
+  "Your move" over "2 games" (`"$count games"`), or "1 game · Someone is waiting" when one is Find an
+  opponent's unseen Switch, which alone reads "Someone is waiting" over "at 3 days per move". The page's last row, "Notifications", opens a page
   of that title, where the one-time page's choices can be changed: "Allow notifications" first while
   LightOS doesn't let Chess post, then a switch per group with what it covers, lightened: "Moves · On", "Your opponent moved, joined your code, or
-  Find an opponent paired you."; "Offers · On", "A draw or a rematch is offered."; "Game over ·
+  Find an opponent paired you."; "Offers · On", "A draw or a rematch is offered, or someone waits at
+  other days."; "Game over ·
   Off", "A game ended by your opponent, or on time."; "Reminders · On", "Your move, a quarter of its
   time left and 4 hours before it runs out." A tap turns the switch over.

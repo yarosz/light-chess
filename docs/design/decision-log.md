@@ -2695,7 +2695,38 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Copy (PV51, owner-confirmed): under the waiting lines, "No one else is waiting at 1 day per move.
     Someone is waiting at 3 days." with two rows, "Play at 3 days per move" and "Keep waiting at 1
     day". The late answer reads "No one is waiting there now" rather than the ledger's "That player was
-    just matched": the Ticket there may also have been cancelled or expired.
+    just matched": the Ticket there may also have been cancelled or expired. The message and the rows were
+    replaced by the bar's choices (owner, 2026-12-08, below).
+  - RULING (owner, 2026-12-08): the offer screen was hard to read, its message and both choices plain
+    white text. By DESIGN.md's rule (actions in the bottom bar in capitals, status and notes as
+    lightened lines, plain rows only for lists to pick from) the message is two lightened lines, "No
+    one else is waiting at 3 days." and "Someone is waiting at 1 day.", and nothing in the page is
+    tapped: while a Switch is offered the bar holds its two choices in place of CANCEL. The declining
+    one sends nothing, as before, and brings CANCEL back. "No one is waiting there now" stays a
+    lightened line and the pending "Switching to 1 day per move" stays as it was. The owner approved
+    PLAY 1 DAY and KEEP WAITING (a mock set in Arial), and asked `ActionBarFitTest` to hold both at
+    every speed: by its Akkurat stand-in PLAY 1 DAY is 156 dp, PLAY 3 DAYS and PLAY 7 DAYS 174, KEEP
+    WAITING 195, against 153 for half the bar, so on the LP3 they would be cut short. The bar reads
+    ACCEPT and DECLINE (the draw and rematch offers' words, N9), 107 and 117 dp, spoken with the days,
+    "Play at 1 day per move" and "Keep waiting at 3 days per move" (implementer, 2026-12-08; the owner
+    to confirm or choose other words that fit). Code: `WaitingPage`, `ActionBarFitTest`, `SwitchTest`.
+  - RULING (owner, 2026-12-08): news for an offer the user hasn't seen, since someone else may take it
+    first. A read (the page's, or the background job's every 15 minutes while a Ticket waits) that
+    lists a Switch this Ticket has neither shown on Find an opponent nor declined is Unseen News
+    (CONTEXT.md), through PV62's own record: `OpenTicket.newOffers`, under the key
+    `NotificationData.TICKET` in `unseen` and `unseenGames`. It notifies in the Offers group,
+    "Someone is waiting" over "at 1 day per move", and marks "Find an opponent* · Waiting" and Home's
+    "Play online*" in every group, Offers off included. Showing the offer on the page clears it; so
+    does declining it, and the Relay no longer listing it (the other player was paired or left), after
+    which the notification is cancelled if nothing else is unseen. Opening the Play online list cancels
+    LightOS's notification and keeps the row's asterisk, as for a Game. With a Game's news, several
+    read "Your move" over "1 game · Someone is waiting".
+    Implementer's choices: the page showing one offer marks every Switch then listed as shown
+    (`OpenTicket.shownDays`), since the rest are reached from it by DECLINE and the row would
+    otherwise keep its asterisk while the page is open; and a Ticket with a Switch or a cancel waiting
+    to send has no new offer, as it proposes none. The Notifications page's note for Offers reads "A
+    draw or a rematch is offered, or someone waits at other days." Not done: offering a waiting
+    player the people who arrive after it, which needs protocol 2.2.
   - The protocol copy in `protocol/` stays at v2.0.0 until chessfax/protocol tags v2.1.0, and
     `ProtocolTest` adds `no_ticket_waiting` to the pinned Errors table meanwhile. v2.1.0 also carries
     v3.0's prose (merged there before 2.1), whose new codes this phone doesn't speak, so moving
