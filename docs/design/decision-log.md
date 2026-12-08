@@ -2930,7 +2930,16 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
      sometime". Never in a Game from a Contact Invite or its rematches. A Game saved before Contacts
      has Origin unknown: it never offers by itself, and its player may offer on a tap (no Contact
      Invite existed before, so it can't be one's). A chain that offered is remembered after its Game
-     is dropped.
+     is dropped, and a rematch Seat being taken keeps its old Game's origin and chain. A code's first
+     Game decides its automatic offer once, in the save that first finds it started, and records it:
+     turning the automatic offer on later never offers in a Game already started. It ships off
+     (`Correspondence`'s default) until the screens do.
+     Within a chain, this Seat's stored offer pairs with the other Seat's key wherever each sits (an
+     offer in the first Game, the answer in a rematch): one Contact per chain, and both phones get
+     the same secret since it depends only on the two keys. "Play again sometime" shows the other
+     Seat's offer in every Game of the chain. A phone that has not offered sees that offer only while
+     it still reads the Game holding it, which for a finished Game is the rematch window; its tap still
+     works later, since its append gets `seq_conflict` and the read that follows brings the other key.
   4. A Contact offer is the Pending Entry only while no other entry waits, and yields to any the
      player makes (a Move, a resignation, a rematch, the phone's `timeResult`), which go first. It
      never hides "Your move".
@@ -2944,7 +2953,13 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
      told.
   7. A Game's offer lapses (both keys deleted) when the Relay deleted it or its Seat is lost, or when
      the phone drops it. An offer stored and waiting for the other Seat's key keeps its Game read,
-     however long ago it ended.
+     however long ago it ended, and so does any offer in the log until a read has been sent with
+     `since` at or past it, so that the Relay forgets both keys. The other Seat's key goes as soon
+     as its chain can make no Contact (one made, or no key pair of this Seat's and no Game that may
+     still offer). An offer forgotten before it was read, or an old client's half, deletes this
+     Seat's key pair at once, and an offer of this Seat's still unsent is not sent. A stopped Contact
+     Invite still waiting is cancelled at the next sync, so its Contact can read and open id(n) again;
+     if the other phone took it, the read that follows starts it and moves `n`.
   8. Games whose chain began with a Contact Invite are marked never rated (`Origin.CONTACT`,
      `CorrespondenceGame.mayBeRated`); there is no online rating yet.
   Implementer's choices: every save runs `Contacts.settle`, which makes each rule above a function

@@ -63,8 +63,9 @@ enum class OtherOffer {
 /**
  * One Game's Contact exchange (protocol.md "The contact secret (v3.2)"). [keys] is this Seat's key
  * pair from the offer until the Contact is made or the offer lapses; [otherKey] the other Seat's
- * checked key until then. Once both are held and this Seat's offer is stored, [Contacts.settle]
- * makes the Contact and, in the same save, sets [contactId] and drops both.
+ * checked key until then. Once this Seat's stored offer and the other Seat's key are held, in this
+ * Game or another of its chain, [Contacts.settle] makes the Contact and, in the same save, sets
+ * [contactId] and drops both.
  */
 @Serializable
 data class ContactExchange(
@@ -73,6 +74,12 @@ data class ContactExchange(
     val other: OtherOffer = OtherOffer.NONE,
     val otherKey: String? = null,
     val contactId: String? = null,
+    /**
+     * The highest `since` of a read of this Game the Relay answered. The Relay forgets a Contact key
+     * only once both Seats read with `since` at or past its offer, so the Game is read until this
+     * reaches the last offer in its log (protocol.md "Forgetting a Contact key").
+     */
+    val heldThrough: Long = 0,
 ) {
     /** Still waiting on the other Seat's key, with this Seat's key pair held: the Game is read until it comes or the Game is gone. */
     val awaitingKey: Boolean get() = keys != null && own == OwnOffer.SENT && other == OtherOffer.NONE
@@ -175,15 +182,23 @@ object Contacts {
         return !chainOffered(data, game)
     }
 
+    /** The other Seat's offer shows in every Game of its chain, since this Seat's answer pairs with it from any of them. */
     fun playAgain(data: CorrespondenceData, game: CorrespondenceGame): PlayAgain {
         val x = game.exchange ?: ContactExchange()
         return when {
             x.contactId != null -> PlayAgain.CONTACT_MADE
             x.own == OwnOffer.SAVED || x.own == OwnOffer.SENT && x.keys != null -> PlayAgain.OFFERED
             !mayOffer(data, game) -> PlayAgain.NOT_AVAILABLE
-            x.other == OtherOffer.KEY -> PlayAgain.THEY_OFFERED
+            data.games.any { chainOf(it) == chainOf(game) && it.exchange?.otherKey != null } -> PlayAgain.THEY_OFFERED
             else -> PlayAgain.CAN_OFFER
         }
+    }
+
+    /** Whether [game] is read for its exchange: an offer waiting for the other Seat's key, or an offer the Relay holds until this Seat reads past it. */
+    fun needsRead(game: CorrespondenceGame): Boolean {
+        val x = game.exchange ?: return false
+        val lastOffer = game.entries.lastOrNull { it.entryKind == EntryKind.CONTACT_OFFER }?.seq ?: 0
+        return x.awaitingKey || x.heldThrough < lastOffer
     }
 
     /**
@@ -191,7 +206,8 @@ object Contacts {
      * may later forget still on them). This Seat's own offer, stored, is sent; an offer of this Seat's
      * that isn't this key pair's means an earlier one was lost. The other Seat's first offer is checked
      * once: a key that passes is saved (in this same save, since the Relay will forget it) while this
-     * phone could still use it; one that fails deletes this Seat's private key at once.
+     * phone could still use it; one that fails, or one forgotten before this phone read it, deletes
+     * this Seat's private key at once, since no other key will come.
      */
     fun afterRead(game: CorrespondenceGame, read: List<LogEntry>): CorrespondenceGame {
         var x = game.exchange ?: ContactExchange()
@@ -206,10 +222,10 @@ object Contacts {
             if (x.other != OtherOffer.NONE) continue
             val key = entry.contactKey
             x = when {
-                key == null -> x.copy(other = OtherOffer.MISSED)
-                ContactCrypto.parse(key) == null || key == x.keys?.contactKey -> {
+                key == null || ContactCrypto.parse(key) == null || key == x.keys?.contactKey -> {
                     if (next.pending?.entryKind == EntryKind.CONTACT_OFFER) next = next.copy(pending = null)
-                    x.copy(other = OtherOffer.REFUSED, keys = null, own = if (x.own == OwnOffer.SAVED) OwnOffer.NOT_SENT else x.own)
+                    val other = if (key == null) OtherOffer.MISSED else OtherOffer.REFUSED
+                    x.copy(other = other, keys = null, own = if (x.own == OwnOffer.SAVED) OwnOffer.NOT_SENT else x.own)
                 }
                 game.origin == Origin.CONTACT || x.own == OwnOffer.LOST || x.contactId != null -> x.copy(other = OtherOffer.KEY)
                 else -> x.copy(other = OtherOffer.KEY, otherKey = key)
@@ -224,36 +240,59 @@ object Contacts {
      * next one.
      *
      * - A Game the Relay deleted, or whose Seat is lost, lets its offer lapse (both keys deleted).
-     * - The first Game of a code's chain offers once started (a fresh key pair from [newKeys]).
+     * - The first Game of a code's chain decides its automatic offer once, in the save that first
+     *   finds it started: an offer (a fresh key pair from [newKeys]) when [autoOffer] is on, else none,
+     *   so turning [autoOffer] on later never offers in a Game already started.
      * - An offer saved and not yet sent becomes the Game's Pending Entry once nothing else waits.
-     * - A Game holding both keys, with this Seat's offer stored, makes its Contact, named by the Game's
-     *   Opponent Label, and deletes both keys.
+     * - A chain holding this Seat's stored offer and the other Seat's key, in one Game or two, makes
+     *   its one Contact, named by the Opponent Label of the Game that offered, and deletes both keys.
+     *   The secret depends only on the two keys, so the other phone makes the same one.
+     * - A chain that can make no Contact any more (one made, or no key pair of this Seat's held and no
+     *   Game that may still offer) drops the other Seat's key.
      * - A Contact's `n` moves past every id(n) a Game here started through; an incoming invite or an
      *   open of an older `n` goes.
-     * - A chain no Game here belongs to any more is forgotten.
+     * - A chain no Game or Seat being taken here belongs to any more is forgotten.
      */
-    fun settle(data: CorrespondenceData, newKeys: () -> ContactKeys, newId: () -> String, autoOffer: Boolean = true): CorrespondenceData {
+    fun settle(data: CorrespondenceData, newKeys: () -> ContactKeys, newId: () -> String, autoOffer: Boolean = false): CorrespondenceData {
         var next = data
+        fun put(game: CorrespondenceGame) {
+            next = next.copy(games = next.games.map { if (it.gameId == game.gameId) game else it })
+        }
         for (original in data.games) {
             var game = original
             val x = game.exchange
             if (x != null && (game.halt?.reason == HaltReason.GONE || game.halt?.reason == HaltReason.SEAT_LOST) && (x.keys != null || x.otherKey != null)) {
                 game = game.copy(exchange = x.lapsed())
             }
-            if (autoOffer && game.origin == Origin.CODE && game.rematchOf == null && (game.exchange?.own ?: OwnOffer.NONE) == OwnOffer.NONE && mayOffer(next, game)) {
-                game = offered(game, newKeys())
-                next = next.copy(offeredChains = (next.offeredChains + chainOf(game)).distinct())
+            if (game.origin == Origin.CODE && game.rematchOf == null && game.startedAt != null && !game.autoOfferDecided) {
+                val offers = autoOffer && (game.exchange?.own ?: OwnOffer.NONE) == OwnOffer.NONE && mayOffer(next, game)
+                game = game.copy(autoOfferDecided = true)
+                if (offers) {
+                    game = offered(game, newKeys())
+                    next = next.copy(offeredChains = (next.offeredChains + chainOf(game)).distinct())
+                }
             }
             game = promoted(game)
-            val ready = game.exchange
-            val keys = ready?.keys
-            val otherKey = ready?.otherKey
-            if (keys != null && otherKey != null && ready.own == OwnOffer.SENT && ready.contactId == null) {
-                val contact = Contact(newId(), game.label, ContactCrypto.hex(ContactCrypto.contactSecret(keys, otherKey)), madeAt = game.serverTime)
+            if (game != original) put(game)
+        }
+        for (chain in next.games.map(::chainOf).distinct()) {
+            val games = next.games.filter { chainOf(it) == chain }
+            val own = games.firstOrNull { it.exchange?.let { x -> x.own == OwnOffer.SENT && x.keys != null && x.contactId == null } == true }
+            val other = games.firstOrNull { it.exchange?.otherKey != null }
+            if (own != null && other != null) {
+                val keys = checkNotNull(own.exchange?.keys)
+                val secret = ContactCrypto.contactSecret(keys, checkNotNull(other.exchange?.otherKey))
+                val contact = Contact(newId(), own.label, ContactCrypto.hex(secret), madeAt = maxOf(own.serverTime, other.serverTime))
                 next = next.copy(contacts = next.contacts + contact)
-                game = game.copy(exchange = ready.copy(contactId = contact.id, keys = null, otherKey = null))
+                for (paired in listOf(own, other).distinctBy { it.gameId }) {
+                    put(paired.copy(exchange = checkNotNull(paired.exchange).copy(contactId = contact.id, keys = null, otherKey = null)))
+                }
+                continue
             }
-            if (game != original) next = next.copy(games = next.games.map { if (it.gameId == game.gameId) game else it })
+            val made = games.any { it.exchange?.contactId != null }
+            if (made || games.none { it.exchange?.keys != null || mayOffer(next, it) }) {
+                for (game in games) game.exchange?.takeIf { it.otherKey != null }?.let { put(game.copy(exchange = it.copy(otherKey = null))) }
+            }
         }
         val contacts = next.contacts.map { contact ->
             var c = contact
@@ -262,7 +301,7 @@ object Contacts {
             if (c.opening != null && c.opening!!.n != c.n) c = c.copy(opening = null)
             c
         }
-        val chains = next.games.map(::chainOf).toSet()
+        val chains = next.games.map(::chainOf).toSet() + next.seats.mapNotNull { it.chain }
         return next.copy(contacts = contacts, offeredChains = next.offeredChains.filter { it in chains })
     }
 

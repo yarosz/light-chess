@@ -575,8 +575,8 @@ class FriendOwner(
                     val store = CorrespondenceStore(dir)
                     val http = OkHttpTransport.defaultClient()
                     val transport = ReachTransport(OkHttpTransport(url, http), online)
-                    // Contacts stay dormant until their screens ship: no automatic offer, and no screen calls offerContact (PV70).
-                    val correspondence = Correspondence(RelayClient(transport), store, autoOffer = false)
+                    // Contacts stay dormant until their screens ship: Correspondence makes no automatic offer by default, and no screen calls offerContact (PV70).
+                    val correspondence = Correspondence(RelayClient(transport), store)
                     val live = OkHttpLiveConnector(url, http)
                     FriendOwner(
                         correspondence, jobs(), CoroutineScope(SupervisorJob() + Dispatchers.IO), live = live, reach = { transport.reach },

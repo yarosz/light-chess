@@ -149,8 +149,8 @@ class Correspondence(
     private val toolVersion: String = UiCopy.VERSION,
     /** A fresh key pair for each Contact offer (PV70). */
     private val newKeys: () -> ContactKeys = ContactCrypto::newKeyPair,
-    /** A code's Game offers a Contact once started (PV70); the tests of other rules turn it off to keep their logs exact. */
-    private val autoOffer: Boolean = true,
+    /** A code's Game offers a Contact once started (PV70); off until the Contacts screens ship, and in the tests of other rules. */
+    private val autoOffer: Boolean = false,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
@@ -348,8 +348,10 @@ class Correspondence(
         log.draft(old.seat.side, EntryKind.REMATCH_ACCEPT) ?: return@locked Delivery.Refused(Refusal.NOT_ALLOWED, old)
         val seat = data.seats.firstOrNull { it.gameId == rematch.ref.gameId } ?: run {
             if (slotsFull()) return@locked Delivery.Refused(Refusal.CAP_REACHED, old)
-            PendingSeat(SeatSecrets.fresh(), old.label, gameId = rematch.ref.gameId, joinToken = rematch.ref.joinToken, rematchOf = old.gameId)
-                .also { save(data.withSeat(it)) }
+            PendingSeat(
+                SeatSecrets.fresh(), old.label, gameId = rematch.ref.gameId, joinToken = rematch.ref.joinToken, rematchOf = old.gameId,
+                contactId = old.contactId, origin = old.origin, chain = Contacts.chainOf(old),
+            ).also { save(data.withSeat(it)) }
         }
         when (val taken = takeSeat(seat)) {
             is Delivery.Refused -> taken.copy(game = data.game(gameId))
@@ -588,7 +590,8 @@ class Correspondence(
                 sendOpening(contact.id)
                 if (data.contact(contact.id)?.opening != null) retry = true
             }
-            for (game in data.games.filter { it.halt == null && it.invite?.cancelling == true }) {
+            for (game in data.games.filter(::stranded)) save(data.with(game.copy(invite = game.invite?.copy(cancelling = true))))
+            for (game in data.games.filter(::cancels)) {
                 if (sendCancel(game.gameId) is Delivery.Queued) retry = true
             }
             for (game in data.games.filter { it.halt == null && it.pending != null }) {
@@ -618,7 +621,7 @@ class Correspondence(
             for (game in data.games.filter { it.halt == null && it.pending != null }) {
                 if (flush(game.gameId) is Delivery.Queued) retry = true
             }
-            if (data.games.any { it.halt == null && it.invite?.cancelling == true }) retry = true
+            if (data.games.any(::cancels)) retry = true
             if (data.seats.any { !it.needsUpdate } || data.ticket?.let { it.open && it.expiresAt == null } == true) retry = true
         } catch (e: IOException) {
             retry = true
@@ -664,7 +667,18 @@ class Correspondence(
 
     /** This phone's open invite to [contact]: its waiting Game, at the Contact's id(n). */
     private fun ownInvite(contact: Contact): CorrespondenceGame? =
-        data.games.firstOrNull { it.contactId == contact.id && it.stage == Stage.WAITING && it.contactInvite != null }
+        data.games.firstOrNull { it.contactId == contact.id && it.stage == Stage.WAITING && it.contactInvite != null && it.halt?.reason != HaltReason.SEAT_LOST }
+
+    /**
+     * A stopped Contact Invite of this phone's, still holding its Contact's id(n) on the Relay: [syncAll]
+     * cancels it, so the Contact's invites can be read and sent again, or, if the other phone took it,
+     * the read that follows starts it and moves `n` on both phones.
+     */
+    private fun stranded(game: CorrespondenceGame): Boolean =
+        game.halt != null && game.halt.reason != HaltReason.SEAT_LOST && game.stage == Stage.WAITING && game.contactInvite != null && game.invite?.cancelling != true
+
+    /** An invite whose cancel waits to send: a stopped Game's only if it is a Contact Invite ([stranded]). */
+    private fun cancels(game: CorrespondenceGame): Boolean = game.invite?.cancelling == true && (game.halt == null || game.contactInvite != null)
 
     /**
      * Sends [contactId]'s open (W9). The Relay's answer becomes the waiting Game; `invite_used` means
@@ -777,11 +791,12 @@ class Correspondence(
             label = pending.label, startedAt = given.startedAt, serverTime = given.serverTime, rematchOf = pending.rematchOf,
             origin = when {
                 from != null -> from.origin
+                pending.origin != null -> pending.origin
                 pending.code != null -> Origin.CODE
                 pending.contactInvite != null -> Origin.CONTACT
                 else -> Origin.UNKNOWN
             },
-            chain = from?.let(Contacts::chainOf) ?: given.gameId,
+            chain = from?.let(Contacts::chainOf) ?: pending.chain ?: given.gameId,
             contactInvite = pending.contactInvite,
             contactId = pending.contactId ?: from?.contactId,
         )
@@ -1113,8 +1128,8 @@ class Correspondence(
 
     private fun needsRead(game: CorrespondenceGame): Boolean {
         if (game.halt != null || game.invite?.cancelling == true) return false
-        // An offer stored and waiting for the other Seat's key: read until it comes or the Game is gone (v3.2).
-        if (game.exchange?.awaitingKey == true) return true
+        // An offer waiting for the other Seat's key, or one the Relay holds until this Seat reads past it (v3.2).
+        if (Contacts.needsRead(game)) return true
         return when (game.stage) {
             Stage.WAITING, Stage.ACTIVE -> true
             Stage.OVER -> {
@@ -1130,7 +1145,8 @@ class Correspondence(
     /** [view] applied to [game]: the start, the new entries checked, then the Relay's bookkeeping compared with the phone's. */
     private fun apply(game: CorrespondenceGame, view: GameView): CorrespondenceData {
         heard(view.serverTime)
-        var next = game.copy(serverTime = maxOf(game.serverTime, view.serverTime))
+        // The read just answered was sent with `since` = the entries held: the Relay counts it toward forgetting a Contact key.
+        var next = game.copy(serverTime = maxOf(game.serverTime, view.serverTime), exchange = game.exchange?.let { it.copy(heldThrough = maxOf(it.heldThrough, game.entries.size.toLong())) })
         val control = view.control
         if (Major.of(view.v) != game.major || control !is TimeControl.Correspondence) {
             return data.with(next.halted(HaltReason.NEEDS_UPDATE, "the Game uses protocol ${view.v}, ${view.control}"))
@@ -1165,8 +1181,10 @@ class Correspondence(
         // reported it, after Moves this phone is about to read.
         val saved = GameLog.replay(game.gameId, started, game.daysPerMove, game.major, game.entries, game.ranOut, closeAtEnd = false)
         var log = (saved as? Verdict.Accepted)?.log ?: return game.halted(HaltReason.OUT_OF_SYNC, "the saved log doesn't replay")
+        // The log keeps no Contact key: the exchange takes what it needs from the entries accepted (v3.2).
+        fun read() = Contacts.afterRead(game, log.entries.drop(game.entries.size)).copy(entries = log.entries.map { it.kept })
         fun stop(reason: HaltReason, why: String, ranOut: com.yarosz.chess.rules.Side? = game.ranOut) =
-            game.copy(entries = log.entries.map { it.kept }, ranOut = ranOut.takeIf { log.closed }).withClosedAt(log).halted(reason, why)
+            read().copy(ranOut = ranOut.takeIf { log.closed }).withClosedAt(log).halted(reason, why)
         fun onTime(next: LogEntry?): String? = when (val timed = log.closeOnTime(game.ranOut, next)) {
             null -> null
             is Verdict.Accepted -> null.also { log = timed.log }
@@ -1187,9 +1205,7 @@ class Correspondence(
             }
         }
         onTime(null)?.let { return stop(HaltReason.OUT_OF_SYNC, it, ranOut = null) }
-        // The log keeps no Contact key: the exchange takes what it needs from the entries just read (v3.2).
-        val read = Contacts.afterRead(game, log.entries.drop(game.entries.size))
-        return reportTime(heldOffer(reconcile(read.copy(entries = log.entries.map { it.kept }).withClosedAt(log))))
+        return reportTime(heldOffer(reconcile(read().withClosedAt(log))))
     }
 
     /**

@@ -113,7 +113,7 @@ class ProtocolV2Test {
             assertFalse(c.c.syncAll().retry)
             assertEquals(UiCopy.friendRow(InviteCodes.display(invite.invite!!.code!!), UiCopy.UPDATE_CHESS), com.yarosz.chess.FriendRows.of(c.c.games, c.c.seats, relay.now).single().text)
             // An updated Chess over the same file sends the same redeem and gets the same Seat.
-            val updated = Correspondence(RelayClient(c.transport), c.store, autoOffer = false) { relay.now }
+            val updated = Correspondence(RelayClient(c.transport), c.store) { relay.now }
             val seated = assertNotNull(done(updated.redeemInvite(invite.invite!!.code!!)))
             assertEquals(kept.secret, seated.seat.secret)
             assertTrue(updated.seats.isEmpty())

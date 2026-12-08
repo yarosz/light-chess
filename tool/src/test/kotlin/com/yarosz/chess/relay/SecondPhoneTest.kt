@@ -35,7 +35,7 @@ class SecondPhoneTest {
         assumeTrue("set -Drelay.phone=<Relay URL> to run the second phone", !property.isNullOrEmpty())
         val url = TestRelay.require(property!!, "relay.phone")
         val dir = File(checkNotNull(System.getProperty("relay.phone.dir")) { "set -Drelay.phone.dir" })
-        val c = Correspondence(RelayClient(OkHttpTransport(url)), CorrespondenceStore(dir), autoOffer = false)
+        val c = Correspondence(RelayClient(OkHttpTransport(url)), CorrespondenceStore(dir))
         val out = StringBuilder()
         runBlocking {
             for (command in System.getProperty("relay.phone.cmd").orEmpty().split(';').map { it.trim() }.filter { it.isNotEmpty() }) {

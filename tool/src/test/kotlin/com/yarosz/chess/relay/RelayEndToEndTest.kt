@@ -37,7 +37,7 @@ class RelayEndToEndTest {
     private fun phone(olderChess: Major? = null): Correspondence {
         val dir = Files.createTempDirectory("relay-e2e").toFile().also { it.deleteOnExit() }
         val transport = OkHttpTransport(url!!).let { t -> olderChess?.let { OlderChess(it, t) } ?: t }
-        return Correspondence(RelayClient(transport), CorrespondenceStore(dir), autoOffer = false)
+        return Correspondence(RelayClient(transport), CorrespondenceStore(dir))
     }
 
     private fun done(delivery: Delivery) = assertIs<Delivery.Done>(delivery, "$delivery").game

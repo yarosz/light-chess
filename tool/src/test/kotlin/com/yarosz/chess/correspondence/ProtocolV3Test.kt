@@ -201,7 +201,7 @@ class ProtocolV3Test {
                 assertEquals(pin, game.v)
                 File(dir, CorrespondenceStore.FILE).writeText(v070(id, pin, game.seat.secret, checkNotNull(game.startedAt)))
                 sent.clear()
-                val updated = Correspondence(RelayClient(recording(relay)), CorrespondenceStore(dir), autoOffer = false) { relay.now }
+                val updated = Correspondence(RelayClient(recording(relay)), CorrespondenceStore(dir)) { relay.now }
                 assertEquals("e2e4", updated.game(id)?.pending?.uci, "the file reads, its Pending Entry kept")
                 updated.syncAll()
                 val append = body(sent.single { it.path == "/v3/events" })

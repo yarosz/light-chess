@@ -115,6 +115,8 @@ data class CorrespondenceGame(
     val contactId: String? = null,
     /** This Game's Contact exchange (v3.2), from the first offer read or made. */
     val exchange: ContactExchange? = null,
+    /** A code's first Game decided its automatic Contact offer, made or not, once started ([Contacts.settle]). */
+    val autoOfferDecided: Boolean = false,
 ) {
     /** The user's own entry waiting to send: the Pending Entry, unless it is the phone's Contact offer, which yields to any other. */
     val userPending: Append? get() = pending?.takeUnless { it.entryKind == EntryKind.CONTACT_OFFER }
@@ -270,9 +272,12 @@ data class PendingSeat(
     val rematchOf: String? = null,
     /** The Relay gave the Seat, on a Time Control this Chess doesn't know: kept for the same redeem after an update. */
     val needsUpdate: Boolean = false,
-    /** A Contact Invite's redeem: its id, id(n), and the Contact it came from. */
+    /** A Contact Invite's redeem: its id, id(n), and the Contact it came from (or, for a rematch, its old Game's). */
     val contactInvite: String? = null,
     val contactId: String? = null,
+    /** A rematch's old Game's origin and chain, kept here in case that Game is forgotten before the Seat is taken. */
+    val origin: Origin? = null,
+    val chain: String? = null,
 ) {
     override fun toString() = "PendingSeat(${code ?: gameId ?: "contact"})"
 }

@@ -4,11 +4,15 @@ import com.yarosz.chess.relay.EntryKind
 import com.yarosz.chess.relay.FakeRelay
 import com.yarosz.chess.relay.LogEntry
 import com.yarosz.chess.relay.Protocol
+import com.yarosz.chess.relay.FlakyTransport
+import com.yarosz.chess.relay.RelayClient
 import com.yarosz.chess.relay.RelayResponse
 import com.yarosz.chess.relay.RelayTransport
 import com.yarosz.chess.relay.Weather
 import com.yarosz.chess.rules.Side
 import java.io.File
+import java.nio.file.Files
+import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -239,7 +243,7 @@ class ContactsTest {
         assertEquals(Origin.MATCHED, a.game(rematch).origin)
         assertEquals(PlayAgain.NOT_AVAILABLE, a.c.playAgain(rematch), "this phone offered in the chain")
         assertEquals(PlayAgain.THEY_OFFERED, b.c.playAgain(id), "the other phone can still answer in the first Game")
-        assertEquals(PlayAgain.CAN_OFFER, b.c.playAgain(rematch))
+        assertEquals(PlayAgain.THEY_OFFERED, b.c.playAgain(rematch), "or in the rematch")
         done(a.c.forget(id))
         assertEquals(PlayAgain.NOT_AVAILABLE, a.c.playAgain(rematch), "still, after the Game that offered is dropped")
     }
@@ -399,5 +403,214 @@ class ContactsTest {
         assertTrue(saved.offeredChains.isNotEmpty())
         assertNotNull(saved.game(id)?.exchange?.keys, "the key pair waits in the file, out of every backup")
         assertEquals(CorrespondenceStore.noBackupDir(File("/x/files")), File("/x/no_backup"))
+    }
+
+    /** [id] over by [a]'s resignation, read by [b]. */
+    private suspend fun resigned(id: String) {
+        done(a.c.resign(id))
+        b.c.syncAll()
+    }
+
+    /** [id]'s rematch, offered by [by] and accepted by the other phone; its id. */
+    private suspend fun rematched(id: String, by: Phone = a): String {
+        val other = if (by === a) b else a
+        done(by.c.offerRematch(id))
+        other.c.syncAll()
+        val rematch = assertNotNull(by.game(id).log?.rematch).ref.gameId
+        assertIs<Delivery.Done>(other.c.acceptRematch(id))
+        syncBoth()
+        return rematch
+    }
+
+    /** A `contactOffer` of [side]'s appended to [id] on the Relay, with [key] or, if null, an old client's half. */
+    private fun tamperOffer(id: String, side: Side, key: String?) {
+        val log = a.log(id)
+        relay.tamper(id) { seq, g, now ->
+            LogEntry(
+                a.game(id).v, g, seq, log.game.ply, side, "contactOffer", hash = log.game.position.digest, serverTime = now,
+                contactKey = key, contact = if (key == null) "GSMcksf4_j8i3ZEiW_sE09ArXtoA_RhbMqfczAAvLGw" else null,
+            )
+        }
+    }
+
+    @Test
+    fun `a finished Game is read once more after its Contact is made, so the Relay forgets both keys`() = runBlocking<Unit> {
+        val id = matched()
+        resigned(id)
+        relay.now += Correspondence.REMATCH_WINDOW_MS + Protocol.DAY_MS
+        done(a.c.offerContact(id))
+        done(b.c.offerContact(id))
+        a.c.syncAll()
+        assertEquals(a.c.contacts.single().secret, b.c.contacts.single().secret)
+        syncBoth()
+        assertEquals(listOf(true, true), offers(id).map { it.contactForgotten }, "both Seats read past both offers")
+    }
+
+    @Test
+    fun `an offer in a chain's first Game pairs with the other Seat's offer in its rematch`() = runBlocking<Unit> {
+        val id = matched()
+        done(a.c.offerContact(id))
+        resigned(id)
+        val rematch = rematched(id)
+        assertEquals(PlayAgain.THEY_OFFERED, b.c.playAgain(rematch))
+        done(b.c.offerContact(rematch))
+        syncBoth()
+        assertEquals(a.c.contacts.single().secret, b.c.contacts.single().secret)
+        assertEquals(PlayAgain.CONTACT_MADE, a.c.playAgain(id))
+        assertEquals(PlayAgain.CONTACT_MADE, b.c.playAgain(rematch))
+        for (p in listOf(a, b)) assertTrue(p.c.games.all { it.exchange?.keys == null && it.exchange?.otherKey == null }, "${p.name} holds no key")
+        assertEquals(listOf(true), offers(rematch).map { it.contactForgotten })
+    }
+
+    @Test
+    fun `the phone as it ships makes no Contact offer and reads no Contact Invite`() = runBlocking<Unit> {
+        val paths = mutableListOf<String>()
+        val inner = FlakyTransport(relay, Random(9))
+        val dir = Files.createTempDirectory("correspondence-shipped").toFile()
+        try {
+            // FriendOwner.of's construction.
+            val shipped = Correspondence(RelayClient(RelayTransport { request -> paths += request.path; inner.exchange(request) }), CorrespondenceStore(dir)) { relay.now }
+            val invite = assertNotNull(done(shipped.createInvite(Side.WHITE)))
+            done(b.c.redeemInvite(assertNotNull(invite.invite?.code)))
+            repeat(3) { shipped.syncAll(); b.c.syncAll() }
+            val side = assertNotNull(shipped.game(invite.gameId)).seat.side
+            assertEquals(listOf(side.opponent), offers(invite.gameId).map { it.side }, "only the other phone offered")
+            assertTrue(shipped.contacts.isEmpty())
+            assertTrue(paths.none { "contact-invites" in it }, "$paths")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `turning the automatic offer on later never offers in a Game already started`() = runBlocking<Unit> {
+        val c = Phone(relay, 3, "c").also { phones += it }
+        val id = coded(c, b)
+        syncBoth()
+        c.c.syncAll()
+        val on = Correspondence(RelayClient(c.transport), c.store, autoOffer = true) { relay.now }
+        on.syncAll()
+        b.c.syncAll()
+        on.syncAll()
+        assertEquals(listOf(b.game(id).seat.side), offers(id).map { it.side })
+        assertTrue(on.contacts.isEmpty())
+    }
+
+    @Test
+    fun `an offer of this Seat's that isn't this phone's drops the other Seat's saved key`() = runBlocking<Unit> {
+        val id = matched()
+        done(b.c.offerContact(id))
+        a.c.syncAll()
+        assertNotNull(a.game(id).exchange?.otherKey)
+        tamperOffer(id, a.game(id).seat.side, ContactCrypto.newKeyPair().contactKey)
+        a.c.syncAll()
+        val x = assertNotNull(a.game(id).exchange)
+        assertEquals(OwnOffer.LOST, x.own)
+        assertNull(x.otherKey)
+    }
+
+    @Test
+    fun `the other Seat's key is dropped when no Game of its chain can offer any more`() = runBlocking<Unit> {
+        val id = matched()
+        done(a.c.offerContact(id))
+        resigned(id)
+        val rematch = rematched(id)
+        done(a.c.forget(id))
+        done(b.c.offerContact(rematch))
+        a.c.syncAll()
+        assertNull(a.game(rematch).exchange?.otherKey, "the chain offered, from a Game since dropped: no Contact can come")
+        assertTrue(a.c.contacts.isEmpty())
+        assertEquals(PlayAgain.NOT_AVAILABLE, a.c.playAgain(rematch))
+    }
+
+    @Test
+    fun `an offer forgotten before this phone read it deletes this Seat's key pair, and an unsent offer is not sent`() = runBlocking<Unit> {
+        val sent = matched()
+        done(a.c.offerContact(sent))
+        tamperOffer(sent, b.game(sent).seat.side, null)
+        a.c.syncAll()
+        assertEquals(OtherOffer.MISSED, a.game(sent).exchange?.other)
+        assertNull(a.game(sent).exchange?.keys)
+        done(a.c.resign(sent))
+        syncBoth()
+
+        val saved = matched()
+        a.weather = Weather(offline = 1.0)
+        queued(a.c.offerContact(saved))
+        a.weather = Weather()
+        tamperOffer(saved, b.game(saved).seat.side, null)
+        a.c.syncAll()
+        val x = assertNotNull(a.game(saved).exchange)
+        assertEquals(OtherOffer.MISSED, x.other)
+        assertEquals(OwnOffer.NOT_SENT, x.own)
+        assertNull(x.keys)
+        assertNull(a.game(saved).pending)
+        assertEquals(listOf(b.game(saved).seat.side), offers(saved).map { it.side }, "this Seat's offer was not sent")
+    }
+
+    @Test
+    fun `a stopped Contact Invite is cancelled, so its Contact can invite again`() = runBlocking<Unit> {
+        coded()
+        syncBoth()
+        val contact = a.c.contacts.single()
+        val opened = assertNotNull(done(a.c.inviteContact(contact.id, Side.WHITE, 3)))
+        stop(a, opened.gameId)
+        a.c.syncAll()
+        assertNull(a.c.game(opened.gameId))
+        assertFalse(relay.exists(opened.gameId), "cancelled on the Relay")
+        assertNotNull(done(a.c.inviteContact(contact.id, Side.WHITE, 3)))
+    }
+
+    @Test
+    fun `a stopped Contact Invite the other phone took moves n on both phones`() = runBlocking<Unit> {
+        coded()
+        syncBoth()
+        val opened = assertNotNull(done(a.c.inviteContact(a.c.contacts.single().id, Side.WHITE, 3)))
+        stop(a, opened.gameId)
+        b.c.syncAll()
+        done(b.c.acceptContactInvite(b.c.contacts.single().id))
+        assertEquals(2L, b.c.contacts.single().n)
+        a.c.syncAll()
+        assertEquals(2L, a.c.contacts.single().n)
+        assertEquals(a.c.contacts.single().inviteId, b.c.contacts.single().inviteId)
+    }
+
+    /** [id] stopped Out of Sync in [phone]'s file. */
+    private fun stop(phone: Phone, id: String) {
+        val saved = assertNotNull(CorrespondenceData.decode(file(phone)))
+        phone.store.save(saved.with(phone.game(id).copy(halt = Halt(HaltReason.OUT_OF_SYNC, "test"))))
+        phone.restart()
+    }
+
+    @Test
+    fun `a rematch whose old Game was forgotten before its Seat was taken keeps the chain`() = runBlocking<Unit> {
+        val id = matched()
+        done(a.c.offerContact(id))
+        done(b.c.resign(id))
+        a.c.syncAll()
+        done(b.c.offerRematch(id))
+        a.c.syncAll()
+        a.weather = Weather(offline = 1.0)
+        refused(a.c.acceptRematch(id), Refusal.OFFLINE)
+        a.weather = Weather()
+        done(a.c.forget(id))
+        a.c.syncAll()
+        val rematch = a.c.games.single()
+        assertEquals(Origin.MATCHED, rematch.origin)
+        assertEquals(id, rematch.chain)
+        assertEquals(PlayAgain.NOT_AVAILABLE, a.c.playAgain(rematch.gameId), "this phone offered in the chain")
+    }
+
+    @Test
+    fun `an offer read just before an entry this Chess doesn't know still makes the Contact`() = runBlocking<Unit> {
+        val id = matched()
+        done(a.c.offerContact(id))
+        tamperOffer(id, b.game(id).seat.side, ContactCrypto.newKeyPair().contactKey)
+        val log = a.log(id)
+        relay.tamper(id) { seq, g, now -> LogEntry(a.game(id).v, g, seq, log.game.ply, b.game(id).seat.side, "somethingNew", hash = log.game.position.digest, serverTime = now) }
+        a.c.syncAll()
+        assertEquals(HaltReason.NEEDS_UPDATE, a.game(id).halt?.reason)
+        assertEquals(1, a.c.contacts.size)
+        assertNull(a.game(id).exchange?.keys)
     }
 }
