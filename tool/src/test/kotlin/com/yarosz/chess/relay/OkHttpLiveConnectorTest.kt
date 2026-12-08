@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The real connector against a local server that accepts TCP and never answers the upgrade (U5). */
+/** The real connector against a local server: one that never answers the upgrade (U5), and one that reads it and refuses it. */
 class OkHttpLiveConnectorTest {
     private val server = ServerSocket(0)
     private val accepted = CountDownLatch(1)
@@ -55,6 +55,54 @@ class OkHttpLiveConnectorTest {
         val deadline = System.currentTimeMillis() + 5_000
         while (client.dispatcher.runningCallsCount() > 0 && System.currentTimeMillis() < deadline) Thread.sleep(10)
         assertEquals(0, client.dispatcher.runningCallsCount(), "its Dispatcher slot is free")
+    }
+
+    @Test
+    fun `the upgrade goes to GET v3 live, offering exactly the protocol and the ticket, with no Authorization`() {
+        val refusing = ServerSocket(0)
+        val head = mutableListOf<String>()
+        thread(isDaemon = true) {
+            runCatching {
+                refusing.accept().use { s ->
+                    val reader = s.getInputStream().bufferedReader()
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        if (line.isEmpty()) break
+                        synchronized(head) { head += line }
+                    }
+                    val body = """{"error":{"code":"bad_live_ticket","message":"no"}}"""
+                    s.getOutputStream().write("HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray())
+                    s.getOutputStream().flush()
+                }
+            }
+        }
+        try {
+            var failure: Int? = -1
+            val ended = CountDownLatch(1)
+            val listener = object : LiveListener {
+                override fun onOpen() {}
+
+                override fun onMessage(text: String) {}
+
+                override fun onClosed(code: Int) {}
+
+                override fun onFailure(status: Int?) {
+                    failure = status
+                    ended.countDown()
+                }
+            }
+            val ticket = "x-q5".padEnd(133, 'z') + "A"
+            OkHttpLiveConnector("http://127.0.0.1:${refusing.localPort}", OkHttpTransport.defaultClient()).open(ticket, listener)
+            assertTrue(ended.await(5, TimeUnit.SECONDS), "the refusal came back")
+            assertEquals(401, failure, "a refused open, with the Relay's status")
+            val lines = synchronized(head) { head.toList() }
+            assertEquals("GET /v3/live HTTP/1.1", lines.first())
+            val headers = lines.drop(1).map { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
+            assertEquals(listOf("chessfax.v3, ticket.$ticket"), headers.filter { it.first == "sec-websocket-protocol" }.map { it.second })
+            assertTrue(headers.none { it.first == "authorization" || it.first == "cookie" }, "$lines")
+        } finally {
+            refusing.close()
+        }
     }
 
     @Test
