@@ -66,12 +66,16 @@ object UiCopy {
     /**
      * Every release's What's new lines since 0.7.3, the first with the page, newest first (PV63, PV69).
      * `WhatsNewTest` holds each to `docs/release-notes/<version>.md`. A release that never ships
-     * leaves the table, and the next release's lines carry its changes.
+     * leaves the table, and the next release's lines carry its changes: 0.7.6's carry 0.7.5's.
      */
     val WHATS_NEW = listOf(
         ReleaseNotes(
-            "0.7.5",
-            listOf("Find opponent opens your game on the first tap, and your opponent's move shows as soon as it's played."),
+            "0.7.6",
+            listOf(
+                "Fixed a bug where Find opponent needed a second tap to open your game.",
+                "Fixed a bug where your opponent's move could take a while to show.",
+                "Online games no longer send game codes in web addresses.",
+            ),
         ),
         ReleaseNotes(
             "0.7.4",
@@ -148,7 +152,7 @@ object UiCopy {
     const val REPLACE_NOTE = "Your current Game will be saved to Games as unfinished."
 
     /** The Tool's version; `ToolMetadataTest` holds it equal to `versionName` in `tool/lighttool.toml`. */
-    const val VERSION = "0.7.5"
+    const val VERSION = "0.7.6"
     const val SOURCE = "github.com/yarosz/light-chess"
 
     /**

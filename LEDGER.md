@@ -1,5 +1,20 @@
 # Ledger
 
+## Release 0.7.6, 2026-12-08 (versionCode 18; release PR, draft, on the What's new PR)
+
+0.7.5 (tag v0.7.5, 97af2d6) is not submitted to Light (owner, 2026-12-08); 0.7.6 ships instead, main
+at a9e1f19 with What's new collecting every release not yet opened (PV69). It carries 0.7.5's changes
+(Play online on protocol v3, PV65; the Find opponent first-tap fix; the pooled-connection retry) and
+the Referee's refusals (PR 101, PV67), which gets no What's new line. `docs/release-notes/0.7.6.md`
+holds three lines, the coordinator's word for word, and replaces 0.7.5's in `UiCopy.WHATS_NEW`.
+versionCode 18: 17 went to the unsubmitted 0.7.5, and Light's dashboard lists 16 (0.7.4) as its
+newest Version. light-sdk stays at v0.4.2. The checks and the upgrade paths from v0.7.4 and v0.7.5,
+each with a Play online Game kept, are in the release PR. Still to do, by the maintainer: merge the
+What's new PR, then this one, tag `v0.7.6` on the merge commit, the GitHub Release, and "submit
+build" with `docs/release-notes/0.7.6.md` unshortened. Then an LP3 check of Light's signed build:
+What's new* after About, the page shows 0.7.6 (and 0.7.4 and 0.7.3 for a phone that never opened
+one), gone once opened.
+
 ## The Referee's refusals, 2026-12-08 (protocol v3.1; PR 101, on main with 0.7.5; decision log PV67)
 
 The Tool handles protocol 3.1's `422` `illegal_move`, `wrong_result` and `wrong_hash` on every append:
