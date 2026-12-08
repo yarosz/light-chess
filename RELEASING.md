@@ -19,7 +19,7 @@ tagged commit on `main`, not an APK we build.
     0.7.2 is `14`, 0.7.3 is `15`.
 - The Tool id `com.yarosz.chess` is permanent from the first published build. Never change it.
 - Tag the merged release commit `vX.Y.Z`. The GitHub Release carries notes only, no APK.
-- Release notes users see are the changelog entered on Light's dashboard: two or three lines, in the
+- Release notes users see are the changelog entered on Light's dashboard: one to three lines, in the
   listing's voice, kept in `docs/release-notes/X.Y.Z.md`, and passed through the technical-writing
   pass. GitHub Releases are for developers.
 - A release that changes the Pack says so in its notes: finished Puzzles, the Player Rating and Missed
@@ -80,7 +80,7 @@ Release PR (version bump, notes, and the `light-sdk` submodule at Light's newest
 - [ ] `mise run light-build` on the committed release HEAD: Light's extractor on a clean clone, then an
       offline, unsigned, minified release against the pinned SDK, with the Gradle flags Light's builder
       passes (arm64-v8a only, `toolOnly`). Uncommitted work is invisible to it.
-- [ ] Release notes: two or three lines in `docs/release-notes/X.Y.Z.md`, at most 255 characters for the dashboard.
+- [ ] Release notes: one to three lines in `docs/release-notes/X.Y.Z.md`, at most 255 characters for the dashboard.
       The same PR sets `UiCopy.WHATS_NEW_VERSION` to X.Y.Z and `UiCopy.WHATS_NEW` to the notes' lines,
       exactly: What's new shows them (PV63), and `WhatsNewTest` holds them equal. The lines also
       replace the previous release's in `docs/domain-ignore.txt`.

@@ -506,5 +506,4 @@ A draw or a rematch is offered, or someone waits at other days.
 WhatsNewOwner
 # What's new's lines (PV63): release notes, held to docs/release-notes/<version>.md by WhatsNewTest.
 # A release replaces these with its own.
-After each update, What's new shows what changed.
-An asterisk marks an online game with an update: a new move, an offer, a result or a reminder.
+While you wait for an opponent, Chess can offer you someone already waiting at a different number of days per move.

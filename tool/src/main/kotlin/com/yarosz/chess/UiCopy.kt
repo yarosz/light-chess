@@ -64,10 +64,9 @@ object UiCopy {
      * The release whose lines [WHATS_NEW] holds (PV63): they show only while it is [VERSION], and
      * `WhatsNewTest` holds them to `docs/release-notes/<WHATS_NEW_VERSION>.md`.
      */
-    const val WHATS_NEW_VERSION = "0.7.3"
+    const val WHATS_NEW_VERSION = "0.7.4"
     val WHATS_NEW = listOf(
-        "An asterisk marks an online game with an update: a new move, an offer, a result or a reminder.",
-        "After each update, What's new shows what changed.",
+        "While you wait for an opponent, Chess can offer you someone already waiting at a different number of days per move.",
     )
 
     const val PIECES = "Pieces"
