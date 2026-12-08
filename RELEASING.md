@@ -63,9 +63,9 @@ Release PR (version bump, notes, and the `light-sdk` submodule at Light's newest
 - [ ] Release order for a protocol major: the deployed Relay must serve major N before any Chess
       whose requests go through `/vN/` is submitted to Light. `scripts/release-check.sh relay` reads
       N from `Protocol.REQUEST_VERSION` in `relay/Protocol.kt` and prints the step: `curl -s
-      https://chessfax.com/health` must list N in `majors` (for 0.7.5, `3`: `"majors":[1,2,3]`). It
-      stays offline, so this check is by hand: a Chess on a Relay without its major could send no
-      request, and Play online would not work.
+      https://chessfax.com/health` must list N in `majors`. It stays offline, so this check is by
+      hand: a Chess on a Relay without its major could send no request, and Play online would not
+      work.
 - [ ] `scripts/release-check.sh apk`: the unsigned, minified release, as Light builds it. It checks
       the package, `versionCode` and `versionName` with `aapt dump badging`, fails on any permission
       beyond the set Light's SDK merges in, and prints the APK's size.

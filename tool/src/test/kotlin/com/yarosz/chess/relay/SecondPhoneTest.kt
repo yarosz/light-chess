@@ -68,7 +68,7 @@ class SecondPhoneTest {
         }
         for (game in c.games) out.appendLine(describe(game))
         for (seat in c.seats) out.appendLine("seat being taken: $seat")
-        c.ticket?.let { out.appendLine("ticket: $it") }
+        c.ticket?.let { out.appendLine("ticket: ${it.daysPerMove}d open=${it.open} expiresAt=${it.expiresAt} waiting=${it.waitingDays} switchingTo=${it.switchingTo}") }
         File(dir, "last.txt").writeText(out.toString())
         println(out)
     }
