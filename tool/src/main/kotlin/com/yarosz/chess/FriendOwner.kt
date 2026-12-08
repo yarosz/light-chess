@@ -347,6 +347,9 @@ class FriendOwner(
     /** Keeps waiting at the Ticket's own days (PV61): [daysPerMove] is not proposed again. */
     fun declineSwitch(daysPerMove: Int) = run(null, notify = false) { correspondence.declineSwitch(daysPerMove) }
 
+    /** Find an opponent shows the Ticket's [daysPerMove] offered (PV61): its Unseen News goes. */
+    fun offersShown(daysPerMove: List<Int>) = run(null, notify = false) { correspondence.offersShown(daysPerMove) }
+
     /**
      * Reads the open Ticket now: Find an opponent on screen does, every [TICKET_POLL_MS] (PV28). It
      * never opens a Ticket, and while a cancel or a Switch waits it sends that ([Correspondence.readTicket]).

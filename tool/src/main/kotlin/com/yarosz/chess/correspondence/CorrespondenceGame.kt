@@ -201,6 +201,8 @@ data class OpenTicket(
      * came back or didn't, so a match at these days is this Ticket's Game until the Ticket ends.
      */
     val switchesAsked: List<Int> = emptyList(),
+    /** The days per Move whose Switch the Find an opponent page has shown for this Ticket: no longer news (PV61). */
+    val shownDays: List<Int> = emptyList(),
 ) {
     /** The days per Move a match of this Ticket may have: its own, and every Switch that may have paired it. */
     val matchDays: List<Int> get() = (listOf(daysPerMove) + listOfNotNull(switchingTo) + switchesAsked).distinct()
@@ -212,16 +214,22 @@ data class OpenTicket(
     val unsent: Boolean get() = open && (expiresAt == null || cancelling || switchingTo != null)
 
     /**
-     * The one Switch to propose now (PV61), or null: the first of [waitingDays], in the Relay's offer
-     * order, that the user hasn't declined. The phone keeps no order of its own (owner, 2026-12-08).
+     * The Switches Find an opponent would propose, one at a time, in the Relay's offer order (PV61): the
+     * [waitingDays] the user hasn't declined. The phone keeps no order of its own (owner, 2026-12-08).
      * Only while the Ticket waits with nothing left to send.
      */
-    val switchDays: Int?
-        get() = if (!open || unsent) null
-        else waitingDays.firstOrNull { it != daysPerMove && it !in declinedDays }
+    val offers: List<Int>
+        get() = if (!open || unsent) emptyList()
+        else waitingDays.filter { it != daysPerMove && it !in declinedDays }
+
+    /** The one Switch to propose now, or null: the first of [offers]. */
+    val switchDays: Int? get() = offers.firstOrNull()
+
+    /** The [offers] the page hasn't shown: Unseen News (PV61, owner 2026-12-08). */
+    val newOffers: List<Int> get() = offers - shownDays.toSet()
 
     override fun toString() =
-        "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired, waiting=$waitingDays, declined=$declinedDays, switchingTo=$switchingTo, asked=$switchesAsked)"
+        "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired, waiting=$waitingDays, declined=$declinedDays, switchingTo=$switchingTo, asked=$switchesAsked, shown=$shownDays)"
 }
 
 /**

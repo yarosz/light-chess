@@ -382,6 +382,14 @@ class Correspondence(
         Delivery.Done(null)
     }
 
+    /** Find an opponent showed the Ticket with [daysPerMove] offered (PV61): they are no longer news. Nothing is sent. */
+    suspend fun offersShown(daysPerMove: List<Int>): Delivery = locked {
+        val ticket = data.ticket
+        val added = daysPerMove - ticket?.shownDays.orEmpty().toSet()
+        if (ticket != null && added.isNotEmpty()) save(data.copy(ticket = ticket.copy(shownDays = ticket.shownDays + added)))
+        Delivery.Done(null)
+    }
+
     /**
      * Withdraws the Ticket. Its slot goes once the Relay confirms; offline, the cancel waits for
      * [syncAll]. If the Matchmaker paired it first, the Ticket becomes the Game ([Refusal.ALREADY_MATCHED]).
