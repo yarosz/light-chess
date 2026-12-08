@@ -25,7 +25,7 @@ data class HomeRow(val text: String, val entry: HomeEntry, val description: Stri
 
 /**
  * Home's rows (N11, PV72), as pure data so `HomeTest` checks their text and order: Puzzles, Play the
- * computer, Play online (only while the Relay URL is set, W8), Games, Settings, and What's new after an
+ * computer, Play online (only while the Relay URL is set, W8), History (PV73), Settings, and What's new after an
  * update until it is opened ([whatsNew], PV63). Home shows no Player Rating (Q1): the Puzzles page
  * does. [unseen]: some row of Play online has Unseen News (PV62); null without the Relay URL.
  */
@@ -34,7 +34,7 @@ object HomeRows {
         add(HomeRow(UiCopy.PUZZLES, HomeEntry.PUZZLES))
         add(HomeRow(UiCopy.PLAY_COMPUTER, HomeEntry.PLAY_COMPUTER))
         if (unseen != null) add(HomeRow(UiCopy.playOnline(unseen), HomeEntry.PLAY_FRIEND, UiCopy.playOnlineDescription(unseen)))
-        add(HomeRow(UiCopy.GAMES, HomeEntry.GAMES))
+        add(HomeRow(UiCopy.HISTORY, HomeEntry.GAMES))
         add(HomeRow(UiCopy.SETTINGS, HomeEntry.SETTINGS))
         if (whatsNew) add(HomeRow(UiCopy.WHATS_NEW_ROW, HomeEntry.WHATS_NEW, UiCopy.WHATS_NEW_DESCRIPTION))
     }

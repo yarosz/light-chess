@@ -526,6 +526,7 @@ Fixed a bug where Find opponent needed a second tap to open your game.
 Fixed a bug where your opponent's move could take a while to show.
 Online games no longer send game codes in web addresses.
 Settings now has its own page on Home, with Pieces, Notifications and About.
+Games is now called History.
 # The Referee's refusal (protocol 3.1), UI copy that DESIGN.md quotes. Listed here because the script
 # reads ChessFax's _Avoid_ word "Chessfax" without its case, so it flags the service's own name.
 ChessFax refused it
@@ -535,3 +536,7 @@ ChessFax refused that move
 Settings
 SettingsEntry
 SettingsMenu
+# History (decision log PV73): Home's row and the title of its page of finished Games, UI wording
+# only. CONTEXT.md's _Avoid_ "history" is about the Public Log, which this page is not.
+History
+Your current Game will be saved to History as unfinished.

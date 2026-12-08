@@ -11,7 +11,7 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
 
 - Home (`HomeScreen`, the `@InitialScreen`): LightOS's top bar titled "Chess" with no back arrow, then
   the rows `HomeRows` gives (N11): "Puzzles", "Play the computer", "Play online"
-  ("Play online*" while a row of Play online has Unseen News, PV62; only with the Relay URL set), "Games", "Settings"
+  ("Play online*" while a row of Play online has Unseen News, PV62; only with the Relay URL set), "History" (PV73: the page of finished Games), "Settings"
   (PV72), and after an update "What's new*" until it is opened (PV63). Home shows no
   Player Rating (Q1): the Puzzles page does. System back from Home closes Chess.
 - The Puzzles page (`MenuPage.PUZZLES`, rows from `PuzzlesRows`, N12): the top bar with the back
@@ -48,7 +48,7 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
   (so Chess opens on the board and back walks down the levels), else the computer's board or the Play
   online page (the Puzzle when the Relay URL is empty). The launch doesn't write `mode.txt`; opening
   the Puzzles page, the board, the computer's board or Play online does.
-- Depth (N16): Home; a place (the Puzzles page, the computer's board, Play online, Games, Settings,
+- Depth (N16): Home; a place (the Puzzles page, the computer's board, Play online, History, Settings,
   What's new); a
   page or board over it (the Puzzle board, Missed, Past Puzzles, Player Rating, a Correspondence
   Game's board or an invite, Games Review, About and Notifications under Settings); a detail over that (a board's Menu and its pages).
@@ -375,7 +375,7 @@ copy for the object on screen, while code names the chess state a Position.
   then" (1200), "I play often and study the game" (1600), "I play in a club or in tournaments" (2000),
   and "Skip" (1500).
 - Home (N11, Q1): the title "Chess", then "Puzzles", "Play the computer", "Play online" (or
-  "Play online*"), "Games", "Settings" (PV72), then "What's new*" after an update (PV63; spoken "What's new in this update"). The rows are LightOS `Heading` size (LD1), each on one line (`ActionBarFitTest`); "Play
+  "Play online*"), "History" (PV73), "Settings" (PV72), then "What's new*" after an update (PV63; spoken "What's new in this update"). The rows are LightOS `Heading` size (LD1), each on one line (`ActionBarFitTest`); "Play
   online*" carries LightOS's asterisk while a row of Play online has Unseen News (PV62). Each page is its own
   screen, so Back, the arrow or the system's, goes from a page one level down (N16); Reset rating
   and a Missed replay go straight to the Puzzle board, over the Puzzles page.
@@ -438,7 +438,7 @@ process-wide owner that runs the computer on `EngineHost.shared`, the clock and 
   and "Think Time" with "3 s", "10 s" and "30 s" at Level 8 only. The chosen option is in the content
   colour, the others lightened. "START GAME", in the bottom bar (LD2), starts; with a Game in
   progress it still starts at once, one tap (LD4), and the page says "Your current Game will be
-  saved to Games as unfinished." The choices are remembered
+  saved to History as unfinished." The choices are remembered
   (Level 1, White, 3 s the first time).
 - The computer's Move lands no sooner than 300 ms after the user's (A5's reply delay), so a book Move
   or a quick Level doesn't land with the user's own, and slides in over 200 ms (F11). The user's
@@ -503,7 +503,7 @@ Review keeps Latest alone, which leaves room for "Review · 9999 of 9999".
 room for any status, and "New game" leaves too little for a Result. The labels are "Hint" and "Next";
 their semantics labels are "Game Hint: show the computer's best Move" and "Start a new game". The
 others: "Move now: the computer plays at once". Next opens the new-game page. Games Review's
-arrow returns to the Games (N3, in the top bar since E1: it replaces the old "Back" button).
+arrow returns to History (N3, in the top bar since E1: it replaces the old "Back" button).
 
 Results, from the user's view: "You won by checkmate", "You lost by checkmate", "You resigned", "You
 won by resignation" (never, since the computer never resigns, F8, but a hand-edited file can say so),
@@ -522,7 +522,7 @@ The Menu while a Game shows, top to bottom (`GameMenu`; only this board's action
   Game (checkmate, stalemate, or a draw by repetition, the 50-move rule or insufficient material),
   never after Resign, an agreed draw or the user's own ending Move (X1); the action row then reads
   "Takeback · Next", the same action (its description "Take back your last Move"). It cuts back to
-  before the user's latest Move, takes the Game off the Games page, and the Game is in play again.
+  before the user's latest Move, takes the Game off the History page, and the Game is in play again.
   A Result's Menu holds Takeback (when allowed), Flip board, Moves, "Think Time" at Level 8 and New
   game; Offer draw and Resign are not in it.
 - "Flip board", then back to the board.

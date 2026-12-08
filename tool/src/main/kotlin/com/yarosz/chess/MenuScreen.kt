@@ -76,7 +76,7 @@ enum class MenuPage(val title: String, val scrolls: Boolean) {
     /** Every release the user hasn't opened, newest first; several can pass one screen (PV69). */
     WHATS_NEW(UiCopy.WHATS_NEW_TITLE, true),
     NEW_GAME(UiCopy.NEW_GAME, true),
-    GAMES(UiCopy.GAMES, true),
+    GAMES(UiCopy.HISTORY, true),
     MOVES(UiCopy.MOVES, true),
 }
 

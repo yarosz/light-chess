@@ -72,7 +72,13 @@ object UiCopy {
      * leaves the table, and the next release's lines carry its changes: 0.7.6's carry 0.7.5's.
      */
     val WHATS_NEW = listOf(
-        ReleaseNotes("0.7.7", listOf("Settings now has its own page on Home, with Pieces, Notifications and About.")),
+        ReleaseNotes(
+            "0.7.7",
+            listOf(
+                "Settings now has its own page on Home, with Pieces, Notifications and About.",
+                "Games is now called History.",
+            ),
+        ),
         ReleaseNotes(
             "0.7.6",
             listOf(
@@ -141,7 +147,8 @@ object UiCopy {
     const val FLIP_BOARD = "Flip board"
     const val MOVES = "Moves"
     const val NO_MOVES = "No Moves yet"
-    const val GAMES = "Games"
+    /** Home's row and its page of finished Games (PV73): the word, not the page's contents, is "History". */
+    const val HISTORY = "History"
     const val NO_GAMES = "No finished Games yet"
     const val THINK_TIME = "Think Time"
     const val LEVEL = "Level"
@@ -153,7 +160,7 @@ object UiCopy {
 
     /** New game's bar button (LD2). */
     const val START_GAME = "Start game"
-    const val REPLACE_NOTE = "Your current Game will be saved to Games as unfinished."
+    const val REPLACE_NOTE = "Your current Game will be saved to History as unfinished."
 
     /** The Tool's version; `ToolMetadataTest` holds it equal to `versionName` in `tool/lighttool.toml`. */
     const val VERSION = "0.7.6"

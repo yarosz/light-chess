@@ -13,7 +13,7 @@ class HomeTest {
     fun `Home lists its rows in N11's order, Settings for About (PV72), What's new last (PV63)`() {
         val rows = HomeRows.of(unseen = true, whatsNew = true)
         assertEquals(
-            listOf("Puzzles", "Play the computer", "Play online*", "Games", "Settings", "What's new*"),
+            listOf("Puzzles", "Play the computer", "Play online*", "History", "Settings", "What's new*"),
             rows.map { it.text },
         )
         assertEquals(HomeEntry.entries, rows.map { it.entry }, "one row per entry, in the enum's order")

@@ -37,7 +37,7 @@ class MenuTest {
 
     /** Everything Home, Settings and the Puzzles page offer but Pieces (N11, N12, PV72): none of it belongs in a board's Menu (N5). */
     private val places = setOf(
-        UiCopy.PUZZLES, UiCopy.PLAY_COMPUTER, UiCopy.PLAY_ONLINE, UiCopy.GAMES, UiCopy.SETTINGS, UiCopy.NOTIFICATIONS, UiCopy.ABOUT, UiCopy.PLAYER_RATING, UiCopy.MISSED,
+        UiCopy.PUZZLES, UiCopy.PLAY_COMPUTER, UiCopy.PLAY_ONLINE, UiCopy.HISTORY, UiCopy.SETTINGS, UiCopy.NOTIFICATIONS, UiCopy.ABOUT, UiCopy.PLAYER_RATING, UiCopy.MISSED,
         UiCopy.PAST_PUZZLES,
     )
 

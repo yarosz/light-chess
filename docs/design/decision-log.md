@@ -2956,3 +2956,10 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Why: one place for settings. A Menu holds only its board's actions (N5), so Notifications could not
   go into a Play online Menu, which the owner rejected anyway. "Settings" is the phone's own word, not
   "Preferences".
+
+## History on Home (owner, 2026-12-08)
+- PV73 RULING (owner, 2026-12-08; AMENDS N11 and the Games page's title): Home's row "Games" and the
+  page it opens are "History"; the row's spoken label matches. UI wording only: the domain keeps
+  "Game" (CONTEXT.md), and the code keeps `HomeEntry.GAMES`, `Place.GAMES` and `MenuPage.GAMES`. The
+  new-game page's note says the current Game "will be saved to History as unfinished", naming the
+  page by its new title; "No finished Games yet" and the rows' text are unchanged. `HomeTest`.
