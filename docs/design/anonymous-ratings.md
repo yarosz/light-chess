@@ -533,8 +533,8 @@ Not a specification. The shape, so the cost can be judged:
   of milliseconds, well over the 10 ms a Workers Free request gets, before the library's one-time
   table building. [estimate] The feature would need Workers Paid (30 s by default) or a proof with
   far fewer operations. This has to be measured in workerd before anything else is designed around
-  it. Measured on 2026-12-08 (section 17): a Worker on Free is refused, a Durable Object on Free is
-  not, so the Relay's part runs in a Durable Object.
+  it. Measured on 2026-12-08 (section 17): a Worker on Free is refused once its slack is spent, and a
+  Durable Object on Free was not held to 10 ms, so the Relay's part could run in a Durable Object.
 - Issuer key: one key for the Commons. Rotating it ends every credential issued under the old key
   unless both are accepted for a time. A tenant (PV42) would have its own key, so a rating would not
   carry between communities.
@@ -764,7 +764,8 @@ In order of how much each would tell us for its cost. None is scheduled.
 
 1. A benchmark: P-256 scalar multiplication with Bouncy Castle in the benchmark build on an LP3,
    and with `@noble/curves` in workerd. This settles problems 7 and 8 in a day. Section 17's proof of concept
-   gives the first figures, from Node on a Mac.
+   gives the first figures, from Node on a Mac, and the workerd half was measured on 2026-12-08
+   (section 17).
 2. The simulation of Elo on ranges against Glicko-2 on public games (problem 1), which needs no
    phone and no Relay.
 3. Option 0 on staging: a self-reported range on a Ticket, to learn what pairing by range does to
@@ -806,26 +807,39 @@ A Ticket's request is 2,105 bytes, an end-of-Game request 1,170 and an answer 54
 of one Ticket is about 190 ms of CPU, against the 10 ms a Workers Free request gets. Multiplying
 several points at once and using precomputed tables would cut that by a factor nobody has measured
 here; it would have to be about 20 to fit. The referee's ruling on one Move and its replay of the
-Game each took under a millisecond, so the referee fits the present plan and the credential does
-not. Nothing was run in workerd, in a browser client or on an LP3.
+Game each took under a millisecond, so the referee fits the present plan. The credential does not
+fit in a Worker on Workers Free, as measured below; nothing was run in a browser client or on an LP3.
 
-That last conclusion was measured on Cloudflare on 2026-12-08, on a Workers Free account, with the
-probe in `spikes/anonymous-ratings/cpu-probe/`. The same code runs in workerd, and the Free plan's
-10 ms holds for a Worker but not for a Durable Object:
+On 2026-12-08 the Relay's part ran on Cloudflare, on a Workers Free account, with the probe in
+`spikes/anonymous-ratings/cpu-probe/` (the same `kvac.mjs`, in workerd). Each case ran 50 times in a
+row, one request at a time; the Durable Object cases were run again later, three times in all for
+the Ticket and the end of a Game:
 
-| Relay's part, 50 requests each | In a Durable Object | In the Worker |
+| Relay's part | In a Durable Object | In the Worker |
 |---|---|---|
-| Ticket: check and new credential (148 multiplications) | 150 of 150 answered; 118 ms CPU on average | 2 of 50 answered, 48 refused (Error 1102) |
-| End of Game: check and new credential (96) | 100 of 100 answered; 81 ms on average | 0 of 50 answered |
-| A busy loop of about 630 ms CPU | 100 of 100 answered | 2 of 50 answered |
+| Ticket: check and new credential (148 multiplications) | 150 of 150 answered; 118 ms CPU on average | 2 of 50 answered, 48 refused with Error 1102 |
+| End of Game: check and new credential (96) | 150 of 150 answered; 81 ms on average | 0 of 50 answered, 50 refused with Error 1102 |
+| A busy loop, 626 ms CPU at the median | 100 of 100 answered | 2 of 50 answered, 48 refused |
 
-The averages are Cloudflare's own CPU time for the Durable Object, summed over a minute in which
-only that case ran. The refused Worker requests were stopped at 10 ms of CPU. A Worker on Free does
-get some slack, as Cloudflare's limits page says ("each isolate has some built-in flexibility"): a
-rested Worker answered 20 Tickets in a row, and once refusing it answered about one a minute. That
-slack is undocumented in size and gone after a few back-to-back Tickets. So on the Free plan the
-Relay's part of a Ticket and of the end of a Game runs in a Durable Object, in one request, with no
-change to the arithmetic.
+Each average is Cloudflare's own CPU time for the Durable Object, summed over a minute in which 50
+requests of that case and nothing else ran. That is 0.8 ms a multiplication, against 1.2 ms in Node
+on the Mac above. The refused Worker requests were stopped at 10 ms of CPU.
+
+The Worker column was measured after its busy loops had run, and a Worker on Free has slack that
+Cloudflare does not size ("each isolate has some built-in flexibility to allow for cases where your
+Worker infrequently runs over the configured limit"). A Worker rested for a few minutes answered 20
+Tickets in a row; once refusing, it answered about half of Tickets sent a minute apart and none sent
+15 s apart. So a Worker on Free can do this work only now and then, and a Relay cannot count on it.
+
+A Durable Object was not held to 10 ms. Cloudflare's pages disagree on this: the Durable Objects
+limits page gives 30 s of CPU a request with no plan named, while its FAQ says Durable Objects "have
+the same per invocation CPU limits as any Workers do". The measurement agrees with the first, on one
+account on one day; it is not a published guarantee for the Free plan. If it holds, the Relay's
+part of a Ticket and of the end of a Game can run in a Durable Object, in one request, with no change
+to the arithmetic. One object runs one request at a time, so a check of about 120 ms would hold up
+anything else sent to the same object (about 8 Tickets a second at most); it belongs in an object of
+its own or in one Game's, not in one shared by every Seat. A cold object's first request was not
+measured.
 
 On a Playdate (measured 2026-12-06 by the session that builds the Playdate client, on a device and
 not the Simulator; the device reports the second hardware revision, an STM32H7). The library was

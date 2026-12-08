@@ -36,7 +36,8 @@ What the run of 2026-12-06 showed (Node 20 on an Apple-silicon Mac, one thread):
   Relay's part of one Ticket is about 190 ms of CPU, against the 10 ms a Workers Free request
   gets. Nothing was done to reduce it (no multi-scalar multiplication, no precomputed tables), and
   nothing was measured on an LP3. Measured in workerd on 2026-12-08 (`cpu-probe/`): a Durable
-  Object on Workers Free did all of it in one request (118 ms of CPU a Ticket); a Worker was refused.
+  Object on Workers Free did all of it in one request (118 ms of CPU a Ticket); a Worker was refused
+  once its slack was spent.
 - The referee's ruling on one Move and its replay of the Game each took well under a millisecond.
 
 Not covered: the Relay's storage across Durable Objects, retries after a crash on the client,

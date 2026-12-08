@@ -1,8 +1,8 @@
 // The same work in the Worker (/w/...) and in a SQLite-backed Durable Object (/d/...): a busy loop,
-// point multiplications, and the Relay's part of a Ticket and of the end of a Game.
+// and the Relay's part of a Ticket and of the end of a Game.
 import { DurableObject } from "cloudflare:workers";
 import * as kvac from "../kvac.mjs";
-import { counters, mod, pointFrom, randomScalar } from "../sigma.mjs";
+import { counters, mod, pointFrom } from "../sigma.mjs";
 import { fromWire } from "./wire.mjs";
 import fixtures from "./fixtures.json";
 
@@ -13,13 +13,7 @@ function burn(iters) {
 }
 
 const CASES = {
-  burn: (q) => ({ x: burn(Number(q.get("n"))) }),
-  mults: (q) => {
-    const fx = fromWire(fixtures);
-    let p = fx.key.params.Cx0;
-    for (let i = 0; i < Number(q.get("n")); i++) p = p.multiply(randomScalar());
-    return { last: p.toHex(true).slice(0, 8) };
-  },
+  burn: (q) => ({ x: burn(Math.min(Number(q.get("n")), 2e9)) }),
   ticket: () => {
     const fx = fromWire(fixtures), base = pointFrom("seat|" + fx.seat);
     const ok = kvac.checkUse(fx.key, fx.ticket, base);
