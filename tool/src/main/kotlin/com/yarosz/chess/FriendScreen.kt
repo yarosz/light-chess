@@ -127,12 +127,16 @@ class FriendViewModel(
         if (pollsTicket) friends.readTicket { if (it is Delivery.Done) findError = null }
     }
 
-    /** The secret of the Ticket this page showed waiting: once a Game holds it as its seat secret, the page opens that Game. */
+    /**
+     * The secret of the Ticket this page showed waiting, or sent and saw paired in the Relay's answer:
+     * once a Game holds it as its seat secret, the page opens that Game.
+     */
     private var waitingFor: String? = null
 
     /**
-     * The Game to open because the Matchmaker paired the Ticket this page showed waiting, or null. A
-     * Ticket paired while the page was closed (by the hourly job) opens nothing: its Game is on the list.
+     * The Game to open because the Matchmaker paired the Ticket this page showed waiting or sent, or
+     * null. A Ticket paired while the page was closed (by the hourly job) opens nothing: its Game is on
+     * the list.
      */
     fun paired(state: FriendState): String? {
         state.ticket?.takeIf { it.open }?.let { waitingFor = it.secret }
@@ -202,13 +206,17 @@ class FriendViewModel(
     var findError by mutableStateOf<String?>(null)
         private set
 
-    /** Find an opponent: a Ticket at [days], or the open one sent again. A pairing opens the board ([FriendState.ticket]'s match). */
+    /**
+     * Find an opponent: a Ticket at [days], or the open one sent again. A pairing opens the board
+     * ([paired]), one in the Relay's first answer too, when the page never showed the Ticket waiting.
+     */
     fun find() {
         touched()
         if (finding) return
         finding = true
         findError = null
         friends.findOpponent(days) { delivery ->
+            (delivery as? Delivery.Done)?.game?.let { waitingFor = it.seat.secret }
             finding = false
             findError = refused(delivery)
         }
