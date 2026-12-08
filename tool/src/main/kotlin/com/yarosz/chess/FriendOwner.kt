@@ -346,9 +346,6 @@ class FriendOwner(
     /** Switches the Ticket to [daysPerMove] (PV61); [done] gets the Game, or [com.yarosz.chess.correspondence.Refusal.NO_TICKET_WAITING] while the Ticket still waits. */
     fun switchTicket(daysPerMove: Int, done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.switchTicket(daysPerMove) }
 
-    /** Keeps waiting at the Ticket's own days (PV61): [daysPerMove] is not proposed again. */
-    fun declineSwitch(daysPerMove: Int) = run(null, notify = false) { correspondence.declineSwitch(daysPerMove) }
-
     /** Find an opponent on screen shows Ticket [secret]'s Switch to [daysPerMove] (PV61): its Unseen News goes. */
     fun offerShown(secret: String, daysPerMove: Int) = run(null, notify = false) { correspondence.offerShown(secret, daysPerMove) }
 

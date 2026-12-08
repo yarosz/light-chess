@@ -188,16 +188,24 @@ object UiCopy {
     /** "Days per move · 3", under Find an opponent's waiting line. */
     fun daysRow(days: Int) = "$DAYS_PER_MOVE · $days"
 
-    /**
-     * A Switch offered under the waiting Ticket, two lightened lines (PV61; owner, 2026-12-08): no one
-     * else waits at [own], and an older Ticket waits at [other].
-     */
-    fun switchOffer(own: Int, other: Int) = listOf("No one else is waiting at ${dayCount(own)}.", "Someone is waiting at ${dayCount(other)}.")
+    /** The waiting page's row for the offered Switch, after NO or Back (owner, 2026-12-08): it asks the question again. */
+    fun someoneWaiting(days: Int) = "Someone is waiting at ${dayCount(days)} ›"
 
-    /** The spoken labels of the offer's Accept and Decline: "Play at 1 day per move", "Keep waiting at 3 days per move". */
-    fun playAt(days: Int) = "Play at ${dayCount(days)} per move"
+    fun someoneWaitingDescription(days: Int) = "Someone is waiting at ${dayCount(days)} per move, open"
 
-    fun keepWaitingAt(days: Int) = "Keep waiting at ${dayCount(days)} per move"
+    /** Find an opponent's question while a Switch to [other] is offered (PV61; owner, 2026-12-08). */
+    fun playSomeoneWaiting(other: Int) = "Play someone waiting at ${dayCount(other)} per move?"
+
+    /** The lightened note under the question: the Ticket's own days. */
+    fun youAreWaiting(own: Int) = "You are waiting at ${dayCount(own)}."
+
+    const val YES = "Yes"
+    const val NO = "No"
+
+    /** The question's YES and NO, spoken: "Yes, play at 1 day per move", "No, keep waiting at 3 days per move". */
+    fun yesPlayAt(days: Int) = "Yes, play at ${dayCount(days)} per move"
+
+    fun noKeepWaitingAt(days: Int) = "No, keep waiting at ${dayCount(days)} per move"
 
     /** In place of the Ticket's days while a Switch to [days] waits to send: "Switching to 1 day per move". */
     fun switchingTo(days: Int) = "Switching to ${dayCount(days)} per move"

@@ -188,8 +188,6 @@ data class OpenTicket(
      * the Ticket there may be gone by the time the user answers.
      */
     val waitingDays: List<Int> = emptyList(),
-    /** The days per Move the user said no to for this Ticket (PV61): never proposed again. */
-    val declinedDays: List<Int> = emptyList(),
     /**
      * A Switch the user asked for, to these days per Move, saved before it is sent (W9) and sent again
      * until the Relay answers.
@@ -214,13 +212,13 @@ data class OpenTicket(
     val unsent: Boolean get() = open && (expiresAt == null || cancelling || switchingTo != null)
 
     /**
-     * The one Switch to propose now (PV61), or null: the first of [waitingDays], in the Relay's offer
-     * order, that the user hasn't declined. The phone keeps no order of its own (owner, 2026-12-08).
-     * Only while the Ticket waits with nothing left to send.
+     * The one Switch to propose now (PV61), or null: the first of [waitingDays] at other days, in the
+     * Relay's offer order. The phone keeps no order of its own, and NO only means "not now" (owner,
+     * 2026-12-08). Only while the Ticket waits with nothing left to send.
      */
     val switchDays: Int?
         get() = if (!open || unsent) null
-        else waitingDays.firstOrNull { it != daysPerMove && it !in declinedDays }
+        else waitingDays.firstOrNull { it != daysPerMove }
 
     /**
      * [switchDays] while Find an opponent hasn't shown it: the Ticket's Unseen News (PV61). The page
@@ -229,7 +227,7 @@ data class OpenTicket(
     val newOffer: Int? get() = switchDays?.takeUnless { it in shownDays }
 
     override fun toString() =
-        "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired, waiting=$waitingDays, declined=$declinedDays, switchingTo=$switchingTo, asked=$switchesAsked, shown=$shownDays)"
+        "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired, waiting=$waitingDays, switchingTo=$switchingTo, asked=$switchesAsked, shown=$shownDays)"
 }
 
 /**

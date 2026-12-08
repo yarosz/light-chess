@@ -409,6 +409,84 @@ class NotificationsTest {
         assertNull(notifier.current, "seen: nothing posted again")
     }
 
+    /** What Find an opponent's page shows now, as the page computes it. */
+    private fun shows(owner: FriendOwner, page: FriendViewModel) = WaitingPage.of(ticket(owner), 0, asking = page.asking)
+
+    private fun hasRow(shown: WaitingPage, days: Int) = assertIs<WaitingPage.Waiting>(shown).lines.any { it.asks == days }
+
+    /** The owner's rulings of 2026-12-08: an unseen offer is asked at once; NO and Back are "not now"; the row asks again. */
+    @Test
+    fun `an unseen offer is asked at once, and NO leaves it seen and standing as the row`() {
+        val owner = owner()
+        offered(owner, 1)
+        job(owner)
+        val page = findPage(owner)
+        page.displayed(ticket(owner))
+        assertEquals("Play someone waiting at 1 day per move?", assertIs<WaitingPage.Question>(shows(owner, page)).text)
+
+        page.notNow()
+        assertTrue(hasRow(shows(owner, page), 1))
+        assertEquals(listOf("CANCEL"), shows(owner, page).buttons.map { ActionBarLayout.label(it.label) })
+        assertEquals(1, ticket(owner).switchDays, "not declined")
+        page.displayed(ticket(owner))
+        assertTrue(hasRow(shows(owner, page), 1), "seen: not asked again on its own")
+        page.hidden()
+        job(owner)
+        assertNull(notifier.current, "seen: no notification")
+        assertEquals("Find an opponent · Waiting", findRow(owner).text)
+        assertEquals("Play online", home(owner))
+
+        page.shown()
+        page.ask(1)
+        assertIs<WaitingPage.Question>(shows(owner, page), "the row asks again")
+        page.switchTicket(1)
+        assertNull(page.asking, "YES closes the question")
+    }
+
+    @Test
+    fun `Back on the question is NO, and Back on the waiting page leaves`() {
+        val owner = owner()
+        offered(owner, 1)
+        job(owner)
+        val page = findPage(owner)
+        page.displayed(ticket(owner))
+        assertIs<WaitingPage.Question>(shows(owner, page))
+        assertTrue(page.onBackPressed(), "Back stays on the page")
+        assertTrue(hasRow(shows(owner, page), 1))
+        assertEquals(1, ticket(owner).switchDays)
+        assertTrue(!page.onBackPressed(), "Back from the waiting page leaves Find an opponent")
+    }
+
+    @Test
+    fun `reopening with a seen offer shows the row, not the question`() {
+        val owner = owner()
+        offered(owner, 1)
+        job(owner)
+        findPage(owner).also { it.displayed(ticket(owner)) }.hidden()
+        val again = findPage(owner)
+        again.displayed(ticket(owner))
+        assertTrue(hasRow(shows(owner, again), 1))
+    }
+
+    @Test
+    fun `the question closes when its offer goes, and a new unseen head is asked`() {
+        val owner = owner()
+        val (first, second) = offered(owner, 1, 7)
+        job(owner)
+        val page = findPage(owner)
+        page.displayed(ticket(owner))
+        assertEquals(1, page.asking)
+        runBlocking { first.c.cancelFind() }
+        owner.readTicket()
+        page.displayed(ticket(owner))
+        assertEquals(7, page.asking, "7 days, never shown, is asked")
+        runBlocking { second.c.cancelFind() }
+        owner.readTicket()
+        page.displayed(ticket(owner))
+        assertNull(page.asking)
+        assertIs<WaitingPage.Waiting>(shows(owner, page))
+    }
+
     @Test
     fun `Find an opponent marks only the offer it shows, and only on screen`() {
         val owner = owner()
@@ -456,23 +534,6 @@ class NotificationsTest {
         job(owner)
         assertEquals(NotificationText("Someone is waiting", "at 7 days per move"), notifier.current)
         assertEquals("Find an opponent* · Waiting", findRow(owner).text)
-    }
-
-    @Test
-    fun `declining the offer on screen shows the next with no notification`() {
-        val owner = owner()
-        offered(owner, 1, 7)
-        val page = findPage(owner)
-        page.displayed(ticket(owner))
-        owner.declineSwitch(1)
-        assertEquals(7, ticket(owner).switchDays)
-        page.displayed(ticket(owner))
-        job(owner)
-        page.hidden()
-        job(owner)
-        assertTrue(notifier.shown.filterNotNull().isEmpty(), notifier.shown.toString())
-        assertEquals("Find an opponent · Waiting", findRow(owner).text)
-        assertEquals("Play online", home(owner))
     }
 
     @Test
@@ -605,18 +666,8 @@ class NotificationsTest {
     }
 
     @Test
-    fun `a declined speed is never news, and only the offer at the head not yet shown is`() {
-        val owner = owner()
-        offered(owner, 1)
-        job(owner)
-        owner.declineSwitch(1)
-        assertEquals("Find an opponent · Waiting", findRow(owner).text, "Keep waiting: seen")
-        job(owner)
-        assertNull(notifier.current)
-
-        val ticket = OpenTicket("s", 3, expiresAt = 9, waitingDays = listOf(1), declinedDays = listOf(1))
-        assertTrue(NotificationRules.news(emptyList(), ticket.copy(waitingDays = emptyList()), emptyList(), ticket).isEmpty(), "declined")
-        val shown = ticket.copy(declinedDays = emptyList(), shownDays = listOf(1))
+    fun `only the offer at the head not yet shown is news`() {
+        val shown = OpenTicket("s", 3, expiresAt = 9, waitingDays = listOf(1), shownDays = listOf(1))
         assertTrue(NotificationRules.news(emptyList(), shown.copy(waitingDays = emptyList()), emptyList(), shown).isEmpty(), "shown")
         val behind = shown.copy(waitingDays = listOf(1, 7))
         assertTrue(NotificationRules.news(emptyList(), shown, emptyList(), behind).isEmpty(), "7 behind the 1 on the page")

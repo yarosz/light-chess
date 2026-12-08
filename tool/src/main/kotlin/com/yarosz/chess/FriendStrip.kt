@@ -138,42 +138,62 @@ fun findRow(ticket: OpenTicket?, reach: Reach = Reach.ANSWERED, unseen: Set<Stri
 /** Find an opponent's asterisk (PV61): its Ticket's offer, not yet shown on the page, is in [unseen]. */
 fun ticketUnseen(ticket: OpenTicket?, unseen: Set<String>): Boolean = NotificationData.TICKET in unseen && ticket?.newOffer != null
 
-/** A line of Find an opponent's page: [lighten] for its status and notes (DESIGN.md, LD3). */
-data class FindText(val text: String, val lighten: Boolean = false)
+/**
+ * A line of Find an opponent's page: [lighten] for its status and notes (DESIGN.md, LD3); with [asks],
+ * a plain row that asks the question about a Switch to those days, spoken as [description].
+ */
+data class FindText(val text: String, val lighten: Boolean = false, val asks: Int? = null, val description: String = text)
 
 /** What a button in Find an opponent's bar does while its Ticket waits. */
-enum class FindTap { RETRY, CANCEL, SWITCH, DECLINE }
+enum class FindTap { RETRY, CANCEL, YES, NO }
 
 /** A button in Find an opponent's bar: [label] in sentence case (the bar sets it in capitals) and its spoken [description]. */
 data class FindButton(val action: FindTap, val label: String, val description: String = label)
 
-/**
- * Find an opponent's page while its Ticket waits, as pure data: nothing in its body is tapped. "Waiting
- * for an opponent" (or "Saved · will send", PV41), then lightened its days per Move (or "Switching to 1
- * day per move" while a Switch waits to send), "Expires in 7d", the offer of a Switch (PV61) and a
- * refusal; CANCEL in the bar, with RETRY while not sent. While a Switch is offered (owner, 2026-12-08)
- * the bar holds ACCEPT and DECLINE in place of CANCEL, spoken with the days: the mock's PLAY 3 DAYS
- * and KEEP WAITING don't fit half the LP3's bar (`ActionBarFitTest`).
- */
-object WaitingPage {
-    fun lines(ticket: OpenTicket, now: Long, reach: Reach = Reach.ANSWERED, error: String? = null): List<FindText> = buildList {
-        add(FindText(if (ticket.unsent) UiCopy.saved(reach) else UiCopy.WAITING_FOR_OPPONENT))
-        add(FindText(ticket.switchingTo?.takeUnless { ticket.cancelling }?.let(UiCopy::switchingTo) ?: UiCopy.daysRow(ticket.daysPerMove), lighten = true))
-        ticket.expiresAt?.let { add(FindText(UiCopy.ticketExpiresIn(it - now), lighten = true)) }
-        ticket.switchDays?.let { other -> UiCopy.switchOffer(ticket.daysPerMove, other).forEach { add(FindText(it, lighten = true)) } }
-        error?.let { add(FindText(it, lighten = true)) }
-    }
+/** Find an opponent's page while its Ticket waits, as pure data. */
+sealed interface WaitingPage {
+    val buttons: List<FindButton>
 
-    fun buttons(ticket: OpenTicket): List<FindButton> {
-        val other = ticket.switchDays
-            ?: return listOfNotNull(
+    /**
+     * While the page asks about the offered Switch (PV61; owner, 2026-12-08), only the question, "Play
+     * someone waiting at 1 day per move?", with "You are waiting at 3 days." lightened under it, and
+     * YES and NO in the bar, spoken with the days.
+     */
+    data class Question(val text: String, val note: String, override val buttons: List<FindButton>) : WaitingPage
+
+    /**
+     * "Waiting for an opponent" (or "Saved · will send", PV41), then lightened its days per Move (or
+     * "Switching to 1 day per move" while a Switch waits to send), "Expires in 7d", while a Switch is
+     * offered the row "Someone is waiting at 1 day ›" that asks about it, and a refusal; CANCEL in the
+     * bar, with RETRY while not sent.
+     */
+    data class Waiting(val lines: List<FindText>, override val buttons: List<FindButton>) : WaitingPage
+
+    companion object {
+        /** The question while [asking] is the offered Switch's days, else the waiting page. */
+        fun of(ticket: OpenTicket, now: Long, reach: Reach = Reach.ANSWERED, error: String? = null, asking: Int? = null): WaitingPage {
+            val offer = ticket.switchDays
+            offer?.takeIf { it == asking }?.let { other ->
+                val own = ticket.daysPerMove
+                return Question(
+                    UiCopy.playSomeoneWaiting(other),
+                    UiCopy.youAreWaiting(own),
+                    listOf(FindButton(FindTap.YES, UiCopy.YES, UiCopy.yesPlayAt(other)), FindButton(FindTap.NO, UiCopy.NO, UiCopy.noKeepWaitingAt(own))),
+                )
+            }
+            val lines = buildList {
+                add(FindText(if (ticket.unsent) UiCopy.saved(reach) else UiCopy.WAITING_FOR_OPPONENT))
+                add(FindText(ticket.switchingTo?.takeUnless { ticket.cancelling }?.let(UiCopy::switchingTo) ?: UiCopy.daysRow(ticket.daysPerMove), lighten = true))
+                ticket.expiresAt?.let { add(FindText(UiCopy.ticketExpiresIn(it - now), lighten = true)) }
+                offer?.let { add(FindText(UiCopy.someoneWaiting(it), asks = it, description = UiCopy.someoneWaitingDescription(it))) }
+                error?.let { add(FindText(it, lighten = true)) }
+            }
+            val buttons = listOfNotNull(
                 FindButton(FindTap.RETRY, UiCopy.RETRY, UiCopy.RETRY_DESCRIPTION).takeIf { ticket.unsent },
                 FindButton(FindTap.CANCEL, UiCopy.CANCEL).takeIf { !ticket.cancelling },
             )
-        return listOf(
-            FindButton(FindTap.SWITCH, UiCopy.ACCEPT, UiCopy.playAt(other)),
-            FindButton(FindTap.DECLINE, UiCopy.DECLINE, UiCopy.keepWaitingAt(ticket.daysPerMove)),
-        )
+            return Waiting(lines, buttons)
+        }
     }
 }
 

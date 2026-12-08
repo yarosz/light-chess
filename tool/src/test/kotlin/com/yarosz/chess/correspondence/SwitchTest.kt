@@ -112,28 +112,21 @@ class SwitchTest {
     }
 
     @Test
-    fun `one Switch at a time, in the Relay's order, and a declined one never again`() = runBlocking<Unit> {
+    fun `one Switch at a time, in the Relay's order, and saying not now changes nothing`() = runBlocking<Unit> {
         // The phone offers the list as the Relay orders it (owner, 2026-12-08), not the nearest days.
         assertEquals(7, OpenTicket("s", 3, 9, waitingDays = listOf(7, 1)).switchDays)
         assertEquals(1, OpenTicket("s", 3, 9, waitingDays = listOf(1, 7)).switchDays)
         assertEquals(1, OpenTicket("s", 7, 9, waitingDays = listOf(1, 3)).switchDays)
-        assertEquals(3, OpenTicket("s", 7, 9, waitingDays = listOf(1, 3), declinedDays = listOf(1)).switchDays)
         done(a.c.findOpponent(7))
         relay.now += 2 * 3_600_000
         done(c.c.findOpponent(1))
         done(b.c.findOpponent(3))
         assertEquals(listOf(7, 1), b.c.ticket!!.waitingDays, "the Relay's order: 7 days has waited two hours longest")
         assertEquals(7, b.c.ticket!!.switchDays, "first listed, though 1 day is nearer")
-        done(b.c.declineSwitch(7))
-        assertEquals(1, b.c.ticket!!.switchDays, "then the next after Keep waiting")
-        done(b.c.declineSwitch(1))
-        assertNull(b.c.ticket!!.switchDays)
+        done(a.c.cancelFind())
         done(b.c.readTicket())
-        assertEquals(listOf(7, 1), b.c.ticket!!.waitingDays, "still listed by the Relay")
-        assertNull(b.c.ticket!!.switchDays, "declined for this Ticket")
-        b.restart()
-        assertNull(b.c.ticket!!.switchDays, "declining is saved")
-        assertTrue(sent.none { it.path.endsWith("/match/switch") }, "declining sends nothing")
+        assertEquals(1, b.c.ticket!!.switchDays, "then the next, once the first is gone")
+        assertTrue(sent.none { it.path.endsWith("/match/switch") })
         assertEquals(3, b.c.ticket!!.daysPerMove, "and the Ticket keeps waiting at its own days")
     }
 
@@ -256,6 +249,12 @@ class SwitchTest {
     }
 
     @Test
+    fun `a Ticket saved with a declined speed from round 2 loads, and that speed is offered again`() {
+        val saved = CorrespondenceData.decode("""{"schemaVersion":1,"ticket":{"secret":"s","daysPerMove":3,"expiresAt":9,"waitingDays":[1],"declinedDays":[1]}}""")
+        assertEquals(1, assertNotNull(saved?.ticket).switchDays)
+    }
+
+    @Test
     fun `a Switch saved with no record of being asked is still matched at its days`() {
         val saved = CorrespondenceData.decode("""{"schemaVersion":1,"ticket":{"secret":"s","daysPerMove":3,"expiresAt":9,"switchingTo":1}}""")
         assertEquals(setOf(3, 1), assertNotNull(saved?.ticket).matchDays.toSet())
@@ -311,37 +310,60 @@ class SwitchTest {
         assertTrue(sent.none { it.path.endsWith("/match/switch") })
     }
 
-    // ---- The page (owner, 2026-12-08: the offer's message lightened, its choices in the bar) ----------
+    // ---- The page (owner, 2026-12-08: a yes/no question, and after NO or Back a row that asks it again)
+
+    private fun of(ticket: OpenTicket, error: String? = null, asking: Int? = null) =
+        WaitingPage.of(ticket, now = ticket.expiresAt!! - 7 * Protocol.DAY_MS, error = error, asking = asking)
 
     private fun page(ticket: OpenTicket, error: String? = null) =
-        WaitingPage.lines(ticket, now = ticket.expiresAt!! - 7 * Protocol.DAY_MS, error = error).map { (if (it.lighten) "~" else "") + it.text }
+        assertIs<WaitingPage.Waiting>(of(ticket, error)).lines.map { (if (it.lighten) "~" else "") + (if (it.asks != null) ">" else "") + it.text }
 
-    private fun bar(ticket: OpenTicket) = WaitingPage.buttons(ticket).map { ActionBarLayout.label(it.label) }
+    private fun question(ticket: OpenTicket, asking: Int) = assertIs<WaitingPage.Question>(of(ticket, asking = asking)).let { listOf(it.text, it.note) }
+
+    private fun bar(ticket: OpenTicket, asking: Int? = null) = of(ticket, asking = asking).buttons.map { ActionBarLayout.label(it.label) }
+
+    private fun spoken(ticket: OpenTicket, asking: Int) = of(ticket, asking = asking).buttons.map { it.description }
 
     @Test
-    fun `the offer is two lightened lines with nothing to tap, and the bar holds ACCEPT and DECLINE`() = runBlocking<Unit> {
+    fun `the question is only the question, with YES and NO in the bar, and YES switches`() = runBlocking<Unit> {
         done(a.c.findOpponent(1))
         done(b.c.findOpponent(3))
         val offered = b.c.ticket!!
-        assertEquals(
-            listOf("Waiting for an opponent", "~Days per move · 3", "~Expires in 7d", "~No one else is waiting at 3 days.", "~Someone is waiting at 1 day."),
-            page(offered),
-        )
-        assertEquals(listOf("ACCEPT", "DECLINE"), bar(offered), "in place of CANCEL")
-        assertEquals(listOf("Play at 1 day per move", "Keep waiting at 3 days per move"), WaitingPage.buttons(offered).map { it.description })
-        assertEquals(listOf(FindTap.SWITCH, FindTap.DECLINE), WaitingPage.buttons(offered).map { it.action })
+        assertEquals(listOf("Play someone waiting at 1 day per move?", "You are waiting at 3 days."), question(offered, 1))
+        assertEquals(listOf("YES", "NO"), bar(offered, 1), "no CANCEL")
+        assertEquals(listOf("Yes, play at 1 day per move", "No, keep waiting at 3 days per move"), spoken(offered, 1))
+        assertEquals(listOf(FindTap.YES, FindTap.NO), of(offered, asking = 1).buttons.map { it.action })
 
-        done(b.c.declineSwitch(1))
-        val kept = b.c.ticket!!
-        assertEquals(listOf("Waiting for an opponent", "~Days per move · 3", "~Expires in 7d"), page(kept))
-        assertEquals(listOf("CANCEL"), bar(kept), "Decline brings Cancel back")
+        assertNotNull(done(b.c.switchTicket(1)), "YES plays at 1 day")
+        assertNull(b.c.ticket)
     }
 
     @Test
-    fun `the bar speaks every speed, and the late answer and a Switch waiting to send read as before`() = runBlocking<Unit> {
-        assertEquals(listOf("Play at 3 days per move", "Keep waiting at 1 day per move"), WaitingPage.buttons(OpenTicket("s", 1, 9, waitingDays = listOf(3))).map { it.description })
-        assertEquals(listOf("Play at 7 days per move", "Keep waiting at 3 days per move"), WaitingPage.buttons(OpenTicket("s", 3, 9, waitingDays = listOf(7))).map { it.description })
-        assertEquals(listOf("~No one else is waiting at 1 day.", "~Someone is waiting at 7 days."), page(OpenTicket("s", 1, 9, waitingDays = listOf(7))).drop(3))
+    fun `not asking, the waiting page holds a row for the offer, and CANCEL, and the row goes with the offer`() = runBlocking<Unit> {
+        val alone = OpenTicket("s", 3, 9)
+        assertEquals(listOf("Waiting for an opponent", "~Days per move · 3", "~Expires in 7d"), page(alone))
+        assertEquals(listOf("CANCEL"), bar(alone))
+
+        done(a.c.findOpponent(1))
+        done(b.c.findOpponent(3))
+        val offered = b.c.ticket!!
+        assertEquals(listOf("Waiting for an opponent", "~Days per move · 3", "~Expires in 7d", ">Someone is waiting at 1 day ›"), page(offered))
+        assertEquals("Someone is waiting at 1 day per move, open", assertIs<WaitingPage.Waiting>(of(offered)).lines.last().description)
+        assertEquals(listOf("CANCEL"), bar(offered))
+        assertIs<WaitingPage.Waiting>(of(offered, asking = 7), "a question for days no longer offered closes")
+
+        done(a.c.cancelFind())
+        done(b.c.readTicket())
+        assertEquals(listOf("Waiting for an opponent", "~Days per move · 3", "~Expires in 7d"), page(b.c.ticket!!))
+        assertIs<WaitingPage.Waiting>(of(b.c.ticket!!, asking = 1))
+    }
+
+    @Test
+    fun `the question and row speak every speed, and the late answer and a Switch waiting to send read as before`() = runBlocking<Unit> {
+        assertEquals(listOf("Play someone waiting at 3 days per move?", "You are waiting at 1 day."), question(OpenTicket("s", 1, 9, waitingDays = listOf(3)), 3))
+        assertEquals(listOf("Yes, play at 3 days per move", "No, keep waiting at 1 day per move"), spoken(OpenTicket("s", 1, 9, waitingDays = listOf(3)), 3))
+        assertEquals(listOf("Yes, play at 7 days per move", "No, keep waiting at 3 days per move"), spoken(OpenTicket("s", 3, 9, waitingDays = listOf(7)), 7))
+        assertEquals(">Someone is waiting at 7 days ›", page(OpenTicket("s", 3, 9, waitingDays = listOf(7))).last())
 
         done(a.c.findOpponent(1))
         done(b.c.findOpponent(3))
@@ -352,7 +374,7 @@ class SwitchTest {
         assertEquals(listOf("CANCEL"), bar(late))
 
         val pending = late.copy(switchingTo = 7, waitingDays = listOf(7))
-        assertEquals(listOf("Saved · will send", "~Switching to 7 days per move", "~Expires in 7d"), page(pending))
+        assertEquals(listOf("Saved · will send", "~Switching to 7 days per move", "~Expires in 7d"), page(pending), "no row while a Switch waits to send")
         assertEquals(listOf("RETRY", "CANCEL"), bar(pending))
     }
 }

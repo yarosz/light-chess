@@ -3,14 +3,17 @@ package com.yarosz.chess
 import androidx.compose.ui.unit.dp
 import com.thelightphone.sdk.ui.LightGrid
 import com.yarosz.chess.board.BarLayout
+import com.yarosz.chess.correspondence.OpenTicket
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
  * Play online's one-time pages fit the LP3 without scrolling (owner, 2026-12-06, PV52): the notice
- * (PV1, PV49) above its OK, and the Notifications page's line and four switches above Continue.
+ * (PV1, PV49) above its OK, and the Notifications page's line and four switches above Continue. So
+ * does Find an opponent's question (PV61), at every pair of speeds.
  * Measured with [AkkuratProxy] as `StripFitTest` measures the strips: it is never narrower than
  * Akkurat on the LP3, so a line count here is at least the phone's.
  */
@@ -26,13 +29,14 @@ class OnlinePagesFitTest {
     private val room = width - 2 * NoticeLayout.PADDING_H.value
     private val lineHeight = AkkuratProxy.size(NoticeLayout.DESIGN_PX * NoticeLayout.LINE_HEIGHT)
 
-    /** Greedy word wrap at [NoticeLayout]'s size, as Android breaks a line without hyphens. */
-    private fun wrap(text: String): List<String> {
+    /** Greedy word wrap at [designPx] (the notice's size by default), as Android breaks a line without hyphens. */
+    private fun wrap(text: String, designPx: Float = NoticeLayout.DESIGN_PX): List<String> {
         val lines = mutableListOf<String>()
         var line = ""
         for (word in text.split(' ')) {
+            require(AkkuratProxy.width(word, designPx) <= room) { "\"$word\" is wider than a line" }
             val longer = if (line.isEmpty()) word else "$line $word"
-            if (line.isEmpty() || AkkuratProxy.width(longer, NoticeLayout.DESIGN_PX) <= room) line = longer else {
+            if (line.isEmpty() || AkkuratProxy.width(longer, designPx) <= room) line = longer else {
                 lines += line
                 line = word
             }
@@ -92,5 +96,31 @@ class OnlinePagesFitTest {
                 assertTrue(AkkuratProxy.width(row) <= room, "\"$row\" takes one line")
             }
         }
+    }
+
+    /**
+     * Find an opponent's question (owner, 2026-12-08): LightOS `Heading` with its 1.35 line height,
+     * then the lightened note in `Copy`, at [FindQuestionLayout]'s gap, in the body above YES and NO,
+     * for every (own, other) pair of 1, 3 and 7 days. The longest, at 7 days, takes two lines. The
+     * waiting page's row that asks it again holds one `Copy` line.
+     */
+    @Test
+    fun `Find an opponent's question and its note fit the page at every pair of speeds`() {
+        val days = listOf(1, 3, 7)
+        for (own in days) for (other in days - own) {
+            val ticket = OpenTicket("s", own, 9, waitingDays = listOf(other))
+            val row = assertIs<WaitingPage.Waiting>(WaitingPage.of(ticket, 0)).lines.single { it.asks == other }
+            assertEquals(1, wrap(row.text).size, row.text)
+            val question = assertIs<WaitingPage.Question>(WaitingPage.of(ticket, 0, asking = other))
+            val lines = wrap(question.text, HEADING_PX)
+            assertTrue(lines.size <= 2, lines.joinToString("\n"))
+            assertEquals(1, wrap(question.note).size, question.note)
+            val h = lines.size * AkkuratProxy.size(HEADING_PX * 1.35f) + FindQuestionLayout.GAP.value + AkkuratProxy.size(NoticeLayout.DESIGN_PX * 1.5f)
+            assertTrue(h <= body, "\"${question.text}\" and its note take $h dp, in $body dp")
+        }
+    }
+
+    private companion object {
+        const val HEADING_PX = 38f
     }
 }

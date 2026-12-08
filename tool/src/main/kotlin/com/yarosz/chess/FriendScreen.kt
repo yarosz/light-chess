@@ -3,6 +3,8 @@ package com.yarosz.chess
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
@@ -64,6 +67,11 @@ enum class FriendPage(val title: String, val scrolls: Boolean) {
     ENTER_CODE(UiCopy.JOIN_GAME, false),
     MENU(UiCopy.MENU_TITLE, true),
     MOVES(UiCopy.MOVES, true),
+}
+
+/** Find an opponent's question (PV61): the space between it and its note, as in the owner's mock. */
+object FindQuestionLayout {
+    val GAP: Dp = 24.dp
 }
 
 /**
@@ -211,18 +219,37 @@ class FriendViewModel(
         }
     }
 
-    /** Plays at [days] instead (PV61): a pairing opens the board; `no_ticket_waiting` shows under the Ticket, which still waits. */
-    fun switchTicket(days: Int) {
+    /**
+     * The days whose Switch Find an opponent asks about now (owner, 2026-12-08), or null for the
+     * waiting page. Page-local and never saved: NO and Back both mean "not now".
+     */
+    var asking by mutableStateOf<Int?>(null)
+        private set
+
+    /** The waiting page's "Someone is waiting" row: asks the question again. */
+    fun ask(days: Int) {
         touched()
-        findError = null
-        friends.switchTicket(days) { delivery -> findError = refused(delivery) }
+        asking = days
     }
 
-    /** Keeps waiting at the Ticket's own days (PV61); [days] is not proposed again for this Ticket. */
-    fun declineSwitch(days: Int) {
+    /** NO, or Back on the question: the offer stays, seen, as the waiting page's row. Nothing is saved or sent. */
+    fun notNow() {
         touched()
+        asking = null
+    }
+
+    override fun onBackPressed(): Boolean {
+        if (asking == null) return false
+        notNow()
+        return true
+    }
+
+    /** YES: plays at [days] instead (PV61); a pairing opens the board; `no_ticket_waiting` shows under the Ticket, which still waits. */
+    fun switchTicket(days: Int) {
+        touched()
+        asking = null
         findError = null
-        friends.declineSwitch(days)
+        friends.switchTicket(days) { delivery -> findError = refused(delivery) }
     }
 
     fun cancelFind() {
@@ -287,10 +314,19 @@ class FriendViewModel(
         friends.attend(this, false)
     }
 
-    /** Find an opponent displays [ticket]: on screen, the Switch it offers is seen (PV61). */
+    /**
+     * Find an opponent displays [ticket] on screen: an offer not yet seen is asked straight away and
+     * is seen from then on (PV61); a question whose offer is no longer the head closes.
+     */
     fun displayed(ticket: OpenTicket) {
         if (!onScreen || page != FriendPage.FIND) return
-        ticket.newOffer?.let { friends.offerShown(ticket.secret, it) }
+        val offer = ticket.newOffer
+        if (offer != null) {
+            asking = offer
+            friends.offerShown(ticket.secret, offer)
+        } else if (asking != ticket.switchDays) {
+            asking = null
+        }
     }
 
     /** Over a Game's board (its Menu, Moves), only this page hears the pause: the socket closes now (U1). The Ticket poll stops too. */
@@ -343,17 +379,14 @@ class FriendScreen(
                 when (page) {
                     FriendPage.INVITE -> if (game != null) Invite(game, state) else LaunchedEffect(Unit) { goBack(FriendExit()) }
                     FriendPage.ENTER_CODE -> EnterCode()
+                    FriendPage.FIND -> {
+                        PageTopBar(page)
+                        Find(state)
+                    }
                     else -> {
                         PageTopBar(page)
-                        val scrollState = rememberScrollState()
-                        val rowPx = with(LocalDensity.current) { Rows.HEIGHT.toPx() }
-                        LaunchedEffect(page) {
-                            scrollState.scrollTo(0)
-                            vm.scroll.collect { scrollState.animateScrollBy(it * rowPx) }
-                        }
-                        LightScrollView(Modifier.weight(1f).fillMaxWidth(), scrollState = scrollState) {
+                        Scrolling {
                             when (page) {
-                                FriendPage.FIND -> Find(state)
                                 FriendPage.CODE -> {
                                     MenuRow(UiCopy.CREATE_CODE, lighten = state.full) { open(FriendPage.NEW) }
                                     MenuRow(UiCopy.JOIN_GAME, lighten = state.full) { open(FriendPage.ENTER_CODE) }
@@ -366,11 +399,22 @@ class FriendScreen(
                             }
                         }
                         if (page == FriendPage.NEW) NewGameBar(state)
-                        if (page == FriendPage.FIND) FindBar(state)
                     }
                 }
             }
         }
+    }
+
+    /** A page's body under its top bar, scrolled one row per wheel detent (F3). */
+    @Composable
+    private fun ColumnScope.Scrolling(content: @Composable ColumnScope.() -> Unit) {
+        val scrollState = rememberScrollState()
+        val rowPx = with(LocalDensity.current) { Rows.HEIGHT.toPx() }
+        LaunchedEffect(viewModel.page) {
+            scrollState.scrollTo(0)
+            viewModel.scroll.collect { scrollState.animateScrollBy(it * rowPx) }
+        }
+        LightScrollView(Modifier.weight(1f).fillMaxWidth(), scrollState = scrollState, content = content)
     }
 
     /** A page's LightOS top bar: the back arrow, its title, and the Menu mark where it has one ([menu], E1, LD3). */
@@ -385,14 +429,14 @@ class FriendScreen(
 
     /**
      * Find an opponent (v2): Days per move and the note, then FIND OPPONENT in the bar; while the
-     * Ticket waits, [WaitingPage]. The Ticket is read every 15 s while the page shows and the screen is
-     * awake (PV28); a pairing of the Ticket this page showed waiting opens the Game's board. The offered
-     * Switch shown here, with the Tool in front, is no longer Unseen News (PV61).
+     * Ticket waits, [WaitingPage]: its question, or its lines. The Ticket is read every 15 s while the
+     * page shows and the screen is awake (PV28); a pairing of the Ticket this page showed waiting opens
+     * the Game's board. The offered Switch shown here, with the Tool in front, is no longer Unseen News
+     * (PV61); NO and Back close its question and leave it as the waiting page's row.
      */
     @Composable
-    private fun Find(state: FriendState) {
+    private fun ColumnScope.Find(state: FriendState) {
         val vm = viewModel
-        val ticket = state.ticket
         val paired = vm.paired(state)
         LaunchedEffect(paired) { if (paired != null) goBack(FriendExit(paired)) }
         LaunchedEffect(Unit) { vm.pollTicket() }
@@ -402,34 +446,64 @@ class FriendScreen(
                 value = friends.serverNow()
             }
         }
-        if (ticket != null && ticket.open) {
-            for (line in WaitingPage.lines(ticket, now, state.reach, vm.findError)) MenuLine(line.text, line.lighten)
-            LaunchedEffect(ticket.secret, ticket.newOffer, vm.onScreen) { vm.displayed(ticket) }
-            return
+        val ticket = state.ticket?.takeIf { it.open }
+        if (ticket != null) LaunchedEffect(ticket.secret, ticket.newOffer, ticket.switchDays, vm.onScreen) { vm.displayed(ticket) }
+        val waiting = ticket?.let { WaitingPage.of(it, now, state.reach, vm.findError, vm.asking) }
+        when (waiting) {
+            is WaitingPage.Question -> Question(waiting)
+            is WaitingPage.Waiting -> Scrolling {
+                for (line in waiting.lines) {
+                    val asks = line.asks
+                    if (asks != null) MenuRow(line.text, description = line.description) { vm.ask(asks) } else MenuLine(line.text, line.lighten)
+                }
+            }
+            null -> Scrolling {
+                MenuLine(UiCopy.DAYS_PER_MOVE)
+                MenuChoices(Protocol.DAYS_PER_MOVE.map { "$it" }, Protocol.DAYS_PER_MOVE.indexOf(vm.days)) {
+                    vm.touched()
+                    vm.days = Protocol.DAYS_PER_MOVE[it]
+                }
+                MenuLine(UiCopy.FIND_NOTE, lighten = true)
+                val error = vm.findError ?: UiCopy.NO_OPPONENT.takeIf { state.ticket?.expired == true } ?: UiCopy.refusal(Refusal.CAP_REACHED).takeIf { state.full }
+                if (error != null) MenuLine(error, lighten = true)
+            }
         }
-        MenuLine(UiCopy.DAYS_PER_MOVE)
-        MenuChoices(Protocol.DAYS_PER_MOVE.map { "$it" }, Protocol.DAYS_PER_MOVE.indexOf(vm.days)) {
-            vm.touched()
-            vm.days = Protocol.DAYS_PER_MOVE[it]
-        }
-        MenuLine(UiCopy.FIND_NOTE, lighten = true)
-        val error = vm.findError ?: UiCopy.NO_OPPONENT.takeIf { ticket?.expired == true } ?: UiCopy.refusal(Refusal.CAP_REACHED).takeIf { state.full }
-        if (error != null) MenuLine(error, lighten = true)
+        FindBar(state, waiting)
     }
 
-    /** Find an opponent's bar (LD3): FIND OPPONENT, or once a Ticket waits [WaitingPage]'s buttons. */
+    /**
+     * Find an opponent's question (owner, 2026-12-08): `Heading`, the size of Home's rows, centred,
+     * with its lightened note under it, set a third of the way down the body as in the owner's mock.
+     */
     @Composable
-    private fun FindBar(state: FriendState) {
+    private fun ColumnScope.Question(question: WaitingPage.Question) {
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
+            Spacer(Modifier.weight(1f))
+            LightText(text = question.text, variant = LightTextVariant.Heading, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            LightText(
+                text = question.note,
+                variant = LightTextVariant.Copy,
+                lighten = true,
+                align = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = FindQuestionLayout.GAP),
+            )
+            Spacer(Modifier.weight(2f))
+        }
+    }
+
+    /** Find an opponent's bar (LD3): FIND OPPONENT, or once a Ticket waits its [WaitingPage]'s buttons. */
+    @Composable
+    private fun FindBar(state: FriendState, waiting: WaitingPage?) {
         val vm = viewModel
         val ticket = state.ticket
-        val buttons = if (ticket != null && ticket.open) {
-            WaitingPage.buttons(ticket).map { button ->
+        val buttons = if (ticket != null && waiting != null) {
+            waiting.buttons.map { button ->
                 StripButton(button.label, button.description) {
                     when (button.action) {
                         FindTap.RETRY -> if (ticket.cancelling) vm.cancelFind() else vm.find()
                         FindTap.CANCEL -> vm.cancelFind()
-                        FindTap.SWITCH -> ticket.switchDays?.let(vm::switchTicket)
-                        FindTap.DECLINE -> ticket.switchDays?.let(vm::declineSwitch)
+                        FindTap.YES -> vm.asking?.let(vm::switchTicket)
+                        FindTap.NO -> vm.notNow()
                     }
                 }
             }

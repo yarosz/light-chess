@@ -375,13 +375,6 @@ class Correspondence(
         sendSwitch()
     }
 
-    /** The user keeps waiting at the Ticket's own days (PV61): [daysPerMove] is not proposed again for this Ticket. Nothing is sent. */
-    suspend fun declineSwitch(daysPerMove: Int): Delivery = locked {
-        val ticket = data.ticket
-        if (ticket != null && daysPerMove !in ticket.declinedDays) save(data.copy(ticket = ticket.copy(declinedDays = ticket.declinedDays + daysPerMove)))
-        Delivery.Done(null)
-    }
-
     /**
      * Find an opponent showed Ticket [secret] offering a Switch to [daysPerMove] (PV61): it is no longer
      * news. A Ticket since replaced keeps its own. Nothing is sent.
