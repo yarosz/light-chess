@@ -139,14 +139,13 @@ class ProtocolTest {
 
     @Test
     fun `every error code in the doc's table is known, with its status, and nothing else is`() {
-        val pinned = Regex("""^\| (\d{3}) \| `([a-z_]+)` \| (v3:)?""", RegexOption.MULTILINE).findAll(doc).toList()
-        assertEquals(33, pinned.size)
+        val pinned = Regex("""^\| (\d{3}) \| `([a-z_]+)` \| (v3:)?""", RegexOption.MULTILINE)
+            .findAll(doc.substringAfter("\n## Errors").substringBefore("\n## ")).toList()
+        assertEquals(36, pinned.size)
         // A code only v3 answers (its row starts "v3:") is not one this phone, on v1 and v2, can get.
         val rows = pinned.filter { it.groupValues[3].isEmpty() }.map { it.groupValues[2] to it.groupValues[1].toInt() }
         assertEquals(listOf("bad_live_ticket"), pinned.map { it.groupValues[2] } - rows.map { it.first }.toSet())
-        // The Referee's codes are v3.1's (chessfax/protocol v3.1.0); the copy here is v3.0.0 until the release moves it.
-        val referee = setOf("illegal_move", "wrong_result", "wrong_hash")
-        assertEquals(ErrorCode.entries.filter { it != ErrorCode.UNKNOWN }.map { it.wire }.toSet(), rows.map { it.first }.toSet() + referee)
+        assertEquals(ErrorCode.entries.filter { it != ErrorCode.UNKNOWN }.map { it.wire }.toSet(), rows.map { it.first }.toSet())
         for ((code, status) in rows) assertEquals(status, FakeRelay.STATUS[code], code)
         // The version codes and an unknown Time Control, and only they, mean "Update Chess to continue this game" (R6).
         for ((code, status) in rows) {
