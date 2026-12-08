@@ -23,7 +23,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * stands in for the Relay in the phone's tests, and through [RelayClient], which must read each
  * answer as the protocol means it and send a Switch's body as the vector does, on v3. From v3 a
  * matched answer also says the Game's pin in `v` ("Versions in v3"), on `/v2/` too, where a 2.x
- * client ignores it; the vectors predate it.
+ * client ignores it. The vectors list the v2.1 answers; their `about` says a Relay that serves v3
+ * adds that `v`, which these replays accept.
  */
 class MatchVectorsTest {
 

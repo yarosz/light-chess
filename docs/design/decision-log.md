@@ -2873,9 +2873,10 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     shape, which chessfax/protocol v3.0.0 lists (the protocol copy here is v3.0.0). A `matched` answer's `v` is the pin.
     A `409 ticket_matched` to a cancel or a Switch is followed by a read of the Ticket, whose
     `matched` answer carries the pin, so v3.0.0's `v` inside that error needs nothing of the Tool.
-    On the rate-limited requests the Tool sends (create, redeem, match), a `429 rate_limited` keeps
-    the saved request and retries; the Tool counts none of its own requests, as v3.0.0's "Rate
-    limits are approximate" asks. A Switch and a cancel are not rate-limited.
+    On the rate-limited requests the Tool sends, a `429 rate_limited` to a redeem, a match or a
+    rematch's create keeps the saved request and retries, and to a code's create shows "Try again
+    in a minute". The Tool counts none of its own requests, as v3.0.0's "Rate limits are
+    approximate" asks. A Switch and a cancel are not rate-limited.
   - Not sent, and not added: Contact Invite and Public Log requests (the Tool had none). The Tool
     reads no `/health` `majors`.
   - Tests: the fake Relay serves `/v3/` for Games of pins 1, 2 and 3, and refuses at its door, with a
