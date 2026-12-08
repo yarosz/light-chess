@@ -14,6 +14,17 @@ copy is v3.0.0-rc.2; the release pins v3.0.0. Play online's notice does not chan
 the first live socket of a Game opened from Play online does not read a pushed entry (the Opponent's
 Move shows only after the board is left and opened again); the same on PR 90's branch.
 
+## Release 0.7.4, 2026-12-08 (versionCode 16; release PR, draft)
+
+0.7.4 ships main at fd470e9: the cross-match switch (PR 90, PV61, protocol 2.1). Its What's new line is
+already on main in `docs/release-notes/0.7.4.md` and `UiCopy.WHATS_NEW`, unchanged. versionCode 16:
+Light's dashboard lists 15 (0.7.3, 8379f62) as its newest Version. light-sdk stays at v0.4.2, Light's
+newest tag. The checks and the upgrade path from v0.7.3 are in the release PR. Still to do, by the
+maintainer: merge, tag `v0.7.4` on the merge commit, the GitHub Release, and "submit build" with the
+lines of `docs/release-notes/0.7.4.md` unshortened (PV63). The deployed Relay must serve protocol
+major 2 first (`release-check.sh relay`). Then an LP3 check of Light's signed build: What's new*
+after About, gone once opened.
+
 ## Release 0.7.3, 2026-12-08 (versionCode 15; release PR, draft)
 
 0.7.3 ships main at 51f435e (owner, 2026-12-08): the rows' asterisks (PR 91, PV62) and What's new
