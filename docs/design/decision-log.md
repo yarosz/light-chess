@@ -2732,18 +2732,26 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     offer; reopened with a seen one, it shows the row. CANCEL (owner, 2026-12-08: consistency; the row
     opens the question, CANCEL withdraws the Ticket) stays in the waiting page's bar with the row
     above it.
-    Coordinator's choices, implemented: the question is a page-local step, never saved
-    (`FriendViewModel.asking`, the days it is open for). It opens when the page displays an unseen
-    head offer, or the row is tapped, and closes on YES, NO and Back; it also closes when the head
-    offer goes or changes, and a new unseen head is asked in its place. `WaitingPage.of` gives the
-    question only while `asking` is still the head (`Question` or `Waiting`). Back is the top arrow
-    (`onBackPressed`); Android's system back key reaches light-sdk `LightActivity` without asking the
-    page, and Light's build blocks `BackHandler`, so on the emulator that key leaves the page from the
-    question; the offer is still seen and not declined, and the row shows next time.
+    Coordinator's choices, implemented: the question is page-local, never saved. One function,
+    `FriendViewModel.question`, decides it: the open Ticket's head offer, while the user opened its
+    question (the page displayed it unseen, or the row was tapped) or while it is unseen and they
+    haven't said "not now" to it here. So the first frame with an unseen offer is already the
+    question, and NO wins even before the page has saved the offer as seen. An answer about another
+    Ticket or other days counts for nothing; one left open on an offer that went is forgotten, so the
+    offer never comes back as the question unasked, and a tap on a gone offer's row does nothing.
+    `WaitingPage.of` builds the question or the waiting page from that decision. YES plays at the days
+    its `Question` shows, and the question stays until the Switch is answered (a pairing opens the
+    board; a refusal brings the waiting page back with its line). Back is the top arrow only: its
+    onClick says "not now" on the question and otherwise leaves. The page never overrides
+    `onBackPressed`, because light-sdk's `LightScreen.goBack` asks it first on every exit, the page's
+    own exit on a pairing included (round 3 interrogate: a pairing while the question showed was
+    swallowed). Android's system back key reaches light-sdk `LightActivity` without asking the page,
+    and Light's build blocks `BackHandler`, so that key leaves the page from the question; the offer
+    is still seen and not declined, and the row shows next time.
     Implementer's choice: after a lost race ("No one is waiting there now") with another offer queued,
     the next offer is new at the head and is asked at once; the refusal line shows only on the waiting
     page, where it reads under the Ticket as before. The question explains itself.
-    Code: `WaitingPage`, `FriendViewModel.asking`, `ActionBarFitTest`, `OnlinePagesFitTest`,
+    Code: `WaitingPage`, `FriendViewModel.question`, `ActionBarFitTest`, `OnlinePagesFitTest`,
     `SwitchTest`, `NotificationsTest`.
   - RULING (owner, 2026-12-08): news for an offer the user hasn't seen, since someone else may take it
     first. A read (the page's, or the background job's every 15 minutes while a Ticket waits) whose

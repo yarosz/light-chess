@@ -69,11 +69,6 @@ enum class FriendPage(val title: String, val scrolls: Boolean) {
     MOVES(UiCopy.MOVES, true),
 }
 
-/** Find an opponent's question (PV61): the space between it and its note, as in the owner's mock. */
-object FindQuestionLayout {
-    val GAP: Dp = 24.dp
-}
-
 /**
  * Join game (LD5). The page acts on the step from composition, never inside editText's callback: the
  * SDK's fallback editor reports its result before it closes, so an editor opened from the callback
@@ -219,37 +214,55 @@ class FriendViewModel(
         }
     }
 
+    /** What the user did with Ticket [secret]'s offer of a Switch to [days] on this page: [open] the question, or "not now". */
+    private data class Answer(val secret: String, val days: Int, val open: Boolean) {
+        fun about(ticket: OpenTicket, days: Int?) = secret == ticket.secret && this.days == days
+    }
+
+    /** Page-local and never saved (owner, 2026-12-08): NO and Back both mean "not now". */
+    private var answer by mutableStateOf<Answer?>(null)
+
     /**
-     * The days whose Switch Find an opponent asks about now (owner, 2026-12-08), or null for the
-     * waiting page. Page-local and never saved: NO and Back both mean "not now".
+     * The days Find an opponent asks about now, or null for the waiting page: the open Ticket's
+     * offered Switch, while the user opened its question, or while it is unseen and they haven't
+     * said "not now" to it. The one place the page decides; an answer about another Ticket or other
+     * days counts for nothing.
      */
-    var asking by mutableStateOf<Int?>(null)
-        private set
-
-    /** The waiting page's "Someone is waiting" row: asks the question again. */
-    fun ask(days: Int) {
-        touched()
-        asking = days
+    fun question(ticket: OpenTicket?): Int? {
+        val offer = ticket?.switchDays ?: return null
+        val mine = answer?.takeIf { it.about(ticket, offer) }
+        return offer.takeIf { mine?.open ?: (ticket.newOffer == offer) }
     }
 
-    /** NO, or Back on the question: the offer stays, seen, as the waiting page's row. Nothing is saved or sent. */
-    fun notNow() {
+    /** The waiting page's "Someone is waiting at [days]" row: asks its question again, while that offer stands. */
+    fun ask(ticket: OpenTicket?, days: Int) {
         touched()
-        asking = null
+        if (ticket == null || ticket.switchDays != days) return
+        answer = Answer(ticket.secret, days, open = true)
     }
 
-    override fun onBackPressed(): Boolean {
-        if (asking == null) return false
-        notNow()
+    /**
+     * NO, or the top bar's back arrow on the question: the offer stays, seen, as the waiting page's
+     * row. Nothing is saved or sent. False with no question showing, where the arrow leaves the page.
+     */
+    fun notNow(ticket: OpenTicket?): Boolean {
+        touched()
+        val days = question(ticket) ?: return false
+        answer = Answer(ticket!!.secret, days, open = false)
         return true
     }
 
-    /** YES: plays at [days] instead (PV61); a pairing opens the board; `no_ticket_waiting` shows under the Ticket, which still waits. */
+    /**
+     * YES: plays at [days], the days the question showed (PV61). The question stays until the Switch
+     * is answered: a pairing opens the board; a refusal shows under the Ticket, which still waits.
+     */
     fun switchTicket(days: Int) {
         touched()
-        asking = null
         findError = null
-        friends.switchTicket(days) { delivery -> findError = refused(delivery) }
+        friends.switchTicket(days) { delivery ->
+            findError = refused(delivery)
+            if (findError != null) answer = null
+        }
     }
 
     fun cancelFind() {
@@ -316,17 +329,18 @@ class FriendViewModel(
 
     /**
      * Find an opponent displays [ticket] on screen: an offer not yet seen is asked straight away and
-     * is seen from then on (PV61); a question whose offer is no longer the head closes.
+     * is seen from then on (PV61), unless the user already said "not now" to it here. An open
+     * question whose offer is no longer the head is forgotten, so it never comes back unasked.
      */
     fun displayed(ticket: OpenTicket) {
         if (!onScreen || page != FriendPage.FIND) return
         val offer = ticket.newOffer
-        if (offer != null) {
-            asking = offer
-            friends.offerShown(ticket.secret, offer)
-        } else if (asking != ticket.switchDays) {
-            asking = null
+        if (offer == null) {
+            if (answer?.about(ticket, ticket.switchDays) == false) answer = null
+            return
         }
+        if (answer?.about(ticket, offer) != true) answer = Answer(ticket.secret, offer, open = true)
+        friends.offerShown(ticket.secret, offer)
     }
 
     /** Over a Game's board (its Menu, Moves), only this page hears the pause: the socket closes now (U1). The Ticket poll stops too. */
@@ -335,6 +349,9 @@ class FriendViewModel(
         friends.pause()
     }
 }
+
+/** The space between Find an opponent's question and its note, as in the owner's mock (PV61). */
+internal val QUESTION_GAP: Dp = 24.dp
 
 /**
  * [overBoard]: the page was opened from the Game's board, so its Menu ends with Pieces (N17); from the
@@ -380,7 +397,9 @@ class FriendScreen(
                     FriendPage.INVITE -> if (game != null) Invite(game, state) else LaunchedEffect(Unit) { goBack(FriendExit()) }
                     FriendPage.ENTER_CODE -> EnterCode()
                     FriendPage.FIND -> {
-                        PageTopBar(page)
+                        // The arrow alone says "not now" to the question: goBack() itself must stay an
+                        // exit, since the page's own goBack on a pairing goes through the same call.
+                        PageTopBar(page) { if (!vm.notNow(friends.state.value.ticket)) goBack() }
                         Find(state)
                     }
                     else -> {
@@ -419,9 +438,9 @@ class FriendScreen(
 
     /** A page's LightOS top bar: the back arrow, its title, and the Menu mark where it has one ([menu], E1, LD3). */
     @Composable
-    private fun PageTopBar(page: FriendPage, menu: StripButton? = null) {
+    private fun PageTopBar(page: FriendPage, menu: StripButton? = null, back: () -> Unit = { goBack() }) {
         LightTopBar(
-            leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = { goBack() }, contentDescription = UiCopy.BACK_DESCRIPTION),
+            leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = back, contentDescription = UiCopy.BACK_DESCRIPTION),
             center = LightTopBarCenter.Text(page.title),
             rightButton = menu?.let { menuMark(it) },
         )
@@ -432,7 +451,7 @@ class FriendScreen(
      * Ticket waits, [WaitingPage]: its question, or its lines. The Ticket is read every 15 s while the
      * page shows and the screen is awake (PV28); a pairing of the Ticket this page showed waiting opens
      * the Game's board. The offered Switch shown here, with the Tool in front, is no longer Unseen News
-     * (PV61); NO and Back close its question and leave it as the waiting page's row.
+     * (PV61); NO and the top bar's back arrow close its question and leave it as the waiting page's row.
      */
     @Composable
     private fun ColumnScope.Find(state: FriendState) {
@@ -448,13 +467,13 @@ class FriendScreen(
         }
         val ticket = state.ticket?.takeIf { it.open }
         if (ticket != null) LaunchedEffect(ticket.secret, ticket.newOffer, ticket.switchDays, vm.onScreen) { vm.displayed(ticket) }
-        val waiting = ticket?.let { WaitingPage.of(it, now, state.reach, vm.findError, vm.asking) }
+        val waiting = ticket?.let { WaitingPage.of(it, now, state.reach, vm.findError, asking = vm.question(it) != null) }
         when (waiting) {
             is WaitingPage.Question -> Question(waiting)
             is WaitingPage.Waiting -> Scrolling {
-                for (line in waiting.lines) {
-                    val asks = line.asks
-                    if (asks != null) MenuRow(line.text, description = line.description) { vm.ask(asks) } else MenuLine(line.text, line.lighten)
+                for (line in waiting.lines) when (line) {
+                    is FindRow -> MenuRow(line.text, description = line.description) { vm.ask(friends.state.value.ticket, line.days) }
+                    is FindLine -> MenuLine(line.text, line.lighten)
                 }
             }
             null -> Scrolling {
@@ -485,7 +504,7 @@ class FriendScreen(
                 variant = LightTextVariant.Copy,
                 lighten = true,
                 align = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = FindQuestionLayout.GAP),
+                modifier = Modifier.fillMaxWidth().padding(top = QUESTION_GAP),
             )
             Spacer(Modifier.weight(2f))
         }
@@ -502,8 +521,8 @@ class FriendScreen(
                     when (button.action) {
                         FindTap.RETRY -> if (ticket.cancelling) vm.cancelFind() else vm.find()
                         FindTap.CANCEL -> vm.cancelFind()
-                        FindTap.YES -> vm.asking?.let(vm::switchTicket)
-                        FindTap.NO -> vm.notNow()
+                        FindTap.YES -> (waiting as? WaitingPage.Question)?.let { vm.switchTicket(it.days) }
+                        FindTap.NO -> vm.notNow(friends.state.value.ticket)
                     }
                 }
             }

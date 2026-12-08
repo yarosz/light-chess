@@ -587,8 +587,10 @@ set (`RelayConfig`, W8).
   "Someone is waiting at 3 days per move, open"), above "CANCEL" in the bar (owner, 2026-12-08:
   consistency; the row opens the question, CANCEL withdraws the Ticket). Tapping the row asks again;
   the row goes when the Relay stops listing that offer, and a page reopened with a seen offer shows
-  the row. YES opens the Game's board once paired ("Switching to 3 days per move" while it is sent),
-  or shows "No one is waiting there now", lightened, under the Ticket, which keeps waiting. The page on screen cancels Chess's notification; showing a Switch here clears its Unseen
+  the row. The system back key leaves the page from the question too, with the offer seen. YES
+  keeps the question until the Switch is answered, then opens the Game's board once paired
+  ("Switching to 3 days per move" while it waits to send), or shows "No one is waiting there now",
+  lightened, under the Ticket, which keeps waiting. The page on screen cancels Chess's notification; showing a Switch here clears its Unseen
   News. The Switch it would propose, not yet shown here, notifies in Offers, "Someone is waiting" over
   "at 3 days per move"; one behind it does once it comes first (PV61). A pairing opens the Game's board only if this page showed the
   Ticket waiting; a Ticket paired while the page was closed just becomes the Game's row. A Ticket

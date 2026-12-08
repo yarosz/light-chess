@@ -100,7 +100,7 @@ class OnlinePagesFitTest {
 
     /**
      * Find an opponent's question (owner, 2026-12-08): LightOS `Heading` with its 1.35 line height,
-     * then the lightened note in `Copy`, at [FindQuestionLayout]'s gap, in the body above YES and NO,
+     * then the lightened note in `Copy`, at [QUESTION_GAP], in the body above YES and NO,
      * for every (own, other) pair of 1, 3 and 7 days. The longest, at 7 days, takes two lines. The
      * waiting page's row that asks it again holds one `Copy` line.
      */
@@ -109,13 +109,13 @@ class OnlinePagesFitTest {
         val days = listOf(1, 3, 7)
         for (own in days) for (other in days - own) {
             val ticket = OpenTicket("s", own, 9, waitingDays = listOf(other))
-            val row = assertIs<WaitingPage.Waiting>(WaitingPage.of(ticket, 0)).lines.single { it.asks == other }
+            val row = assertIs<WaitingPage.Waiting>(WaitingPage.of(ticket, 0)).lines.filterIsInstance<FindRow>().single { it.days == other }
             assertEquals(1, wrap(row.text).size, row.text)
-            val question = assertIs<WaitingPage.Question>(WaitingPage.of(ticket, 0, asking = other))
+            val question = assertIs<WaitingPage.Question>(WaitingPage.of(ticket, 0, asking = true))
             val lines = wrap(question.text, HEADING_PX)
             assertTrue(lines.size <= 2, lines.joinToString("\n"))
             assertEquals(1, wrap(question.note).size, question.note)
-            val h = lines.size * AkkuratProxy.size(HEADING_PX * 1.35f) + FindQuestionLayout.GAP.value + AkkuratProxy.size(NoticeLayout.DESIGN_PX * 1.5f)
+            val h = lines.size * AkkuratProxy.size(HEADING_PX * 1.35f) + QUESTION_GAP.value + AkkuratProxy.size(NoticeLayout.DESIGN_PX * 1.5f)
             assertTrue(h <= body, "\"${question.text}\" and its note take $h dp, in $body dp")
         }
     }

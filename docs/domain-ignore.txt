@@ -486,12 +486,14 @@ Yes, play at ${dayCount(days)} per move
 No, keep waiting at ${dayCount(days)} per move
 Someone is waiting at ${dayCount(days)} ›
 Someone is waiting at ${dayCount(days)} per move, open
-FindQuestionLayout
+QUESTION_GAP
 # The offer on Find an opponent's page and its news (PV61, owner 2026-12-08): the page's text and bar
 # as pure data, and the notification's copy ("Someone is waiting" over "at 1 day per move"); the
 # Notifications page's note for Offers.
 WaitingPage
 FindText
+FindLine
+FindRow
 FindButton
 FindTap
 Someone is waiting

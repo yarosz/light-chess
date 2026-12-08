@@ -1,6 +1,8 @@
 package com.yarosz.chess.correspondence
 
 import com.yarosz.chess.ActionBarLayout
+import com.yarosz.chess.FindLine
+import com.yarosz.chess.FindRow
 import com.yarosz.chess.FindTap
 import com.yarosz.chess.UiCopy
 import com.yarosz.chess.WaitingPage
@@ -112,7 +114,7 @@ class SwitchTest {
     }
 
     @Test
-    fun `one Switch at a time, in the Relay's order, and saying not now changes nothing`() = runBlocking<Unit> {
+    fun `one Switch at a time, in the Relay's order, the next once the first has gone`() = runBlocking<Unit> {
         // The phone offers the list as the Relay orders it (owner, 2026-12-08), not the nearest days.
         assertEquals(7, OpenTicket("s", 3, 9, waitingDays = listOf(7, 1)).switchDays)
         assertEquals(1, OpenTicket("s", 3, 9, waitingDays = listOf(1, 7)).switchDays)
@@ -312,27 +314,33 @@ class SwitchTest {
 
     // ---- The page (owner, 2026-12-08: a yes/no question, and after NO or Back a row that asks it again)
 
-    private fun of(ticket: OpenTicket, error: String? = null, asking: Int? = null) =
+    private fun of(ticket: OpenTicket, error: String? = null, asking: Boolean = false) =
         WaitingPage.of(ticket, now = ticket.expiresAt!! - 7 * Protocol.DAY_MS, error = error, asking = asking)
 
     private fun page(ticket: OpenTicket, error: String? = null) =
-        assertIs<WaitingPage.Waiting>(of(ticket, error)).lines.map { (if (it.lighten) "~" else "") + (if (it.asks != null) ">" else "") + it.text }
+        assertIs<WaitingPage.Waiting>(of(ticket, error)).lines.map {
+            when (it) {
+                is FindLine -> (if (it.lighten) "~" else "") + it.text
+                is FindRow -> ">" + it.text
+            }
+        }
 
-    private fun question(ticket: OpenTicket, asking: Int) = assertIs<WaitingPage.Question>(of(ticket, asking = asking)).let { listOf(it.text, it.note) }
+    private fun question(ticket: OpenTicket) = assertIs<WaitingPage.Question>(of(ticket, asking = true)).let { listOf(it.text, it.note) }
 
-    private fun bar(ticket: OpenTicket, asking: Int? = null) = of(ticket, asking = asking).buttons.map { ActionBarLayout.label(it.label) }
+    private fun bar(ticket: OpenTicket, asking: Boolean = false) = of(ticket, asking = asking).buttons.map { ActionBarLayout.label(it.label) }
 
-    private fun spoken(ticket: OpenTicket, asking: Int) = of(ticket, asking = asking).buttons.map { it.description }
+    private fun spoken(ticket: OpenTicket) = of(ticket, asking = true).buttons.map { it.description }
 
     @Test
     fun `the question is only the question, with YES and NO in the bar, and YES switches`() = runBlocking<Unit> {
         done(a.c.findOpponent(1))
         done(b.c.findOpponent(3))
         val offered = b.c.ticket!!
-        assertEquals(listOf("Play someone waiting at 1 day per move?", "You are waiting at 3 days."), question(offered, 1))
-        assertEquals(listOf("YES", "NO"), bar(offered, 1), "no CANCEL")
-        assertEquals(listOf("Yes, play at 1 day per move", "No, keep waiting at 3 days per move"), spoken(offered, 1))
-        assertEquals(listOf(FindTap.YES, FindTap.NO), of(offered, asking = 1).buttons.map { it.action })
+        assertEquals(listOf("Play someone waiting at 1 day per move?", "You are waiting at 3 days."), question(offered))
+        assertEquals(listOf("YES", "NO"), bar(offered, asking = true), "no CANCEL")
+        assertEquals(listOf("Yes, play at 1 day per move", "No, keep waiting at 3 days per move"), spoken(offered))
+        assertEquals(listOf(FindTap.YES, FindTap.NO), of(offered, asking = true).buttons.map { it.action })
+        assertEquals(1, assertIs<WaitingPage.Question>(of(offered, asking = true)).days, "YES plays at the days it shows")
 
         assertNotNull(done(b.c.switchTicket(1)), "YES plays at 1 day")
         assertNull(b.c.ticket)
@@ -348,21 +356,20 @@ class SwitchTest {
         done(b.c.findOpponent(3))
         val offered = b.c.ticket!!
         assertEquals(listOf("Waiting for an opponent", "~Days per move · 3", "~Expires in 7d", ">Someone is waiting at 1 day ›"), page(offered))
-        assertEquals("Someone is waiting at 1 day per move, open", assertIs<WaitingPage.Waiting>(of(offered)).lines.last().description)
+        assertEquals(FindRow(1, "Someone is waiting at 1 day ›", "Someone is waiting at 1 day per move, open"), assertIs<WaitingPage.Waiting>(of(offered)).lines.last())
         assertEquals(listOf("CANCEL"), bar(offered))
-        assertIs<WaitingPage.Waiting>(of(offered, asking = 7), "a question for days no longer offered closes")
 
         done(a.c.cancelFind())
         done(b.c.readTicket())
         assertEquals(listOf("Waiting for an opponent", "~Days per move · 3", "~Expires in 7d"), page(b.c.ticket!!))
-        assertIs<WaitingPage.Waiting>(of(b.c.ticket!!, asking = 1))
+        assertIs<WaitingPage.Waiting>(of(b.c.ticket!!, asking = true), "no question with no offer")
     }
 
     @Test
     fun `the question and row speak every speed, and the late answer and a Switch waiting to send read as before`() = runBlocking<Unit> {
-        assertEquals(listOf("Play someone waiting at 3 days per move?", "You are waiting at 1 day."), question(OpenTicket("s", 1, 9, waitingDays = listOf(3)), 3))
-        assertEquals(listOf("Yes, play at 3 days per move", "No, keep waiting at 1 day per move"), spoken(OpenTicket("s", 1, 9, waitingDays = listOf(3)), 3))
-        assertEquals(listOf("Yes, play at 7 days per move", "No, keep waiting at 3 days per move"), spoken(OpenTicket("s", 3, 9, waitingDays = listOf(7)), 7))
+        assertEquals(listOf("Play someone waiting at 3 days per move?", "You are waiting at 1 day."), question(OpenTicket("s", 1, 9, waitingDays = listOf(3))))
+        assertEquals(listOf("Yes, play at 3 days per move", "No, keep waiting at 1 day per move"), spoken(OpenTicket("s", 1, 9, waitingDays = listOf(3))))
+        assertEquals(listOf("Yes, play at 7 days per move", "No, keep waiting at 3 days per move"), spoken(OpenTicket("s", 3, 9, waitingDays = listOf(7))))
         assertEquals(">Someone is waiting at 7 days ›", page(OpenTicket("s", 3, 9, waitingDays = listOf(7))).last())
 
         done(a.c.findOpponent(1))

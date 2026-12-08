@@ -65,7 +65,7 @@ class ActionBarFitTest {
     fun twoButtonsEachFitHalfTheBar() {
         val half = (width - 2 * ActionBarLayout.PADDING_UNITS * unit) / 2
         val days = listOf(1, 3, 7)
-        val offers = days.flatMap { own -> (days - own).flatMap { other -> WaitingPage.of(OpenTicket("s", own, 9, waitingDays = listOf(other)), 0, asking = other).buttons } }
+        val offers = days.flatMap { own -> (days - own).flatMap { other -> WaitingPage.of(OpenTicket("s", own, 9, waitingDays = listOf(other)), 0, asking = true).buttons } }
         assertEquals(listOf("YES", "NO"), offers.map { ActionBarLayout.label(it.label) }.distinct())
         for (label in listOf(UiCopy.NEW_GAME, UiCopy.JOIN_GAME) + offers.map { it.label }) {
             val w = buttonWidth(ActionBarLayout.label(label))

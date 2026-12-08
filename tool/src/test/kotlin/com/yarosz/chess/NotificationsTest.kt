@@ -6,6 +6,7 @@ import com.yarosz.chess.correspondence.CorrespondenceStore
 import com.yarosz.chess.correspondence.Delivery
 import com.yarosz.chess.correspondence.OpenTicket
 import com.yarosz.chess.correspondence.Phone
+import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.relay.FakeRelay
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.RelayClient
@@ -410,26 +411,30 @@ class NotificationsTest {
     }
 
     /** What Find an opponent's page shows now, as the page computes it. */
-    private fun shows(owner: FriendOwner, page: FriendViewModel) = WaitingPage.of(ticket(owner), 0, asking = page.asking)
+    private fun shows(owner: FriendOwner, page: FriendViewModel) = WaitingPage.of(ticket(owner), 0, asking = page.question(ticket(owner)) != null)
 
-    private fun hasRow(shown: WaitingPage, days: Int) = assertIs<WaitingPage.Waiting>(shown).lines.any { it.asks == days }
+    private fun asked(owner: FriendOwner, page: FriendViewModel) = assertIs<WaitingPage.Question>(shows(owner, page)).text
+
+    private fun rowDays(owner: FriendOwner, page: FriendViewModel) = assertIs<WaitingPage.Waiting>(shows(owner, page)).lines.filterIsInstance<FindRow>().map { it.days }
+
+    private fun bar(shown: WaitingPage) = shown.buttons.map { ActionBarLayout.label(it.label) }
 
     /** The owner's rulings of 2026-12-08: an unseen offer is asked at once; NO and Back are "not now"; the row asks again. */
     @Test
-    fun `an unseen offer is asked at once, and NO leaves it seen and standing as the row`() {
+    fun `an unseen offer is the question from the first frame, and NO leaves it seen and standing as the row`() {
         val owner = owner()
         offered(owner, 1)
         job(owner)
         val page = findPage(owner)
+        assertEquals("Play someone waiting at 1 day per move?", asked(owner, page), "before the page's effect has run")
+        assertEquals(listOf("YES", "NO"), bar(shows(owner, page)))
         page.displayed(ticket(owner))
-        assertEquals("Play someone waiting at 1 day per move?", assertIs<WaitingPage.Question>(shows(owner, page)).text)
+        assertEquals("Play someone waiting at 1 day per move?", asked(owner, page), "still asking once seen")
 
-        page.notNow()
-        assertTrue(hasRow(shows(owner, page), 1))
-        assertEquals(listOf("CANCEL"), shows(owner, page).buttons.map { ActionBarLayout.label(it.label) })
+        assertTrue(page.notNow(ticket(owner)))
+        assertEquals(listOf(1), rowDays(owner, page))
+        assertEquals(listOf("CANCEL"), bar(shows(owner, page)))
         assertEquals(1, ticket(owner).switchDays, "not declined")
-        page.displayed(ticket(owner))
-        assertTrue(hasRow(shows(owner, page), 1), "seen: not asked again on its own")
         page.hidden()
         job(owner)
         assertNull(notifier.current, "seen: no notification")
@@ -437,24 +442,56 @@ class NotificationsTest {
         assertEquals("Play online", home(owner))
 
         page.shown()
-        page.ask(1)
-        assertIs<WaitingPage.Question>(shows(owner, page), "the row asks again")
-        page.switchTicket(1)
-        assertNull(page.asking, "YES closes the question")
+        page.ask(ticket(owner), 1)
+        assertEquals("Play someone waiting at 1 day per move?", asked(owner, page), "the row asks again")
     }
 
     @Test
-    fun `Back on the question is NO, and Back on the waiting page leaves`() {
+    fun `NO wins even before the page has marked the offer seen`() {
+        val owner = owner()
+        offered(owner, 1)
+        job(owner)
+        val page = findPage(owner)
+        assertTrue(page.notNow(ticket(owner)))
+        assertEquals(1, ticket(owner).newOffer, "not saved as seen yet")
+        assertEquals(listOf(1), rowDays(owner, page))
+        page.displayed(ticket(owner))
+        assertEquals(listOf(1), rowDays(owner, page), "the page's effect does not ask again")
+        assertNull(ticket(owner).newOffer)
+    }
+
+    @Test
+    fun `the top bar's arrow on the question is not now, and anywhere else, and any other goBack, leaves`() {
         val owner = owner()
         offered(owner, 1)
         job(owner)
         val page = findPage(owner)
         page.displayed(ticket(owner))
+        assertTrue(!page.onBackPressed(), "the system back key and the page's own goBack are never taken by the question")
         assertIs<WaitingPage.Question>(shows(owner, page))
-        assertTrue(page.onBackPressed(), "Back stays on the page")
-        assertTrue(hasRow(shows(owner, page), 1))
+        assertTrue(page.notNow(ticket(owner)), "the arrow stays on the page")
+        assertEquals(listOf(1), rowDays(owner, page))
         assertEquals(1, ticket(owner).switchDays)
-        assertTrue(!page.onBackPressed(), "Back from the waiting page leaves Find an opponent")
+        assertTrue(!page.notNow(ticket(owner)), "the arrow on the waiting page leaves Find an opponent")
+        assertTrue(!page.onBackPressed())
+    }
+
+    /** LightScreen.goBack asks the view model first, so a page that took Back while asking would swallow its own exit. */
+    @Test
+    fun `a pairing while the question shows opens the board`() {
+        val owner = owner()
+        offered(owner, 1)
+        job(owner)
+        val page = findPage(owner)
+        page.displayed(ticket(owner))
+        assertNull(page.paired(owner.state.value))
+        assertIs<WaitingPage.Question>(shows(owner, page))
+        val taker = Phone(relay, 40, "taker").also(phones::add)
+        runBlocking { taker.c.findOpponent(3) }
+        owner.readTicket()
+        val game = assertNotNull(page.paired(owner.state.value), "the Ticket was taken at its own days")
+        assertEquals(3, assertNotNull(owner.state.value.game(game)).daysPerMove)
+        assertTrue(!page.onBackPressed(), "goBack(FriendExit) reaches the caller")
     }
 
     @Test
@@ -464,27 +501,83 @@ class NotificationsTest {
         job(owner)
         findPage(owner).also { it.displayed(ticket(owner)) }.hidden()
         val again = findPage(owner)
+        assertEquals(listOf(1), rowDays(owner, again))
         again.displayed(ticket(owner))
-        assertTrue(hasRow(shows(owner, again), 1))
+        assertEquals(listOf(1), rowDays(owner, again))
     }
 
     @Test
-    fun `the question closes when its offer goes, and a new unseen head is asked`() {
+    fun `when the offer asked about goes, the next unseen one is asked at once, and a row for a gone offer asks nothing`() {
         val owner = owner()
         val (first, second) = offered(owner, 1, 7)
         job(owner)
         val page = findPage(owner)
         page.displayed(ticket(owner))
-        assertEquals(1, page.asking)
+        assertEquals("Play someone waiting at 1 day per move?", asked(owner, page))
         runBlocking { first.c.cancelFind() }
         owner.readTicket()
+        assertEquals("Play someone waiting at 7 days per move?", asked(owner, page), "7 days, never shown, is asked before the page's effect runs")
         page.displayed(ticket(owner))
-        assertEquals(7, page.asking, "7 days, never shown, is asked")
+        assertTrue(page.notNow(ticket(owner)))
         runBlocking { second.c.cancelFind() }
         owner.readTicket()
         page.displayed(ticket(owner))
-        assertNull(page.asking)
         assertIs<WaitingPage.Waiting>(shows(owner, page))
+        page.ask(ticket(owner), 7)
+        assertEquals(emptyList(), rowDays(owner, page), "a tap on the gone offer's row asks nothing")
+
+        // The Relay lists only older Tickets, so a gone speed coming back is the Relay's order changing.
+        val back = ticket(owner).copy(waitingDays = listOf(7))
+        page.displayed(back)
+        assertNull(page.question(back), "7 days was seen: a row, never the question unasked")
+    }
+
+    @Test
+    fun `a question left open for an offer that went is forgotten, and does not come back with it`() {
+        val owner = owner()
+        val (first) = offered(owner, 1)
+        job(owner)
+        val page = findPage(owner)
+        page.displayed(ticket(owner))
+        assertIs<WaitingPage.Question>(shows(owner, page))
+        runBlocking { first.c.cancelFind() }
+        owner.readTicket()
+        page.displayed(ticket(owner))
+        val back = ticket(owner).copy(waitingDays = listOf(1))
+        page.displayed(back)
+        assertNull(page.question(back))
+    }
+
+    @Test
+    fun `YES plays at the days the question showed, though the head has moved on`() {
+        val owner = owner()
+        val (first) = offered(owner, 1, 7)
+        job(owner)
+        val page = findPage(owner)
+        page.displayed(ticket(owner))
+        val question = assertIs<WaitingPage.Question>(shows(owner, page))
+        runBlocking { first.c.cancelFind() }
+        owner.readTicket()
+        page.displayed(ticket(owner))
+        assertEquals("Play someone waiting at 7 days per move?", asked(owner, page))
+        page.switchTicket(question.days)
+        assertEquals(3, ticket(owner).daysPerMove, "no one waits at 1 day now, and 7 days was not what YES said")
+        assertTrue(owner.state.value.games.isEmpty())
+        assertEquals(listOf(7), ticket(owner).waitingDays)
+        assertEquals(UiCopy.refusal(Refusal.NO_TICKET_WAITING), page.findError)
+    }
+
+    @Test
+    fun `YES opens the board at the days it showed`() {
+        val owner = owner()
+        offered(owner, 1)
+        job(owner)
+        val page = findPage(owner)
+        page.displayed(ticket(owner))
+        page.paired(owner.state.value)
+        page.switchTicket(assertIs<WaitingPage.Question>(shows(owner, page)).days)
+        val game = assertNotNull(page.paired(owner.state.value))
+        assertEquals(1, assertNotNull(owner.state.value.game(game)).daysPerMove)
     }
 
     @Test
