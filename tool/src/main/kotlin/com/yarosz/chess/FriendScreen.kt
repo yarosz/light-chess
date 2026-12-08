@@ -209,6 +209,20 @@ class FriendViewModel(
         }
     }
 
+    /** Plays at [days] instead (PV61): a pairing opens the board; `no_ticket_waiting` shows under the Ticket, which still waits. */
+    fun switchTicket(days: Int) {
+        touched()
+        findError = null
+        friends.switchTicket(days) { delivery -> findError = refused(delivery) }
+    }
+
+    /** Keeps waiting at the Ticket's own days (PV61); [days] is not proposed again for this Ticket. */
+    fun declineSwitch(days: Int) {
+        touched()
+        findError = null
+        friends.declineSwitch(days)
+    }
+
     fun cancelFind() {
         touched()
         findError = null
@@ -361,7 +375,9 @@ class FriendScreen(
      * Find an opponent (v2): Days per move and the note, then FIND OPPONENT in the bar; while the
      * Ticket waits, "Waiting for an opponent" (or "Saved · will send", PV41), its days per move and "Expires in 7d",
      * with CANCEL. The Ticket is read every 15 s while the page shows and the screen is awake (PV28);
-     * a pairing of the Ticket this page showed waiting opens the Game's board.
+     * a pairing of the Ticket this page showed waiting opens the Game's board. When an older Ticket
+     * waits at other days (protocol 2.1, PV61), one Switch follows: its line and two rows, "Play at 3
+     * days per move" and "Keep waiting at 1 day".
      */
     @Composable
     private fun Find(state: FriendState) {
@@ -380,6 +396,11 @@ class FriendScreen(
             MenuLine(if (ticket.unsent) UiCopy.saved(state.reach) else UiCopy.WAITING_FOR_OPPONENT)
             MenuLine(UiCopy.daysRow(ticket.daysPerMove), lighten = true)
             ticket.expiresAt?.let { MenuLine(UiCopy.ticketExpiresIn(it - now), lighten = true) }
+            ticket.switchDays?.let { other ->
+                MenuLine(UiCopy.switchProposal(ticket.daysPerMove, other))
+                MenuRow(UiCopy.playAt(other)) { vm.switchTicket(other) }
+                MenuRow(UiCopy.keepWaitingAt(ticket.daysPerMove)) { vm.declineSwitch(other) }
+            }
             vm.findError?.let { MenuLine(it, lighten = true) }
             return
         }

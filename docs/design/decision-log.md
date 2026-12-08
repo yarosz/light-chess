@@ -2619,3 +2619,43 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     wrangler's output.
   - Not changed: the Relay itself. The page's sample switch still shows only on hostnames starting
     `chessfax-staging.` and on localhost, so not on staging.chessfax.com.
+
+## Find an opponent: a Switch to another Time Control (owner, 2026-12-06; coordinator, 2026-12-07)
+- PV61 RULING (owner's feature request 2026-12-06, LEDGER "Owner's list, after 0.7.0" item 4; design
+  settled by the coordinator 2026-12-07 as protocol 2.1, chessfax/relay ADR 0008 "Cross-match in Find
+  an opponent"; SUPERSEDES PV51 of draft PR 74, which never merged, keeping its owner-confirmed copy).
+  Find an opponent split a sparse pool three ways (1, 3 or 7 days per Move), so two people waiting at
+  different days never met. Now the phone's side of protocol 2.1 ("Switching Time Control (v2.1)"):
+  - Only the arriving player is asked. A waiting answer of `POST` or `GET /v2/match` may carry
+    `waitingTimeControls`, the other Time Controls at which a Ticket opened before this one waits. The
+    phone keeps the days it lists (`OpenTicket.waitingDays`, replaced on every read) and proposes one
+    Switch under the waiting Ticket. The Ticket that waited first never hears of a later one, so a
+    released 0.7.x phone that waits is paired as by a new Ticket at its own days.
+  - One proposal at a time: the nearest days to the Ticket's own, a tie going to the shorter (from 3,
+    1 before 7). PV51's owner chose "the oldest waiting Ticket first", but 2.1's list carries no age
+    (sorted by days, and the order "says nothing about which Ticket waited longest"), so nearest is the
+    rule the field allows. Declining one proposes the next listed, if any; a declined day is never
+    proposed again for that Ticket (`OpenTicket.declinedDays`, saved). Declining sends nothing.
+  - Accepting sends `POST /v2/match/switch` with the Ticket's secret as bearer and `{"v": "2.1",
+    "timeControl": ...}`. The Switch is saved before it is sent (W9) and sent again until answered
+    (`OpenTicket.switchingTo`), shown as "Saved · will send" meanwhile. `v` is "2.1" only on this
+    request, the one 2.1 adds; Tickets and Games stay on "2.0" (the Relay stores no `v` from a Switch,
+    and pins the Game to the older Ticket's `v`).
+  - The answers: `matched` becomes the Game, at the switched days, and Find an opponent opens its
+    board as for any pairing. `409 no_ticket_waiting` shows "No one is waiting there now" and the
+    Ticket keeps waiting at its own days with the same expiry; that day leaves `waitingDays` until a
+    read lists it again. `ticket_matched` (paired at its own days first, or by this Switch whose answer
+    was lost) is read with `GET` and becomes the Game. A cancel while a Switch waits to send still
+    takes the Game the Switch may have made.
+  - `matched` accepts exactly the Ticket's own Time Control and the one the phone is switching to;
+    any other is still refused as "Update Chess to continue this game" (Correspondence.matched).
+  - Copy (PV51, owner-confirmed): under the waiting lines, "No one else is waiting at 1 day per move.
+    Someone is waiting at 3 days." with two rows, "Play at 3 days per move" and "Keep waiting at 1
+    day". The late answer reads "No one is waiting there now" rather than the ledger's "That player was
+    just matched": the Ticket there may also have been cancelled or expired.
+  - The protocol copy in `protocol/` stays at v2.0.0 until chessfax/protocol tags v2.1.0, and
+    `ProtocolTest` adds `no_ticket_waiting` to the pinned Errors table meanwhile. v2.1.0 also carries
+    v3.0's prose (merged there before 2.1), whose new codes this phone doesn't speak, so moving
+    `PROTOCOL_VERSION` is a PR of its own, where a test can also replay `vectors/match-v2.1.json`. No ADR here: the
+    decision is chessfax/relay's ADR 0008; this side is an optional field and a request a later Chess
+    could stop sending.

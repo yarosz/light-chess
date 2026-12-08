@@ -265,6 +265,11 @@ OPEN, NOT BLOCKING
      matched" and keeps waiting at their own choice. Offering to both players instead leaves the
      slower one with a vanished offer to explain. Needs a protocol change (the Matchmaker's answer
      names another waiting time control) and an ADR-sized look at C6/matchmaking.
+     In progress (2026-12-07): protocol 2.1 (chessfax/protocol#4, `waitingTimeControls` and
+     `POST /v2/match/switch`), the relay (chessfax/relay#18, ADR 0008), and the phone (branch
+     `cross-match-app`, decision log PV61; supersedes draft PR 74). Not released: no version bump
+     yet. Once chessfax/protocol tags v2.1.0, move `protocol/` and `PROTOCOL_VERSION` to it (its own PR:
+     the tag also carries v3.0's prose; see PV61).
   Also: relay/README.md's dev instructions say `/__scheduled` triggers the seal, but it ignores a
   time; `cdn-cgi/handler/scheduled?cron=5+0+*+*+*&time=<ms>` seals as of that time (checked
   2026-12-06 in a local rehearsal of the first Game).

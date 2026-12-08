@@ -570,7 +570,11 @@ set (`RelayConfig`, W8).
   screen and the screen is awake (5 minutes after the last touch, contradiction 4), and stops on
   pause; otherwise the periodic job reads it (PV28), every 15 minutes, and a pairing it finds posts
   "Match found" (PV52). The read never opens a Ticket, and while a cancel
-  waits to send it sends the cancel. A pairing opens the Game's board only if this page showed the
+  waits to send it sends the cancel. When an older Ticket waits at other days (protocol 2.1, PV61),
+  one Switch follows the waiting lines: "No one else is waiting at 1 day per move. Someone is waiting
+  at 3 days." then two rows, "Play at 3 days per move" and "Keep waiting at 1 day". Playing there opens
+  the Game's board once paired, or shows "No one is waiting there now" under the Ticket, which keeps
+  waiting; keeping waiting proposes the next days listed, never one already declined. A pairing opens the Game's board only if this page showed the
   Ticket waiting; a Ticket paired while the page was closed just becomes the Game's row. A Ticket
   that expired shows "No opponent found" under the choices.
   A Game Find an opponent paired is named by the first four characters of its id, in capitals.

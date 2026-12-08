@@ -340,9 +340,15 @@ class FriendOwner(
     /** Withdraws the Ticket, or drops one that expired. */
     fun cancelFind(done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.cancelFind() }
 
+    /** Switches the Ticket to [daysPerMove] (PV61); [done] gets the Game, or [com.yarosz.chess.correspondence.Refusal.NO_TICKET_WAITING] while the Ticket still waits. */
+    fun switchTicket(daysPerMove: Int, done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.switchTicket(daysPerMove) }
+
+    /** Keeps waiting at the Ticket's own days (PV61): [daysPerMove] is not proposed again. */
+    fun declineSwitch(daysPerMove: Int) = run(null, notify = false) { correspondence.declineSwitch(daysPerMove) }
+
     /**
      * Reads the open Ticket now: Find an opponent on screen does, every [TICKET_POLL_MS] (PV28). It
-     * never opens a Ticket, and while a cancel waits it sends the cancel ([Correspondence.readTicket]).
+     * never opens a Ticket, and while a cancel or a Switch waits it sends that ([Correspondence.readTicket]).
      * [done] gets what the Relay answered.
      */
     fun readTicket(done: (Delivery) -> Unit = {}) {

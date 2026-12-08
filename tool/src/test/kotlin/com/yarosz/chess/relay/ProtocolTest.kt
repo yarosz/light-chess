@@ -135,8 +135,11 @@ class ProtocolTest {
 
     @Test
     fun `every error code in the doc's table is known, with its status, and nothing else is`() {
-        val rows = Regex("""^\| (\d{3}) \| `([a-z_]+)` \|""", RegexOption.MULTILINE).findAll(doc).map { it.groupValues[2] to it.groupValues[1].toInt() }.toList()
-        assertEquals(31, rows.size)
+        val pinned = Regex("""^\| (\d{3}) \| `([a-z_]+)` \|""", RegexOption.MULTILINE).findAll(doc).map { it.groupValues[2] to it.groupValues[1].toInt() }.toList()
+        assertEquals(31, pinned.size)
+        // Protocol 2.1's refusal (decision log PV61), from chessfax/protocol#4's Errors table. protocol/ is the
+        // v2.0.0 copy until v2.1.0 is tagged; this line goes when protocol/ moves to it.
+        val rows = pinned + listOf("no_ticket_waiting" to 409).filter { (code, _) -> pinned.none { it.first == code } }
         assertEquals(ErrorCode.entries.filter { it != ErrorCode.UNKNOWN }.map { it.wire }.toSet(), rows.map { it.first }.toSet())
         for ((code, status) in rows) assertEquals(status, FakeRelay.STATUS[code], code)
         // The version codes and an unknown Time Control, and only they, mean "Update Chess to continue this game" (R6).

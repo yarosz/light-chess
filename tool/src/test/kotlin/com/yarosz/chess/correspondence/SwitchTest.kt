@@ -1,0 +1,271 @@
+package com.yarosz.chess.correspondence
+
+import com.yarosz.chess.UiCopy
+import com.yarosz.chess.relay.FakeRelay
+import com.yarosz.chess.relay.Protocol
+import com.yarosz.chess.relay.RelayClient
+import com.yarosz.chess.relay.RelayReply
+import com.yarosz.chess.relay.RelayRequest
+import com.yarosz.chess.relay.RelayResponse
+import com.yarosz.chess.relay.RelayTransport
+import com.yarosz.chess.relay.Ticket
+import com.yarosz.chess.relay.TicketBody
+import com.yarosz.chess.relay.Weather
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
+
+/**
+ * Find an opponent's Switch (protocol 2.1, chessfax/relay ADR 0008, decision log PV61): a waiting
+ * answer's `waitingTimeControls`, the one Switch the phone proposes, `POST /v2/match/switch` and its
+ * answers. The Ticket that waited first is never asked anything and gets its own Time Control.
+ */
+class SwitchTest {
+
+    private val relay = FakeRelay()
+
+    /** Every request body the phones send, by path. */
+    private val sent = mutableListOf<RelayRequest>()
+    private val recording = { inner: RelayTransport -> RelayTransport { request -> sent += request; inner.exchange(request) } }
+
+    private val a = Phone(relay, 1, "a")
+    private val b = Phone(relay, 2, "b", wrap = recording)
+    private val c = Phone(relay, 3, "c")
+
+    @AfterTest
+    fun cleanUp() {
+        listOf(a, b, c).forEach { it.clean() }
+    }
+
+    // ---- The field ---------------------------------------------------------------------------
+
+    /** A waiting answer as protocol/vectors/match-v2.1.json `waiting_with_others_elsewhere` gives it. */
+    private val withOthers = """{ "status": "waiting", "ticketExpiresAt": 1790604800000,
+        "waitingTimeControls": [{ "kind": "correspondence", "days": 1 }, { "kind": "correspondence", "days": 7 }] }"""
+
+    private fun read(body: String): Ticket {
+        val client = RelayClient { RelayResponse(200, body) }
+        val reply = runBlocking { client.ticket("A".repeat(43)) }
+        return assertIs<RelayReply.Ok<Ticket>>(reply, "$reply").value
+    }
+
+    @Test
+    fun `waitingTimeControls is read when present, and absent reads as none, as from a 2_0 Relay`() {
+        assertEquals(Ticket.Waiting(1790604800000, listOf(1, 7)), read(withOthers))
+        assertEquals(Ticket.Waiting(1790604800000), read("""{ "status": "waiting", "ticketExpiresAt": 1790604800000 }"""))
+        val raw = Protocol.json.decodeFromString(TicketBody.serializer(), """{ "status": "waiting", "ticketExpiresAt": 1 }""")
+        assertNull(raw.waitingTimeControls)
+    }
+
+    @Test
+    fun `an element the phone can't play is dropped, not the answer`() {
+        val later = """{ "status": "waiting", "ticketExpiresAt": 5, "waitingTimeControls": [
+            { "kind": "live", "base": 300, "increment": 5 }, { "kind": "correspondence", "days": 14 }, "odd", { "kind": "correspondence", "days": 3 } ] }"""
+        assertEquals(Ticket.Waiting(5, listOf(3)), read(later))
+    }
+
+    // ---- Proposing a Switch -------------------------------------------------------------------
+
+    @Test
+    fun `only the later Ticket hears of the other, and a Switch is proposed only while it waits with one listed`() = runBlocking<Unit> {
+        assertNull(done(a.c.findOpponent(1)))
+        assertNull(a.c.ticket!!.switchDays, "nothing else waits")
+        assertNull(done(b.c.findOpponent(3)))
+        val later = b.c.ticket!!
+        assertEquals(listOf(1), later.waitingDays)
+        assertEquals(1, later.switchDays)
+        assertNull(done(a.c.readTicket()))
+        assertEquals(emptyList(), a.c.ticket!!.waitingDays, "the Ticket that waited first is never told")
+        assertNull(a.c.ticket!!.switchDays)
+    }
+
+    @Test
+    fun `a 2_0 Relay lists nothing, so nothing is proposed`() = runBlocking<Unit> {
+        relay.switches = false
+        done(a.c.findOpponent(1))
+        done(b.c.findOpponent(3))
+        assertEquals(emptyList(), b.c.ticket!!.waitingDays)
+        assertNull(b.c.ticket!!.switchDays)
+    }
+
+    @Test
+    fun `a Ticket not yet answered proposes nothing`() {
+        val unsent = OpenTicket("s", 3, expiresAt = null, waitingDays = listOf(1))
+        assertNull(unsent.switchDays)
+        assertNull(unsent.copy(expiresAt = 9, cancelling = true).switchDays)
+        assertNull(unsent.copy(expiresAt = 9, expired = true).switchDays)
+        assertEquals(1, unsent.copy(expiresAt = 9).switchDays)
+    }
+
+    @Test
+    fun `one Switch at a time, the nearest days first, and a declined one never again`() = runBlocking<Unit> {
+        assertEquals(1, OpenTicket("s", 3, 9, waitingDays = listOf(1, 7)).switchDays)
+        assertEquals(3, OpenTicket("s", 1, 9, waitingDays = listOf(3, 7)).switchDays)
+        assertEquals(3, OpenTicket("s", 7, 9, waitingDays = listOf(1, 3)).switchDays)
+        done(a.c.findOpponent(7))
+        done(c.c.findOpponent(1))
+        done(b.c.findOpponent(3))
+        assertEquals(listOf(1, 7), b.c.ticket!!.waitingDays)
+        assertEquals(1, b.c.ticket!!.switchDays)
+        done(b.c.declineSwitch(1))
+        assertEquals(7, b.c.ticket!!.switchDays)
+        done(b.c.declineSwitch(7))
+        assertNull(b.c.ticket!!.switchDays)
+        done(b.c.readTicket())
+        assertEquals(listOf(1, 7), b.c.ticket!!.waitingDays, "still listed by the Relay")
+        assertNull(b.c.ticket!!.switchDays, "declined for this Ticket")
+        b.restart()
+        assertNull(b.c.ticket!!.switchDays, "declining is saved")
+        assertTrue(sent.none { it.path.endsWith("/match/switch") }, "declining sends nothing")
+        assertEquals(3, b.c.ticket!!.daysPerMove, "and the Ticket keeps waiting at its own days")
+    }
+
+    // ---- Switching ----------------------------------------------------------------------------
+
+    @Test
+    fun `a Switch pairs with the Ticket that waited, and both get the Game at that Ticket's days`() = runBlocking<Unit> {
+        done(a.c.findOpponent(7))
+        val secret = run { done(b.c.findOpponent(3)); b.c.ticket!!.secret }
+        val game = assertNotNull(done(b.c.switchTicket(7)))
+        assertEquals(7, game.daysPerMove)
+        assertEquals(Stage.ACTIVE, game.stage)
+        assertEquals(secret, game.seat.secret, "the Ticket's secret is the Seat's")
+        assertNull(b.c.ticket)
+        val request = sent.last()
+        assertEquals("POST", request.method)
+        assertEquals("/v2/match/switch", request.path)
+        assertEquals(secret, request.bearer)
+        assertEquals("""{"v":"2.1","timeControl":{"kind":"correspondence","days":7}}""", request.body)
+        a.c.syncAll()
+        val theirs = a.game(game.gameId)
+        assertEquals(7, theirs.daysPerMove, "the waiting player gets exactly the days they chose")
+        assertEquals(game.seat.side.opponent, theirs.seat.side)
+        assertNull(a.c.ticket)
+        val opening = sent.filter { it.path == "/v2/match" && it.method == "POST" }.single().body!!
+        assertTrue(""""v":"2.0"""" in opening, "a Ticket is still opened on 2.0: $opening")
+    }
+
+    @Test
+    fun `no_ticket_waiting keeps the Ticket waiting at its own days, and says so`() = runBlocking<Unit> {
+        done(a.c.findOpponent(1))
+        done(b.c.findOpponent(3))
+        val before = b.c.ticket!!
+        done(a.c.cancelFind())
+        refused(b.c.switchTicket(1), Refusal.NO_TICKET_WAITING)
+        val after = assertNotNull(b.c.ticket)
+        assertTrue(after.open)
+        assertEquals(3, after.daysPerMove)
+        assertEquals(before.secret, after.secret)
+        assertEquals(before.expiresAt, after.expiresAt)
+        assertNull(after.switchingTo)
+        assertNull(after.switchDays)
+        assertEquals("No one is waiting there now", UiCopy.refusal(Refusal.NO_TICKET_WAITING))
+        assertEquals(1, relay.waitingTickets())
+        val game = assertNotNull(done(c.c.findOpponent(3)), "it still pairs at its own days")
+        assertEquals(3, game.daysPerMove)
+    }
+
+    @Test
+    fun `two Switches toward one Ticket, one wins and the other keeps waiting`() = runBlocking<Unit> {
+        done(a.c.findOpponent(7))
+        done(b.c.findOpponent(3))
+        done(c.c.findOpponent(1))
+        val (first, second) = coroutineScope {
+            val one = async(Dispatchers.Default) { b.c.switchTicket(7) }
+            val two = async(Dispatchers.Default) { c.c.switchTicket(7) }
+            one.await() to two.await()
+        }
+        val outcomes = listOf(first, second)
+        assertEquals(1, outcomes.count { it is Delivery.Done && it.game != null })
+        assertEquals(1, outcomes.count { it is Delivery.Refused && it.reason == Refusal.NO_TICKET_WAITING })
+        val loser = if (first is Delivery.Done) c else b
+        assertTrue(loser.c.ticket!!.open)
+        assertEquals(1, relay.waitingTickets())
+    }
+
+    @Test
+    fun `a Switch whose answer was lost is sent again, and its Game is taken at the switched days`() = runBlocking<Unit> {
+        done(a.c.findOpponent(1))
+        done(b.c.findOpponent(3))
+        b.weather = Weather(lostResponse = 1.0)
+        refused(b.c.switchTicket(1), Refusal.OFFLINE)
+        val saved = b.c.ticket!!
+        assertEquals(1, saved.switchingTo)
+        assertTrue(saved.unsent)
+        assertNull(saved.switchDays)
+        b.restart()
+        b.weather = Weather()
+        val game = assertNotNull(done(b.c.readTicket()), "ticket_matched, then the Game read")
+        assertEquals(1, game.daysPerMove)
+        a.c.syncAll()
+        assertEquals(game.gameId, a.c.games.single().gameId)
+    }
+
+    @Test
+    fun `a cancel while a Switch waits to send still takes the Game the Switch made`() = runBlocking<Unit> {
+        done(a.c.findOpponent(7))
+        done(b.c.findOpponent(3))
+        b.weather = Weather(lostResponse = 1.0)
+        refused(b.c.switchTicket(7), Refusal.OFFLINE)
+        b.weather = Weather()
+        val game = assertNotNull(refused(b.c.cancelFind(), Refusal.ALREADY_MATCHED))
+        assertEquals(7, game.daysPerMove)
+    }
+
+    @Test
+    fun `a match at any other Time Control is still refused`() = runBlocking<Unit> {
+        // A Relay that pairs the Switch, then says the Game is at 3 days: neither the Ticket's 1 nor the 7 switched to.
+        val wrong = { inner: RelayTransport ->
+            RelayTransport { request ->
+                val response = inner.exchange(request)
+                RelayResponse(response.status, response.body.replace(""""kind":"correspondence","days":7""", """"kind":"correspondence","days":3"""), response.retryAfter)
+            }
+        }
+        val d = Phone(relay, 4, "d", wrap = wrong)
+        try {
+            done(a.c.findOpponent(7))
+            done(d.c.findOpponent(1))
+            refused(d.c.switchTicket(7), Refusal.NEEDS_UPDATE)
+            assertNull(d.c.ticket)
+            assertTrue(d.c.games.isEmpty())
+        } finally {
+            d.clean()
+        }
+        // And with no Switch asked for, a match at other days than the Ticket's is refused as before 2.1.
+        val e = Phone(relay, 5, "e", wrap = wrong)
+        try {
+            done(e.c.findOpponent(7))
+            assertNotNull(done(c.c.findOpponent(7)))
+            refused(e.c.readTicket(), Refusal.NEEDS_UPDATE)
+            assertTrue(e.c.games.isEmpty())
+        } finally {
+            e.clean()
+        }
+    }
+
+    @Test
+    fun `a Switch is refused on the phone with no waiting Ticket, to its own days, or twice`() = runBlocking<Unit> {
+        refused(b.c.switchTicket(1), Refusal.NOT_ALLOWED)
+        done(b.c.findOpponent(3))
+        refused(b.c.switchTicket(3), Refusal.NOT_ALLOWED)
+        assertTrue(sent.none { it.path.endsWith("/match/switch") })
+    }
+
+    @Test
+    fun `the copy`() {
+        assertEquals("No one else is waiting at 1 day per move. Someone is waiting at 3 days.", UiCopy.switchProposal(1, 3))
+        assertEquals("No one else is waiting at 3 days per move. Someone is waiting at 1 day.", UiCopy.switchProposal(3, 1))
+        assertEquals("Play at 3 days per move", UiCopy.playAt(3))
+        assertEquals("Play at 1 day per move", UiCopy.playAt(1))
+        assertEquals("Keep waiting at 1 day", UiCopy.keepWaitingAt(1))
+        assertEquals("Keep waiting at 7 days", UiCopy.keepWaitingAt(7))
+    }
+}

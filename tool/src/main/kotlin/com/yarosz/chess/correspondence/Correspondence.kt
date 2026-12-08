@@ -84,6 +84,9 @@ enum class Refusal {
 
     /** The Matchmaker holds as many Tickets as it takes. */
     MATCHMAKER_FULL,
+
+    /** A Switch came too late: no older Ticket waits at those days any more, and the Ticket still waits at its own (PV61). */
+    NO_TICKET_WAITING,
 }
 
 /**
@@ -345,16 +348,38 @@ class Correspondence(
             if (slotsFull()) return@locked Delivery.Refused(Refusal.CAP_REACHED)
             save(data.copy(ticket = OpenTicket(SeatSecrets.fresh(), daysPerMove)))
         }
-        sendTicket()
+        sendOpenTicket()
     }
 
     /**
      * Reads the open Ticket, what Find an opponent on screen does every 15 seconds (PV28). It
-     * never opens one: with no open Ticket it sends nothing, and while a cancel waits it sends the cancel.
+     * never opens one: with no open Ticket it sends nothing, and while a cancel or a Switch waits it
+     * sends that.
      */
     suspend fun readTicket(): Delivery = locked {
-        val ticket = data.ticket?.takeIf { it.open } ?: return@locked Delivery.Done(null)
-        if (ticket.cancelling) sendTicketCancel() else sendTicket()
+        if (data.ticket?.open != true) return@locked Delivery.Done(null)
+        sendOpenTicket()
+    }
+
+    /**
+     * Switches the waiting Ticket to [daysPerMove] (protocol 2.1, PV61), where an older Ticket waits:
+     * the Switch is saved before it is sent (W9). [Delivery.Done] carries the Game, at [daysPerMove];
+     * [Refusal.NO_TICKET_WAITING] means no one waits there any more, and the Ticket goes on waiting at
+     * its own days, unchanged.
+     */
+    suspend fun switchTicket(daysPerMove: Int): Delivery = locked {
+        val ticket = data.ticket?.takeIf { it.open && !it.cancelling && it.expiresAt != null && it.switchingTo == null }
+            ?: return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
+        if (daysPerMove == ticket.daysPerMove || daysPerMove !in Protocol.DAYS_PER_MOVE) return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
+        save(data.copy(ticket = ticket.copy(switchingTo = daysPerMove)))
+        sendSwitch()
+    }
+
+    /** The user keeps waiting at the Ticket's own days (PV61): [daysPerMove] is not proposed again for this Ticket. Nothing is sent. */
+    suspend fun declineSwitch(daysPerMove: Int): Delivery = locked {
+        val ticket = data.ticket
+        if (ticket != null && daysPerMove !in ticket.declinedDays) save(data.copy(ticket = ticket.copy(declinedDays = ticket.declinedDays + daysPerMove)))
+        Delivery.Done(null)
     }
 
     /**
@@ -419,7 +444,7 @@ class Correspondence(
                 if (takeSeat(seat).let { it is Delivery.Refused && (it.reason == Refusal.OFFLINE || it.reason == Refusal.RATE_LIMITED) }) retry = true
             }
             if (data.ticket?.open == true) {
-                val sent = if (data.ticket?.cancelling == true) sendTicketCancel() else sendTicket()
+                val sent = sendOpenTicket()
                 if (sent is Delivery.Refused && (sent.reason == Refusal.OFFLINE || sent.reason == Refusal.RATE_LIMITED)) retry = true
             }
             for (game in data.games.filter { it.halt == null && it.invite?.cancelling == true }) {
@@ -695,7 +720,7 @@ class Correspondence(
         return when (reply) {
             is RelayReply.Ok -> when (val state = reply.value) {
                 is Ticket.Waiting -> {
-                    save(data.copy(ticket = ticket.copy(expiresAt = state.expiresAt)))
+                    save(data.copy(ticket = ticket.copy(expiresAt = state.expiresAt, waitingDays = state.waitingDays)))
                     Delivery.Done(null)
                 }
                 is Ticket.Matched -> matched(ticket, state)
@@ -712,6 +737,53 @@ class Correspondence(
                         save(data.copy(ticket = null))
                         Delivery.Refused(if (error.code == ErrorCode.MATCHMAKER_FULL) Refusal.MATCHMAKER_FULL else refusal(error))
                     }
+                }
+            }
+            is RelayReply.Unreachable -> Delivery.Refused(Refusal.OFFLINE)
+        }
+    }
+
+    /** Sends what the open Ticket waits on: its cancel, its Switch, or the Ticket itself. */
+    private suspend fun sendOpenTicket(): Delivery {
+        val ticket = data.ticket?.takeIf { it.open } ?: return Delivery.Done(null)
+        return when {
+            ticket.cancelling -> sendTicketCancel()
+            ticket.switchingTo != null -> sendSwitch()
+            else -> sendTicket()
+        }
+    }
+
+    /**
+     * Sends the Switch (2.1, PV61). A match becomes the Game; `no_ticket_waiting` leaves the Ticket
+     * waiting at its own days; a pairing that came first (at its own days, or by this Switch whose
+     * answer was lost) is read and becomes the Game. With no answer the Switch stays saved and is
+     * sent again.
+     */
+    private suspend fun sendSwitch(): Delivery {
+        val ticket = data.ticket?.takeIf { it.open } ?: return Delivery.Done(null)
+        val days = ticket.switchingTo ?: return sendTicket()
+        return when (val reply = relay.switchTicket(ticket.secret, TimeControl.Correspondence(days))) {
+            is RelayReply.Ok -> when (val state = reply.value) {
+                is Ticket.Matched -> matched(ticket, state)
+                is Ticket.Waiting -> Delivery.Done(null).also {
+                    save(data.copy(ticket = ticket.copy(switchingTo = null, expiresAt = state.expiresAt, waitingDays = state.waitingDays)))
+                }
+            }
+            is RelayReply.Refused -> when (reply.error.code) {
+                ErrorCode.NO_TICKET_WAITING -> Delivery.Refused(Refusal.NO_TICKET_WAITING).also {
+                    save(data.copy(ticket = ticket.copy(switchingTo = null, waitingDays = ticket.waitingDays - days)))
+                }
+                ErrorCode.TICKET_NOT_FOUND -> {
+                    save(data.copy(ticket = ticket.copy(expired = true, switchingTo = null)))
+                    Delivery.Refused(Refusal.TICKET_EXPIRED)
+                }
+                ErrorCode.TICKET_MATCHED -> when (val read = relay.ticket(ticket.secret)) {
+                    is RelayReply.Ok -> (read.value as? Ticket.Matched)?.let { matched(ticket, it) } ?: Delivery.Refused(Refusal.OFFLINE)
+                    else -> Delivery.Refused(Refusal.OFFLINE)
+                }
+                else -> {
+                    save(data.copy(ticket = ticket.copy(switchingTo = null)))
+                    Delivery.Refused(refusal(reply.error))
                 }
             }
             is RelayReply.Unreachable -> Delivery.Refused(Refusal.OFFLINE)
@@ -744,15 +816,20 @@ class Correspondence(
         }
     }
 
-    /** The Game the Matchmaker paired [ticket] into: this phone's Seat is the Ticket's secret. */
+    /**
+     * The Game the Matchmaker paired [ticket] into: this phone's Seat is the Ticket's secret. Its Time
+     * Control is the Ticket's own, or the one the user asked to Switch to (PV61); any other is
+     * refused as "Update Chess", as before 2.1.
+     */
     private fun matched(ticket: OpenTicket, match: Ticket.Matched): Delivery {
         heard(match.serverTime)
-        if (Major.of(match.v) == null || match.timeControl != TimeControl.Correspondence(ticket.daysPerMove)) {
+        val days = listOfNotNull(ticket.daysPerMove, ticket.switchingTo).firstOrNull { match.timeControl == TimeControl.Correspondence(it) }
+        if (Major.of(match.v) == null || days == null) {
             save(data.copy(ticket = null))
             return Delivery.Refused(Refusal.NEEDS_UPDATE)
         }
         val game = data.game(match.gameId) ?: CorrespondenceGame(
-            match.gameId, Seat(match.side, ticket.secret), match.v, ticket.daysPerMove,
+            match.gameId, Seat(match.side, ticket.secret), match.v, days,
             label = matchedLabel(match.gameId), startedAt = match.startedAt, serverTime = match.serverTime,
         )
         // The Game row replaces the Ticket: the Game's seat secret is the Ticket's, which is how Find an

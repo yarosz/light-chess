@@ -473,3 +473,9 @@ NoticeLayout
 NotificationSetup
 # The privacy statement's bold labels: headings of docs/privacy.md, not domain terms.
 On your phone
+# Find an opponent's Switch (decision log PV61): its copy, built from a day count; DESIGN.md quotes it
+# with the days filled in.
+$days days
+Keep waiting at ${dayCount(days)}
+No one else is waiting at ${dayCount(own)} per move. Someone is waiting at ${dayCount(other)}.
+Play at ${dayCount(days)} per move

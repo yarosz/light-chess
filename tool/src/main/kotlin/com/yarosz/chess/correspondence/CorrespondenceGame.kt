@@ -182,14 +182,37 @@ data class OpenTicket(
     val cancelling: Boolean = false,
     /** The Relay no longer has it (7 days without an opponent): shown once as "No opponent found", holds no slot. */
     val expired: Boolean = false,
+    /**
+     * 2.1 (PV61): the days per Move at which, by the Relay's last answer, an older Ticket waits. A
+     * reading of that moment: the Ticket there may be gone by the time the user answers.
+     */
+    val waitingDays: List<Int> = emptyList(),
+    /** The days per Move the user said no to for this Ticket (PV61): never proposed again. */
+    val declinedDays: List<Int> = emptyList(),
+    /**
+     * A Switch the user asked for, to these days per Move, saved before it is sent (W9) and sent again
+     * until the Relay answers. While it is set a match at these days is this Ticket's Game, and so is
+     * one after the answer was lost (the Relay then answers `ticket_matched`).
+     */
+    val switchingTo: Int? = null,
 ) {
     /** Still asking the Relay. A matched Ticket is gone: its Game row, with the Ticket's secret as its seat secret, replaces it. */
     val open: Boolean get() = !expired
 
-    /** Sent and not yet acknowledged, or a cancel not yet confirmed: "Saved · will send" (W9, PV41). */
-    val unsent: Boolean get() = open && (expiresAt == null || cancelling)
+    /** Sent and not yet acknowledged, a cancel not yet confirmed, or a Switch not yet answered: "Saved · will send" (W9, PV41). */
+    val unsent: Boolean get() = open && (expiresAt == null || cancelling || switchingTo != null)
 
-    override fun toString() = "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired)"
+    /**
+     * The one Switch to propose now (PV61), or null: of the days an older Ticket waits at and the
+     * user hasn't declined, the nearest to the Ticket's own (a tie goes to the shorter). Only while
+     * the Ticket waits with nothing left to send.
+     */
+    val switchDays: Int?
+        get() = if (!open || unsent) null
+        else (waitingDays - declinedDays.toSet() - daysPerMove).minWithOrNull(compareBy({ kotlin.math.abs(it - daysPerMove) }, { it }))
+
+    override fun toString() =
+        "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired, waiting=$waitingDays, declined=$declinedDays, switchingTo=$switchingTo)"
 }
 
 /**
