@@ -2598,9 +2598,9 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     asterisks.
   - Spoken labels read the asterisk as "new", and Time Left in words: "4576, new · Your move · 3
     days", "Play online, new".
-  - Decided by the implementer, owner to confirm: Unseen News counts every Notification Group,
-    switched on or off, Game over included. The switches choose what LightOS is told; an asterisk
-    inside Chess interrupts no one, and a Game the opponent resigned is still news on its row. It is
+  - Proposed by the implementer, confirmed by the owner (2026-12-08): Unseen News counts every
+    Notification Group, switched on or off, Game over included. The switches choose what LightOS
+    is told; an asterisk inside Chess interrupts no one, and a Game the opponent resigned is still news on its row. It is
     Chess's own record (`notifications.json`, `unseenGames`), so it works with the permission denied.
     A Stopped Game has none (as PV52), and a Game that left the list (forgotten, or over and past
     the rematch window) keeps none Home could show. With Reminders off, the background sync keeps
