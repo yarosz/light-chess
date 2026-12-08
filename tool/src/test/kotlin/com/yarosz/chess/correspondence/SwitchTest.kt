@@ -310,5 +310,7 @@ class SwitchTest {
         assertEquals("Play at 1 day per move", UiCopy.playAt(1))
         assertEquals("Keep waiting at 1 day", UiCopy.keepWaitingAt(1))
         assertEquals("Keep waiting at 7 days", UiCopy.keepWaitingAt(7))
+        assertEquals("Switching to 1 day per move", UiCopy.switchingTo(1))
+        assertEquals("Switching to 7 days per move", UiCopy.switchingTo(7))
     }
 }

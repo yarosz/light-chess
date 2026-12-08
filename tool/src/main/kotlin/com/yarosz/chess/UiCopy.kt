@@ -200,6 +200,9 @@ object UiCopy {
     /** The row that declines it: "Keep waiting at 1 day". */
     fun keepWaitingAt(days: Int) = "Keep waiting at ${dayCount(days)}"
 
+    /** In place of the Ticket's days while a Switch to [days] waits to send: "Switching to 1 day per move". */
+    fun switchingTo(days: Int) = "Switching to ${dayCount(days)} per move"
+
     /** A Switch that came too late (`no_ticket_waiting`): the Ticket still waits at its own days. */
     const val NO_ONE_WAITING_THERE = "No one is waiting there now"
 

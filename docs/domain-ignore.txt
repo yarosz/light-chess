@@ -427,6 +427,7 @@ Opponent found
 a log before the start
 a reply that isn't the protocol's
 a Ticket the phone can't read
+a Switch answered waiting
 a v1 Game ends on time only by a Timeout Claim
 status ${response.status} with a body that isn't the protocol's
 the Game uses protocol ${view.v}, ${view.control}
@@ -479,3 +480,4 @@ $days days
 Keep waiting at ${dayCount(days)}
 No one else is waiting at ${dayCount(own)} per move. Someone is waiting at ${dayCount(other)}.
 Play at ${dayCount(days)} per move
+Switching to ${dayCount(days)} per move

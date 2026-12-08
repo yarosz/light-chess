@@ -394,7 +394,7 @@ class FriendScreen(
         }
         if (ticket != null && ticket.open) {
             MenuLine(if (ticket.unsent) UiCopy.saved(state.reach) else UiCopy.WAITING_FOR_OPPONENT)
-            MenuLine(UiCopy.daysRow(ticket.daysPerMove), lighten = true)
+            MenuLine(ticket.switchingTo?.let(UiCopy::switchingTo) ?: UiCopy.daysRow(ticket.daysPerMove), lighten = true)
             ticket.expiresAt?.let { MenuLine(UiCopy.ticketExpiresIn(it - now), lighten = true) }
             ticket.switchDays?.let { other ->
                 MenuLine(UiCopy.switchProposal(ticket.daysPerMove, other))
