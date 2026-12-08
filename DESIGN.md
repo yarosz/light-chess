@@ -562,7 +562,7 @@ set (`RelayConfig`, W8).
   asterisk after its code, "ABCD* · Your move · 2d" (TalkBack: "ABCD, new · Your move · 2 days"),
   until its board shows (PV62). Find an opponent has one after its name while the Switch its page would
   propose hasn't been shown there, "Find an opponent* · Waiting" (TalkBack: "Find an opponent, new · Waiting"), until
-  the page shows it, the user declines it, or the Relay stops listing it (PV61). At the cap of five (an open Ticket counts)
+  the page shows it or the Relay stops listing it (PV61). At the cap of five (an open Ticket counts)
   both rows are lightened, with "Finish a game first" under them. A row opens the Game's board, or its
   invite; an "ABCD · Game deleted" row opens the Game's Menu, which starts "This game was deleted.
   Forget it to free its place." and has "Forget game" (W13).
@@ -575,16 +575,20 @@ set (`RelayConfig`, W8).
   pause; otherwise the periodic job reads it (PV28), every 15 minutes, and a pairing it finds posts
   "Match found" (PV52). The read never opens a Ticket, and while a cancel
   waits to send it sends the cancel. When an older Ticket waits at other days (protocol 2.1, PV61),
-  one Switch follows the waiting lines, for the first days the Relay lists (its offer order: the
-  longest wait first, within an hour the nearest days; owner, 2026-12-08), as two more lightened
-  lines, "No one else is waiting at 1 day." and "Someone is waiting at 3 days.", with nothing in the
-  page to tap: the bar holds "ACCEPT" and "DECLINE" in place of "CANCEL" (owner, 2026-12-08, who
-  approved "PLAY 3 DAYS" and "KEEP WAITING"; those measure 174 and 195 dp against the half bar's
-  153 in `ActionBarFitTest`), spoken "Play at 3 days per move" and "Keep waiting at 1 day per move".
-  Accepting opens the Game's board once paired ("Switching to 3 days per move" while it is sent), or
-  shows "No one is waiting there now", lightened, under the Ticket, which keeps waiting; declining
-  proposes the next days listed, never one already declined, and brings "CANCEL" back once none is
-  left. The page on screen cancels Chess's notification; showing a Switch here clears its Unseen
+  one Switch is offered, for the first days the Relay lists (its offer order: the longest wait first,
+  within an hour the nearest days; owner, 2026-12-08), as a yes/no question (owner, 2026-12-08;
+  ACCEPT/DECLINE and PLAY/KEEP WAITING did not fit or did not say what they answer). The page then
+  shows only "Play someone waiting at 3 days per move?" in `Heading`, white and centred, with "You
+  are waiting at 1 day." lightened under it, a third of the way down the body, and "YES" and "NO" in
+  the bar (no "CANCEL"), spoken "Yes, play at 3 days per move" and "No, keep waiting at 1 day per
+  move". It asks straight away when the page opens with an offer not yet seen. NO and Back (the top
+  arrow) are both "not now": nothing is sent or declined, the offer counts as seen, and the waiting
+  page comes back with a plain row after its lines, "Someone is waiting at 3 days ›" (TalkBack:
+  "Someone is waiting at 3 days per move, open"), above "CANCEL" in the bar (owner, 2026-12-08:
+  consistency; the row opens the question, CANCEL withdraws the Ticket). Tapping the row asks again;
+  the row goes when the Relay stops listing that offer, and a page reopened with a seen offer shows
+  the row. YES opens the Game's board once paired ("Switching to 3 days per move" while it is sent),
+  or shows "No one is waiting there now", lightened, under the Ticket, which keeps waiting. The page on screen cancels Chess's notification; showing a Switch here clears its Unseen
   News. The Switch it would propose, not yet shown here, notifies in Offers, "Someone is waiting" over
   "at 3 days per move"; one behind it does once it comes first (PV61). A pairing opens the Game's board only if this page showed the
   Ticket waiting; a Ticket paired while the page was closed just becomes the Game's row. A Ticket

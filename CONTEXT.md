@@ -213,8 +213,8 @@ _Avoid_: lobby, matcher, queue
 A waiting Ticket moving to another Time Control, at which a Ticket opened before it waits, to pair
 with that Ticket at once (protocol 2.1; chessfax/relay ADR 0008; decision log PV61). Only the later
 Ticket is offered one: the Ticket that waited first gets exactly the Time Control it chose and is
-never asked. The phone proposes one at a time, in the order the Relay lists them; declining keeps
-waiting at the Ticket's own days.
+never asked. The phone proposes one at a time, the first the Relay lists; saying no is "not now" and
+keeps waiting at the Ticket's own days.
 _Avoid_: cross-match (the feature request's word), Time Control change
 
 **Invite Code**:
@@ -343,7 +343,7 @@ code joined, Match found, a Game the user didn't end, a Deadline Reminder), in e
 Group, switched on or not. It shows as an asterisk after the Game's row on Play online ("4576* · Your
 move · 3d") and on Home's "Play online*" while any row has some; only that Game's board clears it.
 Find an opponent's waiting Ticket has some too while the Switch its page would propose (the first
-the Relay lists that the user hasn't declined) hasn't been shown there: "Find an opponent* · Waiting" (decision log PV61). Chess keeps it itself, so
+the Relay lists) hasn't been shown there: "Find an opponent* · Waiting" (decision log PV61). Chess keeps it itself, so
 it shows without LightOS's permission to notify.
 _Avoid_: unread, badge
 

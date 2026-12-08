@@ -2677,8 +2677,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     ADR 0008 section 5). The phone proposes the first listed (`OpenTicket.switchDays`) and keeps no
     order of its own: this replaces the draft's nearest-first choice, and settles the open question of
     light-chess#74 (PV51's "the oldest waiting Ticket first" against a list that carried no age).
-    Declining one ("Keep waiting") proposes the next listed, if any; a declined day is never proposed
-    again for that Ticket (`OpenTicket.declinedDays`, saved). Declining sends nothing.
+    Saying no to one is "not now" and sends nothing (owner, 2026-12-08, below): the first listed stays
+    the one proposed while the Relay lists it.
   - Accepting sends `POST /v2/match/switch` with the Ticket's secret as bearer and `{"v": "2.1",
     "timeControl": ...}`. The Switch is saved before it is sent (W9) and sent again until answered
     (`OpenTicket.switchingTo`), shown as "Saved · will send" meanwhile. `v` is "2.1" only on this
@@ -2709,15 +2709,50 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     WAITING 195, against 153 for half the bar, so on the LP3 they would be cut short. The bar reads
     ACCEPT and DECLINE (the draw and rematch offers' words, N9), 107 and 117 dp, spoken with the days,
     "Play at 1 day per move" and "Keep waiting at 3 days per move" (implementer, 2026-12-08; the owner
-    to confirm or choose other words that fit). Code: `WaitingPage`, `ActionBarFitTest`, `SwitchTest`.
+    to confirm or choose other words that fit). The owner did not: replaced by the question below.
+  - RULING (owner, 2026-12-08): question screen chosen over ACCEPT/DECLINE and PLAY/KEEP WAITING,
+    which did not fit. With ACCEPT and DECLINE you couldn't tell what you accept or decline; of ten
+    mocks the owner chose a yes/no question. While the page asks, it shows only "Play someone waiting
+    at 1 day per move?" in LightOS `Heading` (the size of Home's rows, white, centred) with "You are
+    waiting at 3 days." lightened under it, set a third of the way down the body as in the mock, and
+    YES and NO in the bar, spoken "Yes, play at 1 day per move" and "No, keep waiting at 3 days per
+    move". No Expires line and no CANCEL on the question. YES sends the Switch as before.
+    `ActionBarFitTest` holds YES and NO, and `OnlinePagesFitTest` the question (two `Heading` lines at
+    most) and its note for every pair of 1, 3 and 7 days; the longest, at 7 days, was checked by
+    screenshot on the Chess emulator.
+  - RULING (owner addendum, 2026-12-08): NO and Back are the same, "not now". Neither declines for
+    good, so a declined speed no longer exists: `OpenTicket.declinedDays` and `declineSwitch` are gone,
+    `switchDays` is the head of the Relay's list, and a Ticket saved by round 2 with `declinedDays`
+    still loads (the field is ignored, so that speed is offered again). The offer counts as seen. After
+    NO or Back the waiting page shows a plain white row, "Someone is waiting at 1 day ›" (spoken
+    "Someone is waiting at 1 day per move, open"), after the status lines and before any refusal, for
+    the head offer while the Relay lists it and no Switch waits to send; tapping it asks the question
+    again, and it goes when the offer does. A plain row, because DESIGN.md keeps plain white rows for
+    things you pick, and this one is picked. The page asks straight away on opening with an unseen
+    offer; reopened with a seen one, it shows the row. CANCEL (owner, 2026-12-08: consistency; the row
+    opens the question, CANCEL withdraws the Ticket) stays in the waiting page's bar with the row
+    above it.
+    Coordinator's choices, implemented: the question is a page-local step, never saved
+    (`FriendViewModel.asking`, the days it is open for). It opens when the page displays an unseen
+    head offer, or the row is tapped, and closes on YES, NO and Back; it also closes when the head
+    offer goes or changes, and a new unseen head is asked in its place. `WaitingPage.of` gives the
+    question only while `asking` is still the head (`Question` or `Waiting`). Back is the top arrow
+    (`onBackPressed`); Android's system back key reaches light-sdk `LightActivity` without asking the
+    page, and Light's build blocks `BackHandler`, so on the emulator that key leaves the page from the
+    question; the offer is still seen and not declined, and the row shows next time.
+    Implementer's choice: after a lost race ("No one is waiting there now") with another offer queued,
+    the next offer is new at the head and is asked at once; the refusal line shows only on the waiting
+    page, where it reads under the Ticket as before. The question explains itself.
+    Code: `WaitingPage`, `FriendViewModel.asking`, `ActionBarFitTest`, `OnlinePagesFitTest`,
+    `SwitchTest`, `NotificationsTest`.
   - RULING (owner, 2026-12-08): news for an offer the user hasn't seen, since someone else may take it
     first. A read (the page's, or the background job's every 15 minutes while a Ticket waits) whose
-    Switch to propose (the first the Relay lists that the user hasn't declined) this Ticket hasn't
+    Switch to propose (the first the Relay lists) this Ticket hasn't
     shown on Find an opponent is Unseen News (CONTEXT.md), through PV62's own record:
     `OpenTicket.newOffer`, under the key `NotificationData.TICKET` in `unseen` and `unseenGames`. It notifies in the Offers group,
     "Someone is waiting" over "at 1 day per move", and marks "Find an opponent* · Waiting" and Home's
     "Play online*" in every group, Offers off included. Showing the offer on the page clears it; so
-    does declining it, and the Relay no longer listing it (the other player was paired or left), after
+    does the Relay no longer listing it (the other player was paired or left), after
     which the notification is cancelled if nothing else is unseen. Opening the Play online list cancels
     LightOS's notification and keeps the row's asterisk, as for a Game. With a Game's news, several
     read "Your move" over "1 game · Someone is waiting".
