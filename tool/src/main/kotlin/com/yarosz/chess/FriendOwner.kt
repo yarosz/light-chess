@@ -194,6 +194,7 @@ class FriendOwner(
 
     /** The rolled-back entry each Game last showed a notice for, so a notice shows once. */
     private val shownRollbacks = HashMap<String, Append?>()
+    private val recording = Any()
 
     init {
         for (game in correspondence.games) shownRollbacks[game.gameId] = game.rolledBack
@@ -227,9 +228,10 @@ class FriendOwner(
     // ---- Notifications (PV52) -------------------------------------------------------------------
 
     /**
-     * The Play online list, or with [gameId] that Game's board, [key] (its view model), came on screen
-     * with the Tool in front, or left it ([on] false): on screen, the notification goes, and a board
-     * sees its own Game's Unseen News (PV62).
+     * The Play online list, or with [gameId] that Game's board or Find an opponent's page
+     * ([NotificationData.TICKET]), [key] (its view model), came on screen with the Tool in front, or
+     * left it ([on] false): on screen, the notification goes, and a board or Find an opponent sees its
+     * own Unseen News (PV62, PV61).
      */
     fun attend(key: Any, on: Boolean, gameId: String? = null) {
         notifications?.attend(key, on, gameId)
@@ -347,8 +349,8 @@ class FriendOwner(
     /** Keeps waiting at the Ticket's own days (PV61): [daysPerMove] is not proposed again. */
     fun declineSwitch(daysPerMove: Int) = run(null, notify = false) { correspondence.declineSwitch(daysPerMove) }
 
-    /** Find an opponent shows the Ticket's [daysPerMove] offered (PV61): its Unseen News goes. */
-    fun offersShown(daysPerMove: List<Int>) = run(null, notify = false) { correspondence.offersShown(daysPerMove) }
+    /** Find an opponent on screen shows Ticket [secret]'s Switch to [daysPerMove] (PV61): its Unseen News goes. */
+    fun offerShown(secret: String, daysPerMove: Int) = run(null, notify = false) { correspondence.offerShown(secret, daysPerMove) }
 
     /**
      * Reads the open Ticket now: Find an opponent on screen does, every [TICKET_POLL_MS] (PV28). It
@@ -421,9 +423,13 @@ class FriendOwner(
      */
     private fun publish(afterUserAction: Boolean = false, stopIdlePeriodic: Boolean = false, finish: (FriendState) -> FriendState = { it }) {
         // The Ticket before the Games: a pairing saved in between then shows as the Game with the old
-        // Ticket, which is how the notifications tell Match found (PV52), never as neither.
-        val ticket = correspondence.ticket
-        val games = correspondence.games
+        // Ticket, which is how the notifications tell Match found (PV52), never as neither. Read and
+        // recorded under one lock, so the notifications hear snapshots in the order they were read: a
+        // stale one after a fresh one would raise an offer already shown again (PV61).
+        val games = synchronized(recording) {
+            val ticket = correspondence.ticket
+            correspondence.games.also { notifications?.record(it, ticket, correspondence.serverNow()) }
+        }
         synchronized(shownRollbacks) {
             for (game in games) {
                 val rolled = game.rolledBack
@@ -447,7 +453,6 @@ class FriendOwner(
                 chosen = s.chosen.filterKeys { id -> games.any { it.gameId == id && it.yourMove } },
             )
         }
-        notifications?.record(games, ticket, correspondence.serverNow())
         liveOwner?.reconcile()
         // Read inside the update: publish runs on OkHttp's threads too, and a retried update must
         // not write a view read before another publish's.

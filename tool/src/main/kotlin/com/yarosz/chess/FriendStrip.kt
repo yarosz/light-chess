@@ -127,13 +127,16 @@ fun findRow(ticket: OpenTicket?, reach: Reach = Reach.ANSWERED, unseen: Set<Stri
         ticket.unsent -> UiCopy.saved(reach)
         else -> UiCopy.WAITING
     }
-    val new = NotificationData.TICKET in unseen && ticket.newOffers.isNotEmpty()
+    val new = ticketUnseen(ticket, unseen)
     return FriendRow(
         UiCopy.friendRow(UiCopy.FIND_OPPONENT, state, new),
         unseen = new,
         description = UiCopy.friendRowDescription(UiCopy.FIND_OPPONENT, state, new),
     )
 }
+
+/** Find an opponent's asterisk (PV61): its Ticket's offer, not yet shown on the page, is in [unseen]. */
+fun ticketUnseen(ticket: OpenTicket?, unseen: Set<String>): Boolean = NotificationData.TICKET in unseen && ticket?.newOffer != null
 
 /** A line of Find an opponent's page: [lighten] for its status and notes (DESIGN.md, LD3). */
 data class FindText(val text: String, val lighten: Boolean = false)
@@ -233,7 +236,7 @@ object FriendRows {
 
     /** Home's "Play online*" (PV62): some row of the page has Unseen News, Find an opponent's included (PV61). */
     fun anyUnseen(games: List<CorrespondenceGame>, seats: List<PendingSeat>, ticket: OpenTicket?, now: Long, unseen: Set<String>): Boolean =
-        unseen.isNotEmpty() && (findRow(ticket, unseen = unseen).unseen || of(games, seats, now, unseen = unseen).any { it.unseen })
+        ticketUnseen(ticket, unseen) || unseen.isNotEmpty() && of(games, seats, now, unseen = unseen).any { it.unseen }
 
     /** V10: a Game that is over stays on the page while a rematch can still come. */
     fun inRematchWindow(game: CorrespondenceGame, now: Long): Boolean {

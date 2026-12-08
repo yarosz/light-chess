@@ -382,11 +382,15 @@ class Correspondence(
         Delivery.Done(null)
     }
 
-    /** Find an opponent showed the Ticket with [daysPerMove] offered (PV61): they are no longer news. Nothing is sent. */
-    suspend fun offersShown(daysPerMove: List<Int>): Delivery = locked {
+    /**
+     * Find an opponent showed Ticket [secret] offering a Switch to [daysPerMove] (PV61): it is no longer
+     * news. A Ticket since replaced keeps its own. Nothing is sent.
+     */
+    suspend fun offerShown(secret: String, daysPerMove: Int): Delivery = locked {
         val ticket = data.ticket
-        val added = daysPerMove - ticket?.shownDays.orEmpty().toSet()
-        if (ticket != null && added.isNotEmpty()) save(data.copy(ticket = ticket.copy(shownDays = ticket.shownDays + added)))
+        if (ticket?.secret == secret && daysPerMove !in ticket.shownDays) {
+            save(data.copy(ticket = ticket.copy(shownDays = ticket.shownDays + daysPerMove)))
+        }
         Delivery.Done(null)
     }
 

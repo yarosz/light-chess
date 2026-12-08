@@ -363,15 +363,23 @@ class NotificationsTest {
     }
 
     /**
-     * A Ticket at 3 days saved with no connection, so the background job sends it once a Ticket opened
-     * before it waits at each of [days]: the offer arrives with no page on screen. The waiting phones, in order.
+     * A Ticket at [own] days saved with no connection, so the background job sends it once a Ticket
+     * opened before it waits at each of [days]: the offer arrives with no page on screen. The waiting
+     * phones, in order.
      */
-    private fun offered(owner: FriendOwner, vararg days: Int): List<Phone> {
+    private fun offered(owner: FriendOwner, vararg days: Int, own: Int = 3): List<Phone> {
         offline = true
-        owner.findOpponent(3)
+        owner.findOpponent(own)
         offline = false
         return days.map { d -> Phone(relay, 20 + d, "waiting$d").also(phones::add).also { runBlocking { it.c.findOpponent(d) } } }
     }
+
+    private fun ticket(owner: FriendOwner) = assertNotNull(owner.state.value.ticket)
+
+    /** Find an opponent's page on screen, displaying its Ticket as the page does. */
+    private fun findPage(owner: FriendOwner) = FriendViewModel(owner, FriendPage.FIND, null).also { it.shown() }
+
+    private val someoneWaiting = NotificationText("Someone is waiting", "at 1 day per move")
 
     @Test
     fun `an offer the page hasn't shown notifies in Offers, marks Find an opponent's row and Home, and the page showing it clears both`() {
@@ -379,7 +387,7 @@ class NotificationsTest {
         offered(owner, 1)
         assertEquals("Find an opponent · Saved · will send", findRow(owner).text)
         job(owner)
-        assertEquals(NotificationText("Someone is waiting", "at 1 day per move"), notifier.current)
+        assertEquals(someoneWaiting, notifier.current)
         assertEquals("Find an opponent* · Waiting", findRow(owner).text)
         assertEquals("Find an opponent, new · Waiting", findRow(owner).description)
         assertEquals("Play online*", home(owner))
@@ -391,11 +399,160 @@ class NotificationsTest {
         assertEquals("Play online*", home(owner))
         owner.attend(list, false)
 
-        owner.offersShown(assertNotNull(owner.state.value.ticket).offers)
+        val page = findPage(owner)
         assertEquals("Find an opponent · Waiting", findRow(owner).text)
         assertEquals("Play online", home(owner))
+        page.displayed(ticket(owner))
+        page.hidden()
+        assertEquals("Find an opponent · Waiting", findRow(owner).text)
         job(owner)
         assertNull(notifier.current, "seen: nothing posted again")
+    }
+
+    @Test
+    fun `Find an opponent marks only the offer it shows, and only on screen`() {
+        val owner = owner()
+        offered(owner, 1)
+        job(owner)
+        val page = FriendViewModel(owner, FriendPage.FIND, null)
+        page.displayed(ticket(owner))
+        assertEquals(emptyList(), ticket(owner).shownDays, "composed but not on screen")
+        owner.offerShown("another Ticket", 1)
+        assertEquals(emptyList(), ticket(owner).shownDays, "another Ticket's page")
+        page.shown()
+        page.displayed(ticket(owner))
+        assertEquals(listOf(1), ticket(owner).shownDays)
+        assertNull(ticket(owner).newOffer)
+        page.onAppPause()
+        job(owner)
+        assertNull(notifier.current)
+        assertEquals("Find an opponent · Waiting", findRow(owner).text)
+    }
+
+    @Test
+    fun `the offer behind the one shown is news once it comes to the head`() {
+        val owner = owner()
+        val (first) = offered(owner, 1, 7)
+        job(owner)
+        assertEquals(1, ticket(owner).switchDays)
+        val page = findPage(owner)
+        page.displayed(ticket(owner))
+        page.hidden()
+        assertEquals(listOf(1), ticket(owner).shownDays, "7 was never on the page")
+        runBlocking { first.c.cancelFind() }
+        job(owner)
+        assertEquals(NotificationText("Someone is waiting", "at 7 days per move"), notifier.current)
+        assertEquals("Find an opponent* · Waiting", findRow(owner).text)
+        assertEquals("Play online*", home(owner))
+    }
+
+    @Test
+    fun `an unseen offer that leaves for the next one tells of the next one`() {
+        val owner = owner()
+        val (first) = offered(owner, 3, 7, own = 1)
+        job(owner)
+        assertEquals(NotificationText("Someone is waiting", "at 3 days per move"), notifier.current)
+        runBlocking { first.c.cancelFind() }
+        job(owner)
+        assertEquals(NotificationText("Someone is waiting", "at 7 days per move"), notifier.current)
+        assertEquals("Find an opponent* · Waiting", findRow(owner).text)
+    }
+
+    @Test
+    fun `declining the offer on screen shows the next with no notification`() {
+        val owner = owner()
+        offered(owner, 1, 7)
+        val page = findPage(owner)
+        page.displayed(ticket(owner))
+        owner.declineSwitch(1)
+        assertEquals(7, ticket(owner).switchDays)
+        page.displayed(ticket(owner))
+        job(owner)
+        page.hidden()
+        job(owner)
+        assertTrue(notifier.shown.filterNotNull().isEmpty(), notifier.shown.toString())
+        assertEquals("Find an opponent · Waiting", findRow(owner).text)
+        assertEquals("Play online", home(owner))
+    }
+
+    @Test
+    fun `the background job posts nothing while Find an opponent is on screen`() {
+        val owner = owner()
+        offline = true
+        owner.findOpponent(3)
+        val page = findPage(owner)
+        offline = false
+        phones += Phone(relay, 21, "waiting1").also { runBlocking { it.c.findOpponent(1) } }
+        job(owner)
+        assertTrue(notifier.shown.isEmpty(), notifier.shown.toString())
+        assertEquals("Find an opponent · Waiting", findRow(owner).text)
+        page.displayed(ticket(owner))
+        page.hidden()
+        job(owner)
+        assertTrue(notifier.shown.isEmpty(), notifier.shown.toString())
+    }
+
+    @Test
+    fun `a stale read after the page showed the offer raises no news again`() {
+        val center = NotificationCenter(null, notifier, emptyList(), null)
+        val stale = OpenTicket("s", 3, expiresAt = 9, waitingDays = listOf(1))
+        val fresh = stale.copy(shownDays = listOf(1))
+        val page = Any()
+        center.attend(page, true, NotificationData.TICKET)
+        center.record(emptyList(), fresh, 0)
+        center.record(emptyList(), stale, 0)
+        center.show()
+        center.attend(page, false)
+        center.record(emptyList(), fresh, 0)
+        center.show()
+        assertTrue(notifier.shown.isEmpty(), notifier.shown.toString())
+        assertEquals(emptySet(), center.data.value.unseenGames)
+        assertEquals(emptyMap(), center.data.value.unseen)
+        assertTrue(!ticketUnseen(fresh, center.data.value.unseenGames))
+    }
+
+    private fun assertOfferGone(owner: FriendOwner) {
+        val data = assertNotNull(owner.notifications).data.value
+        assertTrue(NotificationData.TICKET !in data.unseen && NotificationData.TICKET !in data.unseenGames, data.toString())
+        assertEquals(UiCopy.FIND_OPPONENT, findRow(owner).text)
+        assertTrue(notifier.current != someoneWaiting, notifier.shown.toString())
+    }
+
+    @Test
+    fun `the offer's news goes when the Ticket is matched`() {
+        val owner = owner()
+        offered(owner, 1)
+        job(owner)
+        assertEquals(someoneWaiting, notifier.current)
+        phones += Phone(relay, 30, "stranger").also { runBlocking { it.c.findOpponent(3) } }
+        job(owner)
+        assertNull(owner.state.value.ticket)
+        assertOfferGone(owner)
+    }
+
+    @Test
+    fun `the offer's news goes when the Ticket expires`() {
+        val owner = owner()
+        offered(owner, 1)
+        job(owner)
+        relay.now += 8 * Protocol.DAY_MS
+        job(owner)
+        assertTrue(ticket(owner).expired)
+        assertOfferGone(owner)
+        assertNull(notifier.current)
+        assertEquals("Play online", home(owner))
+    }
+
+    @Test
+    fun `the offer's news goes when the Ticket is cancelled`() {
+        val owner = owner()
+        offered(owner, 1)
+        job(owner)
+        owner.cancelFind()
+        job(owner)
+        assertOfferGone(owner)
+        assertNull(notifier.current)
+        assertEquals("Play online", home(owner))
     }
 
     @Test
@@ -425,7 +582,7 @@ class NotificationsTest {
         val owner = owner()
         val (waiting) = offered(owner, 1)
         job(owner)
-        assertEquals(NotificationText("Someone is waiting", "at 1 day per move"), notifier.current)
+        assertEquals(someoneWaiting, notifier.current)
         runBlocking { waiting.c.cancelFind() }
         job(owner)
         assertNull(notifier.current, "cancelled")
@@ -448,7 +605,7 @@ class NotificationsTest {
     }
 
     @Test
-    fun `a declined speed is never news, and only an offer the last read didn't hold is`() {
+    fun `a declined speed is never news, and only the offer at the head not yet shown is`() {
         val owner = owner()
         offered(owner, 1)
         job(owner)
@@ -461,10 +618,12 @@ class NotificationsTest {
         assertTrue(NotificationRules.news(emptyList(), ticket.copy(waitingDays = emptyList()), emptyList(), ticket).isEmpty(), "declined")
         val shown = ticket.copy(declinedDays = emptyList(), shownDays = listOf(1))
         assertTrue(NotificationRules.news(emptyList(), shown.copy(waitingDays = emptyList()), emptyList(), shown).isEmpty(), "shown")
-        val more = shown.copy(waitingDays = listOf(1, 7))
-        assertEquals(Unseen(NotificationKind.OFFER_WAITING, "Someone is waiting", "at 7 days per move"), NotificationRules.news(emptyList(), shown, emptyList(), more)[NotificationData.TICKET])
-        assertTrue(NotificationRules.news(emptyList(), more, emptyList(), more).isEmpty(), "the same offer again")
-        assertTrue(NotificationRules.news(emptyList(), null, emptyList(), more.copy(switchingTo = 7)).isEmpty(), "a Switch waiting to send")
+        val behind = shown.copy(waitingDays = listOf(1, 7))
+        assertTrue(NotificationRules.news(emptyList(), shown, emptyList(), behind).isEmpty(), "7 behind the 1 on the page")
+        val head = shown.copy(waitingDays = listOf(7))
+        assertEquals(Unseen(NotificationKind.OFFER_WAITING, "Someone is waiting", "at 7 days per move"), NotificationRules.news(emptyList(), behind, emptyList(), head)[NotificationData.TICKET])
+        assertTrue(NotificationRules.news(emptyList(), head, emptyList(), head).isEmpty(), "the same offer again")
+        assertTrue(NotificationRules.news(emptyList(), null, emptyList(), head.copy(switchingTo = 7)).isEmpty(), "a Switch waiting to send")
     }
 
     @Test
@@ -472,7 +631,7 @@ class NotificationsTest {
         val offer = Unseen(NotificationKind.OFFER_WAITING, "Someone is waiting", "at 1 day per move")
         assertEquals(NotificationText("Your move", "1 game · Someone is waiting"), NotificationRules.lines(mapOf("a" to unseen(), NotificationData.TICKET to offer)))
         assertEquals(NotificationText("Your move", "2 games · Someone is waiting"), NotificationRules.lines(mapOf("a" to unseen(), "b" to unseen(), NotificationData.TICKET to offer)))
-        assertEquals(NotificationText("Someone is waiting", "at 1 day per move"), NotificationRules.lines(mapOf(NotificationData.TICKET to offer)))
+        assertEquals(someoneWaiting, NotificationRules.lines(mapOf(NotificationData.TICKET to offer)))
     }
 
     // ---- Match found (owner, 2026-12-06) -------------------------------------------------------

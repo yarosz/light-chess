@@ -39,6 +39,7 @@ import com.yarosz.chess.board.menuMark
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.Delivery
 import com.yarosz.chess.correspondence.LogCodes
+import com.yarosz.chess.correspondence.OpenTicket
 import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.games.SideChoice
@@ -96,7 +97,8 @@ class FriendViewModel(
     var days by mutableStateOf(Protocol.DEFAULT_DAYS_PER_MOVE)
 
     /** Whether this page is on screen with the Tool in front. */
-    private var onScreen = false
+    var onScreen by mutableStateOf(false)
+        private set
     private var touchedAt = clock()
 
     /** The user touched the page or turned the wheel: the screen counts as awake for 5 minutes (contradiction 4). */
@@ -274,11 +276,21 @@ class FriendViewModel(
     fun shown() {
         onScreen = true
         touched()
+        if (page == FriendPage.FIND) friends.attend(this, true, NotificationData.TICKET)
         friends.sync()
     }
 
-    override fun onScreenHide(screen: SimpleLightScreen<FriendExit?>) {
+    override fun onScreenHide(screen: SimpleLightScreen<FriendExit?>) = hidden()
+
+    fun hidden() {
         onScreen = false
+        friends.attend(this, false)
+    }
+
+    /** Find an opponent displays [ticket]: on screen, the Switch it offers is seen (PV61). */
+    fun displayed(ticket: OpenTicket) {
+        if (!onScreen || page != FriendPage.FIND) return
+        ticket.newOffer?.let { friends.offerShown(ticket.secret, it) }
     }
 
     /** Over a Game's board (its Menu, Moves), only this page hears the pause: the socket closes now (U1). The Ticket poll stops too. */
@@ -374,8 +386,8 @@ class FriendScreen(
     /**
      * Find an opponent (v2): Days per move and the note, then FIND OPPONENT in the bar; while the
      * Ticket waits, [WaitingPage]. The Ticket is read every 15 s while the page shows and the screen is
-     * awake (PV28); a pairing of the Ticket this page showed waiting opens the Game's board. An offered
-     * Switch shown here is no longer Unseen News (PV61).
+     * awake (PV28); a pairing of the Ticket this page showed waiting opens the Game's board. The offered
+     * Switch shown here, with the Tool in front, is no longer Unseen News (PV61).
      */
     @Composable
     private fun Find(state: FriendState) {
@@ -392,8 +404,7 @@ class FriendScreen(
         }
         if (ticket != null && ticket.open) {
             for (line in WaitingPage.lines(ticket, now, state.reach, vm.findError)) MenuLine(line.text, line.lighten)
-            val offers = ticket.offers
-            if (ticket.newOffers.isNotEmpty()) LaunchedEffect(offers) { friends.offersShown(offers) }
+            LaunchedEffect(ticket.secret, ticket.newOffer, vm.onScreen) { vm.displayed(ticket) }
             return
         }
         MenuLine(UiCopy.DAYS_PER_MOVE)
