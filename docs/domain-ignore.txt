@@ -525,7 +525,13 @@ While you wait for an opponent, Chess can offer you someone already waiting at a
 Fixed a bug where Find opponent needed a second tap to open your game.
 Fixed a bug where your opponent's move could take a while to show.
 Online games no longer send game codes in web addresses.
+Settings now has its own page on Home, with Pieces, Notifications and About.
 # The Referee's refusal (protocol 3.1), UI copy that DESIGN.md quotes. Listed here because the script
 # reads ChessFax's _Avoid_ word "Chessfax" without its case, so it flags the service's own name.
 ChessFax refused it
 ChessFax refused that move
+# Settings (decision log PV72): Home's place for Pieces, Notifications and About, the phone's own word.
+# UI vocabulary, like Home's other places.
+Settings
+SettingsEntry
+SettingsMenu

@@ -92,9 +92,9 @@ class WhatsNewTest {
     }
 
     @Test
-    fun `an upgrade from 0_7_2's puzzles json ends Home with About, then What's new`() {
+    fun `an upgrade from 0_7_2's puzzles json ends Home with Settings, then What's new`() {
         PuzzleStore(filesDir).save(PuzzleData(seeded = true))
-        assertEquals(listOf(UiCopy.ABOUT, "What's new*"), home("0.7.3").takeLast(2))
+        assertEquals(listOf(UiCopy.SETTINGS, "What's new*"), home("0.7.3").takeLast(2))
     }
 
     @Test

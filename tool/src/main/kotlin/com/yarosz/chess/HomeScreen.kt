@@ -90,7 +90,7 @@ fun SimpleLightScreen<*>.pushPlace(place: Place, onDone: (() -> Unit)?) {
         Place.MISSED -> page(MenuPage.MISSED)
         Place.PAST_PUZZLES -> page(MenuPage.PAST_PUZZLES)
         Place.GAMES -> page(MenuPage.GAMES)
-        Place.ABOUT -> page(MenuPage.ABOUT)
+        Place.SETTINGS -> page(MenuPage.SETTINGS)
         Place.WHATS_NEW -> page(MenuPage.WHATS_NEW)
     }
 }

@@ -53,6 +53,9 @@ object UiCopy {
     const val HOME_TITLE = "Chess"
     const val MENU_TITLE = "Menu"
     const val MISSED = "Missed"
+
+    /** Home's row and its page (PV72): Pieces, Notifications and About. The phone's word, not "Preferences". */
+    const val SETTINGS = "Settings"
     const val ABOUT = "About"
 
     /** Home's last row after an update (PV63), with LightOS's asterisk: news the user hasn't seen (PV62). */
@@ -69,6 +72,7 @@ object UiCopy {
      * leaves the table, and the next release's lines carry its changes: 0.7.6's carry 0.7.5's.
      */
     val WHATS_NEW = listOf(
+        ReleaseNotes("0.7.7", listOf("Settings now has its own page on Home, with Pieces, Notifications and About.")),
         ReleaseNotes(
             "0.7.6",
             listOf(
@@ -457,7 +461,7 @@ object UiCopy {
     /** A Deadline Reminder: "Your move" over "ABCD · 4h left". */
     fun reminder(label: String, left: Long) = friendRow(label, "${timeLeft(left)} left")
 
-    /** The Notifications page (PV52), from the end of Play online: one switch per group. */
+    /** The Notifications page (PV52), from Settings (PV72): one switch per group. */
     const val NOTIFICATIONS = "Notifications"
     const val ON = "On"
     const val OFF = "Off"

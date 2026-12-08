@@ -17,15 +17,15 @@ import com.yarosz.chess.puzzles.PuzzleDifficulty
 import com.yarosz.chess.puzzles.PuzzleState
 import com.yarosz.chess.relay.EntryKind
 
-/** Home's rows (N1, N11), in their order. */
-enum class HomeEntry { PUZZLES, PLAY_COMPUTER, PLAY_FRIEND, GAMES, ABOUT, WHATS_NEW }
+/** Home's rows (N1, N11, PV72), in their order. */
+enum class HomeEntry { PUZZLES, PLAY_COMPUTER, PLAY_FRIEND, GAMES, SETTINGS, WHATS_NEW }
 
 /** One row of Home: its text ("Play online*" while a Game has Unseen News, LD1, PV62), its spoken label, and what it is. */
 data class HomeRow(val text: String, val entry: HomeEntry, val description: String = text)
 
 /**
- * Home's rows (N11), as pure data so `HomeTest` checks their text and order: Puzzles, Play the
- * computer, Play online (only while the Relay URL is set, W8), Games, About, and What's new after an
+ * Home's rows (N11, PV72), as pure data so `HomeTest` checks their text and order: Puzzles, Play the
+ * computer, Play online (only while the Relay URL is set, W8), Games, Settings, and What's new after an
  * update until it is opened ([whatsNew], PV63). Home shows no Player Rating (Q1): the Puzzles page
  * does. [unseen]: some row of Play online has Unseen News (PV62); null without the Relay URL.
  */
@@ -35,7 +35,7 @@ object HomeRows {
         add(HomeRow(UiCopy.PLAY_COMPUTER, HomeEntry.PLAY_COMPUTER))
         if (unseen != null) add(HomeRow(UiCopy.playOnline(unseen), HomeEntry.PLAY_FRIEND, UiCopy.playOnlineDescription(unseen)))
         add(HomeRow(UiCopy.GAMES, HomeEntry.GAMES))
-        add(HomeRow(UiCopy.ABOUT, HomeEntry.ABOUT))
+        add(HomeRow(UiCopy.SETTINGS, HomeEntry.SETTINGS))
         if (whatsNew) add(HomeRow(UiCopy.WHATS_NEW_ROW, HomeEntry.WHATS_NEW, UiCopy.WHATS_NEW_DESCRIPTION))
     }
 }
@@ -155,11 +155,12 @@ object PuzzlesPages {
 
 /**
  * The places and pages of Chess (N2, N16): Home is the root; a place is one step from it (the Puzzles
- * page, the computer's board, Play a friend, Games, About, What's new); a page or board one step
+ * page, the computer's board, Play a friend, Games, Settings, What's new); a page or board one step
  * further (the Puzzle board, Missed, Past Puzzles, Player Rating, Games Review, a Correspondence
- * Game's board); and a detail over that (a board's Menu and its pages).
+ * Game's board, About and Notifications under Settings); and a detail over that (a board's Menu and
+ * its pages).
  */
-enum class Place { HOME, PUZZLES, PUZZLE, COMPUTER, NEW_GAME, PLAY_FRIEND, PLAYER_RATING, MISSED, PAST_PUZZLES, GAMES, ABOUT, WHATS_NEW }
+enum class Place { HOME, PUZZLES, PUZZLE, COMPUTER, NEW_GAME, PLAY_FRIEND, PLAYER_RATING, MISSED, PAST_PUZZLES, GAMES, SETTINGS, WHATS_NEW }
 
 /** Where Chess opens and where Home's rows lead (N1, N2, N11, N16), as pure data for `HomeTest`. */
 object Navigation {
@@ -184,7 +185,7 @@ object Navigation {
         HomeEntry.PLAY_COMPUTER -> if (gameInProgress) Place.COMPUTER else Place.NEW_GAME
         HomeEntry.PLAY_FRIEND -> Place.PLAY_FRIEND
         HomeEntry.GAMES -> Place.GAMES
-        HomeEntry.ABOUT -> Place.ABOUT
+        HomeEntry.SETTINGS -> Place.SETTINGS
         HomeEntry.WHATS_NEW -> Place.WHATS_NEW
     }
 
@@ -251,6 +252,22 @@ data class MenuItem<A>(
 
 /** The Pieces row (N17, P2): "Pieces · Geometric", with the set drawn beside it (N19). */
 fun <A> piecesItem(set: PieceSet, entry: A, gap: Boolean = false) = MenuItem(UiCopy.piecesRow(set), entry, gap = gap, pieces = set)
+
+/** The Settings page's rows (PV72). */
+enum class SettingsEntry { PIECES, NOTIFICATIONS, ABOUT }
+
+/**
+ * The Settings page (PV72), a place under Home: Pieces (the board Menus' row, N17, N19), Notifications
+ * (PV52) and About. [pieceSet] null (not read yet, M4) leaves Pieces out; [notifications] is false
+ * without Play online or a [NotificationCenter], which leaves Notifications out.
+ */
+object SettingsMenu {
+    fun of(pieceSet: PieceSet?, notifications: Boolean): List<MenuItem<SettingsEntry>> = buildList {
+        if (pieceSet != null) add(piecesItem(pieceSet, SettingsEntry.PIECES))
+        if (notifications) add(MenuItem(UiCopy.NOTIFICATIONS, SettingsEntry.NOTIFICATIONS))
+        add(MenuItem(UiCopy.ABOUT, SettingsEntry.ABOUT))
+    }
+}
 
 /** Games Review's Menu row (N17): Pieces, its only tappable one. */
 enum class PiecesMenuEntry { PIECES }

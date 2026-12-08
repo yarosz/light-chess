@@ -66,6 +66,11 @@ enum class MenuPage(val title: String, val scrolls: Boolean) {
     PLAYER_RATING(UiCopy.PLAYER_RATING, false),
     MISSED(UiCopy.MISSED, true),
     PAST_PUZZLES(UiCopy.PAST_PUZZLES, true),
+
+    /** Settings (PV72): a place under Home, with Pieces, Notifications and About. */
+    SETTINGS(UiCopy.SETTINGS, false),
+
+    /** About, a page under Settings (PV72). */
     ABOUT(UiCopy.ABOUT, true),
 
     /** Every release the user hasn't opened, newest first; several can pass one screen (PV69). */
@@ -306,6 +311,16 @@ class MenuScreen(
                             MenuItems(PuzzlesPages.missed(data.missed, gone)) { id -> if (vm.replay(id)) done() }
                         }
                         MenuPage.PAST_PUZZLES -> if (data != null) MenuItems(PuzzlesPages.past(data.history)) {}
+                        MenuPage.SETTINGS -> MenuItems(SettingsMenu.of(pieceSet, friends?.notifications != null)) { entry ->
+                            when (entry) {
+                                SettingsEntry.PIECES -> vm.nextPieceSet()
+                                SettingsEntry.NOTIFICATIONS -> {
+                                    vm.leaving()
+                                    navigateTo({ NotificationsScreen(it) })
+                                }
+                                SettingsEntry.ABOUT -> open(MenuPage.ABOUT)
+                            }
+                        }
                         MenuPage.ABOUT -> {
                             val about = UiCopy.about(owner.packDate, owner.notices, friends = friendState != null)
                             for ((i, paragraph) in about.withIndex()) MenuLine(paragraph, lighten = i > 0)
