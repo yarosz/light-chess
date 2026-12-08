@@ -36,7 +36,12 @@ class ModeOwner private constructor(dir: File) {
         private val owners = HashMap<String, ModeOwner>()
 
         fun of(filesDir: File): ModeOwner =
-            synchronized(owners) { owners.getOrPut(filesDir.canonicalPath) { ModeOwner(filesDir) } }
+            synchronized(owners) {
+                owners.getOrPut(filesDir.canonicalPath) {
+                    WhatsNewOwner.of(filesDir) // before this store's first file: PV63
+                    ModeOwner(filesDir)
+                }
+            }
 
         /** Drops [filesDir]'s owner: for tests, whose temporary directories come and go. */
         internal fun forget(filesDir: File) {

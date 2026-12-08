@@ -85,6 +85,14 @@ class OnlinePagesFitTest {
         assertTrue(loose > body, "at Copy's 1.5 line height it would fit too ($loose dp): undo the tighter lines")
     }
 
+    /** What's new (PV63) has the top bar and no bottom bar: its lines fit above the screen's edge. */
+    @Test
+    fun `What's new shows all its lines without scrolling`() {
+        val page = appHeight - BarLayout.topBarHeight(width.dp).value
+        val h = UiCopy.WHATS_NEW.sumOf { height(it).toDouble() }.toFloat()
+        assertTrue(h <= page, "What's new is $h dp, in $page dp")
+    }
+
     @Test
     fun `the Notifications page shows its line and all four switches above Continue`() {
         assertEquals(3, wrap(UiCopy.NOTIFICATIONS_SETUP).size, wrap(UiCopy.NOTIFICATIONS_SETUP).joinToString("\n"))

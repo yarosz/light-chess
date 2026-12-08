@@ -37,7 +37,7 @@ class AttemptTest {
     /** Past the 500 ms hold and the 250 ms setup animation (A5). */
     private fun ready(line: String): Attempt = open(line).advance().advance()
 
-    private fun Attempt.uci(text: String): Move = requireNotNull(position.moveFromUci(text)) { "$text in ${position.fen}" }
+    private fun Attempt.uci(text: String): Move = requireNotNull(position.moveFromLenientUci(text)) { "$text in ${position.fen}" }
 
     private fun Attempt.playUci(text: String) = play(uci(text))
 

@@ -121,7 +121,7 @@ check_run() {
   # About's privacy line follows the Relay URL (W8): v1's line while it's empty, v3's once it's set.
   local privacy="Nothing leaves this phone."
   if [ -n "$(sed -nE 's/^[[:space:]]*const val URL = "(.*)"$/\1/p' tool/src/main/kotlin/com/yarosz/chess/relay/RelayConfig.kt)" ]; then
-    privacy="Online games are public."
+    privacy="Finished games are published at chessfax.com"
   fi
   grep -qF "$privacy" "$out/run-about.txt" || die "About lacks the privacy line \"$privacy\""
   grep -q "dump of $date" "$out/run-about.txt" || die "About lacks the dump date $date"
@@ -178,6 +178,8 @@ check_scan() {
   # Light's public address for Tool submissions, from its SDK README (RELEASING.md), names no person.
   local allow='noreply@anthropic\.com|users\.noreply\.github\.com|lightsdk-dev\.jks|\b10\.0\.2\.[23]\b'
   allow+='|tools@thelightphone\.com'
+  # BoundaryTest's refused Relay URL with a userinfo part (PV58): a URL, not an address.
+  allow+='|https://staging\.chessfax\.com@chessfax\.com'
   local private="" hits
   if [ -n "${RELEASE_SCAN_PRIVATE:-}" ]; then
     [ -f "$RELEASE_SCAN_PRIVATE" ] || die "RELEASE_SCAN_PRIVATE names no file"

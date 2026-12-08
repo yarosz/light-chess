@@ -367,7 +367,10 @@ class GameOwner(
          * through [readAsset] from then on, in place of the reader of the screen that asked before (V4).
          */
         fun of(filesDir: File, readAsset: (String) -> ByteArray): GameOwner = synchronized(owners) {
-            owners.getOrPut(filesDir.canonicalPath) { GameOwner(filesDir, readAsset) }.also { it.readAsset = readAsset }
+            owners.getOrPut(filesDir.canonicalPath) {
+                WhatsNewOwner.of(filesDir) // before this store's first file: PV63
+                GameOwner(filesDir, readAsset)
+            }.also { it.readAsset = readAsset }
         }
     }
 }

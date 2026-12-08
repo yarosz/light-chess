@@ -42,7 +42,7 @@ class PirarucuEngine(ttMb: Int = TT_MB, pawnCacheMb: Int = PAWN_CACHE_MB) : Engi
         val legal = position.legalMoves
         require(legal.isNotEmpty()) { "no legal moves in ${position.fen}" }
         val excluded = limits.excludedRootMoves.map {
-            requireNotNull(position.moveFromUci(it)) { "excluded move $it is not legal in ${position.fen}" }
+            requireNotNull(position.moveFromLenientUci(it)) { "excluded move $it is not legal in ${position.fen}" }
         }.toSet()
         val allowed = legal.filter { it !in excluded }
         require(allowed.isNotEmpty()) { "every legal move is excluded" }
@@ -73,7 +73,7 @@ class PirarucuEngine(ttMb: Int = TT_MB, pawnCacheMb: Int = PAWN_CACHE_MB) : Engi
 
         // ADR 0001: nothing the engine says is trusted until our rules core agrees it is legal here.
         val found = mainSearch.completedMove.takeIf { it != EngineMove.NONE }
-            ?.let { position.moveFromUci(EngineMove.toString(it)) }
+            ?.let { position.moveFromLenientUci(EngineMove.toString(it)) }
             ?.takeIf { it in allowed }
         return if (found != null) {
             SearchResult(found.uci, mainSearch.completedScore, mainSearch.completedDepth, nodes, elapsedMs, fallback = false)
@@ -105,7 +105,7 @@ class PirarucuEngine(ttMb: Int = TT_MB, pawnCacheMb: Int = PAWN_CACHE_MB) : Engi
         positions += Position.fromFen(request.startFen)
         for (uci in request.moves) {
             val position = positions.last()
-            val move = requireNotNull(position.moveFromUci(uci)) { "move $uci is not legal in ${position.fen}" }
+            val move = requireNotNull(position.moveFromLenientUci(uci)) { "move $uci is not legal in ${position.fen}" }
             moves += move
             positions += position.play(move)
         }

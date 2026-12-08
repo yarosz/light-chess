@@ -230,7 +230,7 @@ data class Attempt(
             var p = puzzle.position
             val played = ArrayList<Move>(moves.size)
             for ((i, text) in moves.withIndex()) {
-                val move = p.moveFromUci(text) ?: return null
+                val move = p.moveFromLenientUci(text) ?: return null
                 val expected = puzzle.solution.getOrNull(i) ?: return null
                 val after = p.play(move)
                 // Only the last Move may leave the Solution, and only by checkmate (A4).

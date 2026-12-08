@@ -55,15 +55,29 @@ class NotationTest {
     }
 
     @Test
-    fun `UCI text for legal moves only, king onto rook reads as castling`() {
+    fun `UCI text for legal moves only, castling only as the king's step`() {
         val p = fen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1")
-        assertEquals("e1g1", p.moveFromUci("e1h1")?.uci)
-        assertEquals("e1c1", p.moveFromUci("e1a1")?.uci)
-        assertNull(fen("r3k2r/8/8/8/8/8/8/R3K2R w Qkq - 0 1").moveFromUci("e1h1"))
+        assertEquals("e1g1", p.moveFromUci("e1g1")?.uci)
+        assertEquals("e1c1", p.moveFromUci("e1c1")?.uci)
+        assertNull(p.moveFromUci("e1h1"))
+        assertNull(p.moveFromUci("e1a1"))
+        assertNull(fen("r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1").moveFromUci("e8h8"))
+        assertNull(fen("r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1").moveFromUci("e8a8"))
         assertNull(Position.START.moveFromUci("e2e5"))
         assertNull(Position.START.moveFromUci("e2"))
         assertNull(Position.START.moveFromUci("e7e8Q"))
         assertEquals("e7e8q", fen("6k1/4P3/8/8/8/8/8/K7 w - - 0 1").moveFromUci("e7e8q")?.uci)
         assertNull(fen("6k1/4P3/8/8/8/8/8/K7 w - - 0 1").moveFromUci("e7e8"))
+    }
+
+    @Test
+    fun `the lenient reader also reads the king onto its own rook as castling`() {
+        val p = fen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1")
+        assertEquals("e1g1", p.moveFromLenientUci("e1h1")?.uci)
+        assertEquals("e1c1", p.moveFromLenientUci("e1a1")?.uci)
+        assertEquals("e1g1", p.moveFromLenientUci("e1g1")?.uci)
+        assertEquals("e8g8", fen("r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1").moveFromLenientUci("e8h8")?.uci)
+        assertNull(fen("r3k2r/8/8/8/8/8/8/R3K2R w Qkq - 0 1").moveFromLenientUci("e1h1"))
+        assertNull(Position.START.moveFromLenientUci("e2e5"))
     }
 }

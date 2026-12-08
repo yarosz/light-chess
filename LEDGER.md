@@ -14,14 +14,47 @@ copy is v3.0.0-rc.2; the release pins v3.0.0. Play online's notice does not chan
 the first live socket of a Game opened from Play online does not read a pushed entry (the Opponent's
 Move shows only after the board is left and opened again); the same on PR 90's branch.
 
-## Unseen News on the rows, 2026-12-08 (decision log PV62; draft PR, for 0.7.3)
+## Release 0.7.3, 2026-12-08 (versionCode 15; release PR, draft)
+
+0.7.3 ships main at 51f435e (owner, 2026-12-08): the rows' asterisks (PR 91, PV62) and What's new
+(PR 92, PV63). The cross-match switch (PR 90) is not in it and becomes 0.7.4. versionCode 15: Light's
+dashboard lists 14 (0.7.2, 1e70e5f) as its newest Version. light-sdk stays at v0.4.2, Light's
+newest tag. The checks and the upgrade path from v0.7.2 are in the release PR. Still to do, by the
+maintainer: merge, tag `v0.7.3` on the merge commit, the GitHub Release, and "submit build" with
+the lines of `docs/release-notes/0.7.3.md` unshortened (PV63). Then an LP3 check of Light's signed
+build: What's new* after About, gone once opened.
+
+## Unseen News on the rows, 2026-12-08 (decision log PV62; in 0.7.3)
 
 Every asterisk means news the user hasn't seen (owner, option A): a Play online row reads "4576* ·
 Your move · 3d" until that Game's board shows, and Home's "Play online*" shows while any row has
 some (it no longer means "your Move", LD1). Opening the list still cancels LightOS's notification but
 leaves the rows' asterisks. Kept in `notifications.json` `unseenGames`, in every Notification Group
-(switched off or not; owner to confirm). No version bump: 0.7.3 collects this and the cross-match
-switch (PR 90; both touch `UiCopy.kt` and `FriendOwner.kt`, in different places).
+(switched off or not; owner to confirm). Ships in 0.7.3; the cross-match switch (PR 90) waits for
+0.7.4.
+
+## Rules conformance vectors, 2026-12-07
+
+chessfax/protocol now holds a rules conformance suite: `vectors/perft.json`, `moves.json`,
+`results.json`, `games.json`, `refusals.json` and `manifest.json`, with the format and the rules in
+`vectors/README.md`. This repository's rules core is the reference. `ConformanceVectors.kt`
+(tool/src/test, rules package) holds the chosen inputs, asserts that each case shows what its name
+says, and writes every expected value (`scripts/conformance-vectors.sh <protocol checkout>`). The
+random Games' Moves are frozen in `tool/src/test/resources/conformance/random-games.txt`.
+`ConformanceTest` holds the rules core to the copy in `protocol/` and checks that the generator still
+writes exactly those files. chessfax/relay PR 10 holds the relay's page (`public/chess.js`) to the same
+files.
+
+`Position.moveFromUci` is now strict: it refuses castling written as the king onto its own rook
+(`e1h1`), as the protocol requires of a Move from the wire. `moveFromLenientUci` keeps the old
+reading for the board's tap input, the opening book, the engine, the Hint and puzzles.
+
+`protocol/` here is chessfax/protocol PR 3's tree, on top of protocol v2.1.0, so it also brings the
+v2.1 and v3.0 documents; the Tool's requests stay v2.0's until PR 90. `PROTOCOL_VERSION` names the proposed tag
+`v2.1.1` and that PR's head commit, and `scripts/protocol-check.sh` fails until the coordinator tags
+it. If PR 3 is the next merge on chessfax/protocol main, the tag holds these files byte for byte and only
+the commit in `PROTOCOL_VERSION` may change. If anything else lands there first (PR 5, v3.0.0-rc.2,
+or PR 1), `protocol/` is copied again from the tagged commit.
 
 ## Notifications, 2026-12-06 (decision log PV52; PR 75, draft)
 
