@@ -1,7 +1,11 @@
 package com.yarosz.chess
 
 import com.yarosz.chess.correspondence.ContactExchange
+import com.yarosz.chess.correspondence.Contacts
+import com.yarosz.chess.correspondence.Delivery
+import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Correspondence
+import com.yarosz.chess.correspondence.CorrespondenceData
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.OwnOffer
 import com.yarosz.chess.correspondence.Phone
@@ -9,13 +13,16 @@ import com.yarosz.chess.correspondence.PlayAgain
 import com.yarosz.chess.correspondence.SwapAsk
 import com.yarosz.chess.correspondence.done
 import com.yarosz.chess.relay.FakeRelay
+import com.yarosz.chess.relay.EntryKind
 import com.yarosz.chess.relay.Protocol
+import com.yarosz.chess.relay.RelayTransport
 import com.yarosz.chess.rules.Side
 import java.time.ZoneOffset
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -27,7 +34,10 @@ import kotlinx.coroutines.runBlocking
  */
 class FaxNumbersTest {
     private val relay = FakeRelay()
-    private val a = Phone(relay, 11, "a")
+
+    /** The bodies of every request [a] sends: a `/v3/sync` read names the Games it reads. */
+    private val aSent = mutableListOf<String>()
+    private val a = Phone(relay, 11, "a", wrap = { inner -> RelayTransport { request -> aSent += request.body.orEmpty(); inner.exchange(request) } })
     private val b = Phone(relay, 12, "b")
 
     @AfterTest
@@ -261,7 +271,7 @@ class FaxNumbersTest {
         done(b.c.resign(rematch))
         syncBoth()
         done(b.c.offerContact(rematch))
-        relay.now += Correspondence.REMATCH_WINDOW_MS + Protocol.DAY_MS
+        relay.now += Correspondence.REMATCH_WINDOW_MS + Contacts.SWAP_GRACE_MS / 2
         syncBoth()
         val ca = assertNotNull(a.c.contacts.singleOrNull(), "a made the Contact")
         val cb = assertNotNull(b.c.contacts.singleOrNull(), "b made it too: never one side only")
@@ -280,5 +290,120 @@ class FaxNumbersTest {
         assertEquals(NotificationKind.SWAP_MADE, news(with(OwnOffer.SENT), with(OwnOffer.SENT, contactId = "c")))
         assertNull(news(with(OwnOffer.SAVED, otherKey = "k"), with(OwnOffer.SENT, contactId = "c")), "told once")
         assertNull(news(with(OwnOffer.NONE, otherKey = "k"), with(OwnOffer.SENT, contactId = "c")), "the player's own yes to their ask")
+    }
+
+    /** [id]'s chain's swap deadline on [phone]: the rematch window of its latest finished Game. */
+    private fun deadline(phone: Phone, id: String) = phone.game(id).let { assertNotNull(it.closedAt) + Correspondence.REMATCH_WINDOW_MS }
+
+    private fun readsOf(id: String) = aSent.count { it.contains(id) }
+
+    @Test
+    fun `an ask made late and never read lapses after the grace, with no wait, keys, reads or row`() = runBlocking<Unit> {
+        val id = finishedMatch()
+        val end = deadline(a, id)
+        relay.now = end - 3_600_000L
+        done(a.c.offerContact(id))
+        assertEquals(UiCopy.waitingToSayYes(a.game(id).label), menu(a, id).first().text)
+
+        relay.now = end + Contacts.SWAP_GRACE_MS / 2
+        val before = readsOf(id)
+        a.c.syncAll()
+        assertTrue(readsOf(id) > before, "read through the grace for an answer sent just before the deadline")
+        assertEquals(PlayAgain.OFFERED, a.c.playAgain(id))
+
+        relay.now = end + Contacts.SWAP_GRACE_MS
+        assertNull(Swap.menuItem(a.game(id), a.c.playAgain(id)), "the waiting line goes at the lapse, before any save")
+        a.c.syncAll()
+        assertNull(a.game(id).exchange?.keys, "the private key is deleted")
+        assertNull(a.game(id).exchange?.otherKey)
+        assertEquals(PlayAgain.NOT_AVAILABLE, a.c.playAgain(id))
+        assertNull(Swap.menuItem(a.game(id), a.c.playAgain(id)), "nothing to do: one offer per chain (409)")
+        val lapsed = readsOf(id)
+        repeat(3) { a.c.syncAll() }
+        assertEquals(lapsed, readsOf(id), "no more reads for that Game")
+        assertTrue(a.c.contacts.isEmpty())
+
+        b.c.syncAll()
+        assertEquals(PlayAgain.NOT_AVAILABLE, b.c.playAgain(id), "the other phone, past its window, never read the ask")
+        assertTrue(b.c.contacts.isEmpty())
+    }
+
+    @Test
+    fun `a yes just before the deadline, read by the asker within the grace, makes the same Contact on both phones`() = runBlocking<Unit> {
+        val id = finishedMatch()
+        done(a.c.offerContact(id))
+        syncBoth()
+        relay.now = deadline(b, id) - 60_000L
+        assertEquals(PlayAgain.THEY_OFFERED, b.c.playAgain(id))
+        done(b.c.offerContact(id))
+        relay.now = deadline(a, id) + Contacts.SWAP_GRACE_MS - 3_600_000L
+        a.c.syncAll()
+        val ca = assertNotNull(a.c.contacts.singleOrNull())
+        val cb = assertNotNull(b.c.contacts.singleOrNull())
+        assertEquals(ca.secret, cb.secret)
+    }
+
+    @Test
+    fun `a yes after the deadline is refused, sends nothing, and makes no Contact on either phone`() = runBlocking<Unit> {
+        val id = finishedMatch()
+        done(a.c.offerContact(id))
+        syncBoth()
+        relay.now = deadline(b, id)
+        assertEquals(PlayAgain.NOT_AVAILABLE, b.c.playAgain(id))
+        val refused = assertIs<Delivery.Refused>(b.c.offerContact(id))
+        assertEquals(Refusal.NOT_ALLOWED, refused.reason)
+        assertNull(b.game(id).exchange?.keys, "no key pair made")
+        relay.now += 3_600_000L
+        syncBoth()
+        assertEquals(1, a.game(id).entries.count { it.entryKind == EntryKind.CONTACT_OFFER }, "only the ask is on the Relay")
+        assertTrue(a.c.contacts.isEmpty())
+        assertTrue(b.c.contacts.isEmpty())
+    }
+
+    @Test
+    fun `the other phone's unanswered ask goes at the deadline, its asterisk and saved key with it`() = runBlocking<Unit> {
+        val id = finishedMatch()
+        val center = NotificationCenter(null, object : Notifier {
+            override fun granted() = false
+            override fun post(lines: NotificationText) = Unit
+            override fun cancel() = Unit
+        }, b.c.games, null)
+        done(a.c.offerContact(id))
+        b.c.syncAll()
+        center.record(b.c.games, null, relay.now)
+        assertTrue(id in center.data.value.unseenGames, "the ask's asterisk")
+        assertEquals(FriendMenuEntry.SWAP, menu(b, id).first().entry)
+        assertNotNull(b.game(id).exchange?.otherKey)
+
+        relay.now = deadline(b, id)
+        assertFalse(Swap.asksOnOpening(b.game(id), b.c.playAgain(id), b.c.swapAsked()[id]), "the question goes")
+        assertTrue(menu(b, id).none { it.entry == FriendMenuEntry.SWAP }, "so does the Menu row")
+        b.c.syncAll()
+        assertNull(b.game(id).exchange?.otherKey, "the saved key is deleted")
+        center.record(b.c.games, null, relay.now)
+        assertFalse(id in center.data.value.unseenGames, "and the asterisk")
+    }
+
+    @Test
+    fun `a rematch started before the deadline moves it`() = runBlocking<Unit> {
+        val id = finishedMatch()
+        val first = deadline(a, id)
+        relay.now = first - 3_600_000L
+        done(a.c.offerRematch(id))
+        b.c.syncAll()
+        done(b.c.acceptRematch(id))
+        a.c.syncAll()
+        val rematch = a.c.games.single { it.rematchOf == id }.gameId
+        done(a.c.resign(rematch))
+        syncBoth()
+        relay.now = first + Contacts.SWAP_GRACE_MS
+        assertEquals(deadline(a, rematch), Contacts.deadline(CorrespondenceData(games = a.c.games), Contacts.chainOf(a.game(id))))
+        assertEquals(PlayAgain.CAN_OFFER, a.c.playAgain(rematch), "past the first Game's window, inside the rematch's")
+        done(a.c.offerContact(rematch))
+        syncBoth()
+        assertEquals(PlayAgain.THEY_OFFERED, b.c.playAgain(id), "in every Game of the chain")
+        done(b.c.offerContact(id))
+        syncBoth()
+        assertEquals(a.c.contacts.single().secret, b.c.contacts.single().secret)
     }
 }

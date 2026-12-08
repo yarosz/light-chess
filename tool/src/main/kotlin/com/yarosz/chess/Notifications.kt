@@ -179,6 +179,17 @@ object NotificationRules {
         return out
     }
 
+    /**
+     * The Games whose ask to swap fax numbers lapsed unanswered between [before] and [after]: the other
+     * Seat's key gone with no Contact, as at the chain's deadline (PV70). The ask shows no more, and
+     * neither does its asterisk.
+     */
+    fun lapsedAsks(before: List<CorrespondenceGame>, after: List<CorrespondenceGame>): Set<String> =
+        after.filter { game ->
+            game.exchange?.let { it.otherKey == null && it.contactId == null } == true &&
+                before.any { it.gameId == game.gameId && it.exchange?.otherKey != null }
+        }.map { it.gameId }.toSet()
+
     private fun offered(before: OpenTicket?, after: OpenTicket?): Unseen? {
         val days = after?.newOffer ?: return null
         if (before?.secret == after.secret && before.newOffer == days) return null
@@ -390,6 +401,7 @@ class NotificationCenter(
         val data = datas.value
         val allNews = NotificationRules.news(previous, previousTicket, games, ticket, previousContacts, contacts)
         val news = allNews.filterValues { data.isOn(it.kind.group) }
+        val lapsedAsks = NotificationRules.lapsedAsks(previous, games)
         previous = games
         previousTicket = ticket
         previousContacts = contacts
@@ -411,7 +423,9 @@ class NotificationCenter(
             listOfNotNull(NotificationData.TICKET.takeIf { ticket?.newOffer != null }) +
             contacts.filter { it.news }.map { NotificationData.contactKey(it.id) }
         unseen.keys.retainAll(live)
+        unseen.keys.removeAll { it in lapsedAsks && unseen[it]?.kind == NotificationKind.SWAP_ASKED }
         unseenGames.retainAll(live)
+        unseenGames.removeAll(lapsedAsks)
         unseenGames.removeAll(attending.values.filterNotNull().toSet())
         if (attending.isNotEmpty()) unseen.clear()
         save(data.copy(unseen = unseen, unseenGames = unseenGames, reminded = reminded))

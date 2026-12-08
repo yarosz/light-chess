@@ -167,14 +167,16 @@ class FaxPagesTest {
     }
 
     @Test
-    fun `past the rematch window a first ask is gone from the Menu and refused, while an answer still works`() = runBlocking<Unit> {
+    fun `past the rematch window both a first ask and an answer are gone from the Menu`() = runBlocking<Unit> {
         val id = finishedMatch()
         done(b.c.offerContact(id))
         a.c.syncAll()
-        relay.now += Correspondence.REMATCH_WINDOW_MS
+        relay.now += Correspondence.REMATCH_WINDOW_MS - 1
+        assertEquals(PlayAgain.THEY_OFFERED, owner().state.value.playAgain[id], "a read the ask in time: it may answer until the deadline")
+        relay.now += 1
         val owner = owner()
-        assertEquals(PlayAgain.THEY_OFFERED, owner.state.value.playAgain[id], "a read the ask in time: it may answer any time")
-        assertEquals(FriendMenuEntry.SWAP, FriendMenu.of(assertNotNull(owner.state.value.game(id)), owner.state.value, null).first().entry)
+        assertEquals(PlayAgain.NOT_AVAILABLE, owner.state.value.playAgain[id], "a late yes could make a one-sided Contact (coordinator ruling, 2026-12-08)")
+        assertTrue(FriendMenu.of(assertNotNull(owner.state.value.game(id)), owner.state.value, null).none { it.entry == FriendMenuEntry.SWAP })
 
         val late = finishedMatch()
         relay.now += Correspondence.REMATCH_WINDOW_MS

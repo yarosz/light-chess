@@ -21,6 +21,11 @@ reads through the rematch window and across a chain while an offer waits (two-ph
 refused YES stays on the question, one pop per page, the softened privacy note. View-model tests in
 `FaxPagesTest`. Open: an idle phone hears of an ask only at its next sync (no periodic job for a
 finished Game, W7).
+Fix round 2 (coordinator ruling, 2026-12-08, in PV70): one swap deadline per chain, the rematch window
+of its latest finished Game. No ask or answer after it; the other phone's unanswered ask and saved key
+go at it; the asker reads 24 h more, then its offer lapses (key deleted, reads stop, no waiting line,
+no Menu row: one offer per chain, so nothing to offer again). Two-phone tests in `FaxNumbersTest`.
+W7 (the background cadence) is the owner's and unchanged.
 
 ## Contacts core on protocol v3.2, 2026-12-08 (decision log PV70; draft PR, no screens)
 

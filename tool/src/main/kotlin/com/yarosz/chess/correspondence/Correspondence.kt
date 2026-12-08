@@ -638,6 +638,8 @@ class Correspondence(
         val before = data
         var retry = false
         try {
+            // A swap's deadline may have passed since the last save: its keys go before anything is read for them (PV70).
+            if (Contacts.settle(data, newKeys, SeatSecrets::fresh, autoOffer, serverNow()) != data) save(data)
             for (seat in data.seats) {
                 if (takeSeat(seat).let { it is Delivery.Refused && (it.reason == Refusal.OFFLINE || it.reason == Refusal.RATE_LIMITED) }) retry = true
             }
@@ -711,7 +713,7 @@ class Correspondence(
 
     /** Every save runs [Contacts.settle], so the Contact rules hold in each file written (PV70). */
     private fun save(next: CorrespondenceData) {
-        val settled = Contacts.settle(next, newKeys, SeatSecrets::fresh, autoOffer)
+        val settled = Contacts.settle(next, newKeys, SeatSecrets::fresh, autoOffer, serverNow())
         store.save(settled)
         data = settled
     }
@@ -1196,7 +1198,7 @@ class Correspondence(
                 val inWindow = serverNow() < (game.closedAt ?: 0) + REMATCH_WINDOW_MS
                 when {
                     // The other Seat may still offer a Contact here, whatever came of the rematch (PV70).
-                    inWindow && Contacts.mayOffer(data, game) -> true
+                    inWindow && Contacts.mayOffer(data, game, serverNow()) -> true
                     rematch != null -> rematch.offeredBy == game.seat.side && rematch.accepted == null
                     else -> inWindow
                 }

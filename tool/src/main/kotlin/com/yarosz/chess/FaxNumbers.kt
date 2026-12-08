@@ -46,8 +46,9 @@ object Swap {
     /**
      * The Game's Menu's top row once it is over: "Swap fax numbers" while the player may ask or answer,
      * "Waiting for 6RSV to say yes" (lightened) after their yes; none once the numbers are swapped or
-     * when the Game can't swap (a Contact Invite's chain, a code Game's rematch, a stopped Game, or a
-     * first ask past the rematch window, when the other phone no longer reads the Game).
+     * when the Game can't swap (a Contact Invite's chain, a code Game's rematch, a stopped Game, a
+     * first ask past the rematch window, when the other phone no longer reads the Game, or any ask or
+     * answer past the chain's swap deadline, after which the wait shows until its grace ends).
      */
     fun menuItem(game: CorrespondenceGame, playAgain: PlayAgain?): MenuItem<FriendMenuEntry>? {
         if (game.stage != Stage.OVER || game.halt != null) return null

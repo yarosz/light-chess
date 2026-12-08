@@ -3038,6 +3038,21 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Not changed: the background job still runs only while a Game waits on the opponent (W7), so an
   idle phone hears of an ask, like a rematch offer, at its next sync, and an ask made late in the
   window can lapse unread.
+  Coordinator ruling, 2026-12-08 (fix round 2; owner may override): one swap deadline for both phones,
+  the rematch window of the chain's latest finished Game (`Contacts.deadline`; a rematch started
+  before it moves it, one started after it doesn't). Before it, as above. From it, neither phone may
+  ask or answer (`mayOffer`), so a late yes can't make a one-sided Contact; an offer saved and not yet
+  stored is dropped, and the other phone's unanswered ask goes: its question, Menu row, asterisk and
+  saved key. The asker reads for a grace of 24 hours more (`Contacts.SWAP_GRACE_MS`) to collect a yes
+  sent just before the deadline; "Waiting for 6RSV to say yes" shows until the grace ends. Then the
+  offer lapses per protocol.md "Expiry (v3.2)": once a read at or past the grace's end finds no key,
+  its private key is deleted and the Game is read no more for it (a phone off through the whole grace
+  reads once more, so a yes stored in time still pairs). The coordinator asked for the Menu row back
+  after the window; it is not offered, because the chain can't ask again: the Relay keeps one
+  `contactOffer` per Seat per Game (`409 contact_already_offered`) and the phone one offer per chain,
+  and a first ask after the window is refused by the rule above. The Menu shows no swap row for that
+  chain and no line about it: the asker is never told whether the other player said no or never saw
+  the ask.
 - Coordinator decision 7 (coordinator default, 2026-12-08; owner may override): new protocol
   requests and fields ship as additive minors (3.1, 3.2, ...): no new major, path or pin, and a phone
   of an older minor keeps working.

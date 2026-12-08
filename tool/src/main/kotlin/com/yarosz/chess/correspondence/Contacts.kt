@@ -189,10 +189,51 @@ object Contacts {
         return chain in data.offeredChains || data.games.any { chainOf(it) == chain && it.exchange?.own.let { o -> o == OwnOffer.SAVED || o == OwnOffer.SENT || o == OwnOffer.LOST } }
     }
 
-    /** Whether [game]'s player may offer now: a started v2 or v3 Game, not stopped, of a chain that may still offer. */
-    fun mayOffer(data: CorrespondenceData, game: CorrespondenceGame): Boolean {
+    /** An offer of this Seat's still waiting for the other Seat's key lapses this long after its chain's [deadline]: time to read an answer sent just before it. */
+    const val SWAP_GRACE_MS = 24 * 3_600_000L
+
+    /**
+     * [chain]'s swap deadline: the rematch window of its latest finished Game (PV70, coordinator ruling
+     * 2026-12-08), the same on both phones. A rematch that started before it moves it; one that started
+     * after it doesn't. Null while a Game of the chain is played (or none started): no deadline yet.
+     */
+    fun deadline(data: CorrespondenceData, chain: String): Long? {
+        var deadline: Long? = null
+        for (game in data.games.filter { chainOf(it) == chain && it.startedAt != null }.sortedBy { it.startedAt }) {
+            if (deadline != null && checkNotNull(game.startedAt) >= deadline) break
+            deadline = if (game.stage == Stage.OVER) (game.closedAt ?: 0) + Correspondence.REMATCH_WINDOW_MS else null
+        }
+        return deadline
+    }
+
+    /** [game]'s exchange at [now]: from its chain's [deadline], an offer saved and not yet stored goes, key pair and all. */
+    fun expired(data: CorrespondenceData, game: CorrespondenceGame, now: Long): ContactExchange? {
+        val x = game.exchange ?: return null
+        val deadline = deadline(data, chainOf(game)) ?: return x
+        return if (x.own == OwnOffer.SAVED && now >= deadline) x.copy(own = OwnOffer.NONE, keys = null) else x
+    }
+
+    /** The end of [game]'s chain's grace ([SWAP_GRACE_MS] after its [deadline]), or null with no deadline yet. */
+    fun graceEnd(data: CorrespondenceData, game: CorrespondenceGame): Long? = deadline(data, chainOf(game))?.plus(SWAP_GRACE_MS)
+
+    /**
+     * Whether [chain]'s offer still waiting for the other Seat's key lapses (protocol.md "Expiry (v3.2)"):
+     * every Game of the chain this phone reads was read at or past the grace's end, and no key came. A
+     * phone that was off through the grace reads once more, so an answer stored in time still pairs.
+     */
+    private fun graceOver(data: CorrespondenceData, chain: String): Boolean {
+        val end = deadline(data, chain)?.plus(SWAP_GRACE_MS) ?: return false
+        return data.games.filter { chainOf(it) == chain && it.halt == null && it.invite?.cancelling != true }.all { it.serverTime >= end }
+    }
+
+    /**
+     * Whether [game]'s player may offer at [now]: a started v2 or v3 Game, not stopped, of a chain that
+     * may still offer, before its [deadline]. An answer too, so a late yes can't make a one-sided Contact.
+     */
+    fun mayOffer(data: CorrespondenceData, game: CorrespondenceGame, now: Long): Boolean {
         val x = game.exchange ?: ContactExchange()
         if (game.major == Major.V1 || game.startedAt == null || game.halt != null) return false
+        if (deadline(data, chainOf(game)).let { it != null && now >= it }) return false
         if (game.origin == Origin.CONTACT || game.origin == Origin.CODE && game.rematchOf != null) return false
         if (x.own != OwnOffer.NONE && x.own != OwnOffer.NOT_SENT) return false
         if (x.other == OtherOffer.REFUSED || x.other == OtherOffer.MISSED) return false
@@ -202,15 +243,16 @@ object Contacts {
     /**
      * The other Seat's offer shows in every Game of its chain, since this Seat's answer pairs with it from
      * any of them. A first offer is open only while the other phone still reads the Game for one
-     * ([readsForOffer]); an answer, holding the other Seat's key, any time, since the other phone reads
-     * until its offer is answered.
+     * ([readsForOffer]); an answer, holding the other Seat's key, until the chain's [deadline], while the
+     * other phone reads for it. This Seat's own offer waits until the grace's end ([graceEnd]).
      */
     fun playAgain(data: CorrespondenceData, game: CorrespondenceGame, now: Long): PlayAgain {
-        val x = game.exchange ?: ContactExchange()
+        val x = expired(data, game, now) ?: ContactExchange()
+        val waits = graceEnd(data, game).let { it == null || now < it }
         return when {
             x.contactId != null -> PlayAgain.CONTACT_MADE
-            x.own == OwnOffer.SAVED || x.own == OwnOffer.SENT && x.keys != null -> PlayAgain.OFFERED
-            !mayOffer(data, game) -> PlayAgain.NOT_AVAILABLE
+            x.own == OwnOffer.SAVED || x.own == OwnOffer.SENT && x.keys != null && waits -> PlayAgain.OFFERED
+            !mayOffer(data, game, now) -> PlayAgain.NOT_AVAILABLE
             data.games.any { chainOf(it) == chainOf(game) && it.exchange?.otherKey != null } -> PlayAgain.THEY_OFFERED
             readsForOffer(game, now) -> PlayAgain.CAN_OFFER
             else -> PlayAgain.NOT_AVAILABLE
@@ -274,7 +316,9 @@ object Contacts {
      * holds, so running it again changes nothing, and a save interrupted anywhere is finished by the
      * next one.
      *
-     * - A Game the Relay deleted, or whose Seat is lost, lets its offer lapse (both keys deleted).
+     * - A Game the Relay deleted, or whose Seat is lost, lets its offer lapse (both keys deleted);
+     *   so does an offer saved and not yet stored by its chain's swap deadline ([expired]), and one still
+     *   waiting for the other Seat's key once a read past the grace found none ([graceOver]).
      * - The first Game of a code's chain decides its automatic offer once, in the save that first
      *   finds it started: an offer (a fresh key pair from [newKeys]) when [autoOffer] is on, else none,
      *   so turning [autoOffer] on later never offers in a Game already started.
@@ -283,12 +327,12 @@ object Contacts {
      *   its one Contact, named by the Opponent Label of the Game that offered, and deletes both keys.
      *   The secret depends only on the two keys, so the other phone makes the same one.
      * - A chain that can make no Contact any more (one made, or no key pair of this Seat's held and no
-     *   Game that may still offer) drops the other Seat's key.
+     *   Game that may still offer, as after its deadline) drops the other Seat's key.
      * - A Contact's `n` moves past every id(n) a Game here started through; an incoming invite or an
      *   open of an older `n` goes.
      * - A chain no Game or Seat being taken here belongs to any more is forgotten.
      */
-    fun settle(data: CorrespondenceData, newKeys: () -> ContactKeys, newId: () -> String, autoOffer: Boolean = false): CorrespondenceData {
+    fun settle(data: CorrespondenceData, newKeys: () -> ContactKeys, newId: () -> String, autoOffer: Boolean = false, now: Long): CorrespondenceData {
         var next = data
         fun put(game: CorrespondenceGame) {
             next = next.copy(games = next.games.map { if (it.gameId == game.gameId) game else it })
@@ -299,8 +343,12 @@ object Contacts {
             if (x != null && (game.halt?.reason == HaltReason.GONE || game.halt?.reason == HaltReason.SEAT_LOST) && (x.keys != null || x.otherKey != null)) {
                 game = game.copy(exchange = x.lapsed())
             }
+            val expired = expired(data, game, now)
+            if (expired != game.exchange) {
+                game = game.copy(exchange = expired, pending = game.pending?.takeUnless { it.entryKind == EntryKind.CONTACT_OFFER })
+            }
             if (game.origin == Origin.CODE && game.rematchOf == null && game.startedAt != null && !game.autoOfferDecided) {
-                val offers = autoOffer && (game.exchange?.own ?: OwnOffer.NONE) == OwnOffer.NONE && mayOffer(next, game)
+                val offers = autoOffer && (game.exchange?.own ?: OwnOffer.NONE) == OwnOffer.NONE && mayOffer(next, game, now)
                 game = game.copy(autoOfferDecided = true)
                 if (offers) {
                     game = offered(game, newKeys())
@@ -324,9 +372,10 @@ object Contacts {
                 }
                 continue
             }
-            val made = games.any { it.exchange?.contactId != null }
-            if (made || games.none { it.exchange?.keys != null || mayOffer(next, it) }) {
-                for (game in games) game.exchange?.takeIf { it.otherKey != null }?.let { put(game.copy(exchange = it.copy(otherKey = null))) }
+            if (graceOver(next, chain)) for (game in games) game.exchange?.takeIf { it.keys != null }?.let { put(game.copy(exchange = it.lapsed())) }
+            val held = next.games.filter { chainOf(it) == chain }
+            if (held.any { it.exchange?.contactId != null } || held.none { it.exchange?.keys != null || mayOffer(next, it, now) }) {
+                for (game in held) game.exchange?.takeIf { it.otherKey != null }?.let { put(game.copy(exchange = it.copy(otherKey = null))) }
             }
         }
         val contacts = next.contacts.map { contact ->

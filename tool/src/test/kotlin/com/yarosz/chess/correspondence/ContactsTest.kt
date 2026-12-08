@@ -386,7 +386,7 @@ class ContactsTest {
         assertTrue(data.contacts.isEmpty())
         assertTrue(game.mayBeRated)
         assertEquals(PlayAgain.CAN_OFFER, Contacts.playAgain(data, game, relay.now), "never by itself, on a tap as after Find an opponent")
-        val settled = Contacts.settle(data, { error("no automatic offer for an unknown origin") }, { "id" })
+        val settled = Contacts.settle(data, { error("no automatic offer for an unknown origin") }, { "id" }, now = relay.now)
         assertEquals(data, settled)
     }
 
@@ -439,7 +439,7 @@ class ContactsTest {
         resigned(id)
         done(a.c.offerContact(id))
         done(b.c.offerContact(id))
-        relay.now += Correspondence.REMATCH_WINDOW_MS + Protocol.DAY_MS
+        relay.now += Correspondence.REMATCH_WINDOW_MS + Contacts.SWAP_GRACE_MS / 2
         a.c.syncAll()
         assertEquals(a.c.contacts.single().secret, b.c.contacts.single().secret)
         syncBoth()
