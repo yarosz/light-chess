@@ -107,9 +107,14 @@ class RelayClient(private val transport: RelayTransport) {
      * Ticket waiting there, and the answer is the matched one, at [timeControl]. `409
      * no_ticket_waiting` when none waits there any more (the Ticket still waits at its own);
      * `409 ticket_matched` when it was paired first, by a Switch whose answer was lost included.
+     * A Switch never answers `waiting`: such an answer is no answer the phone can use.
      */
-    suspend fun switchTicket(seatSecret: String, timeControl: TimeControl.Correspondence): RelayReply<Ticket> =
-        post("${Major.V2.path}/match/switch", secret(seatSecret), SwitchTicket(Protocol.SWITCH_VERSION, timeControl), SwitchTicket.serializer(), TicketBody.serializer()).ticket()
+    suspend fun switchTicket(seatSecret: String, timeControl: TimeControl.Correspondence): RelayReply<Ticket.Matched> =
+        when (val reply = post("${Major.V2.path}/match/switch", secret(seatSecret), SwitchTicket(Protocol.SWITCH_VERSION, timeControl), SwitchTicket.serializer(), TicketBody.serializer()).ticket()) {
+            is RelayReply.Ok -> (reply.value as? Ticket.Matched)?.let { RelayReply.Ok(it, reply.status) } ?: RelayReply.Unreachable("a Switch answered waiting")
+            is RelayReply.Refused -> reply
+            is RelayReply.Unreachable -> reply
+        }
 
     /**
      * A Ticket body as a [Ticket], or no answer the phone can use when it is neither. A waiting

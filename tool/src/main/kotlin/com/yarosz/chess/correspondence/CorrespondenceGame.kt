@@ -192,11 +192,19 @@ data class OpenTicket(
     val declinedDays: List<Int> = emptyList(),
     /**
      * A Switch the user asked for, to these days per Move, saved before it is sent (W9) and sent again
-     * until the Relay answers. While it is set a match at these days is this Ticket's Game, and so is
-     * one after the answer was lost (the Relay then answers `ticket_matched`).
+     * until the Relay answers.
      */
     val switchingTo: Int? = null,
+    /**
+     * The days per Move of every Switch saved for this Ticket that the Relay hasn't refused as
+     * `no_ticket_waiting`: once saved it may have reached the Relay and paired, whatever answer
+     * came back or didn't, so a match at these days is this Ticket's Game until the Ticket ends.
+     */
+    val switchesAsked: List<Int> = emptyList(),
 ) {
+    /** The days per Move a match of this Ticket may have: its own, and every Switch that may have paired it. */
+    val matchDays: List<Int> get() = listOf(daysPerMove) + switchesAsked
+
     /** Still asking the Relay. A matched Ticket is gone: its Game row, with the Ticket's secret as its seat secret, replaces it. */
     val open: Boolean get() = !expired
 
@@ -213,7 +221,7 @@ data class OpenTicket(
         else waitingDays.firstOrNull { it != daysPerMove && it !in declinedDays }
 
     override fun toString() =
-        "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired, waiting=$waitingDays, declined=$declinedDays, switchingTo=$switchingTo)"
+        "OpenTicket($daysPerMove, expiresAt=$expiresAt, cancelling=$cancelling, expired=$expired, waiting=$waitingDays, declined=$declinedDays, switchingTo=$switchingTo, asked=$switchesAsked)"
 }
 
 /**

@@ -243,6 +243,15 @@ class SwitchTest {
     }
 
     @Test
+    fun `a Ticket saved before 2_1 loads, matched only at its own days`() {
+        val saved = CorrespondenceData.decode("""{"schemaVersion":1,"ticket":{"secret":"s","daysPerMove":3,"expiresAt":9}}""")
+        val ticket = assertNotNull(saved?.ticket)
+        assertEquals(listOf(3), ticket.matchDays)
+        assertNull(ticket.switchingTo)
+        assertTrue(!ticket.unsent)
+    }
+
+    @Test
     fun `a cancel while a Switch waits to send still takes the Game the Switch made`() = runBlocking<Unit> {
         done(a.c.findOpponent(7))
         done(b.c.findOpponent(3))

@@ -371,7 +371,7 @@ class Correspondence(
         val ticket = data.ticket?.takeIf { it.open && !it.cancelling && it.expiresAt != null && it.switchingTo == null }
             ?: return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
         if (daysPerMove == ticket.daysPerMove || daysPerMove !in Protocol.DAYS_PER_MOVE) return@locked Delivery.Refused(Refusal.NOT_ALLOWED)
-        save(data.copy(ticket = ticket.copy(switchingTo = daysPerMove)))
+        save(data.copy(ticket = ticket.copy(switchingTo = daysPerMove, switchesAsked = (ticket.switchesAsked + daysPerMove).distinct())))
         sendSwitch()
     }
 
@@ -757,21 +757,17 @@ class Correspondence(
      * Sends the Switch (2.1, PV61). A match becomes the Game; `no_ticket_waiting` leaves the Ticket
      * waiting at its own days; a pairing that came first (at its own days, or by this Switch whose
      * answer was lost) is read and becomes the Game. With no answer the Switch stays saved and is
-     * sent again.
+     * sent again; any other refusal stops sending it, though the Relay may still have paired it
+     * ([OpenTicket.switchesAsked]).
      */
     private suspend fun sendSwitch(): Delivery {
         val ticket = data.ticket?.takeIf { it.open } ?: return Delivery.Done(null)
         val days = ticket.switchingTo ?: return sendTicket()
         return when (val reply = relay.switchTicket(ticket.secret, TimeControl.Correspondence(days))) {
-            is RelayReply.Ok -> when (val state = reply.value) {
-                is Ticket.Matched -> matched(ticket, state)
-                is Ticket.Waiting -> Delivery.Done(null).also {
-                    save(data.copy(ticket = ticket.copy(switchingTo = null, expiresAt = state.expiresAt, waitingDays = state.waitingDays)))
-                }
-            }
+            is RelayReply.Ok -> matched(ticket, reply.value)
             is RelayReply.Refused -> when (reply.error.code) {
                 ErrorCode.NO_TICKET_WAITING -> Delivery.Refused(Refusal.NO_TICKET_WAITING).also {
-                    save(data.copy(ticket = ticket.copy(switchingTo = null, waitingDays = ticket.waitingDays - days)))
+                    save(data.copy(ticket = ticket.copy(switchingTo = null, switchesAsked = ticket.switchesAsked - days, waitingDays = ticket.waitingDays - days)))
                 }
                 ErrorCode.TICKET_NOT_FOUND -> {
                     save(data.copy(ticket = ticket.copy(expired = true, switchingTo = null)))
@@ -818,12 +814,12 @@ class Correspondence(
 
     /**
      * The Game the Matchmaker paired [ticket] into: this phone's Seat is the Ticket's secret. Its Time
-     * Control is the Ticket's own, or the one the user asked to Switch to (PV61); any other is
-     * refused as "Update Chess", as before 2.1.
+     * Control is the Ticket's own, or one of a Switch that may have paired it ([OpenTicket.matchDays],
+     * PV61); any other is refused as "Update Chess", as before 2.1.
      */
     private fun matched(ticket: OpenTicket, match: Ticket.Matched): Delivery {
         heard(match.serverTime)
-        val days = listOfNotNull(ticket.daysPerMove, ticket.switchingTo).firstOrNull { match.timeControl == TimeControl.Correspondence(it) }
+        val days = ticket.matchDays.firstOrNull { match.timeControl == TimeControl.Correspondence(it) }
         if (Major.of(match.v) == null || days == null) {
             save(data.copy(ticket = null))
             return Delivery.Refused(Refusal.NEEDS_UPDATE)
