@@ -1,17 +1,20 @@
 # Ledger
 
-## Play online on protocol v3, 2026-12-07 (decision log PV65; branch `v3-client`, on PR 90)
+## Play online on protocol v3, and the notice, 2026-12-08 (decision log PV65, PV66; branch `v3-client`, on PR 90)
 
 Every request the Tool sends goes to a fixed `/v3/` path with its ids in the body, for a Game of any
 pin; a Game keeps its pin (v1, v2, v3), a rematch asks for its old Game's (a v1 Game's gets the
 default), and the live socket opens with a one-use live ticket and follows protocol.md's close
 rules. Code: `relay/Route.kt` (the registry), `RelayClient`, `Protocol` (`Major` is only the pin),
 `Correspondence`, `LiveConnection`, `LiveOwner`, `OkHttpLiveConnector`. Tests: the fake Relay's door
-fails any Tool request that isn't in `protocol/vectors/requests-v3.json`; `RequestsV3Test`,
-`ProtocolV3Test`, and `OlderChess` for an Opponent on 0.6.x or 0.7.0. Open: the Switch's v3 path is
-chessfax/relay PR 18's shape, not yet in the protocol copy (`RequestsV3.notYetListed` goes when it
-is); `PROTOCOL_VERSION` is unchanged; not yet run against a local Worker or on the emulator, and the
-privacy notice is the orchestrator's.
+fails any Tool request whose method, path or bearer isn't in `protocol/vectors/requests-v3.json`;
+`RequestsV3Test`, `ProtocolV3Test`, and `OlderChess` for an Opponent on 0.6.x or 0.7.0. The protocol
+copy is v3.0.0-rc.2; the release pins v3.0.0. Play online's notice (`UiCopy.PRIVACY_FRIENDS`) is a
+draft for the owner (PV66), version 3. Checked against a local Worker of chessfax/relay's v3 stack
+(`RelayEndToEndTest`, a Switch included) and on the Chess emulator. Open: the owner's wording of the
+notice; no release before a Relay that serves v3 is on production. Found, older than this branch:
+the first live socket of a Game opened from Play online does not read a pushed entry (the Opponent's
+Move shows only after the board is left and opened again); the same on PR 90's branch.
 
 ## Unseen News on the rows, 2026-12-08 (decision log PV62; draft PR, for 0.7.3)
 
