@@ -213,6 +213,120 @@ class NotificationsTest {
         assertTrue(assertNotNull(owner.notifications).data.value.unseen.isEmpty())
     }
 
+    // ---- Unseen News on the rows and Home (PV62, owner 2026-12-08) -------------------------------
+
+    /** Play online's Game rows as the user sees them. */
+    private fun rows(owner: FriendOwner): List<String> {
+        val state = owner.state.value
+        val unseen = assertNotNull(owner.notifications).data.value.unseenGames
+        return FriendRows.of(state.games, state.seats, owner.serverNow(), state.reach, unseen).map { it.text }
+    }
+
+    /** Home's Play online row as the user sees it. */
+    private fun home(owner: FriendOwner): String {
+        val state = owner.state.value
+        val unseen = assertNotNull(owner.notifications).data.value.unseenGames
+        return HomeRows.of(FriendRows.anyUnseen(state.games, state.seats, owner.serverNow(), unseen)).single { it.entry == HomeEntry.PLAY_FRIEND }.text
+    }
+
+    private fun row(owner: FriendOwner, id: String) = rows(owner).single { it.startsWith(label(owner, id)) }
+
+    @Test
+    fun `a row has an asterisk while its Game has news, which only its own board clears, and Home follows any row`() {
+        val owner = owner()
+        val first = joined(owner, friendSide = Side.WHITE)
+        val second = joined(owner, friendSide = Side.WHITE)
+        assertEquals("Play online", home(owner), "a code the user typed is no news")
+        assertTrue(rows(owner).none { "*" in it }, rows(owner).toString())
+        runBlocking { friend.c.play(first, friend.move(first, "e2e4")); friend.c.play(second, friend.move(second, "d2d4")) }
+        job(owner)
+        assertEquals(NotificationText("Your move", "2 games"), notifier.current)
+        assertTrue(row(owner, first).startsWith("${label(owner, first)}* · Your move · "), row(owner, first))
+        assertTrue(row(owner, second).startsWith("${label(owner, second)}* · Your move · "), row(owner, second))
+        assertEquals("Play online*", home(owner))
+
+        // Opening the list cancels LightOS's notification, and leaves every row's asterisk.
+        val list = Any()
+        owner.attend(list, true)
+        assertNull(notifier.current, "seen on the list: the notification goes")
+        assertTrue("*" in row(owner, first) && "*" in row(owner, second), rows(owner).toString())
+        assertEquals("Play online*", home(owner))
+
+        // The first Game's board clears its own asterisk, not the other's.
+        val board = Any()
+        owner.attend(board, true, first)
+        owner.attend(board, false)
+        assertTrue("*" !in row(owner, first), row(owner, first))
+        assertTrue("*" in row(owner, second), row(owner, second))
+        assertEquals("Play online*", home(owner), "one row still unseen")
+        owner.attend(list, false)
+
+        // Kept across a restart, as the notification's news is.
+        val again = owner()
+        assertTrue("*" in row(again, second) && "*" !in row(again, first), rows(again).toString())
+
+        owner.attend(board, true, second)
+        assertTrue(rows(owner).none { "*" in it }, rows(owner).toString())
+        assertEquals("Play online", home(owner), "every row seen")
+    }
+
+    @Test
+    fun `news that arrives on the list marks its row, and on a Game's board leaves that row unmarked`() {
+        val owner = owner()
+        val first = joined(owner, friendSide = Side.WHITE)
+        val second = joined(owner, friendSide = Side.WHITE)
+        val list = Any()
+        owner.attend(list, true)
+        runBlocking { friend.c.play(first, friend.move(first, "e2e4")) }
+        job(owner)
+        assertTrue(notifier.shown.isEmpty(), "the list is on screen: nothing posted")
+        assertTrue("*" in row(owner, first), row(owner, first))
+        owner.attend(list, false)
+
+        val board = Any()
+        owner.attend(board, true, second)
+        runBlocking { friend.c.play(second, friend.move(second, "d2d4")) }
+        runBlocking { owner.syncNow() }
+        assertTrue("*" !in row(owner, second), "seen on its board: ${row(owner, second)}")
+        assertTrue("*" in row(owner, first), "another board leaves it: ${row(owner, first)}")
+    }
+
+    @Test
+    fun `a Game's board opened from a code clears its own asterisk, without the list`() {
+        val owner = owner()
+        var made: String? = null
+        owner.create(Side.BLACK, 3) { made = (it as? Delivery.Done)?.game?.gameId }
+        val id = assertNotNull(made)
+        val code = assertNotNull(owner.state.value.game(id)?.invite?.code)
+        runBlocking { friend.c.redeemInvite(code); friend.c.syncAll() }
+        runBlocking { friend.c.play(id, friend.move(id, "e2e4")) }
+        job(owner)
+        assertTrue("*" in row(owner, id), row(owner, id))
+        assertEquals("Play online*", home(owner))
+        owner.attend(Any(), true, id)
+        assertTrue("*" !in row(owner, id), row(owner, id))
+        assertEquals("Play online", home(owner))
+    }
+
+    @Test
+    fun `with notifications not allowed or a group switched off, the rows still show news`() {
+        notifier.allowed = false
+        val owner = owner()
+        owner.setNotifications(NotificationGroup.MOVES, false)
+        val id = joined(owner, friendSide = Side.WHITE)
+        runBlocking { friend.c.play(id, friend.move(id, "e2e4")) }
+        job(owner)
+        assertTrue(notifier.shown.isEmpty(), "nothing posted")
+        assertTrue("*" in row(owner, id), row(owner, id))
+        assertEquals("Play online*", home(owner))
+
+        // Game over starts off, and its news still marks the row.
+        val second = joined(owner, friendSide = Side.WHITE)
+        runBlocking { friend.c.resign(second) }
+        job(owner)
+        assertTrue("*" in row(owner, second), row(owner, second))
+    }
+
     // ---- Match found (owner, 2026-12-06) -------------------------------------------------------
 
     @Test

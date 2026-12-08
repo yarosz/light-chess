@@ -138,9 +138,12 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
     @Composable
     override fun Content() {
         val themeColors by LightThemeController.colors.collectAsState()
-        val friendState = friends?.state?.collectAsState()?.value
+        val online = friends
+        val friendState = online?.state?.collectAsState()?.value
         val vm = viewModel
-        val rows = HomeRows.of(friendState?.yourMove)
+        // "Play online*" while some row of Play online has Unseen News (PV62).
+        val unseenGames = online?.notifications?.data?.collectAsState()?.value?.unseenGames.orEmpty()
+        val rows = HomeRows.of(friendState?.let { FriendRows.anyUnseen(it.games, it.seats, online.serverNow(), unseenGames) })
         LightTheme(colors = themeColors) {
             Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
                 LightTopBar(center = LightTopBarCenter.Text(UiCopy.HOME_TITLE))

@@ -11,7 +11,7 @@ class HomeTest {
 
     @Test
     fun `Home lists five rows in N11's order`() {
-        val rows = HomeRows.of(yourMove = 2)
+        val rows = HomeRows.of(unseen = true)
         assertEquals(
             listOf("Puzzles", "Play the computer", "Play online*", "Games", "About"),
             rows.map { it.text },
@@ -21,7 +21,7 @@ class HomeTest {
 
     @Test
     fun `Pieces, the Player Rating and Missed have left Home (N11, Q1)`() {
-        val texts = HomeRows.of(0).map { it.text }
+        val texts = HomeRows.of(false).map { it.text }
         assertTrue(texts.none { Regex("""\d{3,4}""").containsMatchIn(it) }, "no Home row shows the rating: $texts")
         for (gone in listOf(UiCopy.PIECES, UiCopy.PLAYER_RATING, UiCopy.MISSED)) {
             assertTrue(texts.none { it.startsWith(gone) }, "\"$gone\" is not on Home")
@@ -29,8 +29,8 @@ class HomeTest {
     }
 
     @Test
-    fun `Play online shows its count only above 0, and not at all without the Relay (W6, W8)`() {
-        assertTrue(UiCopy.PLAY_ONLINE in HomeRows.of(0).map { it.text })
+    fun `Play online shows its asterisk only with Unseen News, and not at all without the Relay (W6, W8, PV62)`() {
+        assertTrue(UiCopy.PLAY_ONLINE in HomeRows.of(false).map { it.text })
         val off = HomeRows.of(null)
         assertTrue(off.none { it.entry == HomeEntry.PLAY_FRIEND })
         assertEquals(4, off.size)
@@ -48,7 +48,7 @@ class HomeTest {
     fun `Home fits one screen on the LP3, so the wheel stays with LightOS (N11, N10, LD1)`() {
         val line = AkkuratProxy.size(38f) * 1.35f
         val room = 360f - 2 * 24f
-        val total = 40f + Rows.HOME_TOP.value + HomeRows.of(5).sumOf { row ->
+        val total = 40f + Rows.HOME_TOP.value + HomeRows.of(true).sumOf { row ->
             val lines = if (AkkuratProxy.width(row.text, 38f) <= room) 1 else 2
             (lines * line + 2 * Rows.HOME_ROW_PADDING.value).toDouble()
         }.toFloat()
