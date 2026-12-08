@@ -88,6 +88,10 @@ out of type names.
   staging Relay, `https://staging.chessfax.com`, or a local `wrangler dev`. Production
   (`https://chessfax.com`), whose Public Log is permanent, is only for release builds and the
   owner's famous Games (decision log PV58; `BoundaryTest` holds the builds to it).
+- Staging is behind Cloudflare Access (decision log PV83). Export `CF_ACCESS_CLIENT_ID` and
+  `CF_ACCESS_CLIENT_SECRET` (or pass `-Prelay.accessId`/`-Prelay.accessSecret`) before a test build or
+  `mise run ci`; `StagingAccess` sends them to staging.chessfax.com only. Never commit them; release
+  builds carry none.
 - `tool/build.gradle.kts` excludes ML Kit, Play services, Firebase, Data Transport and CameraX,
   which `sdk:ui` brings only for `LightQrCodeScanner` (decision log T1). Never call the scanner: it
   would crash. `ToolMetadataTest` and `scripts/release-check.sh apk` keep the stack out of the APK.

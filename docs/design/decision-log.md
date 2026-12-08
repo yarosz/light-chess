@@ -2690,6 +2690,34 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     release, never opened, a first install, an upgrade from 0.7.4 with or without a record),
     `OnlinePagesFitTest`.
 
+## Staging behind Cloudflare Access (owner, 2026-12-08)
+- PV83 RULING (renumbered from PV64, which main gave the User-Agent) (owner, 2026-12-08; AMENDS PV58): staging.chessfax.com is visible only to the owner.
+  The owner: "can we make staging visible only to me over a vpn like tailscale and or cloudflare
+  while still keeping full functionality?" Cloudflare Access, not Tailscale: the LP3 cannot join a
+  tailnet, and a Worker is not a host Tailscale can front. People sign in; machines send an Access
+  service token as two headers, `CF-Access-Client-Id` and `CF-Access-Client-Secret`. Production
+  (chessfax.com, chess-relay.yarosz.com) is not behind Access and never receives them.
+  - Debug and benchmark builds carry the token only when the machine that builds them supplies it:
+    the Gradle properties `relay.accessId` and `relay.accessSecret` (`-P` or
+    `~/.gradle/gradle.properties`), else the environment's `CF_ACCESS_CLIENT_ID` and
+    `CF_ACCESS_CLIENT_SECRET`. Both or neither: Gradle refuses one alone. They become
+    `BuildConfig.RELAY_ACCESS_ID` and `RELAY_ACCESS_SECRET`. Release keeps defaultConfig's empty
+    strings, whatever properties exist, and Light's builder, which builds from committed files, never
+    sees a value. `BoundaryTest` holds the build script to it: only `stagingAccess()` reads the token,
+    only debug and benchmark call it, release names none of it, and no committed
+    `gradle.properties` names it.
+  - In the app the token is a value, `RelayConfig.access: StagingAccess?`, null without one.
+    `OkHttpTransport.defaultClient` adds its interceptor, which stamps both headers on a request
+    whose host is `staging.chessfax.com` and strips them from any other. It is an application
+    interceptor, because OkHttp skips network interceptors on a WebSocket's upgrade, and a client
+    with a token follows no redirect, because OkHttp copies headers into a redirected request on any
+    host. Access answers a refused token with a redirect to its login page, so a test build with a
+    wrong token sees a 302 rather than a login page. A release has no token, so its client is
+    unchanged. `StagingAccessTest` checks the headers over a real OkHttp client, for HTTP and the
+    live socket's upgrade.
+  - The scripts that talk to staging (`play-games.mjs`, `relay-smoke.mjs`) live in chessfax/relay
+    since it left this repository, and get the same headers there.
+
 ## The Public Log page: who makes this, in the panel (2026-12-06)
 - PV50 RULING (owner, 2026-12-06): the footer's two lines (ChessFax is independent of Light; the
   coffee link) ran together with the page above them. They move to the end of "What is this?",

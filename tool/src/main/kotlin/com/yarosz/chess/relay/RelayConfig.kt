@@ -28,6 +28,12 @@ object RelayConfig {
     val enabled: Boolean get() = url.isNotEmpty()
 
     /**
+     * The staging Relay's Cloudflare Access token, when this build carries one (PV83). Release never
+     * does: its BuildConfig fields are defaultConfig's empty strings.
+     */
+    val access: StagingAccess? get() = StagingAccess.of(BuildConfig.RELAY_ACCESS_ID, BuildConfig.RELAY_ACCESS_SECRET)
+
+    /**
      * Whether [url] may be a Relay's: HTTPS, or plain HTTP to this machine (127.0.0.1, localhost) or to
      * the Android emulator's alias for it (10.0.2.2), which only a debug build's network security
      * config lets through (tool/src/debug).

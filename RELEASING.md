@@ -63,6 +63,14 @@ Release PR (version bump, notes, and the `light-sdk` submodule at Light's newest
       `https://staging.chessfax.com` (PV58, `BoundaryTest`). Test online Games on those, or with
       chessfax/relay's `node scripts/play-games.mjs` (staging by default): production's Public Log is permanent,
       for real players' Games and the owner's famous Games played on Light's signed release.
+      Staging is behind Cloudflare Access (PV83). A test build reaches it with a service token
+      from the machine that builds it: export `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`
+      (the owner reads them from the macOS keychain items `chessfax-staging-access-id` and
+      `chessfax-staging-access-secret`, e.g.
+      `export CF_ACCESS_CLIENT_ID="$(security find-generic-password -s chessfax-staging-access-id -w)"`),
+      or pass `-Prelay.accessId` and `-Prelay.accessSecret`. Gradle refuses one without the other.
+      The app sends the two headers to staging.chessfax.com only, and release carries neither
+      (`BoundaryTest`), so nothing changes in the build Light makes.
 - [ ] Release order for a protocol major: the deployed Relay must serve major N before any Chess
       whose requests go through `/vN/` is submitted to Light. `scripts/release-check.sh relay` reads
       N from `Protocol.REQUEST_VERSION` in `relay/Protocol.kt` and prints the step: `curl -s

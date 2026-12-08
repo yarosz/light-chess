@@ -155,6 +155,38 @@ class BoundaryTest {
         assertTrue("""buildConfigField("String", "RELAY_URL", "\"${'$'}stagingRelay\"")""" in benchmark)
     }
 
+    @Test
+    fun `release carries no staging Access token, and the build script gives it no way to get one (PV83)`() {
+        val build = File("build.gradle.kts").readText()
+        val code = build.lines().filterNot { it.trim().startsWith("//") }.joinToString("\n")
+        val defaultConfig = build.substringAfter("defaultConfig {").substringBefore("buildTypes {")
+        for (field in listOf("RELAY_ACCESS_ID", "RELAY_ACCESS_SECRET")) {
+            assertTrue("""buildConfigField("String", "$field", "\"\"")""" in defaultConfig, "defaultConfig's $field is empty")
+        }
+        val release = build.substringAfter("release {").substringBefore("create(\"benchmark\")")
+        for (word in listOf("RELAY_ACCESS", "stagingAccess", "relay.access", "CF_ACCESS")) assertFalse(word in release, "release names $word")
+        // The token is read in stagingAccess() alone, and only debug and benchmark call it.
+        val reader = code.substringAfter("fun stagingAccess()").substringBefore("\nandroid {")
+        for (source in listOf("relay.accessId", "relay.accessSecret", "CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET")) {
+            assertEquals(1, Regex(Regex.escape("\"$source\"")).findAll(code).count(), "$source is read once")
+            assertTrue("\"$source\"" in reader, "$source is read in stagingAccess()")
+        }
+        val debug = build.substringAfter("debug {").substringBefore("release {")
+        val benchmark = build.substringAfter("create(\"benchmark\") {").substringBefore("buildFeatures {")
+        assertEquals(3, Regex("""stagingAccess\(\)""").findAll(code).count(), "defined once, called by debug and benchmark")
+        assertTrue("= stagingAccess()" in debug && "= stagingAccess()" in benchmark)
+        // No committed Gradle properties name the token: it comes from the machine that builds.
+        for (path in listOf("../gradle.properties", "gradle.properties")) {
+            val file = File(path)
+            if (file.exists()) assertFalse("relay.access" in file.readText(), "$path names an Access token")
+        }
+        if (BuildConfig.BUILD_TYPE == "release") {
+            assertEquals("", BuildConfig.RELAY_ACCESS_ID)
+            assertEquals("", BuildConfig.RELAY_ACCESS_SECRET)
+            assertEquals(null, RelayConfig.access)
+        }
+    }
+
     private companion object {
         /** Staging's custom domain (PV58), bound to the chessfax-staging Worker. */
         const val STAGING = "https://staging.chessfax.com"
