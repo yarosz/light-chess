@@ -14,8 +14,8 @@ class EngineTest {
 
     private fun legalIn(fen: String, moves: List<String>, uci: String): Boolean {
         var position = Position.fromFen(fen)
-        for (m in moves) position = position.play(position.moveFromUci(m)!!)
-        return position.moveFromUci(uci) != null
+        for (m in moves) position = position.play(position.moveFromLenientUci(m)!!)
+        return position.moveFromLenientUci(uci) != null
     }
 
     @Test

@@ -485,6 +485,9 @@ enum class ErrorCode(val wire: String) {
     TICKET_MATCHED("ticket_matched"),
     CONTACT_ALREADY_OFFERED("contact_already_offered"),
     MATCHMAKER_FULL("matchmaker_full"),
+
+    /** 2.1: a Switch named a Time Control at which no older Ticket waits any more; this Ticket still waits, unchanged. */
+    NO_TICKET_WAITING("no_ticket_waiting"),
     UNKNOWN(""),
     ;
 

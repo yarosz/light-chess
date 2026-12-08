@@ -74,12 +74,22 @@ class Position internal constructor(
     }
 
     /**
-     * The legal Move this UCI text names, or null. Accepts castling written as the king onto its own
-     * rook (e1h1), as Lichess does (A4), and returns it in the king's-step form (e1g1).
+     * The legal Move this UCI text names exactly, or null: the reader for a Move from the wire.
+     * Castling is only the king's two-square step (e1g1); the king onto its own rook (e1h1) is null.
      */
     fun moveFromUci(text: String): Move? {
         val parsed = Move.parseUci(text) ?: return null
-        legalMoves.firstOrNull { it == parsed }?.let { return it }
+        return legalMoves.firstOrNull { it == parsed }
+    }
+
+    /**
+     * [moveFromUci], and also castling written as the king onto its own rook (e1h1), as Lichess and
+     * Polyglot write it (A4), returned in the king's-step form (e1g1). For the board, the engine, the
+     * opening book and puzzles; never for a Move read from the wire.
+     */
+    fun moveFromLenientUci(text: String): Move? {
+        moveFromUci(text)?.let { return it }
+        val parsed = Move.parseUci(text) ?: return null
         val piece = board[parsed.from.index] ?: return null
         val target = board[parsed.to.index]
         if (piece.type == PieceType.KING && target == Piece.of(piece.side, PieceType.ROOK) && parsed.promotion == null) {
