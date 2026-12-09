@@ -3374,7 +3374,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - A cancel ends the Game for both with no Result: no win, no loss, no draw. It is never in the Public
     Log (no Move, PV6), never rated, and not in History. The canceller's phone drops the Game; the
     Opponent's phone stops it as "Game cancelled", says "Your opponent cancelled this game before the
-    first move. No one won or lost.", and offers Forget game. Both phones free the slot at once
+    first move. No one won or lost." as a lightened note in the Menu (only tappable rows are white;
+    owner, on #120), and offers Forget game. Both phones free the slot at once
     (`Correspondence.slotsUsed`). Never the words "Game deleted" for a cancelled Game on this phone.
   - The cancel is saved before it is sent and sent again until the Relay answers (W9); the slot stays
     taken and no Move is taken until then.
