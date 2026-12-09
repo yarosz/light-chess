@@ -74,6 +74,15 @@ object UiCopy {
     /** Home's row while beta is on, the page's title and the editor's. */
     const val BETA_FEEDBACK = "Beta feedback"
 
+    // How to play (PV82). The hints are italic on screen; the title and the caption are not.
+    const val HOW_TO_PLAY = "How to play"
+    const val CHECKMATE = "Checkmate"
+    const val ONBOARDING_CAPTION = "Paul Morphy, Paris, 1858"
+    const val ONBOARDING_TAP = FIRST_PUZZLE
+    const val ONBOARDING_BACK = "Turn the wheel back to see the game"
+    const val ONBOARDING_FORWARD = "Now turn it forward"
+    const val ONBOARDING_BACK_AGAIN = "Turn the wheel back"
+
     const val FEEDBACK_REVIEW = "Chess will send this"
     const val FEEDBACK_SENT = "Sent. Thank you."
 

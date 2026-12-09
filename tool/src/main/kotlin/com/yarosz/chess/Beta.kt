@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.StateFlow
 enum class BetaFeature(val wire: String, val display: String) {
     /** Fax numbers (PV79): Play online's way to play someone again. */
     FAX_NUMBERS("fax-numbers", "Fax numbers"),
+
+    /** How to play (PV82): Settings' row that replays the guided first Game. */
+    HOW_TO_PLAY("how-to-play", "How to play"),
     ;
 
     companion object {
