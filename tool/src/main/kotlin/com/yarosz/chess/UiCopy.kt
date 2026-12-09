@@ -100,7 +100,12 @@ object UiCopy {
 
     fun feedbackVersion(version: String) = "Chess $version"
 
-    fun feedbackFeature(feature: BetaFeature) = "${feature.display} (beta)"
+    /** Above the version on the review page: what goes with the message, and why. */
+    const val FEEDBACK_CONTEXT = "With it, so we know what you were using:"
+
+    /** The betas on, by display name, as context; null when none is on. */
+    fun feedbackBetas(features: List<BetaFeature>): String? =
+        features.takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "Beta: ") { it.display }
 
     fun feedbackTooLong(length: Int): String {
         val over = length - Feedback.MAX_CHARS
