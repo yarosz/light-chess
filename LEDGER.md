@@ -91,7 +91,8 @@ effect, which may fall below detection). Pass mark: 2 % of capacity per day at 1
 the second Mac for power, adb over wireless debugging, one code per ON block cancelled before OFF and on
 any stop (trap), the lease renewed with a real `until`; `scripts/battery-test.sh` checks it against
 fakes. Not run: it needs the LP3 lease for 45 to 50 h and the main coordinator's go after the merge.
-The code taps are not yet rehearsed on a device.
+Every tap is page-checked and exact (never a substring), from Chess's Home; making, cancelling and the
+abort trap were rehearsed on the Chess emulator against staging, not yet on the LP3.
 
 ## Play online's cap of five and the bottom bar, 2026-12-08 (decision log PV77; draft PR, branch ui/limit-five)
 
