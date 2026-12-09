@@ -94,12 +94,17 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
 
     /**
      * The activity's first show (its first onResume): the place last used goes on top of Home before
-     * Home is ever drawn, so a cold start in Puzzles opens straight into the Puzzle (A10).
+     * Home is ever drawn, so a cold start in Puzzles opens straight into the Puzzle (A10). How to play
+     * takes its place when offered at launch (PV82), and returns to Home.
      */
     override fun willShow() {
         if (launched) return
         launched = true
-        navigator.launch(modes.mode.value, friendsOn = friends != null)
+        if (Onboarding.offeredAtLaunch()) {
+            navigateTo({ OnboardingScreen(it) })
+        } else {
+            navigator.launch(modes.mode.value, friendsOn = friends != null)
+        }
     }
 
     /** Which place opens over which, and what replaces a page once done (N2, N16): `HomeTest`. */
