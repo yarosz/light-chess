@@ -1,6 +1,6 @@
 # Ledger
 
-## Release 0.7.7, 2026-12-09 (versionCode 19; release PR)
+## Release 0.7.7, 2026-12-09 (versionCode 19; PR 114, tag v0.7.7 on a134dce; submit to Light pending)
 
 The owner's "cut 0.7.7 and submit it" (2026-12-09), after PR 112. 0.7.7 ships Settings and History on
 Home (PR 109, PV72, PV73, PV75), Play online's count of five and its bottom bar (PR 111, PV77), the
@@ -13,7 +13,14 @@ Play online counts your games out of five." (PV73's line shortened, with PV77's)
 (0.7.6) as its newest Version. light-sdk stays at v0.4.2, Light's newest tag. Beta feedback sends
 to production's `POST /v3/feedback` (chessfax/relay PR 40, PV78). The coordinator's gates for the
 cut: PR 110 and PR 112 on main, production answering that route, and the privacy statement's Beta
-feedback sections merged. `Beta.AVAILABLE` stays as PR 112 has it. Still to do after release: the README's Home screenshot (PV73), and an LP3 check of
+feedback sections merged. `Beta.AVAILABLE` stays as PR 112 has it. Released 2026-12-09: PR 114
+squash-merged as a134dce, signed tag `v0.7.7`, GitHub Release with the notes file. Checks on the
+release head (13250b8, the merged tree): `mise run ci` on the second Chess emulator, 860 tests;
+`release-check` relay, apk, run and upgrade v0.7.6 OK; domain-drift 0; the scan adds nothing new.
+`release-drive.py`'s `about` now reaches About through Settings (PV72). Still to do: "submit build"
+on Light's dashboard with a134dce's full SHA and `docs/release-notes/0.7.7.md` unshortened, once the
+maintainer is logged in there; Light's build; its signed APK checked with `aapt dump badging` and
+`light-trust.json` (gitCommit a134dce). Then: the README's Home screenshot (PV73), and an LP3 check of
 Light's signed build: Settings* on Home, What's new* in Settings, 0.7.7 New, gone once opened; the
 wheel sets brightness on Home and steps Moves on a board.
 
