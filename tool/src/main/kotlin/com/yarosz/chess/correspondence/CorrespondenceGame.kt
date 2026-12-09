@@ -178,10 +178,11 @@ data class CorrespondenceGame(
         }
 
     /**
-     * Whether an entry of the user's waits to send ("Saved · will send", PV41). The phone's own report of a time loss
-     * (PV36), which the user never made, doesn't count: the screen shows the Result while it waits.
+     * Whether an entry or a cancel (PV81) of the user's waits to send ("Saved · will send", PV41), on the board
+     * and in the list alike. The phone's own report of a time loss (PV36), which the user never made, doesn't
+     * count: the screen shows the Result while it waits.
      */
-    val unsent: Boolean get() = userPending != null && pending?.entryKind != EntryKind.TIME_RESULT
+    val unsent: Boolean get() = cancelling || userPending != null && pending?.entryKind != EntryKind.TIME_RESULT
 
     /** Whether the user is to move: the Game is played, nothing is waiting to send, and nothing stopped it. */
     val yourMove: Boolean

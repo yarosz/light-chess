@@ -69,7 +69,7 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
                 return FriendStrip(status, emptyList())
             }
             if (sending) return FriendStrip(UiCopy.SENDING, emptyList())
-            if (game.unsent || game.cancelling) return FriendStrip(UiCopy.savedOnBoard(reach), listOf(FriendButton.RETRY))
+            if (game.unsent) return FriendStrip(UiCopy.savedOnBoard(reach), listOf(FriendButton.RETRY))
             if (notice != null) return FriendStrip(notice, emptyList())
             if (log == null) return invite(game, now)
             val position = log.game.position

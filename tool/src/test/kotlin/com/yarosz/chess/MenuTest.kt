@@ -121,7 +121,7 @@ class MenuTest {
     @Test
     fun `a Correspondence Game's Menu holds its actions, Moves and Rename, and no place (N5)`() {
         val yours = scenes.yourMove()
-        val menu = FriendMenu.of(yours, FriendState(games = listOf(yours)), confirming = null, now = scenes.now)
+        val menu = FriendMenu.of(yours, FriendState(games = listOf(yours), cancelServed = true), confirming = null, now = scenes.now)
         assertEquals(listOf(FriendMenuEntry.CANCEL_GAME, FriendMenuEntry.RESIGN, FriendMenuEntry.MOVES, FriendMenuEntry.RENAME), menu.mapNotNull { it.entry })
         assertEquals(UiCopy.OFFER_DRAW_AFTER_MOVE, menu.first().text, "no draw offer before the user's Move (W2)")
         noPlaces(menu.map { it.text })
@@ -136,7 +136,7 @@ class MenuTest {
         assertEquals(UiCopy.RESIGN_CONFIRM, FriendMenu.of(yours, FriendState(games = listOf(yours)), FriendConfirm.RESIGN, now = scenes.now).first { it.entry == FriendMenuEntry.RESIGN }.text)
 
         // N17: over the Game's board, Pieces last and set apart.
-        val withPieces = FriendMenu.of(yours, FriendState(games = listOf(yours)), null, PieceSet.ROUNDED, now = scenes.now)
+        val withPieces = FriendMenu.of(yours, FriendState(games = listOf(yours), cancelServed = true), null, PieceSet.ROUNDED, now = scenes.now)
         assertEquals(menu, withPieces.dropLast(1))
         piecesLast(withPieces, FriendMenuEntry.PIECES, PieceSet.ROUNDED)
         for (reason in HaltReason.entries) {
@@ -175,7 +175,7 @@ class MenuTest {
     @Test
     fun `Cancel game shows before Resign while the log holds no Move, asks for a second tap, and goes with the first Move (PV81)`() {
         val yours = scenes.yourMove()
-        val state = FriendState(games = listOf(yours))
+        val state = FriendState(games = listOf(yours), cancelServed = true)
         val menu = FriendMenu.of(yours, state, null, now = scenes.now)
         val cancel = menu.indexOfFirst { it.entry == FriendMenuEntry.CANCEL_GAME }
         assertEquals(UiCopy.CANCEL_GAME, menu[cancel].text)
@@ -186,13 +186,38 @@ class MenuTest {
         assertTrue(FriendMenu.of(yours, state, null, now = past).none { it.entry == FriendMenuEntry.CANCEL_GAME }, "not once the Deadline shown has passed")
         assertTrue(FriendMenu.of(yours, state.copy(sending = setOf(yours.gameId)), null, now = scenes.now).none { it.entry == FriendMenuEntry.CANCEL_GAME })
         for (game in listOf(scenes.theirMove(), scenes.notSent(), scenes.over(), scenes.yourMove().copy(cancelling = true))) {
-            val rows = FriendMenu.of(game, FriendState(games = listOf(game)), null, now = scenes.now)
+            val rows = FriendMenu.of(game, FriendState(games = listOf(game), cancelServed = true), null, now = scenes.now)
             assertTrue(rows.none { it.entry == FriendMenuEntry.CANCEL_GAME || it.text.startsWith("You can cancel") }, "$game")
         }
         val waiting = scenes.yourMove().copy(cancelling = true)
-        assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME), FriendMenu.of(waiting, FriendState(games = listOf(waiting)), null, now = scenes.now).mapNotNull { it.entry }, "no Resign or offer while the cancel waits to send")
+        assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME), FriendMenu.of(waiting, FriendState(games = listOf(waiting), cancelServed = true), null, now = scenes.now).mapNotNull { it.entry }, "no Resign or offer while the cancel waits to send")
         val v1 = scenes.started(createsOn = Major.V1).let { it.a.game(it.id) }
-        assertTrue(FriendMenu.of(v1, FriendState(games = listOf(v1)), null, now = scenes.now).none { it.entry == FriendMenuEntry.CANCEL_GAME }, "a v1 Game has no cancel")
+        assertTrue(FriendMenu.of(v1, FriendState(games = listOf(v1), cancelServed = true), null, now = scenes.now).none { it.entry == FriendMenuEntry.CANCEL_GAME }, "a v1 Game has no cancel")
+    }
+
+    @Test
+    fun `a cancel waiting to send shows Saved on the board and in the list, as a waiting Move does (PV81, PV41)`() {
+        val move = scenes.notSent()
+        for (cancel in listOf(scenes.yourMove().copy(cancelling = true), scenes.theirMove().copy(cancelling = true))) {
+            for (reach in Reach.entries) {
+                assertEquals(FriendStrip.of(move, scenes.now, reach = reach).status, FriendStrip.of(cancel, scenes.now, reach = reach).status, "$reach")
+                val row = FriendRows.of(listOf(cancel), emptyList(), scenes.now, reach).single()
+                val moveRow = FriendRows.of(listOf(move), emptyList(), scenes.now, reach).single()
+                assertEquals(moveRow.text.substringAfter(" · "), row.text.substringAfter(" · "), "$reach")
+                assertTrue(UiCopy.saved(reach) in row.text, row.text)
+            }
+        }
+    }
+
+    @Test
+    fun `Cancel game shows only while the Relay's health says 3_5 or later (PV81)`() {
+        val yours = scenes.yourMove()
+        fun shown(served: Boolean) = FriendMenu.of(yours, FriendState(games = listOf(yours), cancelServed = served), null, now = scenes.now).any { it.entry == FriendMenuEntry.CANCEL_GAME }
+        assertTrue(shown(true))
+        assertFalse(shown(false), "unknown, older, or rolled back")
+        val black = scenes.started(daysPerMove = 1).let { it.b.game(it.id).copy(rated = true) }
+        val waiting = FriendMenu.of(black, FriendState(games = listOf(black)), null, now = checkNotNull(black.startedAt))
+        assertTrue(waiting.none { it.text.startsWith("You can cancel") }, "no promise of a cancel the Relay can't make")
     }
 
     @Test
@@ -202,13 +227,13 @@ class MenuTest {
         val black = pair.b.game(pair.id).copy(rated = true)
         val start = checkNotNull(black.startedAt)
         for (now in listOf(start, start + Protocol.DAY_MS / 2)) {
-            assertTrue(FriendMenu.of(white, FriendState(games = listOf(white)), null, now = now).none { it.entry == FriendMenuEntry.CANCEL_GAME || it.text.startsWith("You can cancel") })
+            assertTrue(FriendMenu.of(white, FriendState(games = listOf(white), cancelServed = true), null, now = now).none { it.entry == FriendMenuEntry.CANCEL_GAME || it.text.startsWith("You can cancel") })
         }
-        val before = FriendMenu.of(black, FriendState(games = listOf(black)), null, now = start + 3 * 3_600_000L)
+        val before = FriendMenu.of(black, FriendState(games = listOf(black), cancelServed = true), null, now = start + 3 * 3_600_000L)
         assertEquals(MenuItem<FriendMenuEntry>(UiCopy.cancelOpensIn(9 * 3_600_000L), lighten = true), before.first { it.text.startsWith("You can cancel") })
         assertEquals("You can cancel in 9h", UiCopy.cancelOpensIn(9 * 3_600_000L))
         assertTrue(before.none { it.entry == FriendMenuEntry.CANCEL_GAME })
-        val open = FriendMenu.of(black, FriendState(games = listOf(black)), null, now = start + Protocol.DAY_MS / 2)
+        val open = FriendMenu.of(black, FriendState(games = listOf(black), cancelServed = true), null, now = start + Protocol.DAY_MS / 2)
         assertTrue(open.any { it.entry == FriendMenuEntry.CANCEL_GAME } && open.none { it.text.startsWith("You can cancel") })
     }
 
