@@ -10,6 +10,17 @@ quiet, serious game.
 An installable capability on LightOS, built with Light's SDK.
 _Avoid_: app
 
+**Beta feature**:
+A part of the Tool that is off unless the player has turned beta features on, with seven taps on
+About's version line. One switch turns every Beta feature on; it is kept on the phone and never told
+to the Relay (PV76).
+_Avoid_: experiment, flag, labs
+
+**Beta feedback**:
+A message the player writes and chooses to send to the Relay while beta features are on: their
+words, the Tool's version and the Beta features on, nothing else (PV76).
+_Avoid_: report, telemetry
+
 ## Play
 
 **Side**:

@@ -169,13 +169,16 @@ object ActionBarLayout {
     fun label(text: String): String = text.uppercase(java.util.Locale.ROOT)
 }
 
+/** A page's line of text. [onClick]: a line that also takes taps and looks no different (About's version line, PV76). */
 @Composable
-fun MenuLine(text: String, lighten: Boolean = false, vertical: Dp = 8.dp) {
+fun MenuLine(text: String, lighten: Boolean = false, vertical: Dp = 8.dp, onClick: (() -> Unit)? = null) {
     LightText(
         text = text,
         variant = LightTextVariant.Copy,
         lighten = lighten,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = vertical),
+        modifier = Modifier.fillMaxWidth()
+            .then(if (onClick != null) Modifier.lightClickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 24.dp, vertical = vertical),
     )
 }
 

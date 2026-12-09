@@ -85,6 +85,7 @@ class MenuViewModel(
     private val modes: ModeOwner,
     private val page: MenuPage,
     private val overGame: Boolean,
+    private val beta: BetaOwner,
 ) : LightViewModel<Unit>() {
     /** "Reset rating" was tapped once; the next tap resets (F5). */
     var confirmingReset by mutableStateOf(false)
@@ -94,6 +95,29 @@ class MenuViewModel(
     var choices by mutableStateOf(game.state.value?.data?.choices ?: GameChoices())
         private set
 
+    private val versionTaps = VersionTaps(beta)
+
+    /** About asks to turn beta on, or off, after seven taps on its version line (PV76); null while it doesn't. */
+    var betaOffer by mutableStateOf<BetaOffer?>(null)
+        private set
+
+    fun tapVersion() {
+        versionTaps.tap()?.let { betaOffer = it }
+    }
+
+    /** YES turns beta on, or off; NO leaves it. Either way About's text comes back. */
+    fun answerBeta(yes: Boolean) {
+        val offer = betaOffer ?: return
+        if (yes) beta.set(offer == BetaOffer.TURN_ON)
+        betaOffer = null
+    }
+
+    /** The back arrow over About's question is NO. */
+    override fun onBackPressed(): Boolean {
+        if (betaOffer == null) return false
+        betaOffer = null
+        return true
+    }
 
     init {
         // The Missed Puzzles are read ahead, so a tap on a row reads no file on the main thread, and the
@@ -227,7 +251,7 @@ class MenuScreen(
     /** The Log codes of finished online Games (PV39), from the Tool's word list. */
     private val logCodes: LogCodes? by lazy { LogCodes.shared(lightContext::readAsset) }
 
-    override fun createViewModel() = MenuViewModel(owner, game, modes, page, overGame)
+    override fun createViewModel() = MenuViewModel(owner, game, modes, page, overGame, BetaOwner.of(lightContext.filesDir))
 
     /** The Puzzles page's places and pages (N16): over it, never over a board. */
     private val navigator by lazy { HomeNavigator(modes::set, this::pushPlace) }
@@ -298,9 +322,12 @@ class MenuScreen(
                                 SettingsEntry.ABOUT -> open(MenuPage.ABOUT)
                             }
                         }
-                        MenuPage.ABOUT -> {
-                            val about = UiCopy.about(owner.packDate, owner.notices, friends = friendState != null)
-                            for ((i, paragraph) in about.withIndex()) MenuLine(paragraph, lighten = i > 0)
+                        MenuPage.ABOUT -> when (val offer = vm.betaOffer) {
+                            null -> {
+                                val about = UiCopy.about(owner.packDate, owner.notices, friends = friendState != null)
+                                for ((i, paragraph) in about.withIndex()) MenuLine(paragraph, lighten = i > 0, onClick = if (i == 0) vm::tapVersion else null)
+                            }
+                            else -> MenuLine(UiCopy.betaQuestion(offer))
                         }
                         MenuPage.WHATS_NEW -> for (release in whatsNew.releases) {
                             val new = release.version in fresh
@@ -323,6 +350,9 @@ class MenuScreen(
                     }
                 }
                 if (page == MenuPage.NEW_GAME) NewGameBar()
+                if (page == MenuPage.ABOUT && vm.betaOffer != null) {
+                    ActionBar(listOf(StripButton(UiCopy.YES) { vm.answerBeta(true) }, StripButton(UiCopy.NO) { vm.answerBeta(false) }))
+                }
             }
         }
     }

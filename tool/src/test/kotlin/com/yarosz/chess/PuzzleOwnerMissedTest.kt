@@ -79,7 +79,7 @@ class PuzzleOwnerMissedTest {
         val game = game ?: GameOwner(dir, { error("no asset $it") }, host, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
             .also { game = it }
         waitFor("games.json read") { game.state.value != null }
-        return MenuViewModel(owner, game, modes, page, overGame = false)
+        return MenuViewModel(owner, game, modes, page, overGame = false, BetaOwner.of(dir))
     }
 
     @Test

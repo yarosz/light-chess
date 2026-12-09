@@ -5,6 +5,7 @@ import com.yarosz.chess.correspondence.Correspondence
 import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.puzzles.AttemptState
 import com.yarosz.chess.puzzles.PuzzleDifficulty
+import com.yarosz.chess.relay.Feedback
 import com.yarosz.chess.rules.CapturedPieces
 import com.yarosz.chess.rules.DrawReason
 import com.yarosz.chess.rules.PieceType
@@ -59,6 +60,37 @@ object UiCopy {
     const val SETTINGS = "Settings"
     const val ABOUT = "About"
     const val WHATS_NEW_TITLE = "What's new"
+
+    // The beta switch and Beta feedback (PV76).
+
+    /** Seven taps on About's version line, with beta off. The owner's words (spec section 2). */
+    const val BETA_ON_QUESTION = "Turn on beta features? They may change or break, and you can send feedback from Home."
+
+    /** Seven taps with beta on, in the same voice. */
+    const val BETA_OFF_QUESTION = "Turn off beta features?"
+
+    fun betaQuestion(offer: BetaOffer) = if (offer == BetaOffer.TURN_ON) BETA_ON_QUESTION else BETA_OFF_QUESTION
+
+    /** Home's row while beta is on, the page's title and the editor's. */
+    const val BETA_FEEDBACK = "Beta feedback"
+
+    const val FEEDBACK_REVIEW = "Chess will send this"
+    const val FEEDBACK_SENT = "Sent. Thank you."
+
+    fun feedbackVersion(version: String) = "Chess $version"
+
+    fun feedbackFeature(feature: BetaFeature) = "${feature.display} (beta)"
+
+    fun feedbackTooLong(length: Int) = "Too long, $length characters of ${Feedback.MAX_CHARS} at most. Go back to shorten it."
+
+    /** Why SEND didn't send, grey, with no retry of its own: SEND again is the player's choice. */
+    fun feedbackFailed(result: FeedbackResult): String = when (result) {
+        FeedbackResult.Sent -> FEEDBACK_SENT
+        FeedbackResult.RateLimited -> "Too many messages for now. Try again later."
+        FeedbackResult.Refused -> "ChessFax couldn't take this message."
+        is FeedbackResult.Unreachable ->
+            if (result.reach == Reach.NO_NETWORK) "${unreachable(result.reach)}. Not sent." else "${unreachable(result.reach)}. It may not have arrived."
+    }
 
     /** Home's Settings row, with LightOS's asterisk while What's new has a release not yet opened (PV62, PV75). */
     fun settings(unseen: Boolean) = "$SETTINGS${asterisk(unseen)}"

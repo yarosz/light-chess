@@ -19,11 +19,13 @@ import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.SyncReport
 import com.yarosz.chess.relay.Append
 import com.yarosz.chess.relay.EntryKind
+import com.yarosz.chess.relay.Feedback
 import com.yarosz.chess.relay.LiveConnector
 import com.yarosz.chess.relay.OkHttpLiveConnector
 import com.yarosz.chess.relay.OkHttpTransport
 import com.yarosz.chess.relay.RelayClient
 import com.yarosz.chess.relay.RelayConfig
+import com.yarosz.chess.relay.RelayReply
 import com.yarosz.chess.relay.RelayRequest
 import com.yarosz.chess.relay.RelayResponse
 import com.yarosz.chess.relay.RelayTransport
@@ -181,6 +183,8 @@ class FriendOwner(
     /** The Tool's notification (PV52); null posts none, asks nothing and gives no Deadline Reminder. */
     notifier: Notifier? = null,
     notificationStore: NotificationStore? = null,
+    /** Beta feedback's request (PV76), [RelayClient.feedback] on the Relay's client. */
+    private val feedback: suspend (Feedback) -> RelayReply<Unit> = { RelayReply.Unreachable("unwired") },
 ) {
     private val states = MutableStateFlow(FriendState(correspondence.games, correspondence.seats, ticket = correspondence.ticket, noticeShown = correspondence.noticeShown))
 
@@ -190,6 +194,9 @@ class FriendOwner(
     val notifications: NotificationCenter? = notifier?.let { NotificationCenter(notificationStore, it, correspondence.games, correspondence.ticket) }
 
     val state: StateFlow<FriendState> = states
+
+    /** Sends one Beta feedback message (PV76), once: only the player's SEND calls this. */
+    suspend fun sendFeedback(message: Feedback): FeedbackResult = FeedbackResult.of(feedback(message), reach())
 
     /** How often the periodic job runs, as far as this process knows; null while it isn't scheduled or not yet decided. */
     private var periodicEvery: Duration? = null
@@ -531,11 +538,12 @@ class FriendOwner(
                     val store = CorrespondenceStore(dir)
                     val http = OkHttpTransport.defaultClient()
                     val transport = ReachTransport(OkHttpTransport(url, http), online)
-                    val correspondence = Correspondence(RelayClient(transport), store)
+                    val client = RelayClient(transport)
+                    val correspondence = Correspondence(client, store)
                     val live = OkHttpLiveConnector(url, http)
                     FriendOwner(
                         correspondence, jobs(), CoroutineScope(SupervisorJob() + Dispatchers.IO), live = live, reach = { transport.reach },
-                        notifier = notifier(), notificationStore = NotificationStore(dir),
+                        notifier = notifier(), notificationStore = NotificationStore(dir), feedback = client::feedback,
                     )
                 }
             }

@@ -90,7 +90,8 @@ class OkHttpTransport(
     override suspend fun exchange(request: RelayRequest): RelayResponse = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(root + request.path)
         request.bearer?.let { builder.header("Authorization", "Bearer $it") }
-        val body = request.body?.toRequestBody(JSON)
+        // Bytes, not a String: OkHttp would add "; charset=utf-8", and Beta feedback's route takes exactly application/json.
+        val body = request.body?.toByteArray(Charsets.UTF_8)?.toRequestBody(JSON)
         builder.method(request.method, body ?: if (request.method == "POST") ByteArray(0).toRequestBody(JSON) else null)
         client.newCall(builder.build()).execute().use { response ->
             RelayResponse(response.code, response.body.string(), response.header("Retry-After"))
@@ -104,10 +105,10 @@ class OkHttpTransport(
          * Short timeouts: a background sync has minutes, and a lost response is retried anyway.
          * OkHttp's retry on a connection failure stays on: a pooled connection that the Relay or the
          * network dropped while idle fails at once, and without the retry the read that a pushed
-         * entry asks for fails with it. Every request is safe to repeat (C8, W9) except two: creating
-         * a Game (an Invite Code, or a rematch's Game) may leave one unused, which expires; and the
-         * live socket's upgrade spends its one-use ticket, so a repeat gets `bad_live_ticket`, which
-         * the live socket takes as a failed open.
+         * entry asks for fails with it. Every request is safe to repeat (C8, W9) except three: creating
+         * a Game (an Invite Code, or a rematch's Game) may leave one unused, which expires; the live
+         * socket's upgrade spends its one-use ticket, so a repeat gets `bad_live_ticket`, which the
+         * live socket takes as a failed open; and a Beta feedback message (PV76) may arrive twice.
          *
          * Every request, the live socket's upgrade included, carries [USER_AGENT] in place of
          * OkHttp's own (PV64).

@@ -17,8 +17,8 @@ import com.yarosz.chess.puzzles.PuzzleDifficulty
 import com.yarosz.chess.puzzles.PuzzleState
 import com.yarosz.chess.relay.EntryKind
 
-/** Home's rows (N1, N11, PV72), in their order. */
-enum class HomeEntry { PUZZLES, PLAY_COMPUTER, PLAY_FRIEND, GAMES, SETTINGS }
+/** Home's rows (N1, N11, PV72, PV76), in their order. */
+enum class HomeEntry { PUZZLES, PLAY_COMPUTER, PLAY_FRIEND, GAMES, BETA_FEEDBACK, SETTINGS }
 
 /** One row of Home: its text ("Play online*" while a Game has Unseen News, LD1, PV62), its spoken label, and what it is. */
 data class HomeRow(val text: String, val entry: HomeEntry, val description: String = text)
@@ -27,14 +27,16 @@ data class HomeRow(val text: String, val entry: HomeEntry, val description: Stri
  * Home's rows (N11, PV72), as pure data so `HomeTest` checks their text and order: Puzzles, Play the
  * computer, Play online (only while the Relay URL is set, W8), History (PV73) and Settings, which reads
  * "Settings*" after an update until What's new is opened ([whatsNew], PV75). Home shows no Player Rating (Q1): the Puzzles page
- * does. [unseen]: some row of Play online has Unseen News (PV62); null without the Relay URL.
+ * does. [unseen]: some row of Play online has Unseen News (PV62); null without the Relay URL. Beta
+ * feedback, the last row before Settings, shows while [beta] is on and the Relay URL is set (PV76).
  */
 object HomeRows {
-    fun of(unseen: Boolean?, whatsNew: Boolean = false): List<HomeRow> = buildList {
+    fun of(unseen: Boolean?, whatsNew: Boolean = false, beta: Boolean = false): List<HomeRow> = buildList {
         add(HomeRow(UiCopy.PUZZLES, HomeEntry.PUZZLES))
         add(HomeRow(UiCopy.PLAY_COMPUTER, HomeEntry.PLAY_COMPUTER))
         if (unseen != null) add(HomeRow(UiCopy.playOnline(unseen), HomeEntry.PLAY_FRIEND, UiCopy.playOnlineDescription(unseen)))
         add(HomeRow(UiCopy.HISTORY, HomeEntry.GAMES))
+        if (beta && unseen != null) add(HomeRow(UiCopy.BETA_FEEDBACK, HomeEntry.BETA_FEEDBACK))
         add(HomeRow(UiCopy.settings(whatsNew), HomeEntry.SETTINGS, UiCopy.settingsDescription(whatsNew)))
     }
 }
@@ -159,7 +161,7 @@ object PuzzlesPages {
  * Game's board, Notifications, What's new and About under Settings); and a detail over that (a board's Menu and
  * its pages).
  */
-enum class Place { HOME, PUZZLES, PUZZLE, COMPUTER, NEW_GAME, PLAY_FRIEND, PLAYER_RATING, MISSED, PAST_PUZZLES, GAMES, SETTINGS }
+enum class Place { HOME, PUZZLES, PUZZLE, COMPUTER, NEW_GAME, PLAY_FRIEND, PLAYER_RATING, MISSED, PAST_PUZZLES, GAMES, BETA_FEEDBACK, SETTINGS }
 
 /** Where Chess opens and where Home's rows lead (N1, N2, N11, N16), as pure data for `HomeTest`. */
 object Navigation {
@@ -184,6 +186,7 @@ object Navigation {
         HomeEntry.PLAY_COMPUTER -> if (gameInProgress) Place.COMPUTER else Place.NEW_GAME
         HomeEntry.PLAY_FRIEND -> Place.PLAY_FRIEND
         HomeEntry.GAMES -> Place.GAMES
+        HomeEntry.BETA_FEEDBACK -> Place.BETA_FEEDBACK
         HomeEntry.SETTINGS -> Place.SETTINGS
     }
 
