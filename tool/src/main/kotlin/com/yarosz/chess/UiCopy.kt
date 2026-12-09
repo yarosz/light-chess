@@ -125,7 +125,7 @@ object UiCopy {
         ReleaseNotes(
             "0.7.7",
             listOf(
-                "Settings now has its own page on Home, with Pieces, Notifications, What's new and About.",
+                "Home's new Settings page has Pieces, Notifications, What's new and About.",
                 "The wheel still steps through the Moves on a board, and now sets the brightness everywhere else.",
                 "Games is now History. Play online counts your games out of five.",
             ),

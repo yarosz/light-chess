@@ -527,7 +527,7 @@ While you wait for an opponent, Chess can offer you someone already waiting at a
 Fixed a bug where Find opponent needed a second tap to open your game.
 Fixed a bug where your opponent's move could take a while to show.
 Online games no longer send game codes in web addresses.
-Settings now has its own page on Home, with Pieces, Notifications, What's new and About.
+Home's new Settings page has Pieces, Notifications, What's new and About.
 The wheel still steps through the Moves on a board, and now sets the brightness everywhere else.
 Games is now History. Play online counts your games out of five.
 # The Referee's refusal (protocol 3.1), UI copy that DESIGN.md quotes. Listed here because the script

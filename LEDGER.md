@@ -6,12 +6,14 @@ The owner's "cut 0.7.7 and submit it" (2026-12-09), after PR 112. 0.7.7 ships Se
 Home (PR 109, PV72, PV73, PV75), Play online's count of five and its bottom bar (PR 111, PV77), the
 wheel on every page but a board going to LightOS (PR 110, PV80), the beta switch and Beta feedback
 (PR 112, PV76), and the User-Agent `Chess/<versionName>` (PR 99, PV64), which gets no line.
-`docs/release-notes/0.7.7.md` has three lines (250 characters): PV75's Settings line, the
-coordinator's wheel line word for word, and "Games is now History. Play online counts your games out
-of five." (PV73's line shortened to fit 255 with PV77's). versionCode 19: Light's dashboard lists 18
+`docs/release-notes/0.7.7.md` has three lines (235 characters): "Home's new Settings page has
+Pieces, Notifications, What's new and About." (PV75's four rows, reworded so one release fits one
+screen, `OnlinePagesFitTest`), the coordinator's wheel line word for word, and "Games is now History.
+Play online counts your games out of five." (PV73's line shortened, with PV77's). versionCode 19: Light's dashboard lists 18
 (0.7.6) as its newest Version. light-sdk stays at v0.4.2, Light's newest tag. Beta feedback sends
-to production's `POST /v3/feedback` (chessfax/relay PR 40, PV78), which must be deployed before
-submitting. Still to do after release: the README's Home screenshot (PV73), and an LP3 check of
+to production's `POST /v3/feedback` (chessfax/relay PR 40, PV78). The coordinator's gates for the
+cut: PR 110 and PR 112 on main, production answering that route, and the privacy statement's Beta
+feedback sections merged. `Beta.AVAILABLE` stays as PR 112 has it. Still to do after release: the README's Home screenshot (PV73), and an LP3 check of
 Light's signed build: Settings* on Home, What's new* in Settings, 0.7.7 New, gone once opened; the
 wheel sets brightness on Home and steps Moves on a board.
 
