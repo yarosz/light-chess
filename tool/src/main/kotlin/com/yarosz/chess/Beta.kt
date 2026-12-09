@@ -8,11 +8,17 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * A feature behind the beta switch (PV76). Turning beta on turns on every entry. [wire] is the name a
- * Beta feedback message lists it by, the only place it ever leaves the phone.
+ * Beta feedback message lists it by, the only place it ever leaves the phone; [display] is the name the
+ * review page shows.
  */
-enum class BetaFeature(val wire: String) {
+enum class BetaFeature(val wire: String, val display: String) {
     /** Fax numbers (PV79): Play online's way to play someone again. */
-    FAX_NUMBERS("fax-numbers"),
+    FAX_NUMBERS("fax-numbers", "Fax numbers"),
+    ;
+
+    companion object {
+        fun ofWire(wire: String): BetaFeature? = entries.firstOrNull { it.wire == wire }
+    }
 }
 
 /** The beta switch's build-time facts (PV76). */

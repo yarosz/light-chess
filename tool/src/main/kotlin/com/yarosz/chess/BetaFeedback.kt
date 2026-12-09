@@ -100,10 +100,11 @@ class FeedbackFlow(private val features: () -> List<BetaFeature>, private val ve
     }
 }
 
-/** The review page's lines (PV76): the heading, then the request body's three fields as they are sent. */
+/** The review page's lines (PV76): the request body's three fields, each beta feature by its display name. */
 object FeedbackReview {
     fun lines(feedback: Feedback): List<String> =
-        listOf(feedback.message, UiCopy.feedbackVersion(feedback.version), UiCopy.feedbackFeatures(feedback.features))
+        listOf(feedback.message, UiCopy.feedbackVersion(feedback.version)) +
+            feedback.features.map { wire -> UiCopy.feedbackFeature(checkNotNull(BetaFeature.ofWire(wire))) }
 }
 
 class BetaFeedbackViewModel(private val friends: FriendOwner, beta: BetaOwner) : WheelViewModel<Unit>() {

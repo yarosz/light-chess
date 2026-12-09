@@ -3082,7 +3082,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Home: "Beta feedback" while beta is on (and Play online exists), the last row before Settings
     (coordinator's default; six rows still fit one screen, `HomeTest`). It writes no mode.
   - Beta feedback: LightOS's editor ("Beta feedback", NEXT), then a review page, "Chess will send
-    this:", with the message, "Version: 0.7.x" and "Beta features: fax-numbers", exactly the body's
+    this" (no colon, owner), with the message, "Chess 0.7.x" and one line per beta feature by its display
+    name, "Fax numbers (beta)" (never the wire name, which only the body carries), exactly the body's
     three fields; SEND alone sends. Back from the review page, the arrow or the system's, reopens the
     editor on the same words (the review page is a screen of its own for this, and its view model
     tells the flow when it is popped); cancelling the editor leaves Beta feedback. A message is

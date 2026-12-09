@@ -47,7 +47,8 @@ class BetaFeedbackTest {
         assertEquals("/v3/feedback", request.path)
         assertNull(request.bearer, "no Seat, no key")
         val body = Protocol.json.decodeFromString(Feedback.serializer(), checkNotNull(request.body))
-        assertEquals(listOf(body.message, "Version: ${body.version}", "Beta features: ${body.features.joinToString(", ")}"), shown)
+        assertEquals(listOf(body.message, "Chess ${body.version}") + body.features.map { "${BetaFeature.ofWire(it)!!.display} (beta)" }, shown)
+        assertEquals(listOf("The Menu said \"Swap\" twice.\nThen nothing.", "Chess 0.7.7", "Fax numbers (beta)"), shown, "display names on screen, no identifiers, no colons")
         assertEquals(Feedback("The Menu said \"Swap\" twice.\nThen nothing.", "0.7.7", listOf("fax-numbers")), body)
         assertEquals(setOf("message", "version", "features"), Protocol.json.parseToJsonElement(request.body!!).jsonObject.keys, "nothing else is sent")
     }
@@ -84,7 +85,7 @@ class BetaFeedbackTest {
         assertTrue(review(flow).tooLong)
         flow.sendTo(relay)
         assertEquals(emptyList(), relay.requests)
-        assertEquals("Too long: 2001 characters, 2000 at most. Go back to shorten it.", UiCopy.feedbackTooLong(2001))
+        assertEquals("Too long, 2001 characters of 2000 at most. Go back to shorten it.", UiCopy.feedbackTooLong(2001))
     }
 
     @Test

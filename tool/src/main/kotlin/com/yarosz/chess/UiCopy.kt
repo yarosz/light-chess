@@ -74,14 +74,14 @@ object UiCopy {
     /** Home's row while beta is on, the page's title and the editor's. */
     const val BETA_FEEDBACK = "Beta feedback"
 
-    const val FEEDBACK_REVIEW = "Chess will send this:"
+    const val FEEDBACK_REVIEW = "Chess will send this"
     const val FEEDBACK_SENT = "Sent. Thank you."
 
-    fun feedbackVersion(version: String) = "Version: $version"
+    fun feedbackVersion(version: String) = "Chess $version"
 
-    fun feedbackFeatures(features: List<String>) = "Beta features: " + features.ifEmpty { listOf("none") }.joinToString(", ")
+    fun feedbackFeature(feature: BetaFeature) = "${feature.display} (beta)"
 
-    fun feedbackTooLong(length: Int) = "Too long: $length characters, ${Feedback.MAX_CHARS} at most. Go back to shorten it."
+    fun feedbackTooLong(length: Int) = "Too long, $length characters of ${Feedback.MAX_CHARS} at most. Go back to shorten it."
 
     /** Why SEND didn't send, grey, with no retry of its own: SEND again is the player's choice. */
     fun feedbackFailed(result: FeedbackResult): String = when (result) {
