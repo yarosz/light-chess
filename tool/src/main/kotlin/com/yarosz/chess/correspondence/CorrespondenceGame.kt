@@ -183,6 +183,10 @@ data class CorrespondenceGame(
     val takesASlot: Boolean
         get() = stage != Stage.OVER && halt?.reason != HaltReason.GONE && !(halt?.reason == HaltReason.SEAT_LOST && contactInvite != null && stage == Stage.WAITING)
 
+    /** This phone's invite to a Contact, still at its id(n) on the Relay: waiting, its Seat not lost (PV79). */
+    val isOwnContactInvite: Boolean
+        get() = stage == Stage.WAITING && contactInvite != null && halt?.reason != HaltReason.SEAT_LOST
+
     /**
      * Stopped (CONTEXT.md): nothing more is sent or accepted for this Game, for [halt]'s reason (Out of
      * Sync, Update Chess, deleted, Seat lost).
@@ -279,6 +283,11 @@ data class PendingSeat(
     /** A Contact Invite's redeem: its id, id(n), and the Contact it came from (or, for a rematch, its old Game's). */
     val contactInvite: String? = null,
     val contactId: String? = null,
+    /**
+     * A yes being taken back (PV79): the redeem may have reached the Relay with its answer lost, so
+     * [Correspondence.syncAll] reads id(n) first, and only an invite gone takes the Seat again.
+     */
+    val withdrawing: Boolean = false,
     /** A rematch's old Game's origin and chain, kept here in case that Game is forgotten before the Seat is taken. */
     val origin: Origin? = null,
     val chain: String? = null,

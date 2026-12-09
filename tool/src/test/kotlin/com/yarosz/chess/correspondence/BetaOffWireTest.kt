@@ -24,8 +24,11 @@ class BetaOffWireTest {
     private val sent = mutableListOf<String>()
     private val dirs = mutableListOf<File>()
 
+    private val stores = HashMap<String, CorrespondenceStore>()
+
     private fun phone(name: String, fax: () -> Boolean = { false }, offline: () -> Boolean = { false }): Correspondence {
         val dir = Files.createTempDirectory("wire-$name").toFile().also { dirs += it }
+        stores[name] = CorrespondenceStore(dir)
         val transport = RelayTransport { request ->
             if (offline()) throw java.io.IOException("offline")
             sent += listOf(name, request.method, request.path, request.bearer.orEmpty(), request.body.orEmpty()).joinToString(" | ")
@@ -98,7 +101,7 @@ class BetaOffWireTest {
     }
 
     @Test
-    fun `a phone turned off after fax numbers sends only the cancels that withdraw them, then what Chess sent before`() = runBlocking<Unit> {
+    fun `a phone turned off after fax numbers sends only the cancel and read that withdraw them, and no other fax-number request`() = runBlocking<Unit> {
         var cOn = true
         var cOffline = false
         val c = phone("c", fax = { cOn }, offline = { cOffline })
@@ -125,14 +128,20 @@ class BetaOffWireTest {
 
         val before = sent.size
         cOn = false
+        c.withdrawFaxNumbers()
         c.syncAll()
         val code = assertNotNull(done(c.createInvite(Side.BLACK)))
         done(b.redeemInvite(assertNotNull(code.invite?.code)))
         repeat(3) { c.syncAll(); b.syncAll() }
         val fromC = sent.drop(before).filter { it.startsWith("c | ") }
-        assertEquals(listOf("POST /v3/contact-invites/cancel"), fromC.filter { "contact" in it }.map { it.split(" | ").let { p -> "${p[1]} ${p[2]}" } })
+        val contactRequests = fromC.filter { "contact" in it }
+        assertEquals(listOf("POST /v3/contact-invites/read", "POST /v3/contact-invites/cancel"), contactRequests.map { it.split(" | ").let { p -> "${p[1]} ${p[2]}" } })
+        assertTrue(toE.inviteId in contactRequests[0], "the read is of the yes's id(n)")
         assertTrue(fromC.none { "contactKey" in it || "contactOffer" in it }, fromC.joinToString("\n"))
-        assertTrue(c.contacts.isEmpty() && c.seats.isEmpty())
+        val saved = assertNotNull(stores.getValue("c").load())
+        assertTrue(saved.seats.isEmpty(), "the yes that never landed is gone")
+        assertTrue(saved.games.none { it.contactInvite != null && it.stage == Stage.WAITING }, "the invite is cancelled")
+        assertEquals(2, saved.contacts.size, "the Contacts stay, hidden")
     }
 
     /** Every secret, token and code replaced by its order of first use, since each run draws fresh ones. */

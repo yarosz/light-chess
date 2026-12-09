@@ -409,7 +409,8 @@ class NotificationCenter(
         previousTicket = ticket
         previousContacts = contacts
         val unseen = LinkedHashMap(data.unseen)
-        unseen.putAll(news)
+        // A fax-number ask never takes the place of a Game's other news: beta off clears it alone (PV79).
+        for ((key, value) in news) if (value.kind !in FAX_KINDS || unseen[key]?.kind.let { it == null || it in FAX_KINDS }) unseen[key] = value
         val unseenGames = LinkedHashSet(data.unseenGames)
         unseenGames.addAll(allNews.filterValues { it.kind != NotificationKind.CONTACT_INVITE }.keys)
         val reminded = data.reminded.filterKeys { id -> games.any { it.gameId == id } }.toMutableMap()
@@ -430,7 +431,7 @@ class NotificationCenter(
         unseen.keys.removeAll { it in lapsedAsks && unseen[it]?.kind == NotificationKind.EXCHANGE_ASKED }
         if (!faxNumbers) {
             unseen.keys.removeAll(faxNews)
-            unseenGames.removeAll(faxNews - allNews.keys)
+            unseenGames.removeAll(faxNews)
         }
         unseenGames.retainAll(live)
         unseenGames.removeAll(lapsedAsks)

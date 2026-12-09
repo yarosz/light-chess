@@ -79,7 +79,7 @@ object FaxNumbers {
 
     /** The Contacts this phone's waiting or unsent invites are to: what turning beta off cancels (PV79). */
     fun withdrawnBy(contacts: List<Contact>, games: List<CorrespondenceGame>): List<String> =
-        contacts.filter { c -> c.opening != null || games.any { it.contactId == c.id && it.contactInvite != null && it.stage == Stage.WAITING && it.invite?.cancelling != true && it.halt?.reason != HaltReason.SEAT_LOST } }
+        contacts.filter { c -> c.opening?.withdrawing == false || games.any { it.contactId == c.id && it.isOwnContactInvite && it.invite?.cancelling != true } }
             .map { it.name }
 
     /** [contact]'s invite to this phone while it can still be answered. */
@@ -92,9 +92,9 @@ object FaxNumbers {
      * Play online's rows for this phone's invites still being sent ("Invite to Ben · Saved · will
      * send"); once the Relay has it, the waiting Game is the row ([FriendRows]). Each opens the Sent page.
      */
-    fun openingRows(contacts: List<Contact>, reach: Reach): List<FaxRow> = contacts.filter { it.opening != null }.map { c ->
+    fun openingRows(contacts: List<Contact>, reach: Reach): List<FaxRow> = contacts.filter { it.opening?.withdrawing == false }.map { c ->
         val label = UiCopy.inviteTo(c.name)
-        val state = if (c.opening?.needsUpdate == true) UiCopy.UPDATE_CHESS else UiCopy.saved(reach)
+        val state = UiCopy.saved(reach)
         FaxRow(UiCopy.friendRow(label, state), c.id, FaxTap.SENT, description = UiCopy.friendRowDescription(label, state))
     }
 

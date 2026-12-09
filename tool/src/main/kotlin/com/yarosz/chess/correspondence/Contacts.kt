@@ -161,8 +161,11 @@ data class ContactOpening(
     val secret: String,
     @Serializable(with = com.yarosz.chess.relay.WireSide::class) val side: Side,
     val daysPerMove: Int,
-    /** The Relay opened it at a version this Chess doesn't know: it stays, not sent again. */
-    val needsUpdate: Boolean = false,
+    /**
+     * Being taken back, never sent again: it may have reached the Relay with its answer lost, so
+     * [Correspondence.syncAll] cancels id(n) with its secret before it goes (PV79).
+     */
+    val withdrawing: Boolean = false,
 ) {
     override fun toString() = "ContactOpening($n, $side, $daysPerMove)"
 }

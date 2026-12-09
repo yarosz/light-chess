@@ -249,8 +249,9 @@ class FriendOwner(
             scope.launch {
                 flow.collect { on ->
                     if (on == states.value.faxNumbers) return@collect
+                    if (!on) correspondence.withdrawFaxNumbers()
                     publish(afterUserAction = true)
-                    if (!on) sync() // withdraws what fax numbers have pending (PV79)
+                    sync()
                 }
             }
         }
@@ -588,9 +589,7 @@ class FriendOwner(
             if (every == null && (periodicEvery != null || stopIdlePeriodic)) jobs.periodic(null)
             periodicEvery = every
         }
-        val unsent = correspondence.seats.isNotEmpty() || correspondence.ticket?.unsent == true ||
-            games.any { it.halt == null && (it.pending != null || it.invite?.cancelling == true) } || correspondence.contacts.any { it.opening != null }
-        if (afterUserAction && unsent) jobs.soon()
+        if (afterUserAction && correspondence.unsent) jobs.soon()
     }
 
     companion object {

@@ -3316,17 +3316,22 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   2. Turning beta off after Contacts exist hides them and stops their reads; the file keeps them, so
      turning it on again shows them and reads resume (`FaxNumbersTest`). A Game already started with a
      Contact goes on as any Game. Coordinator default (2026-12-09, after the code review; owner may
-     override): off also withdraws what fax numbers have pending, so nothing hidden holds or later adds
-     a slot. This phone's waiting Contact Invites are cancelled on the Relay, the one fax-number request
-     a phone with beta off sends (kept and sent by the next sync if offline); an open or a yes not yet
-     sent is dropped. Past the cap, a deferred open or yes is dropped before it is sent. While an own
-     invite waits, "Turn off beta features?" adds one line (2c4330, same day): "Your invite to ABCD will
+     override): off also withdraws what fax numbers have pending, once, at the switch
+     (`Correspondence.withdrawFaxNumbers`), so nothing hidden holds or later adds a slot. This phone's
+     waiting Contact Invites are cancelled on the Relay. An open or a yes saved without an answer may
+     have reached the Relay (W9), so it is not dropped blind: an open is taken back by cancelling id(n)
+     with its secret (gone or another phone's: it never landed); a yes by reading id(n) first (still
+     open: it never landed, and goes; gone: the redeem is sent again with the same secret, and gets
+     the Seat it already took or is refused). These cancels and reads are the only fax-number requests
+     a phone with beta off sends, kept for the next sync if offline. Past the cap, a deferred open or
+     yes is taken back the same way before it is sent. While an own
+     invite waits, "Turn off beta features?" adds one line (coordinator addendum, same day): "Your invite to ABCD will
      be cancelled.", "Your invites to ABCD and EFGH will be cancelled.", or "Your 3 invites will be
-     cancelled."; nothing with none. Also: a Contact Invite whose Seat was lost holds no slot, and an
-     open the Relay answers at an unknown version stays this phone's ("Update Chess"), never read back
-     as theirs. Code: `Correspondence.withdrawn`, `UiCopy.betaOffCancels`, `FaxNumbers.withdrawnBy`.
+     cancelled."; nothing with none. Also: a Contact Invite whose Seat was lost holds no slot and its
+     row opens the Game's Menu with Forget game, and an open the Relay answers at an unknown version is
+     cancelled at once (the player sees "Update Chess"), so it is never read back as theirs. Code: `Correspondence.withdrawFaxNumbers`, `UiCopy.betaOffCancels`, `FaxNumbers.withdrawnBy`.
      Tests: `FaxNumbersTest`, `BetaOffWireTest` (a phone turned off after an exchange sends only the
-     withdrawal's cancel, then what Chess sent before), `OnlineListTest`.
+     withdrawal's cancel and read, and no other fax-number request), `OnlineListTest`.
   3. On: Play online's right corner is FAX # (below); its rows are each Contact's invite, then the Games. Fax
      numbers starts with "Add someone" (Share or enter a code's page, retitled, with "Give them a code",
      "Enter their code" and "A code works once, for 48 hours. When they join, you exchange fax numbers

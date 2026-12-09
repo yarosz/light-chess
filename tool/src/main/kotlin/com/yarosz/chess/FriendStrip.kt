@@ -219,6 +219,8 @@ data class FriendRow(
     val menu: Boolean = false,
     /** Its Game has Unseen News (PV62): the asterisk after its code. */
     val unseen: Boolean = false,
+    /** This phone's waiting invite to this Contact: a tap opens its Sent page, with CANCEL (PV79). */
+    val sentTo: String? = null,
     /** The spoken label: the asterisk read as "new", Time Left in words. */
     val description: String = text,
 )
@@ -251,7 +253,7 @@ object FriendRows {
             for (g in yours + theirs) add(row(g.label, playingState(g, now, saved), g))
             for (g in invites) {
                 val (label, state) = inviteText(g, now, saved)
-                add(row(label, state, g, invite = g.invite?.code != null))
+                add(row(label, state, g, invite = g.invite?.code != null).copy(sentTo = g.contactId.takeIf { g.contactInvite != null }))
             }
             for (s in seats) {
                 val label = s.code?.let(InviteCodes::display) ?: s.label
@@ -259,7 +261,11 @@ object FriendRows {
                 add(FriendRow(UiCopy.friendRow(label, state), seat = s, description = UiCopy.friendRowDescription(label, state)))
             }
             for (g in over) add(row(g.label, overState(g, saved), g))
-            for (g in stopped) add(row(g.label, FriendStrip.of(g, now).status, g, menu = g.halt?.reason == HaltReason.GONE))
+            // A Game the Relay deleted, or an invite to a Contact whose Seat was lost: its Menu, with Forget game.
+            for (g in stopped) {
+                val dead = g.halt?.reason == HaltReason.GONE || g.halt?.reason == HaltReason.SEAT_LOST && g.contactInvite != null && g.stage == Stage.WAITING
+                add(row(g.label, FriendStrip.of(g, now).status, g, menu = dead))
+            }
         }
     }
 

@@ -110,9 +110,9 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                 if (code != null) friends.redeem(code) {} else seat.rematchOf?.let { friends.acceptRematch(it) }
             }
             gameId == null -> {}
-            // A Game the Relay deleted (W13): nothing more can happen to it, so its Menu, with Forget game.
+            // A Game the Relay deleted (W13), or a lost invite to a Contact: nothing more can happen to it, so its Menu, with Forget game.
             row.menu -> navigateTo({ FriendScreen(it, FriendPage.MENU, gameId) }, ::openNext)
-            state.game(gameId)?.contactInvite != null -> state.game(gameId)?.contactId?.let(::openSent)
+            row.sentTo != null -> openSent(row.sentTo)
             state.game(gameId)?.stage == Stage.WAITING -> navigateTo({ FriendScreen(it, FriendPage.INVITE, gameId) }, ::openNext)
             else -> openGame(gameId)
         }
@@ -154,7 +154,8 @@ enum class OnlineCorner(val label: String, val help: String, val description: St
  * What Play online's list shows (PV77), top to bottom: [notes], Find an opponent's row while it has a
  * Ticket, the Contacts' invites to this phone and this phone's invites still being sent (PV79), then
  * the Games in E7's order, an invite to a Contact among the waiting ones ("Invite to Ben · Expires in
- * 47h"), so the title's count is always rows on the page. With nothing on the page, [notes] say what
+ * 47h"), so each slot the title counts is a row. Rows that take no slot come on top of it: a
+ * Contact's invite to this phone (the yes takes one), a Stopped Game and a finished one. With nothing on the page, [notes] say what
  * each corner does; at the cap of five the bar keeps only FAX # or empties, and the owner's one
  * lightened line says why ([lightNotes]). An invite this phone said yes to shows once, as its Seat
  * being taken. [faxUnseen] puts the asterisk on FAX # for a new Contact or an invite of this phone's
