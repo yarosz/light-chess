@@ -667,3 +667,14 @@ Nobody yet. Add someone you know, or exchange with an opponent after a game.
 # Play online's right corner with fax numbers on (PV79) and its empty-state line.
 Fax #
 FAX # plays someone you know: add them once, then invite them anytime.
+
+# Cancel game's UI copy (decision log PV81; the domain term is CONTEXT.md "Cancelled Game"). "lost" is
+# plain English ("No one won or lost"), not Failed, and "ChessFax" is the service's name as CONTEXT.md
+# spells it.
+Cancel game
+Game cancelled
+You can cancel in ${timeLeft(ms)}
+Your opponent moved first
+ChessFax can't cancel yet
+Your opponent cancelled this game before the first move. No one won or lost.
+Your opponent cancelled this game before your move arrived. No one won or lost.

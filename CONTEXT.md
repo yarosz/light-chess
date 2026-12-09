@@ -396,9 +396,17 @@ _Avoid_: queued move, outbox
 
 **Stopped**:
 A Correspondence Game that nothing more is sent or accepted for: Out of Sync, waiting for the user to
-update Chess, deleted by the Relay, or its Seat lost. It counts toward the five Games until the user
-forgets it.
+update Chess, deleted by the Relay, cancelled by the Opponent, or its Seat lost. It counts toward
+the five Games until the user forgets it, unless it was deleted or cancelled, which frees the slot at once.
 _Avoid_: frozen, broken
+
+**Cancelled Game**:
+A Correspondence Game that either player called off before White's first Move (decision log PV81,
+protocol v3.5). It has no Result: nobody wins, loses or draws, it is never rated or in the Public
+Log, and it is not in History. Both phones free its slot; the canceller's phone drops it, and the
+Opponent's phone keeps it Stopped, saying it was cancelled, until the user forgets it. In a rated
+Game only Black may cancel, once White has gone min(24 h, half the first-move time) without moving.
+_Avoid_: aborted game, deleted game (a deleted Game is one the Relay no longer has, C6)
 
 **Notification**:
 Chess's one line on the LightOS side, posted by the background sync while Chess is closed: the

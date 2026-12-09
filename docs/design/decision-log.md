@@ -3364,3 +3364,37 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   (menus, the back arrow's question, notifications, help, empty states, CONTEXT.md, DESIGN.md);
   `FaxCopyTest` holds UiCopy to it. PV70's text above PV79 keeps its words as history. The rematch's
   "Sides swapped" is about colours and stays.
+
+## Cancel game (owner, 2026-12-09)
+- PV81 RULING (owner, 2026-12-09; protocol v3.5): "Either player can use it, it frees the slot for both,
+  and neither gets a win or a loss." Contradiction: the cap of five (E7, PV77) held a Game in which
+  White, the Opponent, never moved, and the only way to free that slot was to resign and take a loss.
+  - Before White's first Move, a Game's Menu shows "Cancel game" to both players, with a second tap
+    "Tap again to cancel". After the first Move it is gone, and Resign is the only way out.
+  - A cancel ends the Game for both with no Result: no win, no loss, no draw. It is never in the Public
+    Log (no Move, PV6), never rated, and not in History. The canceller's phone drops the Game; the
+    Opponent's phone stops it as "Game cancelled", says "Your opponent cancelled this game before the
+    first move. No one won or lost.", and offers Forget game. Both phones free the slot at once
+    (`Correspondence.slotsUsed`). Never the words "Game deleted" for a cancelled Game on this phone.
+  - The cancel is saved before it is sent and sent again until the Relay answers (W9); the slot stays
+    taken and no Move is taken until then.
+  - A race with White's first Move: the Relay takes whichever comes first. A cancel that loses gets
+    `409 move_played`, rolls back as a refused entry does (PV67), and the board says "Your opponent
+    moved first" (one strip line; the Move on the board says the rest). A first Move that loses is never stored; that phone stops the
+    Game as cancelled and says "Your opponent cancelled this game before your move arrived."
+  - A Relay older than 3.5 answers `404 not_found`: the Game stays, and the line is "ChessFax can't
+    cancel yet". No `/health` check before showing the row (coordinator, 2026-12-09): this
+    Chess ships after the production Relay serves 3.5.
+  - Rated Games (owner, 2026-12-09, via the coordinator): White, who moves first, can't cancel
+    (`403 cancel_not_allowed`). Black can cancel once White has gone min(24 h, half the first-move
+    time) without moving, counted from the Game's start: 12 h at 1 day per move, 24 h at 3 or 7 days.
+    Before that the Relay answers `409 cancel_too_early` with `opensAt` (the start plus that wait), and
+    the Menu shows a grey "You can cancel in 9h" (Time Left's one unit). Unrated Games keep the rule above. This Chess
+    sends no rating note yet, so all its Games are unrated; it reads the Game's `rating` to apply the
+    rule when they are.
+  - Old phones (0.7.7 and before) see the cancel as a deleted Game, as protocol v3.5's "What an old
+    phone sees" says.
+  - Code: `Correspondence.cancelGame`, `CorrespondenceGame.cancelling`, `cancelOpensAt`, `canCancel`,
+    `rated`, `HaltReason.CANCELLED`, `Halt.pendingDropped`, `FriendMenuEntry.CANCEL_GAME`,
+    `Route.GAME_CANCEL`, `ErrorCode.MOVE_PLAYED`, `CANCEL_TOO_EARLY`, `CANCEL_NOT_ALLOWED`. Tests:
+    `CancelGameTest`, `MenuTest`, `RequestsV3Test`.
