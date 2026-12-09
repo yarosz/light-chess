@@ -90,7 +90,8 @@ class OkHttpTransport(
     override suspend fun exchange(request: RelayRequest): RelayResponse = withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(root + request.path)
         request.bearer?.let { builder.header("Authorization", "Bearer $it") }
-        val body = request.body?.toRequestBody(JSON)
+        // Bytes, not a String: OkHttp would add "; charset=utf-8", and Beta feedback's route takes exactly application/json.
+        val body = request.body?.toByteArray(Charsets.UTF_8)?.toRequestBody(JSON)
         builder.method(request.method, body ?: if (request.method == "POST") ByteArray(0).toRequestBody(JSON) else null)
         client.newCall(builder.build()).execute().use { response ->
             RelayResponse(response.code, response.body.string(), response.header("Retry-After"))

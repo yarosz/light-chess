@@ -129,11 +129,11 @@ class RelayClient(private val transport: RelayTransport) {
     }
 
     /**
-     * Sends one Beta feedback message (PV76). Only 204 is the Relay keeping it; a 4xx is the protocol's
-     * error shape (`bad_request`, `rate_limited`); anything else is no answer, another 2xx included
-     * (a login or captive-portal page that a redirect led to). The phone never repeats it on its own,
-     * OkHttp's retry on a dropped pooled connection aside; a lost response leaves SEND again to the
-     * player.
+     * Sends one Beta feedback message (PV76). Only 204 is the Relay keeping it. A 4xx is the
+     * protocol's error shape (`bad_request`, `rate_limited`), and a 413, whatever its body, reads as
+     * `bad_request`. Anything else is no answer, another 2xx included (a login or captive-portal page
+     * that a redirect led to). The phone never repeats it on its own, OkHttp's retry on a dropped
+     * pooled connection aside; a lost response leaves SEND again to the player.
      */
     suspend fun feedback(feedback: Feedback): RelayReply<Unit> {
         val response = try {
@@ -142,6 +142,7 @@ class RelayClient(private val transport: RelayTransport) {
             return RelayReply.Unreachable("no response: ${e.message ?: "I/O error"}")
         }
         if (response.status == NO_CONTENT) return RelayReply.Ok(Unit, response.status)
+        if (response.status == TOO_LARGE) return RelayReply.Refused(RelayError(TOO_LARGE, ErrorDetail(ErrorCode.BAD_REQUEST.wire, "too large")))
         return when (val reply = decode(response, JsonElement.serializer())) {
             is RelayReply.Ok -> RelayReply.Unreachable("status ${response.status}, not Beta feedback's 204")
             is RelayReply.Refused -> reply
@@ -256,6 +257,7 @@ class RelayClient(private val transport: RelayTransport) {
 
         /** Beta feedback's success (PV76), the one answer with no body. */
         const val NO_CONTENT = 204
+        private const val TOO_LARGE = 413
 
         /** A response as a [RelayReply]: a 2xx body read as [serializer], a 4xx as the error shape, anything else unreachable. */
         fun <T> decode(response: RelayResponse, serializer: KSerializer<T>): RelayReply<T> = try {

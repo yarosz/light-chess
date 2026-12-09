@@ -1,6 +1,7 @@
 package com.yarosz.chess
 
 import com.yarosz.chess.relay.Feedback
+import com.yarosz.chess.relay.OkHttpTransport
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.RelayClient
 import com.yarosz.chess.relay.RelayRequest
@@ -16,6 +17,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonObject
+import okhttp3.ResponseBody.Companion.toResponseBody
 
 /** Beta feedback (PV76): the review page shows the body SEND sends, nothing goes before SEND, and how the Relay's answers read. */
 class BetaFeedbackTest {
@@ -96,6 +98,8 @@ class BetaFeedbackTest {
         assertTrue(RelayClient.answered(RelayResponse(204, "")), "a 204 is the Relay answering, for Play online's words (PV41)")
         assertEquals(FeedbackResult.RateLimited, answer({ RelayResponse(429, """{"error":{"code":"rate_limited","message":"slow down"}}""", "60") }))
         assertEquals(FeedbackResult.Refused, answer({ RelayResponse(400, """{"error":{"code":"bad_request","message":"message too long"}}""") }))
+        assertEquals(FeedbackResult.Refused, answer({ RelayResponse(413, """{"error":{"code":"payload_too_large"}}""") }), "413 reads as bad_request")
+        assertEquals(FeedbackResult.Refused, answer({ RelayResponse(413, "<html>413 Request Entity Too Large</html>") }), "whatever its body")
         assertEquals(FeedbackResult.Unreachable(Reach.NOT_ANSWERING), answer({ RelayResponse(500, """{"error":{"code":"internal"}}""") }, Reach.NOT_ANSWERING))
         assertEquals(FeedbackResult.Unreachable(Reach.NOT_ANSWERING), answer({ RelayResponse(429, "<html>error code: 1027</html>") }, Reach.NOT_ANSWERING))
         assertEquals(FeedbackResult.Unreachable(Reach.NO_NETWORK), answer({ throw IOException("offline") }, Reach.NO_NETWORK))
@@ -119,6 +123,30 @@ class BetaFeedbackTest {
         assertEquals("Too many messages for now. Try again later.", UiCopy.feedbackFailed(review(flow).failed!!))
         assertEquals(2, relay.requests.size)
         assertEquals("ChessFax couldn't take this message.", UiCopy.feedbackFailed(FeedbackResult.Refused))
+    }
+}
+
+/** Beta feedback through the real transport (PV76): exactly `Content-Type: application/json`, which the Relay's route requires. */
+class FeedbackTransportTest {
+    @Test
+    fun `the request carries exactly application json, the User-Agent and the body as typed`() = runBlocking {
+        var seen: okhttp3.Request? = null
+        var sent = ""
+        val client = OkHttpTransport.defaultClient().newBuilder().addInterceptor { chain ->
+            val request = chain.request()
+            seen = request
+            sent = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+            okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1).code(204).message("No Content")
+                .body(ByteArray(0).toResponseBody(null)).build()
+        }.build()
+        val feedback = Feedback("Échec — twice", "0.7.7", listOf("fax-numbers"))
+        assertEquals(FeedbackResult.Sent, FeedbackResult.of(RelayClient(OkHttpTransport("https://staging.chessfax.com", client)).feedback(feedback), Reach.ANSWERED))
+        val request = checkNotNull(seen)
+        assertEquals("https://staging.chessfax.com/v3/feedback", request.url.toString())
+        assertEquals("application/json", request.body!!.contentType().toString())
+        assertEquals(OkHttpTransport.USER_AGENT, request.header("User-Agent"))
+        assertNull(request.header("Authorization"))
+        assertEquals(feedback.body(), sent)
     }
 }
 
