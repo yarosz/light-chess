@@ -3043,14 +3043,20 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   turned off (owner), and the phone keeps one rating note. The design is `docs/design/ratings.md`,
   with its mocks in `docs/design/ratings/`:
   - One file, `rating.json`, in `no_backup` (V3): the note, the one request in flight (written before
-    it is sent, W9), the tokens by seat hash, the keys, and the changes History shows. The next
-    request is a pure function of the file: a pending retry, then a Settle, then the player's Ticket,
-    then a Renew.
+    it is sent, W9), the tokens (always the note's own), the keys, and the changes the end of a Game
+    and History show. `FriendOwner` alone sends a request that carries the note, and every Find an
+    opponent Ticket. The next request is a pure function of the file: a pending retry, a Settle that
+    is due, the player's Ticket, a Renew. A Settle the Relay can't answer yet never blocks a Ticket.
+  - The request in flight is dropped only on an answer that says the note was not used or gives the
+    next note, so `note_spent` always means used elsewhere. Every answer has one row in the spec's
+    "Answers" table.
   - Every answer's note is checked (form, signature, exact tokens) before it replaces the held one;
-    two failures make it Stuck, and FIND OPPONENT offers UNRATED or RESET.
+    two completed failed checks make it stuck, and FIND OPPONENT offers UNRATED or RESET.
   - Shown: Find an opponent and a Your rating page; the board's action-row ends on a Rated Game (the
-    Opponent left, the user right, as J1's Captured Pieces); the Game's Menu; the change at the end
-    and in History. Home shows nothing (Q1 kept). "?" while Provisional.
-  - The Conduct Count is "Left unfinished": always on Your rating, on the Opponent only above 0.
-  - Open with the owner: the board placement, "?" beside Puzzles' parentheses, the conduct wording,
-    no general reset, the What's new line.
+    Opponent left, the user right, as J1's Captured Pieces; both left out beside two buttons); the
+    Game's Menu; the change at the end and in History, only when a Settle took in that Game alone.
+    The phone never computes Glicko-2. Home shows nothing (Q1 kept). "?" while Provisional.
+  - The Conduct Count is "Conduct": always on Your rating with what it counts, on the Opponent only
+    above 0.
+  - Open with the owner: the board placement, "?" beside Puzzles' parentheses, the conduct label, no
+    general reset, no new privacy notice, the What's new line.

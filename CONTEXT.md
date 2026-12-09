@@ -240,15 +240,15 @@ _Avoid_: cross-match (the feature request's word), Time Control change
 
 **Correspondence Rating**:
 The user's strength in rated Games, a Glicko-2 rating with its deviation and volatility, read from
-the Rating Note. Shown with "?" while Provisional. Never the Player Rating, which is for Puzzles.
+the Rating Note. Never the Player Rating, which is for Puzzles.
 _Avoid_: rating (alone), Elo, score
 
 **Rating Note**:
-The one signed record of the Correspondence Rating the phone keeps (protocol v3.4 "note"). It also holds the
-number of Rated Games, the Conduct Count, the day it was issued, a random id and the Rating Token of each
-open rated Ticket or Game. Every request that carries it uses it once and answers the next one. Kept
+The one signed record of the Correspondence Rating the phone keeps (protocol v3.4 "note"). It also
+holds the number of Rated Games, the Conduct Count, the day it was issued, a random id and the Rating
+Token of each open rated Ticket or Game. Every request that carries it uses it once and answers the next one. Kept
 out of every backup.
-_Avoid_: token, certificate, account
+_Avoid_: certificate, account, note (alone, in code)
 
 **Rated Game**:
 A Game from Find an opponent whose two Tickets were opened with a Rating Note, that has a Move, and
@@ -266,18 +266,18 @@ in the order their results were written. Chess settles as soon as one ends, and 
 _Avoid_: sync, claim, collect (the privacy statement's word for readers; fine in copy, not in code)
 
 **Provisional**:
-An Correspondence Rating whose deviation is above 110. Shown with "?" after the number ("1500?"). On a
-measured run of the reference Glicko-2 this lasts 11 to 22 Rated Games, depending on how sure the
+A Correspondence Rating whose deviation is above 110. On a measured run of the reference Glicko-2 this lasts 11 to 22 Rated Games, depending on how sure the
 opponents' ratings are.
 _Avoid_: unrated, beginner
 
 **Conduct Count**:
 The number of Rated Games a player lost on time after leaving them (the Relay never sent them the
-latest Move) or after a refused entry. Shown, never punished, in v3.4. Shown as "Left unfinished".
+latest Move) or after a refused entry. Shown, never punished, in v3.4.
 _Avoid_: penalty, strikes, abandonment rate
 
 **Start over**:
-Taking a fresh Rating Note at 1500, Provisional, because the old one is lost or refused. It can't be
+Taking a fresh Rating Note at 1500, Provisional, because the old one is lost, refused, or stuck and
+the user chose to. It can't be
 undone and nothing carries over.
 _Avoid_: reset (the Puzzles' word for the Player Rating; the RESET button is UI copy only)
 

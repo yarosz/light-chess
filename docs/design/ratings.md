@@ -5,9 +5,9 @@ merges, and changes nothing that rework owns.
 
 Sources: chessfax/protocol `protocol.md` "v3.4" at tag v3.4.0-rc.2, especially "What the phone does
 with this (v3.4)"; the approved privacy wording (`docs/privacy.md`, "Ratings", on #105); decision log
-PV77 (the cap of five), PV41 (unsent requests), V3 (`no_backup`) and W9 (write before send). The mocks
-are in `docs/design/ratings/`: `ratings-storyboard.png` (every screen and failure) and
-`board-options-storyboard.png` (three places for the numbers on the board).
+PV41 (unsent requests), PV77 (the cap of five), V3 (`no_backup`), W9 (write before send) and J1 (the
+Captured Pieces' ends). The mocks are in `docs/design/ratings/`: `ratings-storyboard.png` (every screen
+and failure) and `board-options-storyboard.png` (three places for the numbers on the board).
 
 ## What the player gets
 
@@ -17,57 +17,16 @@ rating on the board. Ratings can't be turned off (owner).
 
 Every other Game is unrated and shows no rating anywhere: an Invite Code, a fax-number Game, a
 rematch, Play in person, and the computer. A Find an opponent Game is also unrated when no Move was
-played (a cancelled Game included), when the Referee did not judge every entry, or when the other
-phone sent no note.
+played (a cancelled Game included), when the Referee did not judge every entry, or when either Ticket
+was opened without a note.
 
-## Words (added to CONTEXT.md in this PR)
+## Words
 
-These are in `CONTEXT.md` now, so code and copy use them from the first build PR. The protocol's own words are kept. "Player Rating" stays
-the Puzzles' word, so the online one needs its own: Correspondence Rating, as every online Game is a
-Correspondence Game. Copy says "Your rating".
-
-**Correspondence Rating**:
-The user's strength in rated Games, a Glicko-2 rating with its deviation and volatility, read from
-the Rating Note. Shown with "?" while Provisional. Never the Player Rating, which is for Puzzles.
-_Avoid_: rating (alone), Elo, score
-
-**Rating Note**:
-The one signed record of the Correspondence Rating the phone keeps (protocol v3.4 "note"). It also holds the
-number of Rated Games, the Conduct Count, the day it was issued, a random id and the Rating Token of each
-open rated Ticket or Game. Every request that carries it uses it once and answers the next one. Kept
-out of every backup.
-_Avoid_: token, certificate, account
-
-**Rated Game**:
-A Game from Find an opponent whose two Tickets were opened with a Rating Note, that has a Move, and
-that the Referee judged throughout. Decided by the Relay when the Game closes.
-_Avoid_: ranked game, competitive
-
-**Rating Token**:
-The Relay's 16-byte name for one rated Ticket and the Game it becomes, held in the Rating Note until
-it is Settled. Only the Relay can compute one. Not a Live ticket, not an Invite Code.
-_Avoid_: slot (that is the cap of five's unit)
-
-**Settle**:
-Asking the Relay to take every finished Game and ended Ticket on the Rating Note into it, at once,
-in the order their results were written. Chess settles as soon as one ends, and always within 30 days.
-_Avoid_: sync, claim, collect (the privacy statement's word for readers; fine in copy, not in code)
-
-**Provisional**:
-An Correspondence Rating whose deviation is above 110. Shown with "?" after the number ("1500?"). On a
-measured run of the reference Glicko-2 this lasts 11 to 22 Rated Games, depending on how sure the
-opponents' ratings are.
-_Avoid_: unrated, beginner
-
-**Conduct Count**:
-The number of Rated Games a player lost on time after leaving them (the Relay never sent them the
-latest Move) or after a refused entry. Shown, never punished, in v3.4. Shown as "Left unfinished".
-_Avoid_: penalty, strikes, abandonment rate
-
-**Start over**:
-Taking a fresh Rating Note at 1500, Provisional, because the old one is lost or refused. It can't be
-undone and nothing carries over.
-_Avoid_: reset (the Puzzles' word for the Player Rating; the RESET button is UI copy only)
+The new domain words are in `CONTEXT.md` in this PR: Correspondence Rating, Rating Note, Rated Game,
+Rating Token, Settle, Provisional, Conduct Count and Start over. "Player Rating" stays the Puzzles'
+word, so the online one is the Correspondence Rating, as every online Game is a Correspondence Game.
+Copy says "Your rating". The copy choices below that are still open with the owner (the "?", the
+conduct label) are not in `CONTEXT.md`.
 
 ## The data shape
 
@@ -79,90 +38,115 @@ bearer value must not leave the phone.
 data class RatingFile(
     val note: Note?,                    // null until the first rated Ticket answers
     val pending: NoteRequest?,          // the one request in flight; written before it is sent
-    val failedChecks: Int,              // answers to `pending` that failed the check; 2 = Stuck
-    val tokens: Map<RatingToken, TokenRef>,   // equal to note.open, plus the token `pending` will add
-    val keys: Map<Int, PublicKey>,      // GET /v3/note/keys, refreshed at most hourly
-    val changes: Map<SeatHash, Change>, // what History and the end of a Game show, pruned with History
+    val failedChecks: Int,              // completed checks of answers to `pending` that failed
+    val tokens: Map<RatingToken, TokenRef>,  // always exactly note.open
+    val keys: KeyList?,                 // GET /v3/note/keys and when it was read
+    val changes: Map<SeatHash, Change>, // what a Game's end and History show, pruned with History
     val startedOver: StartOverReason?,  // shown once on Find an opponent, then cleared
 )
 
-sealed interface NoteRequest {          // the body Chess sends again, byte for byte, until answered
-    data class Open(val seatHash: SeatHash, val body: String) : NoteRequest   // POST /v3/match
-    data class Settle(val body: String) : NoteRequest                          // POST /v3/note/settle
-    data class Renew(val body: String) : NoteRequest                           // POST /v3/note/renew
+sealed interface NoteRequest {          // sent again byte for byte until a definite answer
+    val body: String
+    data class Open(val seatHash: SeatHash, val seatSecret: String, val days: Int,
+                    override val body: String) : NoteRequest         // POST /v3/match
+    data class Settle(override val body: String) : NoteRequest       // POST /v3/note/settle
+    data class Renew(override val body: String) : NoteRequest        // POST /v3/note/renew
 }
 
-data class TokenRef(val seatHash: SeatHash, val ended: EndedOn?)  // the Ticket, then its Game
-sealed interface EndedOn { data class Seen(val day: Int) : EndedOn; data object Unwatched : EndedOn }
+data class TokenRef(val seatHash: SeatHash, val ended: Ended?)
+data class Ended(val watched: Boolean, val nextTry: Instant)   // watched: the phone saw the end
 
-data class Change(val before: Int?, val after: Int?, val outcome: Outcome)  // hundredths, as the note
-enum class Outcome { NOT_COUNTED, RATED, UNRATED }
+sealed interface Change {
+    data object NotCounted : Change
+    data class Rated(val delta: Int?) : Change   // null when settled with other Games
+    data class Unrated(val why: UnratedWhy) : Change
+}
+enum class UnratedWhy { NO_MOVE, NO_RATING_AT_START, NOT_JUDGED, STARTED_OVER }
 enum class StartOverReason { SPENT, EXPIRED, BAD_NOTE, CHOSEN }
 ```
 
 `Note` is the parsed note (its fields as protocol v3.4 "The note" lists them) with its wire text, made
-only by a parser that checks the form. A Rating Token is the seat hash's partner: the Ticket's seat secret
-is also its Game's, so one `SeatHash` names the Ticket and then the Game, and `correspondence.json`
-gains only the Game's `rating` object (both sides' numbers, from the matched answer). Nothing else in
-`correspondence.json` changes.
+only by a parser that checks the form. The Ticket's seat secret is also its Game's, so one `SeatHash`
+names the Ticket and then the Game. `correspondence.json` gains only the Game's `rating` object (both
+sides' numbers, from the matched answer of `POST` or `GET /v3/match` or a Switch). A Switch keeps the
+Ticket's seat hash, so its token is unchanged; the Switch carries no note.
 
-A Ticket opened with a note and a Game with `rating` read their own token from `tokens` by seat hash.
-`tokens` mirrors `note.open` after every replace; a test holds them equal.
+`tokens` equals `note.open` after every write; a test holds them equal. A pending Open is tied to its
+Ticket by the seat hash in `NoteRequest.Open`, not by a token, which only the answer gives.
 
 ## The queue
 
-One request that carries the note is in flight at a time. The next one is chosen by a pure function
-of the file and the clock, so there is no list to keep in order:
+`FriendOwner` (one per process) is the only sender of a request that carries the note, and the only
+sender of every Find an opponent `POST /v3/match`, rated or not. It chooses and writes `pending` under
+one lock, so the background job and a screen never pick two requests. The next request is a pure
+function of the file, the player's tap and the clock:
 
 | First that applies | Request |
 |---|---|
 | `pending` is set | send `pending` again, the same body |
-| a token has `ended` set | Settle |
+| a token's `ended.nextTry` has passed | Settle |
 | the player tapped FIND OPPONENT | Open, with the note, or `"new"` when there is none |
 | the note is more than 90 days old | Renew |
 
-Settle comes before a waiting Open, so a Ticket never meets `note_full` or `note_overdue` for a Game
-the phone already knows has ended.
+An ended token whose result is not written yet never blocks the Open: its `nextTry` moves on, and the
+queue goes past it.
 
-Each request goes in W9's order:
+An Open goes in W9's order: write `rating.json` with `pending` (it holds the seat secret and the days),
+then write the Ticket to `correspondence.json` ("Saved · will send", PV41), then send. A crash between
+the two writes leaves `pending` with no Ticket row; on start, the owner writes the row from `pending`.
+When the answer passes, `rating.json` is written first (note, token, `pending` cleared), then the
+Ticket's state; a crash between them leaves the Ticket "Saved", which the next `GET /v3/match`
+(it carries no note) puts right.
 
-1. Write `rating.json` with `pending` set (an Open also writes the Ticket to `correspondence.json`
-   first, as today, PV41).
-2. Send it.
-3. Check the answer's note (below). If it passes, write in one file write: `note` replaced, `pending`
-   cleared, `tokens` updated (the new token added after an Open; the settled ones removed after a
-   Settle), `changes` updated, `failedChecks` 0.
-4. A lost answer keeps `pending` and sends it again before anything else. The Relay answers a retry
-   with the stored answer, also after a key rotation.
+When the queue runs: on every run of the periodic job (PV28; every 15 minutes, DESIGN.md "Play a
+friend"), when Play online, Find an opponent or a board opens, and right after a sync shows a rated
+Game ended. The periodic job keeps running while `tokens` is not empty, even with nothing left on Play
+online.
 
-When the queue runs: on every sync the background job already makes (PV28, every 15 minutes), when
-Play online, Find an opponent or a board opens, and right after a sync shows that a rated Game ended.
-The periodic job keeps running while `tokens` is not empty, even with no Game left on Play online, so
-a result is settled within a day of the phone seeing it end. A phone that stays offline longer than 30
-days gets `note_overdue` only on an Open or a Renew, and the queue settles before either.
+A token's end:
 
-When a token's Ticket or Game ends:
+- Watched: the phone read the Game's Result, saw its Ticket cancelled or expired, or got
+  `404 ticket_not_found`. `nextTry` is now.
+- Not watched: the phone stopped reading the Game (Out of sync, Update Chess, Game deleted, Forget
+  game) before it saw a Result. `nextTry` is now. If the Game is read again (Chess was updated), the
+  end is cleared until it is seen.
+- A Settle answered `409 game_not_over` moves every ended token's `nextTry` on: one hour for a
+  watched end (an expired Ticket's result is written by the end of that day), one day for one not
+  watched (the Relay closes the Game by time, at most 30 days after its latest entry).
 
-- Seen: the phone read the Game's Result, saw the Ticket cancelled or expired, or got
-  `404 ticket_not_found` for it. `ended = Seen(today)`.
-- Unwatched: the phone stopped reading the Game (Out of sync, Update Chess, Forget game, Game
-  deleted) before it saw a Result. `ended = Unwatched`: Chess tries a Settle once a day. A
-  `409 game_not_over` changes nothing and is not an error. The Relay writes every result within
-  30 days of the Game's latest entry, so the token always leaves.
+## Answers
+
+`pending` is dropped only on an answer that says the note was not used, or that gives the next note.
+So a `409 note_spent` always means the note was used by a request this phone no longer has: on
+another phone, or from a backup.
+
+| Answer to `pending` | `pending` | The note | The player sees |
+|---|---|---|---|
+| None: a timeout, no connection, a 5xx | kept, sent again | kept | PV41's "Saved · will send" on the waiting Ticket; nothing for a Settle or Renew |
+| A note that passes the check | cleared | replaced, tokens updated | the new numbers |
+| A note whose check completes and fails | kept, sent again on the next run | kept | nothing the first time; the second time, stuck (below) |
+| A note whose check can't complete (the key list can't be read) | kept | kept | nothing; it doesn't count as a failed check |
+| An Open answered with no `note` (a Ticket that already exists for this seat secret, or a Relay older than 3.4) | cleared | kept, unused | the Ticket waits as usual; its Game is unrated |
+| `429 matchmaker_full` | kept, sent again after `Retry-After` | kept | "Try again in a minute", as today |
+| `409 note_full` on an Open | cleared | kept | the question "Play this game unrated?" (below) |
+| `409 note_overdue` on an Open or a Renew | cleared | kept | nothing: a Settle goes first (the Relay never refuses it for this), then the Open again |
+| `409 game_not_over` on a Settle | cleared | kept | nothing; `nextTry` moves on |
+| `409 note_spent`, `409 note_expired`, `401 bad_note` | cleared | dropped, with `tokens` | Start over (below) |
+| `400 bad_request` | cleared | kept | "Couldn't save" on Find an opponent; a Relay or phone bug, counted by the error counts |
 
 ## Checking a note
 
 Before an answer's note replaces the held one, Chess checks that:
 
 - it is well formed (the protocol's rule);
-- its `kid` is in `keys` and the Ed25519 signature verifies (a `kid` not in `keys` reads
-  `GET /v3/note/keys` once more first);
+- its `kid` is in `keys` and the Ed25519 signature verifies; a `kid` not in `keys` reads
+  `GET /v3/note/keys` once more first, whatever the cached list's age;
 - its tokens are exactly the ones the request leaves: the old ones plus the answer's `token` after an
   Open, the old ones less the settled ones after a Settle, the same ones after a Renew.
 
-A failed check keeps the old note and `pending`, adds 1 to `failedChecks` and sends again on the next
-run of the queue. A second failure makes the note Stuck: the Relay answers retries with the stored
-answer, so the Relay is wrong, not the phone. Chess never keeps a note that fails.
+Only a check that ran to the end counts. After two failed checks the note is stuck: the Relay answers
+retries with the stored answer, so the Relay is wrong, not the phone. Chess keeps sending the stuck
+request once a day, and a later answer that passes ends it. Chess never keeps a note that fails.
 
 Build risk, not an owner call: Ed25519 verification needs a pure-Kotlin verifier or an allowlisted
 library. LightOS's Android level and light-sdk's allowlist decide which. Check this before the build
@@ -174,22 +158,27 @@ PR starts.
 |---|---|---|
 | Home | Nothing. Home stays quiet, as it does for the Player Rating (Q1). | 1 |
 | Find an opponent, before and while waiting | A row "Your rating · 1523" ("1500?" before any rated Game), under the page's own lines. It opens Your rating. | 2, 4 |
-| Your rating (a page) | The number in LightOS Title size; "The ? goes after about 15 rated games." while Provisional; "24 rated games · Left unfinished · 0"; "1 game not counted yet. It counts when Chess can reach ChessFax." while a token has ended; "Games from Find an opponent are rated. Games with a code are not." No reset row. | 3, 13 |
-| The board of a Rated Game | The action row's two ends, lightened `Fine`: the Opponent's rating at the left, the user's at the right, the sides the Captured Pieces use (J1). Each Provisional rating carries "?". An end that doesn't fit beside the centred buttons is left out (`StripFitTest`). | 5 |
-| The Game's Menu | First, two lightened lines: "ABCD · 1610? · 3 rated games" and "You · 1523 · 24 rated games". The Opponent's line ends with "· Left 1 unfinished" when their Conduct Count is above 0. | 6 |
-| The end of a Rated Game | The right end reads "Not counted" until the Settle that takes it in, then the new rating and the change, "1543 +20" or "1509 −14" (a real minus sign). | 7, 8 |
+| Your rating (a page) | The number in LightOS Title size; then lightened lines: "The ? goes after about 15 rated games." while Provisional; "No rated games yet." or "24 rated games"; "Conduct · 0" and its line "Games lost on time after leaving them or after a refused move."; "1 game not counted yet. It counts when Chess can reach ChessFax." while a token has ended; "Can't be updated for now." while stuck; "Only games from Find an opponent are rated." No reset row. | 3, 13 |
+| The board of a Rated Game | The action row's two ends, on the buttons' line under the Captured Pieces (E13), lightened `Fine`: the Opponent's rating at the left, the user's at the right, the sides J1 gives the Captured Pieces. A Provisional rating carries "?". | 5 |
+| The Game's Menu | After the halt line when there is one, two lightened lines: "ABCD · 1610? · 3 rated games" and "You · 1523 · 24 rated games", with the Game's current label. The Opponent's line adds "· Conduct 1" when their Conduct Count is above 0. Once the Game is settled, the user's line shows the note's current rating. | 6 |
+| The end of a Rated Game | The right end reads "Not counted" until the Settle that takes it in, then the change, "+20", "−14" (a real minus sign) or "+0", or "Counted" when one Settle took in several Games. The new rating is on Your rating and in the Menu. | 7, 8 |
 | History | A Rated Game's row ends with its change, "2026.12.09 · ABCD · Won +20", or "· not counted" before the Settle. Other rows are unchanged. | 9 |
 
-The numbers on the board come from the Game's `rating` object, as both phones saw them at their
-Tickets, for the whole Game. The user's own number on the board is that number too, not the current
-note: with several open Games, the board shows what the Opponent sees.
+The ends show in every state with no button or one button. Beside two or more buttons (Send and Undo,
+Accept and Decline) both ends are left out together, never one alone, since one number could be read
+as either side's; the Menu still has both. `StripFitTest` gains the ends with their widest strings
+("4000?", "Not counted", "Counted", "−350") beside each one-button state.
 
-The change at the end is the note's rating after the Settle less its rating before it. When one Settle
-takes in several Games, Chess splits the change with the reference Glicko-2 in the protocol's order
-and gives the last Game whatever is left, so the changes add up to the signed note.
+The numbers during play come from the Game's `rating` object, as both phones saw them at their
+Tickets, for the whole Game: with several open Games the board shows what the Opponent sees.
+
+The change is the note's rating after the Settle less its rating before it, each rounded to a whole
+point first. Chess shows it only when the Settle took in this Game alone. When it took in several (the
+phone was offline while two Games ended), each shows "Counted": the order the Relay applied them in
+changes each one's share, and only the Relay computes Glicko-2 (protocol "The rating update").
 
 TalkBack: the ends read "Their rating 1610, provisional. Your rating 1523." At the end: "Your rating
-1543, up 20" or "Your rating isn't counted yet".
+went up 20" or "Your rating isn't counted yet".
 
 Rejected for the board, drawn in `board-options-storyboard.png`:
 
@@ -199,62 +188,74 @@ Rejected for the board, drawn in `board-options-storyboard.png`:
 
 ## The Conduct Count
 
-Shown, not punished. The user's own count is on Your rating, always ("Left unfinished · 0"). The
-Opponent's shows in the Game's Menu only when it is above 0, so most Games say nothing about it. It is
-never on the board, in History or on Play online. It changes no pairing and no number.
+Shown, not punished. The user's own count is on Your rating, always, with the line that says what it
+counts. The Opponent's shows in the Game's Menu only when it is above 0, so most Games say nothing
+about it. It is never on the board, in History or on Play online. It changes no pairing and no number.
+
+A rated Game the phone stops reading (Out of sync, Update Chess) and then loses on time can count as
+left by the protocol's rule. The phone can't prevent that; keeping Chess updated does. Forget game on
+a rated Game that is not over says, in its second tap's line, "Tap again to forget. Losing on time
+counts in your rating's conduct."
 
 ## An unrated Game
 
 - A Game that was never going to be rated (a code, fax numbers, a rematch, Play in person, the
   computer) shows nothing: no ends on the board, nothing in its Menu or in History.
-- A Find an opponent Game whose matched answer had no `rating` (the other phone has no ratings yet)
-  shows no ends, and its Menu's first line says "Unrated: their Chess has no ratings yet."
-- A Find an opponent Game with `rating` that closes unrated shows "Unrated" at the right end at its
-  Result, and its Menu says why: "Unrated: no move was played." (cancelled Games included, PV81) or
-  "Unrated: ChessFax couldn't check every move."
+- A Find an opponent Game whose matched answer had no `rating` shows no ends. Its Menu's first line
+  (after the halt line) says "Unrated: this game started without a rating."
+- A Find an opponent Game with `rating` that ends with no Move shows "Unrated" at the right end at
+  once, and its Menu says "Unrated: no move was played." (a cancelled Game included; Cancel game is
+  pending as PV81).
+- A Game with `rating` and a Move that the Settle answers `unrated` shows "Unrated", and its Menu
+  says "Unrated: ChessFax couldn't check every move." That is the only reason left in protocol v3.4
+  "Which Games are rated" once a Move and both notes are known.
+- After Start over, the open Games of the dropped note play on with their numbers, and end
+  "Unrated" with "Unrated: your rating started again."
 - Chess never sends a note on an Invite Code, a fax-number invite, a rematch or a Game in person.
 
 ## Failures
 
 | What happens | What the player sees | Frame |
 |---|---|---|
-| No network | Requests wait, as every Play online request does (PV41). A finished Game reads "Not counted" and Your rating says "1 game not counted yet. It counts when Chess can reach ChessFax." | 13 |
-| A note that is overdue (`409 note_overdue`) | Nothing new. The queue settles before every Open, so the Relay refuses only when the phone did not know a result was written; Chess then settles and sends the Open again by itself. | none |
-| `409 note_full` | Settle first. If the Relay has not written the result yet (`game_not_over`), Find an opponent shows the existing "Try again in a minute". | 14 |
-| An answer's note fails the check twice (Stuck) | FIND OPPONENT asks, once per Ticket, "Your rating can't be updated for now." over "Play this game unrated, or reset your rating to 1500.", with UNRATED and RESET. UNRATED opens the Ticket with no note; the stuck request keeps retrying. RESET asks "Reset your rating to 1500?" over "Your rating of 1523 can't be brought back." with YES and NO. Your rating shows "Can't be updated for now". | 15, 16 |
-| `409 note_spent`, `409 note_expired` or `401 bad_note` with no request of Chess's own waiting | A lost note: Chess starts over with `"new"` on the next Ticket, and Find an opponent says once, under the waiting Ticket, "Your rating starts again at 1500:" then "it was used on another phone." (spent), "it was not used for six months." (expired) or "ChessFax could no longer check it." (bad note). | 17 |
+| No network | Requests wait, as every Play online request does (PV41). A finished Game reads "Not counted", and Your rating says "1 game not counted yet. It counts when Chess can reach ChessFax." | 13 |
+| An overdue note | Nothing. The Open's `409 note_overdue` sends a Settle, then the Open again. | none |
+| The note holds five Games, one of them finished but not counted (the Relay hasn't written its result, or the phone stopped reading the Game) | FIND OPPONENT asks "Play this game unrated?" over "Your rating holds 5 games and one isn't counted yet.", with YES and NO. YES opens the Ticket with no note; NO sends nothing. The cap of five on Play online is unchanged (PV77): a Game leaves its slot when it is over, its token when it is settled. | 14 |
+| An answer's note failed its check twice (stuck) | FIND OPPONENT asks, once per tap, "Your rating can't be updated for now." over "Play this game unrated, or start again at 1500.", with UNRATED and RESET, before any Ticket is written. UNRATED opens a Ticket with no note. RESET asks "Start again at 1500?" over "Your rating of 1523 can't be brought back.", with YES and NO; YES drops the note, `pending` and `tokens`, then opens the Ticket with `"new"`. Back sends nothing and writes no row. If the stuck request was an Open, its Ticket stays a row like any other; its Game ends "Unrated" for this phone. | 15, 16 |
+| `409 note_spent`, `409 note_expired` or `401 bad_note` | Start over: the note and its tokens are dropped. If the refused request was an Open, it is sent again at once with `"new"`; otherwise the next Open uses `"new"`. Find an opponent says once, under the waiting Ticket, "Your rating starts again at 1500:" then "it was used on another phone." (spent), "it was not used for six months." (expired) or "ChessFax could no longer check it." (bad note). | 17 |
 | The cap of five | Unchanged (PV77). A Ticket uses one slot whether or not it is rated. | none |
-
-Starting over, chosen or not, drops `note`, `pending` and `tokens`. The open Games those tokens named
-play on, but their results are never taken in: their ends keep the Game's numbers during play, and
-the right end reads "Unrated" at the Result, with the Menu line "Unrated: your rating started again."
 
 ## What's new
 
 For the release that ships ratings (`docs/release-notes/<version>.md`):
 
-> Find opponent games are now rated. Your rating stays on this phone, with no account.
+> Games from Find an opponent are now rated. Your rating stays on this phone, and your opponent sees it.
 
 ## Next to the work in flight
 
 - Fax numbers (#113): no change to its screens. Games with someone on your fax numbers stay unrated,
   and the exchange ask after a Find an opponent Game is untouched. The Play online page and its bar
   stay as PV77 left them: no rating on any row.
+- The protocol copy: `protocol/` is at v3.2.0-rc.2. The build PR moves it, and `PROTOCOL_VERSION`, to
+  the final v3.4 tag after #113 has merged; v3.4's text carries v3.2 unchanged and leaves v3.3 out, so
+  #113's requests read the same. The build waits for that tag.
 - Settings and History (#109, merged): History gains only the row suffix above.
-- Cancel game (PV81, pending): a cancelled Game has no Move, so it settles as unrated.
-- Privacy: the approved "Ratings" text on #105 already says what the note holds and the 30 and 211
-  days; About's in-app text gains nothing beyond it.
+- Privacy: the approved "Ratings" text on #105 says what the note holds, who sees what, and the 30
+  and 211 days. About's in-app text gains nothing beyond it.
 - Notifications: no new notification and no rating in the existing ones.
 
 ## Open questions for the owner
 
 1. Where the numbers sit on the board: A (the action row's ends), B (the Menu only) or C (a 5-second
    title). Recommended: A.
-2. Provisional mark: online ratings read "1500?" (the protocol and the brief), while the Player Rating
-   reads "(1176)" (Q1). Recommended: keep both; they are different ratings, and "?" is what online
-   chess players know.
-3. The Conduct Count's words, "Left unfinished", and showing the Opponent's only above 0.
-   Recommended: yes to both.
-4. A "Reset rating" row on Your rating, as Puzzles has. Recommended: no; RESET only when the note is
-   Stuck. A reset would let a player drop a run of losses.
-5. The What's new line above. Recommended as written.
+2. The provisional mark: "1500?" online (the brief's mark), while the Player Rating reads "(1176)"
+   (Q1). Recommended: "?" online and parentheses for Puzzles; they are different ratings, and "?" is
+   the mark online chess players know.
+3. The conduct label, "Conduct · 1", with its explaining line on Your rating, and the Opponent's shown
+   only above 0. Recommended: yes. ("Left unfinished" was drawn first; it names only one of the two
+   things the count counts.)
+4. A "Reset rating" row on Your rating, as Puzzles has. Recommended: no. Starting over is possible
+   anyway by clearing Chess's data; a row would make throwing away a run of losses one tap. RESET
+   shows only when the note is stuck.
+5. Existing players accepted the one-time privacy notice before ratings. Recommended: no new notice;
+   the What's new line says the opponent sees the rating, and the privacy statement says the rest.
+6. The What's new line above. Recommended as written.
