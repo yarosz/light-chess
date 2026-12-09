@@ -118,9 +118,9 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
 
 /**
  * Play online's ways to start a Game, one per bottom-bar corner from left to right, with the line the
- * empty page gives each (PV77). Fax numbers will swap [CODE]'s entry for their own.
+ * empty page gives each and its spoken label (PV77). Fax numbers will swap [CODE]'s entry for their own.
  */
-enum class OnlineCorner(val label: String, val help: String, val page: FriendPage) {
+enum class OnlineCorner(val label: String, val help: String, val page: FriendPage, val description: String = label) {
     FIND_GAME(UiCopy.FIND_GAME, UiCopy.FIND_GAME_HELP, FriendPage.FIND),
     CODE(UiCopy.CODE, UiCopy.CODE_HELP, FriendPage.CODE),
 }
@@ -182,7 +182,7 @@ fun FriendList(
             list.ticket?.let { MenuRow(it.text, description = it.description) { onCorner(OnlineCorner.FIND_GAME) } }
             for (row in list.rows) MenuRow(row.text, description = row.description) { onRow(row) }
         }
-        if (list.corners.isNotEmpty()) ActionBar(list.corners.map { corner -> StripButton(corner.label, corner.label) { onCorner(corner) } })
+        if (list.corners.isNotEmpty()) ActionBar(list.corners.map { corner -> StripButton(corner.label, corner.description) { onCorner(corner) } })
     }
 }
 
