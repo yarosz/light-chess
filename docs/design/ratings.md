@@ -148,9 +148,10 @@ Only a check that ran to the end counts. After two failed checks the note is stu
 retries with the stored answer, so the Relay is wrong, not the phone. Chess keeps sending the stuck
 request once a day, and a later answer that passes ends it. Chess never keeps a note that fails.
 
-Build risk, not an owner call: Ed25519 verification needs a pure-Kotlin verifier or an allowlisted
-library. LightOS's Android level and light-sdk's allowlist decide which. Check this before the build
-PR starts.
+Build note: Ed25519 verification uses `org.bouncycastle:bcprov-jdk18on`, which is on light-sdk's
+dependency allowlist (`allowed-dependencies.txt`), at an exact version as the platform rules require.
+The Contacts core (#107) already reaches X25519 through JCA, so the build follows the same pattern
+and adds no other library.
 
 ## Where a rating shows
 
