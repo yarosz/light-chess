@@ -93,7 +93,7 @@ class ProtocolV3Test {
         assertEquals(Major.V2, a.game(id).major)
         foolsMate(id, seven, a)
         assertTrue(relay.entries(id).all { it.v == "2.0" })
-        assertTrue(sent.all { it.path.startsWith("/v3/") }, "the updated phone: ${sent.map { it.path }.toSet()}")
+        assertTrue(sent.all { it.path.startsWith("/v3/") || it.path == "/health" }, "the updated phone: ${sent.map { it.path }.toSet()}")
         assertTrue(relay.requests.any { it == "POST /v2/games/$id/events" }, "0.7.0 still names the Game in the path")
     }
 
@@ -106,7 +106,7 @@ class ProtocolV3Test {
             sent.clear()
             foolsMate(id, updated, seven)
             assertEquals(Major.V2, updated.game(id).major)
-            assertTrue(sent.isNotEmpty() && sent.all { it.path.startsWith("/v3/") }, "${sent.map { it.path }.toSet()}")
+            assertTrue(sent.isNotEmpty() && sent.all { it.path.startsWith("/v3/") || it.path == "/health" }, "${sent.map { it.path }.toSet()}")
         } finally {
             updated.clean()
         }

@@ -9,8 +9,9 @@ Black after min(24 h, half the first-move time). A cancel that loses the race to
 says "Your opponent moved first", also when the background sync sent it (`cancelLost`). Tests:
 `CancelGameTest`, `MenuTest`, `RequestsV3Test`. Verified on staging (relay f591303) with two players:
 cancel as White and as Black, the Opponent's cancel on an open board (live 4004), the lost race.
-Merges after production serves v3.5; ships in 0.7.8 (no `docs/release-notes/0.7.8.md` yet). Open: a
-row on Play online with a cancel waiting to send reads its Game's status, not "Saved".
+Cancel game shows only while the Relay's `/health` says 3.5 or later (Addendum 3), so #120 may merge
+once green; ships in 0.7.8 (no `docs/release-notes/0.7.8.md` yet). A waiting cancel shows "Saved" in
+the list too.
 
 ## Release 0.7.7, 2026-12-09 (versionCode 19; PR 114, tag v0.7.7 on a134dce; submit to Light pending)
 

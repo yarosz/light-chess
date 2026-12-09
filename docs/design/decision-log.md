@@ -3383,9 +3383,17 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     `409 move_played`, rolls back as a refused entry does (PV67), and the board says "Your opponent
     moved first" (one strip line; the Move on the board says the rest). A first Move that loses is never stored; that phone stops the
     Game as cancelled and says "Your opponent cancelled this game before your move arrived."
-  - A Relay older than 3.5 answers `404 not_found`: the Game stays, and the line is "ChessFax can't
-    cancel yet". No `/health` check before showing the row (coordinator, 2026-12-09): this
-    Chess ships after the production Relay serves 3.5.
+  - Cancel game shows only while the Relay's `/health` says `protocol` 3.5 or later, compared as a
+    version (coordinator 2c4330, 2026-12-09, Addendum 3, REVERSES the earlier "no `/health` gate").
+    The phone keeps the last answer (`CorrespondenceData.relayProtocol`, kept across a restart) and
+    reads `/health` again on the usual sync while one of its Games could be cancelled. While no answer
+    has come, the row is hidden. A Relay that rolls back below 3.5 hides it again, and the rated
+    "You can cancel in" line goes with it. With the gate, this Chess may ship before the production
+    Relay serves 3.5.
+  - A cancel already saved when the Relay turns out older than 3.5 gets `404 not_found`: the Game
+    stays, and the line is "ChessFax can't cancel yet".
+  - A cancel waiting to send shows "Saved" on the board and on Play online, as a waiting Move does
+    (`CorrespondenceGame.unsent`).
   - Rated Games (owner, 2026-12-09, via the coordinator): White, who moves first, can't cancel
     (`403 cancel_not_allowed`). Black can cancel once White has gone min(24 h, half the first-move
     time) without moving, counted from the Game's start: 12 h at 1 day per move, 24 h at 3 or 7 days.
@@ -3397,5 +3405,6 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     phone sees" says.
   - Code: `Correspondence.cancelGame`, `CorrespondenceGame.cancelling`, `cancelOpensAt`, `canCancel`,
     `rated`, `HaltReason.CANCELLED`, `Halt.pendingDropped`, `FriendMenuEntry.CANCEL_GAME`,
-    `Route.GAME_CANCEL`, `ErrorCode.MOVE_PLAYED`, `CANCEL_TOO_EARLY`, `CANCEL_NOT_ALLOWED`. Tests:
+    `Route.GAME_CANCEL`, `ErrorCode.MOVE_PLAYED`, `CANCEL_TOO_EARLY`, `CANCEL_NOT_ALLOWED`,
+    `Correspondence.cancelServed`, `Protocol.atLeast`, `CorrespondenceGame.cancelLost`. Tests:
     `CancelGameTest`, `MenuTest`, `RequestsV3Test`.

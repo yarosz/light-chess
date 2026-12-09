@@ -90,6 +90,8 @@ data class FriendState(
     val exchangeAsked: Map<String, ExchangeAsk> = emptyMap(),
     /** Fax numbers are on (PV79, the beta switch): Play online's right corner is FAX #, and the code page is Add someone. */
     val faxNumbers: Boolean = false,
+    /** The Relay serves the cancel ([Correspondence.cancelServed], PV81): Cancel game shows only then. */
+    val cancelServed: Boolean = false,
 ) {
     fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
 
@@ -214,7 +216,7 @@ class FriendOwner(
         FriendState(
             correspondence.games, correspondence.seats, ticket = correspondence.ticket, noticeShown = correspondence.noticeShown,
             contacts = correspondence.contacts, playAgain = correspondence.playAgain(), exchangeAsked = correspondence.exchangeAsked(),
-            faxNumbers = correspondence.faxNumbersOn,
+            faxNumbers = correspondence.faxNumbersOn, cancelServed = correspondence.cancelServed,
         ),
     )
 
@@ -571,6 +573,7 @@ class FriendOwner(
                 playAgain = correspondence.playAgain(),
                 exchangeAsked = correspondence.exchangeAsked(),
                 faxNumbers = correspondence.faxNumbersOn,
+                cancelServed = correspondence.cancelServed,
                 chosen = s.chosen.filterKeys { id -> games.any { it.gameId == id && it.yourMove } },
             )
         }

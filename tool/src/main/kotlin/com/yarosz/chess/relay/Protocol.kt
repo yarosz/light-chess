@@ -66,6 +66,12 @@ object Protocol {
     /** A digest (`hash`): the rules core's Position.digest, 64 lowercase hex characters. */
     fun isDigest(text: String): Boolean = GAME_ID.matches(text)
 
+    /** Whether the version [v] is [major].[minor] or later, compared as numbers; false when [v] is null or isn't a version. */
+    fun atLeast(v: String?, major: Int, minor: Int): Boolean {
+        val (a, b) = VERSION_TEXT.matchEntire(v ?: return false)?.destructured ?: return false
+        return a.toInt() > major || a.toInt() == major && b.toInt() >= minor
+    }
+
     /** The major of a `major.minor` version, or null when [v] isn't one. */
     fun majorOf(v: String): Int? = VERSION_TEXT.matchEntire(v)?.groupValues?.get(1)?.toIntOrNull()
 
@@ -86,7 +92,7 @@ object Protocol {
         encodeDefaults = true
     }
 
-    private val VERSION_TEXT = Regex("""(\d{1,4})\.\d{1,4}""")
+    private val VERSION_TEXT = Regex("""(\d{1,4})\.(\d{1,4})""")
     private val GAME_ID = Regex("[0-9a-f]{64}")
     private val TOKEN = Regex("[A-Za-z0-9_-]{43}")
     private val LIVE_TICKET = Regex("[A-Za-z0-9_-]{133}[AQgw]")

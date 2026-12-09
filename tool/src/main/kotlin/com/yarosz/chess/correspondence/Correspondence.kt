@@ -205,6 +205,12 @@ class Correspondence(
 
     val faxNumbersOn: Boolean get() = faxNumbers()
 
+    /**
+     * Whether the Relay serves the cancel (PV81): its last `/health` said protocol 3.5 or later. Unknown
+     * until one answers, and false again after a rollback below 3.5.
+     */
+    val cancelServed: Boolean get() = Protocol.atLeast(data.relayProtocol, 3, 5)
+
     /** What [gameId]'s "Play again sometime" shows. */
     fun playAgain(gameId: String): PlayAgain =
         data.game(gameId)?.takeIf { faxNumbers() }?.let { Contacts.playAgain(data, it, serverNow()) } ?: PlayAgain.NOT_AVAILABLE
@@ -717,6 +723,7 @@ class Correspondence(
                 if (flush(game.gameId) is Delivery.Queued) retry = true
             }
             if (fax) for (contact in data.contacts) if (!readContactInvite(contact.id)) retry = true
+            if (data.games.any { it.cancelOpensAt != null }) readHealth()
             for (batch in data.games.filter(::needsRead).chunked(Protocol.MAX_SYNC_GAMES)) {
                 when (val reply = relay.sync(batch.map { SyncItem(it.gameId, it.seat.secret, it.entries.size.toLong()) })) {
                     is RelayReply.Ok -> for (result in reply.value) {
@@ -865,6 +872,12 @@ class Correspondence(
      * An invite whose cancel waits to send: a stopped Game's only if it is a Contact Invite ([stranded]).
      * A Contact Invite's cancel is sent with fax numbers off too: it is how they withdraw ([withdrawFaxNumbers]).
      */
+    /** Keeps the Relay's `/health` protocol ([cancelServed]); an unanswered read keeps the last one. */
+    private suspend fun readHealth() {
+        val health = (relay.health() as? RelayReply.Ok)?.value ?: return
+        if (health.protocol != data.relayProtocol) save(data.copy(relayProtocol = health.protocol))
+    }
+
     private fun cancels(game: CorrespondenceGame): Boolean =
         game.invite?.cancelling == true && (game.halt == null || game.contactInvite != null)
 

@@ -72,6 +72,32 @@ class CancelGameTest {
     }
 
     @Test
+    fun `the cancel is offered only while the Relay's health says 3_5 or later, read on the usual sync`() = runBlocking<Unit> {
+        assertFalse(white.c.cancelServed, "unknown before any answer")
+        relay.protocol = "3.4"
+        val id = started()
+        assertFalse(white.c.cancelServed, "below 3.5")
+        for (version in listOf("3.5", "3.10", "4.0")) {
+            relay.protocol = version
+            white.c.syncAll()
+            assertTrue(white.c.cancelServed, version)
+        }
+        white.weather = offline
+        white.c.syncAll()
+        assertTrue(white.c.cancelServed, "an unanswered read keeps the last answer")
+        white.weather = Weather()
+        white.restart()
+        assertTrue(white.c.cancelServed, "kept across a restart")
+        relay.protocol = "3.4"
+        white.c.syncAll()
+        assertFalse(white.c.cancelServed, "a rollback hides it again")
+        done(white.c.play(id, white.move(id, "e2e4")))
+        relay.protocol = "3.5"
+        white.c.syncAll()
+        assertFalse(white.c.cancelServed, "no Game to cancel, so no read")
+    }
+
+    @Test
     fun `a cancel offline is saved, keeps the slot, takes no Move, and syncAll sends it`() = runBlocking<Unit> {
         val id = started()
         white.weather = offline

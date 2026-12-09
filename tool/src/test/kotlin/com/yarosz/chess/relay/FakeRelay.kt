@@ -58,6 +58,9 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     /** Serves protocol 3.2: a `contactOffer` may carry `contactKey`. Off, a Relay of 3.1 or older, which answers one `400 bad_request`. */
     var contactKeys = true
 
+    /** `/health`'s `protocol`; null answers the highest major served, as `"<major>.0"`. */
+    var protocol: String? = null
+
     /** Outage Grace added to every v2 Deadline (the heartbeat's gaps, protocol/protocol.md "Losing on time"). */
     var extension = 0L
 
@@ -317,7 +320,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         val query = request.path.substringAfter('?', "")
         if (path == "/health") {
             if (request.method != "GET") fail("method_not_allowed")
-            return ok(buildJsonObject { put("status", "ok"); put("protocol", "${majors.max()}.0"); put("majors", JsonArray(majors.map { JsonPrimitive(it) })); put("commit", "fake") })
+            return ok(buildJsonObject { put("status", "ok"); put("protocol", protocol ?: "${majors.max()}.0"); put("majors", JsonArray(majors.map { JsonPrimitive(it) })); put("commit", "fake") })
         }
         val versioned = Regex("""^/v(\d+)(/.*)$""").matchEntire(path) ?: fail("not_found")
         val major = versioned.groupValues[1].toInt()

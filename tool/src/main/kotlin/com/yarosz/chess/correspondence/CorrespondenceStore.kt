@@ -32,6 +32,8 @@ data class CorrespondenceData(
     val noticeVersion: Int = 0,
     /** Fax numbers were turned off and what they had pending marked to withdraw (PV79): once per time off. */
     val faxWithdrawn: Boolean = false,
+    /** The Relay's `/health` `protocol` at the last answer, or null before one: it gates Cancel game (PV81). */
+    val relayProtocol: String? = null,
 ) {
     fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
 
