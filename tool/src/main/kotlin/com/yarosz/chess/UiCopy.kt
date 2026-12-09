@@ -126,8 +126,8 @@ object UiCopy {
             "0.7.7",
             listOf(
                 "Settings now has its own page on Home, with Pieces, Notifications, What's new and About.",
-                "Games is now called History.",
                 "The wheel still steps through the Moves on a board, and now sets the brightness everywhere else.",
+                "Games is now History. Play online counts your games out of five.",
             ),
         ),
         ReleaseNotes(
@@ -214,7 +214,7 @@ object UiCopy {
     const val REPLACE_NOTE = "Your current Game will be saved to History as unfinished."
 
     /** The Tool's version; `ToolMetadataTest` holds it equal to `versionName` in `tool/lighttool.toml`. */
-    const val VERSION = "0.7.6"
+    const val VERSION = "0.7.7"
     const val SOURCE = "github.com/yarosz/light-chess"
 
     /**
