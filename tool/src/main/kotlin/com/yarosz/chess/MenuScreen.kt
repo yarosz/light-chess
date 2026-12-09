@@ -73,7 +73,7 @@ enum class MenuPage(val title: String, val scrolls: Boolean) {
     /** About, a page under Settings (PV72). */
     ABOUT(UiCopy.ABOUT, true),
 
-    /** The whole changelog, newest first (PV69, PV74): a page under Settings that passes one screen. */
+    /** The whole changelog, newest first (PV69, PV75): a page under Settings that passes one screen. */
     WHATS_NEW(UiCopy.WHATS_NEW_TITLE, true),
     NEW_GAME(UiCopy.NEW_GAME, true),
     GAMES(UiCopy.HISTORY, true),
@@ -233,7 +233,7 @@ class MenuScreen(
     private val overGame: Boolean,
     /** Games Review's Menu: the reviewed Game's Log code, for a finished v2 online Game (PV39). */
     private val logCode: String? = null,
-    /** What's new: the versions new on this view, white with "· New"; the rest are grey (PV74). */
+    /** What's new: the versions new on this view, white with "· New"; the rest are grey (PV75). */
     private val fresh: Set<String> = emptySet(),
 ) : LightScreen<Unit, MenuViewModel>(sealedActivity) {
 

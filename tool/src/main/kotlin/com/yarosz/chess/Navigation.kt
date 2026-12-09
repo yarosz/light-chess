@@ -26,7 +26,7 @@ data class HomeRow(val text: String, val entry: HomeEntry, val description: Stri
 /**
  * Home's rows (N11, PV72), as pure data so `HomeTest` checks their text and order: Puzzles, Play the
  * computer, Play online (only while the Relay URL is set, W8), History (PV73) and Settings, which reads
- * "Settings*" after an update until What's new is opened ([whatsNew], PV74). Home shows no Player Rating (Q1): the Puzzles page
+ * "Settings*" after an update until What's new is opened ([whatsNew], PV75). Home shows no Player Rating (Q1): the Puzzles page
  * does. [unseen]: some row of Play online has Unseen News (PV62); null without the Relay URL.
  */
 object HomeRows {
@@ -251,11 +251,11 @@ data class MenuItem<A>(
 /** The Pieces row (N17, P2): "Pieces · Geometric", with the set drawn beside it (N19). */
 fun <A> piecesItem(set: PieceSet, entry: A, gap: Boolean = false) = MenuItem(UiCopy.piecesRow(set), entry, gap = gap, pieces = set)
 
-/** The Settings page's rows (PV72, PV74). */
+/** The Settings page's rows (PV72, PV75). */
 enum class SettingsEntry { PIECES, NOTIFICATIONS, WHATS_NEW, ABOUT }
 
 /**
- * The Settings page (PV72, PV74), a place under Home: Pieces (the board Menus' row, N17, N19),
+ * The Settings page (PV72, PV75), a place under Home: Pieces (the board Menus' row, N17, N19),
  * Notifications (PV52), What's new ("What's new*" while [whatsNew], PV63) and About. [pieceSet] null (not read yet, M4) leaves Pieces out; [notifications] is false
  * without Play online or a [NotificationCenter], which leaves Notifications out.
  */

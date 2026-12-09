@@ -26,7 +26,7 @@ object ReleaseVersions : Comparator<String> {
 }
 
 /**
- * What's new under Settings (PV63, PV69, PV74), and the last version whose What's new the user has
+ * What's new under Settings (PV63, PV69, PV75), and the last version whose What's new the user has
  * opened, kept through [SaveFile] as `whats_new.txt` in filesDir. Process-wide, like [ModeOwner].
  *
  * The page shows every release in [table] up to [version], newest first ([releases]). Those after

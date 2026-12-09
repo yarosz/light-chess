@@ -54,21 +54,21 @@ object UiCopy {
     const val MENU_TITLE = "Menu"
     const val MISSED = "Missed"
 
-    /** Home's row and its page (PV72, PV74): Pieces, Notifications, What's new and About. The phone's word, not "Preferences". */
+    /** Home's row and its page (PV72, PV75): Pieces, Notifications, What's new and About. The phone's word, not "Preferences". */
     const val SETTINGS = "Settings"
     const val ABOUT = "About"
     const val WHATS_NEW_TITLE = "What's new"
 
-    /** Home's Settings row, with LightOS's asterisk while What's new has a release not yet opened (PV62, PV74). */
+    /** Home's Settings row, with LightOS's asterisk while What's new has a release not yet opened (PV62, PV75). */
     fun settings(unseen: Boolean) = "$SETTINGS${asterisk(unseen)}"
 
     /** [settings]' spoken label: the asterisk read as "new". */
     fun settingsDescription(unseen: Boolean) = "$SETTINGS${spokenNew(unseen)}"
 
-    /** Settings' What's new row (PV63, PV74), its asterisk as Home's Settings row's. */
+    /** Settings' What's new row (PV63, PV75), its asterisk as Home's Settings row's. */
     fun whatsNew(unseen: Boolean) = "$WHATS_NEW_TITLE${asterisk(unseen)}"
 
-    /** Above each release's lines on the What's new page (PV69): "Chess 0.7.7 · New" on its first view after the update (PV74). */
+    /** Above each release's lines on the What's new page (PV69): "Chess 0.7.7 · New" on its first view after the update (PV75). */
     fun whatsNewRelease(version: String, new: Boolean = false) = if (new) "Chess $version · New" else "Chess $version"
 
     /**

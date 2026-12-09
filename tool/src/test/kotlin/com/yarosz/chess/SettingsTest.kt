@@ -14,7 +14,7 @@ class SettingsTest {
     private fun texts(pieceSet: PieceSet?, notifications: Boolean) = SettingsMenu.of(pieceSet, notifications).map { it.text }
 
     @Test
-    fun `Settings lists Pieces, Notifications, What's new and About, as mocked (PV74)`() {
+    fun `Settings lists Pieces, Notifications, What's new and About, as mocked (PV75)`() {
         assertEquals(listOf("Pieces · Geometric", "Notifications", "What's new", "About"), texts(PieceSet.DEFAULT, notifications = true))
         assertEquals(SettingsEntry.entries, SettingsMenu.of(PieceSet.DEFAULT, true).map { it.entry })
     }

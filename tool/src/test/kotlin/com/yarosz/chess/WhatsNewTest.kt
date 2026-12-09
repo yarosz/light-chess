@@ -17,7 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 /**
- * What's new (PV63, PV69, PV74): a row under Settings whose asterisk, and Home's Settings row's, shows
+ * What's new (PV63, PV69, PV75): a row under Settings whose asterisk, and Home's Settings row's, shows
  * after an update until it is opened, never on a fresh install; its page is the whole changelog, the
  * releases not yet opened new on its first view, and its lines are the release notes Light's
  * dashboard shows.

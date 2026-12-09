@@ -517,7 +517,7 @@ WhatsNewOwner
 ReleaseNotes
 ReleaseVersions
 Chess $version
-# PV74: a release's heading on its first view after the update.
+# PV75: a release's heading on its first view after the update.
 Chess $version · New
 # What's new's lines (PV63, PV69): release notes, held to docs/release-notes/<version>.md by
 # WhatsNewTest. Every release in UiCopy.WHATS_NEW has its lines here; a release adds its own.

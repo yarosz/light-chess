@@ -2614,7 +2614,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     notifications off), `FriendPagesTest`, `HomeTest`.
 
 ## What's new after an update (owner, 2026-12-08)
-- PV63 RULING (owner, 2026-12-08; the row moved into Settings, PV74): after an update, Home shows a last row, "What's new*", after
+- PV63 RULING (owner, 2026-12-08; the row moved into Settings, PV75): after an update, Home shows a last row, "What's new*", after
   About. Its asterisk keeps PV62's one meaning, news the user hasn't seen. Before, an update said
   nothing inside Chess: the release notes lived only on Light's dashboard.
   - Opening the row shows this release's two or three short lines on one page, in Play online's
@@ -2977,7 +2977,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   "Game" (CONTEXT.md), and the code keeps `HomeEntry.GAMES`, `Place.GAMES` and `MenuPage.GAMES`. The
   new-game page's note says the current Game "will be saved to History as unfinished", naming the
   page by its new title; "No finished Games yet" and the rows' text are unchanged. `HomeTest`.
-- PV74 RULING (owner, 2026-12-08, on PR 109's mock; AMENDS PV63, PV69 and PV72): What's new moves
+- PV75 RULING (owner, 2026-12-08, on PR 109's mock; AMENDS PV63, PV69 and PV72): What's new moves
   into Settings. Contradiction: PV63 put "What's new*" as Home's last row, PV72 made Settings the
   place for everything that isn't play; two rows of housekeeping on Home after every update.
   - The name stays "What's new", not "Changelog".

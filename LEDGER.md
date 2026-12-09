@@ -12,7 +12,7 @@ line for it; PR 108 also adds a 0.7.7 line, and the later PR to land merges both
 PV73 (owner, same day): Home's "Games" row and its page read "History"; UI wording only, the code
 and CONTEXT.md keep "Game". What's new 0.7.7 says so. Still to do: the README's Home screenshot
 (it still shows Games and About), at the next release.
-PV74 (owner, same day, on this PR's mock): What's new moves into Settings, above About; Home loses its
+PV75 (owner, same day, on this PR's mock): What's new moves into Settings, above About; Home loses its
 row and shows "Settings*" until What's new is opened. The page is the whole changelog, newest first,
 the releases not yet opened white with "· New" on that first view, the rest grey. The 0.7.7 line
 names What's new among Settings' rows. Tests: `HomeTest`, `SettingsTest`, `WhatsNewTest`. The LP3
