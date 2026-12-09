@@ -444,7 +444,9 @@ class Correspondence(
         val incoming = contact.incoming ?: return@locked Delivery.Refused(Refusal.INVITE_NOT_FOUND)
         if (incoming.daysPerMove == null) return@locked Delivery.Refused(Refusal.NEEDS_UPDATE)
         val id = contact.inviteId
-        val seat = data.seats.firstOrNull { it.contactInvite == id } ?: run {
+        val seat = data.seats.firstOrNull { it.contactInvite == id }?.let { old ->
+            old.copy(withdrawing = false).also { if (old.withdrawing) save(data.copy(seats = data.seats.map { s -> if (s == old) it else s })) }
+        } ?: run {
             if (slotsFull()) return@locked Delivery.Refused(Refusal.CAP_REACHED)
             PendingSeat(SeatSecrets.fresh(), contact.name, contactInvite = id, contactId = contactId).also { save(data.withSeat(it)) }
         }
@@ -666,9 +668,10 @@ class Correspondence(
             // A exchange's deadline may have passed since the last save: its keys go before anything is read for them (PV70).
             if (settled(data) != data) save(data)
             val fax = faxNumbers()
+            withdrawal()
             overCap()
             for (contact in data.contacts.filter { it.opening?.withdrawing == true }) if (!withdrawOpening(contact.id)) retry = true
-            for (seat in data.seats.filter { it.withdrawing }) if (!withdrawSeat(seat)) retry = true
+            for (seat in data.seats.filter { it.withdrawing && !it.needsUpdate }) if (!withdrawSeat(seat)) retry = true
             for (seat in data.seats.filter { !it.withdrawing && (fax || it.contactInvite == null) }) {
                 if (takeSeat(seat).let { it is Delivery.Refused && (it.reason == Refusal.OFFLINE || it.reason == Refusal.RATE_LIMITED) }) retry = true
             }
@@ -728,13 +731,15 @@ class Correspondence(
 
     /** Whether [syncAll] has anything to do: a Game to send or read, or a Seat being taken. With none, it sends nothing (W1). */
     val hasWork: Boolean
-        get() = data.seats.any { faxNumbers() || it.contactInvite == null || it.withdrawing } || data.ticket?.open == true ||
+        get() = data.seats.any { faxNumbers() || it.contactInvite == null || it.withdrawing && !it.needsUpdate } || data.ticket?.open == true ||
             faxNumbers() && data.contacts.isNotEmpty() || data.contacts.any { it.opening?.withdrawing == true } ||
+            !faxNumbers() && !data.faxWithdrawn && (data.seats.any { it.contactInvite != null } || data.contacts.any { it.opening != null } ||
+                data.games.any { it.isOwnContactInvite && it.invite?.cancelling == false }) ||
             data.games.any { it.halt == null && it.pending != null || cancels(it) || needsRead(it) }
 
     /** Whether something saved still waits to be sent: a Seat, an open, a Ticket, an entry or a cancel. */
     val unsent: Boolean
-        get() = data.seats.any { faxNumbers() || it.contactInvite == null || it.withdrawing } || data.ticket?.unsent == true ||
+        get() = data.seats.any { faxNumbers() || it.contactInvite == null || it.withdrawing && !it.needsUpdate } || data.ticket?.unsent == true ||
             data.contacts.any { it.opening != null && (faxNumbers() || it.opening.withdrawing) } ||
             data.games.any { it.halt == null && it.pending != null || cancels(it) }
 
@@ -745,6 +750,23 @@ class Correspondence(
      * numbers off: the only fax-number requests it then sends. The Contacts stay, hidden.
      */
     suspend fun withdrawFaxNumbers() = mutex.withLock {
+        try {
+            withdrawal()
+        } catch (e: IOException) {
+            // Not saved: the next sync marks it again.
+        }
+    }
+
+    /**
+     * Marks the withdrawal once per time fax numbers are off ([CorrespondenceData.faxWithdrawn]), from the
+     * switch or, if that was missed, the next sync; on again clears the mark. Marked items stay marked.
+     */
+    private fun withdrawal() {
+        if (faxNumbers()) {
+            if (data.faxWithdrawn) save(data.copy(faxWithdrawn = false))
+            return
+        }
+        if (data.faxWithdrawn) return
         var next = data
         for (game in data.games) {
             val invite = game.invite
@@ -755,11 +777,7 @@ class Correspondence(
             val opening = contact.opening
             if (opening != null && !opening.withdrawing) next = next.with(contact.copy(opening = opening.copy(withdrawing = true)))
         }
-        try {
-            if (next != data) save(next)
-        } catch (e: IOException) {
-            // Not saved: nothing was withdrawn, and nothing hidden is sent.
-        }
+        if (next != data) save(next.copy(faxWithdrawn = true))
     }
 
     // ---- Inside the lock ---------------------------------------------------------------------
@@ -838,9 +856,12 @@ class Correspondence(
                 val opened = reply.value
                 heard(opened.serverTime)
                 if (Major.of(opened.v) == null) {
-                    // An invite this Chess can't play: cancelled, so it is never read back as theirs.
-                    save(data.with(contact.copy(opening = opening.copy(withdrawing = true))))
-                    withdrawOpening(contactId)
+                    // Being taken back, the other phone's yes already in: kept, sent again until an updated Chess can play it.
+                    if (!opening.withdrawing) {
+                        // An invite this Chess can't play: cancelled, so it is never read back as theirs.
+                        save(data.with(contact.copy(opening = opening.copy(withdrawing = true))))
+                        withdrawOpening(contactId)
+                    }
                     return Delivery.Refused(Refusal.NEEDS_UPDATE)
                 }
                 val game = data.game(opened.gameId) ?: CorrespondenceGame(
@@ -873,13 +894,13 @@ class Correspondence(
         return when (val reply = relay.cancelContactInvite(contact.inviteId, opening.secret)) {
             is RelayReply.Ok -> true.also { save(data.with(contact.copy(opening = null))) }
             is RelayReply.Refused -> when (reply.error.code) {
-                ErrorCode.RATE_LIMITED -> false
                 ErrorCode.INVITE_REDEEMED -> {
-                    save(data.with(contact.copy(opening = opening.copy(withdrawing = false))))
                     sendOpening(contactId)
                     data.contact(contactId)?.opening == null
                 }
-                else -> true.also { save(data.with(contact.copy(opening = null))) }
+                ErrorCode.GAME_NOT_FOUND, ErrorCode.INVITE_NOT_FOUND, ErrorCode.BAD_SEAT_SECRET -> true.also { save(data.with(contact.copy(opening = null))) }
+                // Rate limited, or a refusal that says nothing of whether the open landed: kept, sent again later.
+                else -> false
             }
             is RelayReply.Unreachable -> false
         }
@@ -1318,8 +1339,6 @@ class Correspondence(
         if (game.halt != null || game.invite?.cancelling == true) return false
         // An offer waiting for the other Seat's key, or one the Relay holds until this Seat reads past it (v3.2).
         val fax = faxNumbers()
-        // A Contact Invite still waiting is fax numbers' alone (PV79).
-        if (!fax && game.contactInvite != null && game.stage == Stage.WAITING) return false
         if (fax && Contacts.needsRead(data, game)) return true
         return when (game.stage) {
             Stage.WAITING, Stage.ACTIVE -> true

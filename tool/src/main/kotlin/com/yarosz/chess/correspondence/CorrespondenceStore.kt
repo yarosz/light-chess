@@ -30,6 +30,8 @@ data class CorrespondenceData(
     val noticeShown: Boolean = false,
     /** The version of that notice last shown: a changed notice ([NOTICE_VERSION]) shows once more. */
     val noticeVersion: Int = 0,
+    /** Fax numbers were turned off and what they had pending marked to withdraw (PV79): once per time off. */
+    val faxWithdrawn: Boolean = false,
 ) {
     fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
 

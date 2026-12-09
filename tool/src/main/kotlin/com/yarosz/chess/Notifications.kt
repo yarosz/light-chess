@@ -91,6 +91,8 @@ data class NotificationData(
      * offer its page hasn't shown (PV61).
      */
     val unseenGames: Set<String> = unseen.keys,
+    /** The Games in [unseenGames] only for a fax-number ask: beta off takes their asterisk (PV79), and no other. */
+    val faxOnlyGames: Set<String> = emptySet(),
     val reminded: Map<String, Reminded> = emptyMap(),
     /** The switches the user changed from their [NotificationGroup.on]. */
     val switches: Map<NotificationGroup, Boolean> = emptyMap(),
@@ -412,13 +414,19 @@ class NotificationCenter(
         // A fax-number ask never takes the place of a Game's other news: beta off clears it alone (PV79).
         for ((key, value) in news) if (value.kind !in FAX_KINDS || unseen[key]?.kind.let { it == null || it in FAX_KINDS }) unseen[key] = value
         val unseenGames = LinkedHashSet(data.unseenGames)
-        unseenGames.addAll(allNews.filterValues { it.kind != NotificationKind.CONTACT_INVITE }.keys)
+        val faxOnly = LinkedHashSet(data.faxOnlyGames)
+        for ((key, value) in allNews) {
+            if (value.kind == NotificationKind.CONTACT_INVITE) continue
+            if (value.kind !in FAX_KINDS) faxOnly -= key else if (key !in unseenGames) faxOnly += key
+            unseenGames += key
+        }
         val reminded = data.reminded.filterKeys { id -> games.any { it.gameId == id } }.toMutableMap()
         for (game in games) {
             val due = NotificationRules.reminderDue(game, now, reminded[game.gameId]) ?: continue
             reminded[game.gameId] = due
             val deadline = game.deadline ?: continue
             unseenGames += game.gameId
+            faxOnly -= game.gameId
             if (data.isOn(NotificationGroup.REMINDERS)) {
                 unseen[game.gameId] = Unseen(NotificationKind.REMINDER, UiCopy.YOUR_MOVE, UiCopy.reminder(game.label, deadline - now))
             }
@@ -431,13 +439,14 @@ class NotificationCenter(
         unseen.keys.removeAll { it in lapsedAsks && unseen[it]?.kind == NotificationKind.EXCHANGE_ASKED }
         if (!faxNumbers) {
             unseen.keys.removeAll(faxNews)
-            unseenGames.removeAll(faxNews)
+            unseenGames.removeAll(faxOnly)
         }
         unseenGames.retainAll(live)
         unseenGames.removeAll(lapsedAsks)
         unseenGames.removeAll(attending.values.filterNotNull().toSet())
         if (attending.isNotEmpty()) unseen.clear()
-        save(data.copy(unseen = unseen, unseenGames = unseenGames, reminded = reminded))
+        faxOnly.retainAll(unseenGames)
+        save(data.copy(unseen = unseen, unseenGames = unseenGames, faxOnlyGames = faxOnly, reminded = reminded))
     }
 
     /**

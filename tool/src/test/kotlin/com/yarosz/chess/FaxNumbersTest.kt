@@ -472,6 +472,110 @@ class FaxNumbersTest {
     }
 
     @Test
+    fun `beta off withdraws on the next sync even when the switch's own withdrawal was missed (PV79)`() = runBlocking<Unit> {
+        exchanged()
+        val invite = assertNotNull(done(a.c.inviteContact(a.c.contacts.single().id, Side.WHITE, 3)))
+        a.faxNumbers = false
+        assertTrue(a.c.hasWork)
+        a.c.syncAll()
+        assertNull(a.c.game(invite.gameId))
+        b.c.syncAll()
+        assertNull(b.c.contacts.single().invitesYou)
+    }
+
+    @Test
+    fun `an open taken back after the other phone said yes recovers the Game, even past a failed resend (PV79, W9)`() = runBlocking<Unit> {
+        exchanged()
+        var opensFail = false
+        val c = Phone(relay, 14, "c", wrap = { inner ->
+            RelayTransport { request -> if (opensFail && request.path.endsWith("/contact-invites/open")) throw java.io.IOException("offline") else inner.exchange(request) }
+        })
+        try {
+            c.store.save(assertNotNull(a.store.load()))
+            c.restart()
+            c.weather = Weather(lostResponse = 1.0)
+            refused(c.c.inviteContact(c.c.contacts.single().id, Side.WHITE, 3), Refusal.OFFLINE)
+            c.weather = Weather()
+            b.c.syncAll()
+            val game = assertNotNull(done(b.c.acceptContactInvite(b.c.contacts.single().id)))
+            opensFail = true
+            c.turnOff()
+            c.c.syncAll()
+            assertEquals(true, c.c.contacts.isEmpty() && assertNotNull(c.store.load()).contacts.single().opening?.withdrawing == true, "kept, still being taken back")
+            assertTrue(c.c.hasWork && c.c.unsent)
+            opensFail = false
+            c.c.syncAll()
+            c.c.syncAll()
+            assertEquals(Stage.ACTIVE, c.game(game.gameId).stage, "the Game the yes started goes on")
+        } finally {
+            c.clean()
+        }
+    }
+
+    @Test
+    fun `an open taken back after a yes, answered at an unknown version, is kept for an updated Chess instead of looping`() = runBlocking<Unit> {
+        exchanged()
+        val odd = Phone(relay, 15, "odd", wrap = { inner ->
+            RelayTransport { request ->
+                inner.exchange(request).let { if (request.path.endsWith("/contact-invites/open")) it.copy(body = it.body.replace(Regex("\"v\":\"[^\"]*\""), "\"v\":\"99.0\"")) else it }
+            }
+        })
+        try {
+            odd.store.save(assertNotNull(a.store.load()))
+            odd.restart()
+            odd.weather = Weather(lostResponse = 1.0)
+            refused(odd.c.inviteContact(odd.c.contacts.single().id, Side.WHITE, 3), Refusal.OFFLINE)
+            odd.weather = Weather()
+            b.c.syncAll()
+            val game = assertNotNull(done(b.c.acceptContactInvite(b.c.contacts.single().id)))
+            odd.turnOff()
+            val before = relay.requests.size
+            odd.c.syncAll()
+            assertEquals(listOf("POST /v3/contact-invites/cancel", "POST /v3/contact-invites/open"), contactRequestsSince(before), "once per sync")
+            assertEquals(true, assertNotNull(odd.store.load()).contacts.single().opening?.withdrawing, "the secret of ${game.gameId} is kept")
+        } finally {
+            odd.clean()
+        }
+    }
+
+    @Test
+    fun `a new yes after beta is back on is not taken back by the old withdrawal`() = runBlocking<Unit> {
+        exchanged()
+        done(b.c.inviteContact(b.c.contacts.single().id, Side.WHITE, 3))
+        a.c.syncAll()
+        val contact = a.c.contacts.single().id
+        a.weather = Weather(offline = 1.0)
+        refused(a.c.acceptContactInvite(contact), Refusal.OFFLINE)
+        a.turnOff()
+        a.c.syncAll()
+        a.faxNumbers = true
+        refused(a.c.acceptContactInvite(contact), Refusal.OFFLINE)
+        a.weather = Weather()
+        a.c.syncAll()
+        assertTrue(a.c.games.any { it.contactId == contact && it.startedAt != null }, "${a.c.games}")
+    }
+
+    @Test
+    fun `a rematch offer's asterisk with its group off survives an ask for the same Game and beta going off`() = runBlocking<Unit> {
+        val id = finishedMatch()
+        val center = NotificationCenter(null, object : Notifier {
+            override fun granted() = false
+            override fun post(lines: NotificationText) = Unit
+            override fun cancel() = Unit
+        }, b.c.games, null)
+        center.set(NotificationGroup.OFFERS, false)
+        done(a.c.offerRematch(id))
+        b.c.syncAll()
+        center.record(b.c.games, null, relay.now, faxNumbers = true)
+        assertTrue(id in center.data.value.unseenGames)
+        done(a.c.offerContact(id))
+        b.c.syncAll()
+        center.record(b.c.games, null, relay.now, faxNumbers = true)
+        center.record(b.c.games, null, relay.now, faxNumbers = false)
+        assertTrue(id in center.data.value.unseenGames, "the rematch offer is still unseen")
+    }
+
+    @Test
     fun `a cancel saved offline is sent with beta off, as the withdrawal it is (PV79)`() = runBlocking<Unit> {
         exchanged()
         val contact = a.c.contacts.single().id

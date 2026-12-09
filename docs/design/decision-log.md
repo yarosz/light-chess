@@ -3316,13 +3316,15 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   2. Turning beta off after Contacts exist hides them and stops their reads; the file keeps them, so
      turning it on again shows them and reads resume (`FaxNumbersTest`). A Game already started with a
      Contact goes on as any Game. Coordinator default (2026-12-09, after the code review; owner may
-     override): off also withdraws what fax numbers have pending, once, at the switch
-     (`Correspondence.withdrawFaxNumbers`), so nothing hidden holds or later adds a slot. This phone's
+     override): off also withdraws what fax numbers have pending, once per time off (marked in the
+     file, at the switch or else at the next sync: `Correspondence.withdrawFaxNumbers`), so nothing
+     hidden holds or later adds a slot. This phone's
      waiting Contact Invites are cancelled on the Relay. An open or a yes saved without an answer may
      have reached the Relay (W9), so it is not dropped blind: an open is taken back by cancelling id(n)
      with its secret (gone or another phone's: it never landed); a yes by reading id(n) first (still
      open: it never landed, and goes; gone: the redeem is sent again with the same secret, and gets
-     the Seat it already took or is refused). These cancels and reads are the only fax-number requests
+     the Seat it already took or is refused). An open the other phone took first is sent again to get
+     its Game, which is then read like any Game, beta or not. These cancels and reads are the only fax-number requests
      a phone with beta off sends, kept for the next sync if offline. Past the cap, a deferred open or
      yes is taken back the same way before it is sent. While an own
      invite waits, "Turn off beta features?" adds one line (coordinator addendum, same day): "Your invite to ABCD will
