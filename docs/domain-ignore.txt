@@ -72,6 +72,7 @@ PackFormatException
 PieceVectors
 Shades
 Marks
+BoardViewModel
 # The slide of a Move into place (A5, F11, Z1)
 Motion
 MoveInput
