@@ -83,7 +83,12 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                         unseen = notificationData?.unseenGames.orEmpty(),
                         onBack = { goBack() },
                         onRow = { row -> open(row, state) },
-                        onCorner = { corner -> navigateTo({ FriendScreen(it, corner.page) }, ::openNext) },
+                        onCorner = { corner ->
+                            val page = corner.page
+                            if (page != null) navigateTo({ FriendScreen(it, page) }, ::openNext)
+                            else navigateTo({ FaxScreen(it, FaxPage.LIST) }, ::openNext)
+                        },
+                        onFax = { row -> navigateTo({ FaxScreen(it, FaxPage.INCOMING, contactId = row.contactId) }, ::openNext) },
                     )
                 }
             }
@@ -117,44 +122,65 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
 
 /**
  * Play online's ways to start a Game, one per bottom-bar corner from left to right, with the line the
- * empty page gives each and its spoken label (PV77). Fax numbers will replace [CODE]'s entry with
- * FAX #, spoken Fax numbers.
+ * empty page gives each and its spoken label (PV77). With fax numbers on (PV79) [FAX] takes [CODE]'s
+ * corner and opens Fax numbers ([page] null), where codes live as Add someone; at five it stays alone.
  */
-enum class OnlineCorner(val label: String, val help: String, val page: FriendPage, val description: String = label) {
+enum class OnlineCorner(val label: String, val help: String, val page: FriendPage?, val description: String = label) {
     FIND_GAME(UiCopy.FIND_GAME, UiCopy.FIND_GAME_HELP, FriendPage.FIND),
     CODE(UiCopy.CODE, UiCopy.CODE_HELP, FriendPage.CODE),
+    FAX(UiCopy.FAX_CORNER, UiCopy.FAX_CORNER_HELP, null, UiCopy.FAX_NUMBERS),
+    ;
+
+    companion object {
+        fun of(faxNumbers: Boolean, full: Boolean): List<OnlineCorner> = when {
+            faxNumbers && full -> listOf(FAX)
+            full -> emptyList()
+            faxNumbers -> listOf(FIND_GAME, FAX)
+            else -> listOf(FIND_GAME, CODE)
+        }
+    }
 }
 
 /**
  * What Play online's list shows (PV77), top to bottom: [notes], Find an opponent's row while it has a
- * Ticket, then the Games in E7's order; the title has the slots in use. With nothing on the page, [notes] say what each corner
- * does; at the cap of five the bar empties and one lightened note says why ([lightNotes]).
+ * Ticket, the Contacts' invites to this phone (PV79), then the Games in E7's order; the title has the
+ * slots in use. With nothing on the page, [notes] say what each corner does; at the cap of five the
+ * bar keeps only FAX # or empties, and one lightened note says why ([lightNotes]), naming the Contact
+ * whose invite from this phone holds a slot, since that invite is listed only on Fax numbers.
+ * [faxUnseen] puts the asterisk on FAX # while Fax numbers has Unseen News.
  */
 data class OnlineList(
     val title: String,
     val ticket: FriendRow?,
+    val invites: List<FaxRow>,
     val rows: List<FriendRow>,
     val notes: List<String>,
     val lightNotes: Boolean,
     val corners: List<OnlineCorner>,
+    val faxUnseen: Boolean = false,
 ) {
     companion object {
         fun of(state: FriendState, now: Long, unseen: Set<String> = emptySet()): OnlineList {
             val full = state.full
+            val fax = state.faxNumbers
             val ticket = findRow(state.ticket, state.reach, unseen)
+            val invites = if (fax) FaxNumbers.incomingRows(state.contacts, now) else emptyList()
             val rows = FriendRows.of(state.games, state.seats, now, state.reach, unseen)
+            val corners = OnlineCorner.of(fax, full)
             val notes = when {
-                full -> listOf(UiCopy.AT_FIVE)
-                ticket == null && rows.isEmpty() -> listOf(UiCopy.NO_ONLINE_GAMES) + OnlineCorner.entries.map { it.help }
+                full -> listOf(if (fax) FaxNumbers.capLine(state.contacts, state.games, UiCopy.AT_FIVE) else UiCopy.AT_FIVE)
+                ticket == null && invites.isEmpty() && rows.isEmpty() -> listOf(UiCopy.NO_ONLINE_GAMES) + corners.map { it.help }
                 else -> emptyList()
             }
             return OnlineList(
                 title = UiCopy.playOnlineTitle(state.slotsUsed),
                 ticket = ticket,
+                invites = invites,
                 rows = rows,
                 notes = notes,
                 lightNotes = full,
-                corners = if (full) emptyList() else OnlineCorner.entries,
+                corners = corners,
+                faxUnseen = fax && FaxNumbers.listRow(state.contacts).unseen,
             )
         }
     }
@@ -173,6 +199,7 @@ fun FriendList(
     onBack: () -> Unit,
     onRow: (FriendRow) -> Unit,
     onCorner: (OnlineCorner) -> Unit,
+    onFax: (FaxRow) -> Unit = {},
 ) {
     val list = OnlineList.of(state, now, unseen)
     Column(Modifier.fillMaxSize()) {
@@ -180,9 +207,17 @@ fun FriendList(
         LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
             for (note in list.notes) MenuLine(note, lighten = list.lightNotes, vertical = Rows.ROW_PADDING)
             list.ticket?.let { MenuRow(it.text, description = it.description) { onCorner(OnlineCorner.FIND_GAME) } }
+            for (row in list.invites) MenuRow(row.text, description = row.description) { onFax(row) }
             for (row in list.rows) MenuRow(row.text, description = row.description) { onRow(row) }
         }
-        if (list.corners.isNotEmpty()) ActionBar(list.corners.map { corner -> StripButton(corner.label, corner.description) { onCorner(corner) } })
+        if (list.corners.isNotEmpty()) {
+            ActionBar(
+                list.corners.map { corner ->
+                    val fresh = corner == OnlineCorner.FAX && list.faxUnseen
+                    StripButton(UiCopy.corner(corner.label, fresh), UiCopy.cornerDescription(corner.description, fresh)) { onCorner(corner) }
+                },
+            )
+        }
     }
 }
 

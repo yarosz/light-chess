@@ -131,10 +131,11 @@ android {
             // -Dcalibrate=<modes> runs the Level calibration (LevelCalibrationTest, docs/levels.md).
             // -Dcorrespondence.seeds=<n> runs more seeds of CorrespondencePropertyTest; -Drelay.e2e=<url>
             // runs RelayEndToEndTest against a local Worker (chessfax/relay README.md); -Drelay.phone=<url> with
-            // relay.phone.dir and relay.phone.cmd runs SecondPhoneTest, a second phone against the emulator.
+            // relay.phone.dir and relay.phone.cmd runs SecondPhoneTest, a second phone against the emulator
+            // (relay.phone.fax=on turns its fax numbers on).
             // -Dconformance.write=<dir> writes the rules conformance vectors (scripts/conformance-vectors.sh).
             // -Drandom.games=<n> and -Drandom.games.seed=<s> size the random Games (scripts/random-games.sh).
-            for (key in listOf("conformance.write", "random.games", "random.games.seed", "correspondence.seeds", "relay.e2e", "relay.phone", "relay.phone.dir", "relay.phone.cmd", "calibrate", "calibrate.threads", "calibrate.rounds", "calibrate.karballo", "calibrate.karballo.nodes", "calibrate.levels", "calibrate.set", "calibrate.seeds", "calibrate.elos", "calibrate.stockfish", "calibrate.stockfish.nodes", "calibrate.plan", "calibrate.pgn", "calibrate.firstRound")) {
+            for (key in listOf("conformance.write", "random.games", "random.games.seed", "correspondence.seeds", "relay.e2e", "relay.phone", "relay.phone.dir", "relay.phone.cmd", "relay.phone.fax", "calibrate", "calibrate.threads", "calibrate.rounds", "calibrate.karballo", "calibrate.karballo.nodes", "calibrate.levels", "calibrate.set", "calibrate.seeds", "calibrate.elos", "calibrate.stockfish", "calibrate.stockfish.nodes", "calibrate.plan", "calibrate.pgn", "calibrate.firstRound")) {
                 providers.systemProperty(key).orNull?.let { value -> it.systemProperty(key, value) }
             }
         }

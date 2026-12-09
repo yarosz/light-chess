@@ -86,6 +86,7 @@ class GameLog private constructor(
         if (kind != EntryKind.MOVE && (entry.uci != null || entry.end != null)) return invalid("only a move carries uci or end")
         if (kind != EntryKind.MOVE && kind != EntryKind.TIME_RESULT && entry.result != null) return invalid("only a move or a timeResult carries result")
         if (kind != EntryKind.REMATCH_OFFER && entry.rematch != null) return invalid("only a rematchOffer carries rematch")
+        if (kind != EntryKind.CONTACT_OFFER && (entry.contactKey != null || entry.contact != null)) return invalid("only a contactOffer carries a Contact key")
         if (kind == EntryKind.MOVE && entry.end == false) return invalid("end is true or absent")
         if (kind == EntryKind.CONTACT_OFFER) return noChange(entry, ::invalid)
         if (kind == EntryKind.TIME_RESULT) {
@@ -194,11 +195,12 @@ class GameLog private constructor(
     }
 
     /**
-     * The phone's own next entry for [side], of [kind] (with [move] or [rematch] where the kind
-     * needs one), or null when the rules or the protocol don't allow it now. [serverNow] is the
+     * The phone's own next entry for [side], of [kind] (with [move], [rematch] or [contactKey] where
+     * the kind needs one), or null when the rules or the protocol don't allow it now. [serverNow] is the
      * phone's estimate of the Relay's time, which only a v1 claim needs; the Relay decides with its own.
      */
-    fun draft(side: Side, kind: EntryKind, move: Move? = null, rematch: RematchRef? = null, serverNow: Long = Long.MAX_VALUE): Append? {
+    fun draft(side: Side, kind: EntryKind, move: Move? = null, rematch: RematchRef? = null, serverNow: Long = Long.MAX_VALUE, contactKey: String? = null): Append? {
+        if ((kind == EntryKind.CONTACT_OFFER) != (contactKey != null)) return null
         val after = if (kind == EntryKind.MOVE) {
             if (move == null || closed) return null
             try {
@@ -218,8 +220,9 @@ class GameLog private constructor(
             hash = after.position.digest,
             rematch = rematch,
             result = if ((end || kind == EntryKind.TIME_RESULT) && major != Major.V1) Protocol.resultText(after.result) else null,
+            contactKey = contactKey,
         )
-        val entry = LogEntry(append.v, gameId, append.seq, append.ply, side, append.kind, append.uci, append.end, append.hash, append.rematch, serverNow, append.result)
+        val entry = LogEntry(append.v, gameId, append.seq, append.ply, side, append.kind, append.uci, append.end, append.hash, append.rematch, serverNow, append.result, contactKey)
         return append.takeIf { check(entry) is Verdict.Accepted }
     }
 

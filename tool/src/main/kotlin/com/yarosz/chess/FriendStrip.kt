@@ -2,6 +2,7 @@ package com.yarosz.chess
 
 import com.yarosz.chess.board.StripLayout
 import com.yarosz.chess.correspondence.Correspondence
+import com.yarosz.chess.correspondence.Contact
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.PendingSeat
@@ -242,7 +243,8 @@ object FriendRows {
         val playing = live.filter { it.stage == Stage.ACTIVE }
         val yours = playing.filter { it.log?.game?.position?.sideToMove == it.seat.side }.sortedBy(::left)
         val theirs = (playing - yours.toSet()).sortedBy(::left)
-        val invites = live.filter { it.stage == Stage.WAITING }
+        // This phone's invite to a Contact shows on the Fax numbers page, not here.
+        val invites = live.filter { it.stage == Stage.WAITING && it.contactInvite == null }
         val over = live.filter { it.stage == Stage.OVER && inRematchWindow(it, now) }.sortedByDescending { it.closedAt ?: 0 }
         return buildList {
             fun row(label: String, state: String, game: CorrespondenceGame, invite: Boolean = false, menu: Boolean = false) =
@@ -263,8 +265,8 @@ object FriendRows {
     }
 
     /** Home's "Play online*" (PV62): some row of the page has Unseen News, Find an opponent's included (PV61). */
-    fun anyUnseen(games: List<CorrespondenceGame>, seats: List<PendingSeat>, ticket: OpenTicket?, now: Long, unseen: Set<String>): Boolean =
-        ticketUnseen(ticket, unseen) || unseen.isNotEmpty() && of(games, seats, now, unseen = unseen).any { it.unseen }
+    fun anyUnseen(games: List<CorrespondenceGame>, seats: List<PendingSeat>, ticket: OpenTicket?, now: Long, unseen: Set<String>, contacts: List<Contact> = emptyList()): Boolean =
+        ticketUnseen(ticket, unseen) || FaxNumbers.unseen(contacts, now) || unseen.isNotEmpty() && of(games, seats, now, unseen = unseen).any { it.unseen }
 
     /** V10: a Game that is over stays on the page while a rematch can still come. */
     fun inRematchWindow(game: CorrespondenceGame, now: Long): Boolean {

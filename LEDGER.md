@@ -64,6 +64,19 @@ for the Relay's route (chessfax/relay, PV78). Still to do: `Beta.AVAILABLE` stay
 release that carries fax numbers in beta (owner's call per release); the privacy statement's line on
 Beta feedback is the owner's words, before release.
 
+## Fax numbers behind the beta switch, 2026-12-08 (decision log PV79; draft PR, supersedes 107 and 108)
+
+#107 (Contacts core) and #108 (the fax-number screens) carried onto feat/beta as one change, every
+fax-number behaviour behind `BetaFeature.FAX_NUMBERS` (`Correspondence(faxNumbers = ...)`, asked at
+each use; `FriendOwner` republishes on the switch). Beta off sends exactly what Chess sent before
+Contacts: `BetaOffWireTest` against `beta-off-wire.txt`, recorded from feat/beta 6bb367d. Turning it
+off hides Contacts and holds every fax-number request (a saved offer, redeem or cancel waits); on
+again shows and sends them (`FaxNumbersTest`). With it on: Play online is Find an opponent, Fax
+numbers, the Contacts' invites, the Games; Fax numbers starts with Add someone (Share or enter a
+code's page, retitled); a code's first Game exchanges fax numbers by itself (PV70.3 ruled). Still to do: rebase on
+U1's bottom bar (PV77) and make the corner "FAX #" (spoken "Fax numbers", with a test), plus its
+empty-state line; then rebase on main after #110.
+
 ## Settings and History on Home, 2026-12-08 (decision log PV72, PV73; draft PR 109, branch ui/settings)
 
 The owner's "ship the new home settings as mocked": Home's "About" row is now "Settings", a page with

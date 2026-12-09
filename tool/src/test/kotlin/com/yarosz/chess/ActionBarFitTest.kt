@@ -45,11 +45,11 @@ class ActionBarFitTest {
      * One button is centred across the whole bar (the SDK pads it by 0), kept 16 dp clear of each edge,
      * the back arrow's inset: New game's Start game (LD2); the friend New
      * game's Create code and Sending, the invite page's Cancel and Retry, Join game's Join (LD3), and
-     * Play online's one-time OK and Continue (PV52).
+     * Play online's one-time OK and Continue (PV52), and the fax numbers pages' Save, Invite and Cancel (PV70).
      */
     @Test
     fun aLoneButtonFitsTheBar() {
-        val lone = listOf(UiCopy.START_GAME, UiCopy.CREATE_CODE, UiCopy.SENDING, UiCopy.CANCEL, UiCopy.RETRY, UiCopy.JOIN, UiCopy.OK, UiCopy.CONTINUE)
+        val lone = listOf(UiCopy.START_GAME, UiCopy.CREATE_CODE, UiCopy.SENDING, UiCopy.CANCEL, UiCopy.RETRY, UiCopy.JOIN, UiCopy.OK, UiCopy.CONTINUE, UiCopy.SAVE, UiCopy.INVITE)
         for (label in lone) {
             val w = buttonWidth(ActionBarLayout.label(label))
             assertTrue(w <= width - 2 * EDGE, "\"$label\" is $w dp")
@@ -67,7 +67,7 @@ class ActionBarFitTest {
         val days = listOf(1, 3, 7)
         val offers = days.flatMap { own -> (days - own).flatMap { other -> WaitingPage.of(OpenTicket("s", own, 9, waitingDays = listOf(other)), 0, asking = true).buttons } }
         assertEquals(listOf("YES", "NO"), offers.map { ActionBarLayout.label(it.label) }.distinct())
-        for (label in listOf(UiCopy.NEW_GAME, UiCopy.JOIN_GAME) + offers.map { it.label }) {
+        for (label in listOf(UiCopy.NEW_GAME, UiCopy.JOIN_GAME, UiCopy.YES, UiCopy.NO) + offers.map { it.label }) {
             val w = buttonWidth(ActionBarLayout.label(label))
             assertTrue(w <= half, "\"$label\" is $w dp of $half")
         }

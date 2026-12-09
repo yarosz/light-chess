@@ -35,6 +35,7 @@ import com.yarosz.chess.board.Touch
 import com.yarosz.chess.board.Wheel
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.Delivery
+import com.yarosz.chess.correspondence.ExchangeAsk
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -188,6 +189,14 @@ class FriendGameScreen(
         }
         val game = state.game(gameId)
         LaunchedEffect(game == null) { if (game == null) goBack(FriendExit()) }
+        // The other Seat asked to exchange fax numbers: opening the Game answers, once (PV70).
+        val answers = game != null && vm.shown && Exchange.asksOnOpening(game, state.playAgain[gameId], state.exchangeAsked[gameId])
+        LaunchedEffect(answers) {
+            if (answers) {
+                friends.exchangeAsked(gameId, ExchangeAsk.THEY_ASKED)
+                navigateTo({ FaxScreen(it, FaxPage.EXCHANGE, gameId = gameId) })
+            }
+        }
         LaunchedEffect(Unit) { vm.poll() }
         LightTheme(colors = themeColors) {
             Box(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
@@ -238,7 +247,7 @@ class FriendGameScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top,
         ) {
-            BoardTopBar(strip.status, StripButton(UiCopy.BACK_DESCRIPTION) { goBack() }, menu.takeIf { strip.menu })
+            BoardTopBar(strip.status, StripButton(UiCopy.BACK_DESCRIPTION) { leave() }, menu.takeIf { strip.menu })
             PositionView(
                 position = board.position,
                 lastMove = board.lastMove,
@@ -253,6 +262,18 @@ class FriendGameScreen(
             val captured = rememberCapturedRow(board.game, board.ply, game.seat.side, pieceSet)
             ActionRow(buttons, Modifier.weight(1f), captured = captured)
         }
+    }
+
+    /**
+     * The back arrow. Leaving a finished Find-an-opponent board asks "Exchange fax numbers?" once ever for
+     * that Game (owner, 2026-12-08), then leaves whatever the answer; Home skips it.
+     */
+    private fun leave() {
+        val game = friends.state.value.game(gameId)
+        val state = friends.state.value
+        if (game == null || !Exchange.asksOnLeaving(game, state.playAgain[gameId], state.exchangeAsked[gameId])) return goBack()
+        friends.exchangeAsked(gameId, ExchangeAsk.ON_LEAVING)
+        navigateTo({ FaxScreen(it, FaxPage.EXCHANGE, gameId = gameId) }) { goBack() }
     }
 
     private companion object {

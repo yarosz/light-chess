@@ -105,7 +105,28 @@ data class CorrespondenceGame(
     val refused: Append? = null,
     /** The Referee refused this phone's `timeResult` (3.1): it is never drafted again for this Game. */
     val timeResultRefused: Boolean = false,
+    /** How this Game's chain began (PV70); a rematch keeps its old Game's. */
+    val origin: Origin = Origin.UNKNOWN,
+    /** The id of the chain's first Game (a Game and its rematches); null for a Game saved before chains, which is its own. */
+    val chain: String? = null,
+    /** The Contact Invite id this Game was opened or redeemed at, id(n) of [contactId]: a waiting one is cancelled there. */
+    val contactInvite: String? = null,
+    /** The Contact whose invite started this chain. */
+    val contactId: String? = null,
+    /** This Game's Contact exchange (v3.2), from the first offer read or made. */
+    val exchange: ContactExchange? = null,
+    /** A code's first Game decided its automatic Contact offer, made or not, once started ([Contacts.settle]). */
+    val autoOfferDecided: Boolean = false,
 ) {
+    /** The user's own entry waiting to send: the Pending Entry, unless it is the phone's Contact offer, which yields to any other. */
+    val userPending: Append? get() = pending?.takeUnless { it.entryKind == EntryKind.CONTACT_OFFER }
+
+    /** This Game with a pending Contact offer set back to held (it becomes the Pending Entry again once the next entry is stored). */
+    val yielded: CorrespondenceGame get() = if (pending != null && userPending == null) copy(pending = null) else this
+
+    /** Whether a Rating may ever count this Game: never one from a Contact Invite, nor its rematches (protocol.md "Ratings and Contacts"). */
+    val mayBeRated: Boolean get() = origin != Origin.CONTACT
+
     /** The protocol major the Game is pinned to; the file holds only Games whose version was checked. */
     val major: Major get() = checkNotNull(Major.of(v)) { "a Game of protocol $v" }
 
@@ -138,11 +159,11 @@ data class CorrespondenceGame(
      * Whether an entry of the user's waits to send ("Saved · will send", PV41). The phone's own report of a time loss
      * (PV36), which the user never made, doesn't count: the screen shows the Result while it waits.
      */
-    val unsent: Boolean get() = pending != null && pending.entryKind != EntryKind.TIME_RESULT
+    val unsent: Boolean get() = userPending != null && pending?.entryKind != EntryKind.TIME_RESULT
 
     /** Whether the user is to move: the Game is played, nothing is waiting to send, and nothing stopped it. */
     val yourMove: Boolean
-        get() = halt == null && pending == null && stage == Stage.ACTIVE && log?.game?.position?.sideToMove == seat.side
+        get() = halt == null && userPending == null && stage == Stage.ACTIVE && log?.game?.position?.sideToMove == seat.side
 
     /**
      * Whether the Game waits on the other Seat: its invite, its Move, or its answer to the user's
@@ -251,6 +272,12 @@ data class PendingSeat(
     val rematchOf: String? = null,
     /** The Relay gave the Seat, on a Time Control this Chess doesn't know: kept for the same redeem after an update. */
     val needsUpdate: Boolean = false,
+    /** A Contact Invite's redeem: its id, id(n), and the Contact it came from (or, for a rematch, its old Game's). */
+    val contactInvite: String? = null,
+    val contactId: String? = null,
+    /** A rematch's old Game's origin and chain, kept here in case that Game is forgotten before the Seat is taken. */
+    val origin: Origin? = null,
+    val chain: String? = null,
 ) {
-    override fun toString() = "PendingSeat(${code ?: gameId})"
+    override fun toString() = "PendingSeat(${code ?: gameId ?: "contact"})"
 }

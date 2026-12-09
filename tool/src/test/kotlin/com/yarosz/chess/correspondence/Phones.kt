@@ -31,24 +31,28 @@ class Phone(
     val name: String = "phone$seed",
     private val olderChess: Major? = null,
     private val createsOn: Major? = null,
+    /** A code's Game offers a Contact by itself (PV70): on only in the tests of Contacts and the property tests. */
+    private val contactOffers: Boolean = false,
     private val wrap: ((RelayTransport) -> RelayTransport)? = null,
 ) {
     val dir: File = Files.createTempDirectory("correspondence-$name").toFile()
     val transport = FlakyTransport(relay, Random(seed))
     var skew = 0L
     val store = CorrespondenceStore(dir)
+
+    var faxNumbers = true
     var c = open()
         private set
 
     private fun open(): Correspondence {
         val base = olderChess?.let { OlderChess(it, relay) } ?: transport
-        return Correspondence(RelayClient(wrap?.invoke(base) ?: base), store) { relay.now + skew }
+        return Correspondence(RelayClient(wrap?.invoke(base) ?: base), store, faxNumbers = { faxNumbers }, autoOffer = contactOffers) { relay.now + skew }
     }
 
     /** A new invite: through [createsOn]'s Chess, after which the phone updates ([restart]), or through this Chess. */
     suspend fun createInvite(side: Side, days: Int = Protocol.DEFAULT_DAYS_PER_MOVE): Delivery {
         val older = createsOn ?: return c.createInvite(side, days)
-        val made = Correspondence(RelayClient(OlderChess(older, relay)), store) { relay.now + skew }.createInvite(side, days)
+        val made = Correspondence(RelayClient(OlderChess(older, relay)), store, faxNumbers = { faxNumbers }, autoOffer = contactOffers) { relay.now + skew }.createInvite(side, days)
         restart()
         return made
     }
