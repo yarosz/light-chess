@@ -1,6 +1,6 @@
-# LightPhone3-chess AVD: recipe
+# Chess AVDs: recipe
 
-A second LP3-shaped emulator for the chess Tool on port 5556. It runs next to `LightPhone3` (5554) without touching it.
+LP3-shaped emulators for the chess Tool: `LightPhone3-chess` on port 5556 and `LightPhone3-chess-2` on port 5558, so two `mise run ci` runs can overlap. They run next to `LightPhone3` (5554) without touching it. The steps below build `LightPhone3-chess`; for the second AVD, see "A second AVD" at the end.
 
 ## Why a fresh build and not a copy of the overlay
 
@@ -69,4 +69,28 @@ adb -s emulator-5556 emu kill
 adb devices     # emulator-5554 still listed, unchanged
 ```
 
-Helper scripts `wait-boot.sh`, `set-home.sh` and `verify.sh` are in this directory. They only ever call `adb -s emulator-5556`.
+Helper scripts `wait-boot.sh`, `set-home.sh` and `verify.sh` are in this directory. They reach the emulator only through `scripts/chess-emu.sh`, so they follow `CHESS_AVD` and `CHESS_EMU_HOST`.
+
+## A second AVD: `LightPhone3-chess-2` on 5558, here or on another Mac
+
+`scripts/chess-emu.sh` maps each AVD to its port (5556, 5558). The second AVD can run on another Mac with an Android SDK in `~/Library/Android/sdk`, to keep this one's memory free. Builds, installs and the signoff post still run here; adb reaches the other Mac's adb server through an ssh tunnel on local port 5038.
+
+1. Copy the system image and the config (on the other Mac, `$H` is its home directory):
+
+   ```bash
+   rsync -a ~/Library/Android/sdk/system-images/android-34/default/arm64-v8a \
+     "$HOST":Library/Android/sdk/system-images/android-34/default/
+   sed -e 's/^avd.id=.*/avd.id=LightPhone3-chess-2/' -e 's/^avd.name=.*/avd.name=LightPhone3-chess-2/' \
+     ~/.android/avd/LightPhone3-chess.avd/config.ini > config.ini
+   ssh "$HOST" 'mkdir -p ~/.android/avd/LightPhone3-chess-2.avd'
+   scp config.ini "$HOST":.android/avd/LightPhone3-chess-2.avd/
+   ssh "$HOST" "printf 'avd.ini.encoding=UTF-8\npath=$H/.android/avd/LightPhone3-chess-2.avd\npath.rel=avd/LightPhone3-chess-2.avd\ntarget=android-34\n' > ~/.android/avd/LightPhone3-chess-2.ini"
+   ```
+
+   On this Mac, skip the ssh: write the two files under `~/.android/avd/` as in step 1, with `-2`.
+2. `export CHESS_AVD=LightPhone3-chess-2 CHESS_EMU_HOST=$HOST` (leave `CHESS_EMU_HOST` unset on this Mac), then `mise run emu`. On another Mac it boots headless with 2 GB of RAM and returns; its log is `~/emu-5558.log` there.
+3. Step 3 above with `A=scripts/chess-emu.sh` instead of `adb -s emulator-5556` and `scripts/emulator/` for the helpers. Pull the LightOS emulator APK from the first AVD so both match: `CHESS_AVD=LightPhone3-chess CHESS_EMU_HOST= scripts/chess-emu.sh pull /system/priv-app/LightOSEmulator/LightOSEmulator.apk .`
+4. Reboot once more (`bash scripts/emulator/wait-boot.sh reboot`). On the first boot, Android shows "Viewing full screen" over the LightOS emulator: `mise run ui tap "GOT IT"`, or CI's focus check fails.
+5. `bash scripts/emulator/verify.sh`: the same values as step 4, with avd `LightPhone3-chess-2`.
+
+Shut it down with `ssh "$HOST" '~/Library/Android/sdk/platform-tools/adb -s emulator-5558 emu kill'`: `adb emu` talks to the emulator's console on the machine it runs on, so it does not work through the tunnel.

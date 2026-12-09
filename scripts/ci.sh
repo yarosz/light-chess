@@ -9,9 +9,10 @@
 #   signoff/emulator  unit tests + Light-builder simulation + emulator round trip on the Chess AVD
 #                     (docs-only diffs: posted green as "not applicable: docs-only")
 #
-# The emulator is the one running AVD $CHESS_AVD (default LightPhone3-chess, on emulator-5556), found
-# by name through scripts/chess-emu.sh. It never falls back to another emulator: the Reader's
-# LightPhone3 on emulator-5554 is not ours. The Light Phone III round trip (signoff/lp3) joins once the
+# The emulator is the one running AVD $CHESS_AVD (default LightPhone3-chess, on emulator-5556; or
+# LightPhone3-chess-2 on emulator-5558, possibly on the ssh host $CHESS_EMU_HOST), found by name through
+# scripts/chess-emu.sh. It never falls back to another emulator: the Reader's LightPhone3 on
+# emulator-5554 is not ours. Two runs on two AVDs can overlap when each runs in its own worktree. The Light Phone III round trip (signoff/lp3) joins once the
 # board takes input (v1 PR 3), under the phone lease in the umbrella PLATFORM.md.
 #
 # Evidence is public (a PR comment). It carries generic facts only: commit, test counts, SDK ref,
