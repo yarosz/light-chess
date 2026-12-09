@@ -3052,11 +3052,12 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     "Answers" table.
   - Every answer's note is checked (form, signature, exact tokens) before it replaces the held one;
     two completed failed checks make it stuck, and FIND OPPONENT offers UNRATED or RESET.
-  - Shown: Find an opponent and a Your rating page; the board's action-row ends on a Rated Game (the
-    Opponent left, the user right, as J1's Captured Pieces; both left out beside two buttons); the
-    Game's Menu; the change at the end and in History, only when a Settle took in that Game alone.
+  - Shown: Find an opponent and a Your rating page; a second, lightened line in a Rated Game's title
+    (both numbers in play, the change at the Result), since the action row's ends are the Captured
+    Pieces' (P3, J1); the Game's Menu; History. The change shows only when a Settle took in that Game
+    alone.
     The phone never computes Glicko-2. Home shows nothing (Q1 kept). "?" while Provisional.
   - The Conduct Count is "Conduct": always on Your rating with what it counts, on the Opponent only
     above 0.
-  - Open with the owner: the board placement, "?" beside Puzzles' parentheses, the conduct label, no
+  - Open with the owner: the board placement (D recommended; A drawn and rejected), "?" beside Puzzles' parentheses, the conduct label, no
     general reset, no new privacy notice, the What's new line.

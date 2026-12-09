@@ -7,7 +7,8 @@ Sources: chessfax/protocol `protocol.md` "v3.4" at tag v3.4.0-rc.2, especially "
 with this (v3.4)"; the approved privacy wording (`docs/privacy.md`, "Ratings", on #105); decision log
 PV41 (unsent requests), PV77 (the cap of five), V3 (`no_backup`), W9 (write before send) and J1 (the
 Captured Pieces' ends). The mocks are in `docs/design/ratings/`: `ratings-storyboard.png` (every screen
-and failure) and `board-options-storyboard.png` (three places for the numbers on the board).
+and failure) and `board-options-storyboard.png` (four places for the numbers on the board, drawn at
+the LP3's own geometry in a middlegame with captures).
 
 ## What the player gets
 
@@ -160,32 +161,45 @@ and adds no other library.
 | Home | Nothing. Home stays quiet, as it does for the Player Rating (Q1). | 1 |
 | Find an opponent, before and while waiting | A row "Your rating · 1523" ("1500?" before any rated Game), under the page's own lines. It opens Your rating. | 2, 4 |
 | Your rating (a page) | The number in LightOS Title size; then lightened lines: "The ? goes after about 15 rated games." while Provisional; "No rated games yet." or "24 rated games"; "Conduct · 0" and its line "Conduct counts the games you lost on time after leaving them or after a refused move."; "1 game isn't counted yet. Chess counts it when it can reach ChessFax." while a token has ended; "Your rating can't be updated for now." while stuck; "Only games from Find an opponent are rated." No reset row. | 3, 13 |
-| The board of a Rated Game | The action row's two ends, on the buttons' line under the Captured Pieces (E13), lightened `Fine`: the Opponent's rating at the left, the user's at the right, the sides J1 gives the Captured Pieces. A Provisional rating carries "?". | 5 |
+| The board of a Rated Game | A second line in the top bar's title (E3 allows two), lightened, under the status: "ABCD 1610? · you 1523", the Game's current label first. A Provisional rating carries "?". The action row stays the Captured Pieces' and the buttons' (P3, J1, E12, E13). | 5 |
 | The Game's Menu | After the halt line when there is one, two lightened lines: "ABCD · 1610? · 3 rated games" and "You · 1523 · 24 rated games", with the Game's current label. The Opponent's line adds "· Conduct 1" when their Conduct Count is above 0. Once the Game is settled, the user's line shows the note's current rating. | 6 |
-| The end of a Rated Game | The right end reads "Not counted" until the Settle that takes it in, then the change, "+20", "−14" (a real minus sign) or "+0", or "Counted" when one Settle took in several Games. The new rating is on Your rating and in the Menu. | 7, 8 |
+| The end of a Rated Game | The title's second line reads "Rating not counted yet" until the Settle that takes it in, then the change and the new rating, "Your rating +20 · 1543", "Your rating −14 · 1509" (a real minus sign) or "Your rating +0 · 1523", or "Your rating 1543" when one Settle took in several Games. | 7, 8 |
 | History | A Rated Game's row ends with its change, "2026.12.09 · ABCD · Won +20", or "· not counted" before the Settle. Other rows are unchanged. | 9 |
 
-The ends show in every state with no button or one button. Beside two or more buttons (Send and Undo,
-Accept and Decline) both ends are left out together, never one alone, since one number could be read
-as either side's; the Menu still has both. `StripFitTest` gains the ends with their widest strings
-("4000?", "Not counted", "Counted", "−350") beside each one-button state.
+The second line shows in every state of a Rated Game, buttons or not, because it uses no room the
+board or the action row has. Every Play online status fits the title's first line (measured in the
+mocks' font: the widest, "ChessFax refused that move", is 657 of 720 px). If a status ever needs two
+lines, it keeps them and the rating line is left out for that moment; the Menu still has both
+numbers. `StripFitTest` gains the second line with its widest strings ("ABCD 4000? · you 4000?",
+"Your rating −350 · 4000", "Rating not counted yet") under every rated status, and checks the two
+lines together fit the 40 dp bar: two `Fine` lines at 1.15 take 37.3 dp. Chess draws the board's
+title itself (`BoardTopBar`), so the second line is one more lightened `LightText` there, with no
+SDK change.
 
 The numbers during play come from the Game's `rating` object, as both phones saw them at their
 Tickets, for the whole Game: with several open Games the board shows what the Opponent sees.
 
 The change is the note's rating after the Settle less its rating before it, each rounded to a whole
 point first. Chess shows it only when the Settle took in this Game alone. When it took in several (the
-phone was offline while two Games ended), each shows "Counted": the order the Relay applied them in
+phone was offline while two Games ended), each shows only the new rating: the order the Relay applied them in
 changes each one's share, and only the Relay computes Glicko-2 (protocol "The rating update").
 
-TalkBack: the ends read "Their rating 1610, provisional. Your rating 1523." At the end: "Your rating
-went up 20" or "Your rating isn't counted yet".
+TalkBack reads the title's two lines as one: "Your move, 2 days. ABCD 1610, provisional. You 1523."
+At the end: "You won by resignation. Your rating went up 20, to 1543." or "... Rating not counted
+yet."
 
-Rejected for the board, drawn in `board-options-storyboard.png`:
 
-- B, numbers only in the Menu: nothing on the board says the Game is rated.
-- C, both numbers in the title for 5 seconds when the board opens: gone before most players read it,
-  and the title is the status (E1).
+Rejected for the board, drawn in `board-options-storyboard.png` at the LP3's geometry (a 37.33 dp
+action row, not the emulator's 61 dp):
+
+- A, the action row's ends. They belong to the Captured Pieces and the Material Lead (P3, J1). On the
+  phone the row has no spare line: the numbers land under the pieces, "1523" reads as part of the
+  "+2" lead, "+20" sits under "+2", and SEND and UNDO crowd them. The first draft hid this with a
+  position with no captures and the emulator's taller row.
+- B, the numbers only in the Game's Menu: nothing on the board says the Game is rated, and the
+  result's change has nowhere to show at the end.
+- C, the Opponent's rating on the Game's row in Play online, plus the Menu: the row grows on a page
+  whose five rows must fit without scrolling (PV77), and the board still says nothing.
 
 ## The Conduct Count
 
@@ -201,13 +215,13 @@ on time, it counts in your conduct."
 ## An unrated Game
 
 - A Game that was never going to be rated (a code, fax numbers, a rematch, Play in person, the
-  computer) shows nothing: no ends on the board, nothing in its Menu or in History.
-- A Find an opponent Game whose matched answer had no `rating` shows no ends. Its Menu's first line
+  computer) shows nothing: a one-line title on the board, nothing in its Menu or in History.
+- A Find an opponent Game whose matched answer had no `rating` has a one-line title, as today. Its Menu's first line
   (after the halt line) says "Unrated. This game started without a rating."
-- A Find an opponent Game with `rating` that ends with no Move shows "Unrated" at the right end at
-  once, and its Menu says "Unrated. No move was played." (a cancelled Game included; Cancel game is
+- A Find an opponent Game with `rating` that ends with no Move reads "Unrated" on the title's second
+  line at once, and its Menu says "Unrated. No move was played." (a cancelled Game included; Cancel game is
   pending as PV81).
-- A Game with `rating` and a Move that the Settle answers `unrated` shows "Unrated", and its Menu
+- A Game with `rating` and a Move that the Settle answers `unrated` reads "Unrated" there, and its Menu
   says "Unrated. ChessFax couldn't check every move." That is the only reason left in protocol v3.4
   "Which Games are rated" once a Move and both notes are known.
 - After Start over, the open Games of the dropped note play on with their numbers, and end
@@ -218,7 +232,7 @@ on time, it counts in your conduct."
 
 | What happens | What the player sees | Frame |
 |---|---|---|
-| No network | Requests wait, as every Play online request does (PV41). A finished Game reads "Not counted", and Your rating says "1 game isn't counted yet. Chess counts it when it can reach ChessFax." | 13 |
+| No network | Requests wait, as every Play online request does (PV41). A finished Game reads "Rating not counted yet", and Your rating says "1 game isn't counted yet. Chess counts it when it can reach ChessFax." | 13 |
 | An overdue note | Nothing. The Open's `409 note_overdue` sends a Settle, then the Open again. | none |
 | The note holds five Games, one of them finished but not counted (the Relay hasn't written its result, or the phone stopped reading the Game) | FIND OPPONENT asks "Play this game unrated?" over "One of the 5 games on your rating isn't counted yet.", with YES and NO. YES opens the Ticket with no note; NO sends nothing. The cap of five on Play online is unchanged (PV77): a Game leaves its slot when it is over, its token when it is settled. | 14 |
 | An answer's note failed its check twice (stuck) | FIND OPPONENT asks, once per tap, "Your rating can't be updated for now." over "Play this game unrated, or start again at 1500.", with UNRATED and RESET, before any Ticket is written. UNRATED opens a Ticket with no note. RESET asks "Start again at 1500?" over "You can't get your rating of 1523 back.", with YES and NO; YES drops the note, `pending` and `tokens`, then opens the Ticket with `"new"`. Back sends nothing and writes no row. If the stuck request was an Open, its Ticket stays a row like any other; its Game ends "Unrated" for this phone. | 15, 16 |
@@ -246,8 +260,10 @@ For the release that ships ratings (`docs/release-notes/<version>.md`):
 
 ## Open questions for the owner
 
-1. Where the numbers sit on the board: A (the action row's ends), B (the Menu only) or C (a 5-second
-   title). Recommended: A.
+1. Where the numbers sit on the board. Recommended: D, a second, lightened title line, plus the
+   Menu. It is the only place on the board that competes with nothing: the action row's ends belong
+   to the Captured Pieces (A, rejected), and the Menu alone (B) or Play online's rows (C) leave the
+   board silent about a rated Game. It also gives the Result's change a home in the same place.
 2. The provisional mark: "1500?" online (the brief's mark), while the Player Rating reads "(1176)"
    (Q1). Recommended: "?" online and parentheses for Puzzles; they are different ratings, and "?" is
    the mark online chess players know.
