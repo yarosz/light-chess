@@ -1,7 +1,8 @@
 # Chess privacy
 
-Approved by the maintainer, 2026-12-04, revised by them the same day and again on 2026-12-06. It
-covers Chess from 0.6.2 on and replaces the statement of 2026-09-28, which said nothing was shared.
+Approved by the maintainer, 2026-12-04, revised by them the same day and again on 2026-12-06.
+Revised on 2026-12-09 for Beta features and Beta feedback (approved by the maintainer on 2026-12-09).
+It covers Chess from 0.6.2 on and replaces the statement of 2026-09-28, which said nothing was shared.
 
 Chess has no accounts. It doesn't ask for your name, email or phone number.
 
@@ -32,6 +33,15 @@ https://github.com/chessfax/relay/blob/main/docs/privacy.md.
 **On your phone.** You can give your opponent a name in Chess, like "Morphy". It is saved only on
 your phone and is never sent to the relay or to your opponent. For each online Game, Chess stores a
 secret on your phone that proves which side it plays.
+
+**Beta features and Beta feedback.** Beta features are off unless you turn them on, by tapping the version number in About seven times.
+Only your phone knows you did: the relay is not told.
+
+With beta features on, Home shows a "Beta feedback" row. Before anything is sent, a page shows exactly
+what will go: your words, the Chess version, and which beta features are on. Nothing leaves your phone
+until you press SEND. The relay keeps your message, with the day it arrived, for 90 days, then deletes
+it. It keeps nothing that could tell who sent it: no Game, no fax number, no name. Like every request,
+feedback is rate-limited as ChessFax's statement describes.
 
 Chess contacts the relay only while you have an online Game, or when you create or enter a code or
 look for an opponent. While a Game waits on your opponent, it checks about once an hour, even when
