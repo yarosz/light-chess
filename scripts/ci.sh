@@ -114,6 +114,8 @@ else
     || fail_ctx emulator "benchmark JVM test"
   scripts/bench-test.sh >/dev/null || fail_ctx emulator "bench.sh check"
   note "benchmark harness: JVM test and bench.sh check passed"
+  scripts/battery-test.sh >/dev/null || fail_ctx emulator "battery-run.sh check"
+  note "battery run: battery-run.sh check passed"
 
   lblog=$(mktemp)
   if ! scripts/light-build.sh >"$lblog" 2>&1; then

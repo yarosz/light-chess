@@ -51,6 +51,8 @@ jobs:
         run: |
           ./gradlew --console=plain :tool:testBenchmarkUnitTest --tests com.yarosz.chess.bench.BenchSuiteJvmTest
           scripts/bench-test.sh
+      - name: Battery run driver (battery-run.sh against a fake adb, ssh and lease)
+        run: scripts/battery-test.sh
       - name: Light-builder simulation (pinned SDK)
         run: scripts/light-build.sh
 
