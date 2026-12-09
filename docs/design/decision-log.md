@@ -3061,3 +3061,6 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     above 0.
   - Open with the owner: the board placement (D recommended; A drawn and rejected), "?" beside Puzzles' parentheses, the conduct label, no
     general reset, no new privacy notice, the What's new line.
+  - Explored and not built yet (plan step 3, the hidden rating): keyed-verification anonymous
+    credentials, with a Relay CPU probe; branch spike/c3-cpu-probe (closed PR #102) and branch
+    docs/anonymous-ratings (PR #80).
