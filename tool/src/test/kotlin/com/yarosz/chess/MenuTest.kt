@@ -216,11 +216,11 @@ class MenuTest {
     fun `a Game the Opponent cancelled says so first, never deleted, and says when the user's first Move was dropped (PV81)`() {
         val cancelled = scenes.stopped(HaltReason.CANCELLED)
         val menu = FriendMenu.of(cancelled, FriendState(games = listOf(cancelled)), null, now = scenes.now)
-        assertEquals(UiCopy.GAME_CANCELLED_ROW, menu.first().text)
+        assertEquals(MenuItem<FriendMenuEntry>(UiCopy.GAME_CANCELLED_ROW, lighten = true), menu.first(), "a note, lightened: only tappable rows are white")
         assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME, FriendMenuEntry.FORGET), menu.mapNotNull { it.entry })
         assertTrue(menu.none { "deleted" in it.text })
         val dropped = cancelled.copy(halt = Halt(HaltReason.CANCELLED, pendingDropped = true))
-        assertEquals(UiCopy.GAME_CANCELLED_MOVE_DROPPED_ROW, FriendMenu.of(dropped, FriendState(games = listOf(dropped)), null, now = scenes.now).first().text)
+        assertEquals(MenuItem<FriendMenuEntry>(UiCopy.GAME_CANCELLED_MOVE_DROPPED_ROW, lighten = true), FriendMenu.of(dropped, FriendState(games = listOf(dropped)), null, now = scenes.now).first())
         assertEquals(UiCopy.GAME_CANCELLED, FriendStrip.of(cancelled, scenes.now).status)
         val row = FriendRows.of(listOf(cancelled), emptyList(), scenes.now).single()
         assertTrue(UiCopy.GAME_CANCELLED in row.text && "deleted" !in row.text, row.text)
