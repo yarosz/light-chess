@@ -142,9 +142,9 @@ class RelayClient(private val transport: RelayTransport) {
             return RelayReply.Unreachable("no response: ${e.message ?: "I/O error"}")
         }
         if (response.status == NO_CONTENT) return RelayReply.Ok(Unit, response.status)
-        if (response.status == TOO_LARGE) return RelayReply.Refused(RelayError(TOO_LARGE, ErrorDetail(ErrorCode.BAD_REQUEST.wire, "too large")))
+        if (response.status == TOO_LARGE) return RelayReply.Refused(RelayError(TOO_LARGE, ErrorDetail(ErrorCode.BAD_REQUEST.wire)))
         return when (val reply = decode(response, JsonElement.serializer())) {
-            is RelayReply.Ok -> RelayReply.Unreachable("status ${response.status}, not Beta feedback's 204")
+            is RelayReply.Ok -> RelayReply.Unreachable("status ${response.status}")
             is RelayReply.Refused -> reply
             is RelayReply.Unreachable -> reply
         }

@@ -579,3 +579,4 @@ Too long: $length characters, ${Feedback.MAX_CHARS} at most. Go back to shorten 
 Too many messages for now. Try again later.
 Turn off beta features?
 Turn on beta features? They may change or break, and you can send feedback from Home.
+${unreachable(result.reach)}. It may not have arrived.
