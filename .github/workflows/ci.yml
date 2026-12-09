@@ -53,6 +53,8 @@ jobs:
           scripts/bench-test.sh
       - name: Battery run driver (battery-run.sh against a fake adb, ssh and lease)
         run: scripts/battery-test.sh
+      - name: Emulator data backup and restore (chess-data.sh against a fake adb)
+        run: scripts/emulator/chess-data-test.sh
       - name: Light-builder simulation (pinned SDK)
         run: scripts/light-build.sh
 

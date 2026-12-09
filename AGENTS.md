@@ -121,6 +121,13 @@ out of type names.
 - Two `mise run ci` runs can overlap on the two AVDs, each in its own worktree
   (`CHESS_AVD=LightPhone3-chess-2 mise run ci` for the second). Which session holds which emulator is
   decided by the coordinator that grants it.
+- Every session that drives a Chess emulator backs up all of Chess's data before and restores it after,
+  also when the run fails: `mise run chess-data backup <dir>`, then `mise run chess-data restore <dir>`
+  (`scripts/emulator/chess-data.sh`; `diff <dir>` compares). `<dir>` is outside the repo, for example
+  `$TMPDIR/chess-data-<session>`. It saves files/, shared_prefs/, no_backup/ and databases/ as root
+  for any installed build, restore removes what the run created and checks the sums, and it leaves
+  the installed APK as it is (it warns when that APK changed). `mise run ci` does both by itself;
+  `mise run ui` does not, since one drive is many calls.
 - The Light Phone III is shared between sessions through the lease in the umbrella `PLATFORM.md`.
 
 ## How changes land
