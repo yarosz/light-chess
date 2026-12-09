@@ -50,6 +50,8 @@ out of type names.
   `release-check.sh` with `release-drive.py` (RELEASING.md), `vendor-pirarucu.py` (with
   `pirarucu-parity/`), `build-book.sh` (with `book-build/`) and `polyglot-random64.sh` (docs/book.md),
   `bench.sh`, `bench-report.py` and `bench-test.sh` (bench.sh against a fake adb);
+  `battery-run.sh` (docs/battery-plan.md's six windows on the LP3, no person) with `battery-test.sh`
+  (against a fake adb, ssh and lease);
   `conformance-vectors.sh` writes chessfax/protocol's rules conformance vectors from the rules core;
   `random-games.sh` replays random Games of the rules core through the Relay's rules,
   `protocol/rules/chess.js` (CI: 200 per PR; the `random-games` workflow: 50,000 nightly);
