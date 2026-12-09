@@ -34,13 +34,12 @@ class RequestsV3Test {
 
     @Test
     fun `every route is a request of the vectors, by name, method and path`() {
-        for (route in Route.entries.filter { "${it.method} ${it.path}" !in RequestsV3.awaitingVectors }) {
+        for (route in Route.entries) {
             val vector = assertNotNull(requests[route.wire], "${route.wire} in requests-v3.json")
             assertEquals(vector.str("method"), route.method, route.wire)
             assertEquals(vector.str("path"), route.path, route.wire)
         }
-        assertEquals(RequestsV3.awaitingVectors.keys, Route.entries.map { "${it.method} ${it.path}" }.filter { it !in RequestsV3.listed }.toSet())
-        assertEquals(emptySet(), RequestsV3.awaitingVectors.keys.filter { it in RequestsV3.listed }.toSet(), "a request the vectors list is no longer awaiting them")
+        assertEquals(emptySet(), Route.entries.map { "${it.method} ${it.path}" }.filter { it !in RequestsV3.listed }.toSet())
     }
 
     @Test
@@ -99,6 +98,7 @@ class RequestsV3Test {
         example("invite_redeem").let { b -> exchange("invite_redeem") { it.redeem(b.str("inviteCode"), b.str("seatSecret")) } }
         example("game_join").let { b -> exchange("game_join") { it.join(b.str("gameId"), b.str("joinToken"), b.str("seatSecret")) } }
         exchange("invite_cancel") { it.cancelInvite(example("invite_cancel").str("gameId"), bearer("invite_cancel")) }
+        exchange("game_cancel") { it.cancelGame(example("game_cancel").str("gameId"), bearer("game_cancel")) }
         val item = example("sync").getValue("games").jsonArray.single().jsonObject
         val (_, read) = exchange("sync") { it.sync(listOf(SyncItem(item.str("gameId"), item.str("seatSecret"), item.getValue("since").jsonPrimitive.long))) }
         assertEquals("2.0", (read as RelayReply.Ok<List<SyncResult>>).value.single().game?.v, "a Game's pin")
@@ -127,26 +127,11 @@ class RequestsV3Test {
         assertEquals((Route.entries - Route.LIVE).map { it.wire }.toSet(), exchanged, "every request the client sends; the socket is the connector's")
     }
 
-    /**
-     * The 3.5 cancel (PV81), held to the example of chessfax/protocol's merged spec until the copy in
-     * protocol/ moves to the v3.5 tag and its vector replaces this test.
-     */
+    /** The 3.5 cancel's refusals (PV81): `opensAt` and `cancelled` are read, and a Relay before 3.5 refuses it rather than going unanswered. */
     @Test
-    fun `the Tool sends the cancel as the 3_5 example, and reads its answer`() = runBlocking<Unit> {
-        val gameId = "5f0c".padEnd(64, '1')
-        val secret = bearer("live_ticket")
-        var sent: RelayRequest? = null
-        val client = RelayClient { request ->
-            sent = request
-            RelayResponse(200, """{"cancelled":true,"gameId":"$gameId"}""")
-        }
-        val reply = assertIs<RelayReply.Ok<Cancelled>>(client.cancelGame(gameId, secret))
-        assertEquals(Cancelled(true, gameId), reply.value)
-        val request = assertNotNull(sent)
-        assertEquals("POST /v3/games/cancel", "${request.method} ${request.path}")
-        assertEquals(secret, request.bearer)
-        assertEquals(Json.parseToJsonElement("""{"v":"3.5","gameId":"$gameId"}"""), Json.parseToJsonElement(checkNotNull(request.body)))
-        assertEquals(null, RequestsV3.why(request.method, request.path, bearer = true))
+    fun `the cancel's refusals carry their fields`() = runBlocking<Unit> {
+        val gameId = example("game_cancel").str("gameId")
+        val secret = bearer("game_cancel")
         val early = """{"error":{"code":"cancel_too_early","message":"…","opensAt":1797076800000}}"""
         val refused = assertIs<RelayReply.Refused>(RelayClient { RelayResponse(409, early) }.cancelGame(gameId, secret))
         assertEquals(ErrorCode.CANCEL_TOO_EARLY, refused.error.code)
@@ -154,7 +139,7 @@ class RequestsV3Test {
         val gone = """{"error":{"code":"game_not_found","message":"…","cancelled":true}}"""
         assertEquals(true, assertIs<RelayReply.Refused>(RelayClient { RelayResponse(404, gone) }.cancelGame(gameId, secret)).error.detail.cancelled)
         val old = """{"error":{"code":"not_found","message":"…"}}"""
-        assertEquals(ErrorCode.NOT_FOUND, assertIs<RelayReply.Refused>(RelayClient { RelayResponse(404, old) }.cancelGame(gameId, secret)).error.code, "a Relay before 3.5 refuses, it doesn't go unanswered")
+        assertEquals(ErrorCode.NOT_FOUND, assertIs<RelayReply.Refused>(RelayClient { RelayResponse(404, old) }.cancelGame(gameId, secret)).error.code)
     }
 
     @Test
