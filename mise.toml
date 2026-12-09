@@ -6,20 +6,19 @@ android-sdk = "23.0"
 ANDROID_HOME = "{{env.HOME}}/Library/Android/sdk"
 ANDROID_SDK_ROOT = "{{env.HOME}}/Library/Android/sdk"
 # The Chess emulator, selected by AVD name (scripts/chess-emu.sh) on its own port. Never the Reader's LightPhone3 on 5554.
-CHESS_AVD = "LightPhone3-chess"
+# A CHESS_AVD (and CHESS_EMU_HOST) given on the command line wins, so two runs can use two emulators.
+CHESS_AVD = "{{ get_env(name='CHESS_AVD', default='LightPhone3-chess') }}"
 _.path = [
   "{{env.HOME}}/Library/Android/sdk/emulator",
   "{{env.HOME}}/Library/Android/sdk/platform-tools",
 ]
 
 [tasks.emu]
-description = "Boot the LightPhone3-chess AVD on emulator-5556 (writable system and public DNS, every boot; scripts/emulator/RECIPE.md)"
-run = [
-  "emulator -avd $CHESS_AVD -port 5556 -writable-system -no-snapshot -no-boot-anim -dns-server 1.1.1.1,8.8.8.8",
-]
+description = "Boot the Chess AVD (CHESS_AVD) on its port, here or on CHESS_EMU_HOST (writable system and public DNS, every boot; scripts/emulator/RECIPE.md)"
+run = "scripts/chess-emu.sh boot"
 
 [tasks.tool]
-description = "Build (for the emulator's LightOS app), install, and launch on the Chess emulator (emulator-5556)"
+description = "Build (for the emulator's LightOS app), install, and launch on the Chess emulator (CHESS_AVD)"
 run = [
   "scripts/emulator-build.sh ./gradlew :tool:assembleDebug",
   "scripts/chess-emu.sh install -r tool/build/outputs/apk/debug/tool-debug.apk",

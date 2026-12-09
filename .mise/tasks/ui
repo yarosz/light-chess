@@ -9,13 +9,13 @@
   mise run ui type "hello"         type text into the focused field
   mise run ui key back|home|enter  press a key (any KEYCODE_* suffix works)
   mise run ui swipe up|down        scroll the screen
-  mise run ui shot [path]          save a screenshot (default: $TMPDIR/ui.png) and print its path
+  mise run ui shot [path]          save a screenshot (default: $TMPDIR/ui-<serial>.png) and print its path
   mise run ui wait "Loading done"  poll until an element matching the text appears (10s)
 
 Actions print the resulting tree afterwards. Chain actions with "then":
   mise run ui tap settings then key back then shot
-Env: ANDROID_SERIAL selects the device. Unset, it is the Chess emulator, found by AVD name
-(scripts/chess-emu.sh serial), never whichever device comes first.
+Env: ANDROID_SERIAL selects the device. Unset, it is the Chess emulator CHESS_AVD, found by AVD name
+(scripts/chess-emu.sh serial) on its adb server, never whichever device comes first.
 """
 import os, re, subprocess, sys, tempfile, time
 import xml.etree.ElementTree as ET
@@ -27,10 +27,11 @@ CHESS_EMU = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
 
 def adb(*args, binary=False):
     if not os.environ.get("ANDROID_SERIAL"):
-        found = subprocess.run([CHESS_EMU, "serial"], capture_output=True, text=True)
-        if found.returncode != 0:
-            sys.exit(found.stderr.strip())
-        os.environ["ANDROID_SERIAL"] = found.stdout.strip()
+        for what, var in (("adb-port", "ANDROID_ADB_SERVER_PORT"), ("serial", "ANDROID_SERIAL")):
+            found = subprocess.run([CHESS_EMU, what], capture_output=True, text=True)
+            if found.returncode != 0:
+                sys.exit(found.stderr.strip())
+            os.environ[var] = found.stdout.strip()
     out = subprocess.run([ADB, *args], capture_output=True, check=False)
     if out.returncode != 0:
         sys.exit(f"adb {' '.join(args)} failed: {out.stderr.decode().strip()}")
@@ -102,9 +103,10 @@ def run(cmd, args):
         a, b = (1000, 300) if args[0] == "up" else (300, 1000)  # "up" = content moves up = scroll down
         adb("shell", "input", "swipe", "540", str(a), "540", str(b), "200")
     elif cmd == "shot":
-        path = args[0] if args else os.path.join(tempfile.gettempdir(), "ui.png")
+        png = adb("exec-out", "screencap", "-p", binary=True)
+        path = args[0] if args else os.path.join(tempfile.gettempdir(), f"ui-{os.environ['ANDROID_SERIAL']}.png")
         with open(path, "wb") as f:
-            f.write(adb("exec-out", "screencap", "-p", binary=True))
+            f.write(png)
         print(path)
         return False
     elif cmd == "wait":

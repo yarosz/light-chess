@@ -101,10 +101,18 @@ out of type names.
 
 ## Devices
 
-- The Chess emulator is the AVD `LightPhone3-chess` on emulator-5556 (`scripts/emulator/RECIPE.md`).
-  Scripts find it by AVD name through `scripts/chess-emu.sh` (override with `CHESS_AVD`) and never fall
-  back to another emulator. emulator-5554 and the AVD `LightPhone3` belong to the Reader: never touch
-  them. Every raw adb call names its device with `-s`; never `adb kill-server`.
+- The Chess emulators are the AVDs `LightPhone3-chess` on emulator-5556 and `LightPhone3-chess-2` on
+  emulator-5558 (`scripts/emulator/RECIPE.md`). Scripts find one by AVD name through
+  `scripts/chess-emu.sh` (`CHESS_AVD` picks it; `mise run emu`, `tool`, `ci` and `ui` all follow it) and
+  never fall back to another emulator. emulator-5554 and the AVD `LightPhone3` belong to the Reader:
+  never touch them. Every raw adb call names its device with `-s`; never `adb kill-server`.
+- `LightPhone3-chess-2` may run on another machine: `CHESS_EMU_HOST=<ssh host>` makes the scripts talk
+  to that host's adb server through a tunnel on local port 5038 (opened when missing), while builds and
+  the signoff post stay here. Light Phones are plugged into that adb server too: reach the emulator only
+  through `scripts/chess-emu.sh` or `adb -P 5038 -s emulator-5558`, never an unnamed device.
+- Two `mise run ci` runs can overlap on the two AVDs, each in its own worktree
+  (`CHESS_AVD=LightPhone3-chess-2 mise run ci` for the second). Which session holds which emulator is
+  decided by the coordinator that grants it.
 - The Light Phone III is shared between sessions through the lease in the umbrella `PLATFORM.md`.
 
 ## How changes land
