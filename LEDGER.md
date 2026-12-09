@@ -4,11 +4,13 @@
 
 Either player cancels a started Game whose log holds no Move (protocol v3.5, `protocol/` at
 v3.5.0-rc.1). No Result, no History, the slot frees on both phones; the Opponent's phone stops the
-Game as "Game cancelled" with Forget game. Rated Games (owner ruling): White never, Black after
-min(24 h, half the first-move time). Tests: `CancelGameTest`, `MenuTest`, `RequestsV3Test`. Open:
-the two-player run on staging waits for the chessfax/relay cancel deploy (emulator runs so far used
-a local Relay with a v3.5 stand-in); `signoff/emulator` on the final head; no release-notes file
-for the release after 0.7.7 yet, so What's new needs its line in the release PR.
+Game as "Game cancelled" with a grey note and Forget game. Rated Games (owner ruling): White never,
+Black after min(24 h, half the first-move time). A cancel that loses the race to White's first Move
+says "Your opponent moved first", also when the background sync sent it (`cancelLost`). Tests:
+`CancelGameTest`, `MenuTest`, `RequestsV3Test`. Verified on staging (relay f591303) with two players:
+cancel as White and as Black, the Opponent's cancel on an open board (live 4004), the lost race.
+Merges after production serves v3.5; ships in 0.7.8 (no `docs/release-notes/0.7.8.md` yet). Open: a
+row on Play online with a cancel waiting to send reads its Game's status, not "Saved".
 
 ## Release 0.7.7, 2026-12-09 (versionCode 19; PR 114, tag v0.7.7 on a134dce; submit to Light pending)
 
