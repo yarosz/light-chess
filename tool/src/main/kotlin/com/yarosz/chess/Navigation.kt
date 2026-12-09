@@ -344,7 +344,7 @@ enum class FriendMenuEntry { EXCHANGE, SEND_AND_OFFER_DRAW, OFFER_DRAW, RESIGN, 
 
 /**
  * A Correspondence Game's Menu, or an invite's (W2, W4, W6, W13, N5, N17): a finished Game's "Exchange fax
- * numbers" first ([Exchange.menuItem], PV70), why it stopped, then the
+ * numbers" first ([Exchange.menuItem], PV70), why it stopped (a lightened note, whatever the reason), then the
  * Game's actions (Send and offer draw, or Offer draw, Resign), Moves, Rename, and Forget game once it
  * is over or stopped, then Pieces last and set apart, only over the Game's board ([pieceSet] non-null:
  * the invite page and the Play a friend list draw no board). No Game Hint, no Takeback, no flip (W10,
@@ -362,12 +362,14 @@ object FriendMenu {
         val id = game.gameId
         val log = game.log
         Exchange.menuItem(game, state.playAgain[id])?.let(::add)
-        when (game.halt?.reason) {
-            HaltReason.OUT_OF_SYNC -> add(MenuItem(UiCopy.OUT_OF_SYNC_ROW))
-            HaltReason.NEEDS_UPDATE -> add(MenuItem(UiCopy.UPDATE_CHESS_ROW))
-            HaltReason.GONE -> add(MenuItem(UiCopy.GAME_DELETED_ROW))
-            HaltReason.SEAT_LOST -> add(MenuItem(UiCopy.SEAT_LOST))
-            null -> {}
+        game.halt?.let { halt ->
+            val note = when (halt.reason) {
+                HaltReason.OUT_OF_SYNC -> UiCopy.OUT_OF_SYNC_ROW
+                HaltReason.NEEDS_UPDATE -> UiCopy.UPDATE_CHESS_ROW
+                HaltReason.GONE -> UiCopy.GAME_DELETED_ROW
+                HaltReason.SEAT_LOST -> UiCopy.SEAT_LOST
+            }
+            add(MenuItem(note, lighten = true))
         }
         val idle = game.halt == null && game.userPending == null && id !in state.sending
         if (log != null && game.stage == Stage.ACTIVE && idle) {

@@ -162,6 +162,15 @@ class MenuTest {
     }
 
     @Test
+    fun `a Correspondence Game's Menu draws its notes lightened and its tappable rows white, whatever stopped it`() {
+        val games = HaltReason.entries.map(scenes::stopped) + listOf(scenes.over(), scenes.yourMove(), scenes.theirMove())
+        for (game in games) {
+            val menu = FriendMenu.of(game, FriendState(games = listOf(game)), null, PieceSet.GEOMETRIC, codes)
+            for (item in menu) assertEquals(item.entry == null, item.lighten, "\"${item.text}\" (${game.halt?.reason ?: game.stage})")
+        }
+    }
+
+    @Test
     fun `an invite's Menu has Rename and nothing that is a place, and no Pieces, the invite draws no board (N5, N17)`() {
         val invite = scenes.waiting()
         val menu = FriendMenu.of(invite, FriendState(games = listOf(invite)), null)
