@@ -188,8 +188,8 @@ a shell pm list packages -3 > "$RUN/packages.txt"
 Without a Charge counter line, batterystats falls back to whole percent, so one step is 1 % of
 capacity. Then the windows are 8 h instead of 4 h (`BATTERY_WINDOW_S=28800`), and the report says so.
 
-The owner has already been through Chess's one-time Play online notice and Notifications page. The run
-grants and changes nothing in Chess. Play online needs a free slot (fewer than five), or Create code is
+The owner has already been through Chess's one-time Play online notice and Notifications page, and
+leaves Chess on its Home page before the run. The run grants and changes nothing in Chess. Play online needs a free slot (fewer than five), or Create code is
 not offered and the script stops. Then check that the hub port switches the phone:
 
 ```sh
@@ -213,20 +213,34 @@ at versionCode 19 and not debuggable, renew the lease, and on the first start on
 (see "The rig"). Then for each window in the order ON OFF OFF ON ON OFF
 (folders `w1-on` to `w6-off` under `$RUN`):
 
-1. Power on and the arm: uhubctl `on`, reconnect, wait for `USB powered: true`. Then `KEYCODE_WAKEUP`,
-   open Chess, and one `mise run ui tap` per label. A label not on screen is skipped: Chess reopens on
-   its last page, so a chained call would stop at the first miss.
-   - ON, when there is no code or it is too old (above): Play online, Code, Create code (the row),
-     Create code (the bar). The script reads the code only from its own invite page, the one that says
-     "Tell your friend this code", never from Play online, which lists the owner's codes too. The code
-     and the time it was made go in `code.txt`.
-   - OFF, when there is a code: Play online, the code's own row (its exact text, `ABCD-EFGH`), Cancel,
-     Cancel (the second tap confirms). Done when Play online no longer lists the code. Then
-     JobScheduler must go idle within 6 h (the owner's Games may ask faster for a while after their
-     opponent moves), or the script stops.
+1. Power on and the arm: uhubctl `on`, reconnect, wait for `USB powered: true`. Then every step in
+   Chess is page-checked. The script reads the screen (`mise run ui`), confirms the page by its title,
+   and taps only an element whose text or spoken label equals the label exactly, at its coordinates.
+   `mise run ui tap <label>` is never used: it matches a substring and could open one of the owner's
+   Games (a row saying "Game cancelled" contains "cancel"). If the page or the element is not the
+   expected one, the script stops, or for a cancel reports the code still open.
+   - Home first: `KEYCODE_WAKEUP`, open Chess, then system back until the page is Chess's Home (title
+     "Chess", no back arrow), at most 8 times. Chess reopens on its last page, so the plan asks the
+     owner to leave Chess on Home before the run. If it opens elsewhere, the script taps nothing there,
+     only presses back, and logs the page. It always leaves Chess on Home, so later opens land there.
+   - ON, when there is no code or it is too old (above): Home, Play online (the row), CODE (the
+     corner, on "Play online"), Create code (the row, on "Share or enter a code"), CREATE CODE (the
+     bar, on "New game"). The code is read from its own invite page only (title "Invite", the note
+     "Tell your friend this code. It works once, for 48 hours."), never from Play online, which lists
+     the owner's codes too. It goes in `code.txt` with the time it was made.
+   - OFF, when there is a code: Home, Play online, the code's own row (its text is the code, then
+     " · " and its state), CANCEL on the invite page showing this code, CANCEL again once that page says
+     "Tap again to cancel". Done when Play online no longer lists the code. Then JobScheduler must go
+     idle within 6 h (the owner's Games may ask faster for a while after their opponent moves), or the
+     script stops.
+   - Fax numbers on (FAX # in place of CODE on Play online, PV79, not in 0.7.7): the script stops and
+     says so.
 
-   The labels are `UiCopy`'s at `v0.7.7`: `Code`, `Create code`, `Cancel` (the row and the bar at
-   `FriendScreen.kt:400` and `:536`). The run taps no row but its own code's.
+   Rehearsed on the Chess emulator against staging with a debug build (2026-12-09), with a code made
+   by hand standing in for the owner's: `scripts/battery-run.sh --rehearse <serial> <folder>` made a code
+   and cancelled it (Play online 1 of 5, 2 of 5, 1 of 5), leaving the other code listed. With `hold`,
+   killing the script after the code was made ran the trap, which cancelled the code and left Chess on
+   Home with no Game.
 2. Charge to level 100 (deadline 6 h). For ON, wait until the code is 6 h 30 min old. Then 30 min more
    on the charger, and the arm in JobScheduler. WorkManager registers `friend-sync` as a one-off job it
    enqueues again each period (seen on the emulator, 2026-12-09), so the script reads the shortest

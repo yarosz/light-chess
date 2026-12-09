@@ -53,13 +53,17 @@ case "$*" in
     echo "  JOB androidx.work.systemjobscheduler:u0a50/0: 1a2b @androidx.work.systemjobscheduler@com.example.other/androidx.work.impl.background.systemjob.SystemJobService"
     echo "      Minimum latency: +14m59s996ms"
     latency=+2h59m59s996ms
-    [ -s "$d/code" ] && latency=+59m59s996ms
+    [ -n "$(cat "$d/code" 2>/dev/null)" ] && latency=+59m59s996ms
     [ -f "$d/ownerfast" ] && latency=+14m59s996ms
     echo "  JOB androidx.work.systemjobscheduler:u0a99/0: 3c4d @androidx.work.systemjobscheduler@com.yarosz.chess/androidx.work.impl.background.systemjob.SystemJobService"
     echo "    Source: uid=u0a99 user=0 pkg=com.yarosz.chess"
     echo "      Minimum latency: $latency" ;;
   "shell dumpsys batterystats --reset") echo "$(cat "$d/power")" >>"$d/resets" ;;
   "shell input keyevent "*) echo "${*: -1}" >>"$d/keys" ;;
+  "shell am start -n "*)
+    # Chess reopens on its last page.
+    [ "$(cat "$d/page")" = launcher ] && cp "$d/lastpage" "$d/page" 2>/dev/null
+    true ;;
 esac
 exit 0
 EOF
@@ -75,41 +79,111 @@ exit 0
 EOF
 
 cat >"$work/ui" <<'EOF'
-#!/usr/bin/env bash
-# Fake `mise run ui` on Chess 0.7.7: Play online lists the owner's code OWNR-0000 and ours, if any;
-# CODE, then Create code twice, makes ours (TEST-0001, then TEST-0002, ...); our code's row opens its
-# invite page, where CANCEL twice cancels it. Chess reopens on its last page; a missing label fails.
-d=$FAKE_DIR
-echo "$*" >>"$d/ui-calls"
-page=$(cat "$d/page")
-code=$(cat "$d/code" 2>/dev/null)
-go() { echo "$1" >"$d/page"; }
-miss() { echo "no element matches \"$1\"" >&2; exit 1; }
-case "${1:-}" in
-  "")
-    case "$page" in
-      list) echo '   "Play online · 2 of 5"'; echo ' * "OWNR-0000 · Expires in 30h"'; [ -n "$code" ] && echo " * \"$code · Expires in 40h\"" ;;
-      invite) echo "   \"$code\""; echo '   "Tell your friend this code. It works once, for 48 hours."' ;;
-      launcher) echo ' * "Chess"' ;;
-    esac
-    exit 0 ;;
-  key) [ "$2" = home ] && echo launcher-from-"$page" >"$d/page.home"; exit 0 ;;
-esac
-shift
-case "$page:$*" in
-  home:"Play online") go list ;;
-  list:"Play online") ;;
-  list:Code) go codepage ;;
-  codepage:"Create code") go new ;;
-  new:"Create code")
-    n=$(($(cat "$d/made" 2>/dev/null || echo 0) + 1)); echo "$n" >"$d/made"
-    printf 'TEST-%04d\n' "$n" >"$d/code"; rm -f "$d/confirming"; go invite ;;
-  list:OWNR-0000) echo opened-owner >>"$d/violations"; go owner ;;
-  invite:"$code"|list:"$code") [ -n "$code" ] || miss "$*"; go invite ;;
-  invite:Cancel)
-    if [ -f "$d/confirming" ]; then rm "$d/confirming"; : >"$d/code"; go list; else touch "$d/confirming"; fi ;;
-  *) miss "$*" ;;
-esac
+#!/usr/bin/env python3
+"""Fake `mise run ui` on Chess 0.7.7, printing trees in the real format. Play online lists an owner's
+Game (Alex), an owner's cancelled Game (Bea) and an owner's code (OWNR-0000) before ours. `tap X Y`
+taps by coordinates; `tap <label>` matches like the real tool (substring, tappable first). Any tap on
+an owner's row, or any tap while an owner's board shows, is written to violations."""
+import os, sys
+d = os.environ["FAKE_DIR"]
+def rd(n, default=""):
+    try:
+        return open(os.path.join(d, n)).read().strip()
+    except FileNotFoundError:
+        return default
+def wr(n, v):
+    open(os.path.join(d, n), "w").write(v + "\n")
+with open(os.path.join(d, "ui-calls"), "a") as f:
+    f.write(" ".join(sys.argv[1:]) + "\n")
+page, code = rd("page", "home"), rd("code")
+fax = os.path.exists(os.path.join(d, "fax"))
+CHESS = "@ com.yarosz.chess/com.thelightphone.sdk.LightActivity"
+def nodes():
+    n = []  # (tappable, text, desc, x, y, action)
+    if page == "launcher":
+        return [(1, "Chess", "Chess", 540, 709, None)]
+    back = (1, "", "Back", 80, 60, None)
+    if page == "home":
+        n = [(0, "Chess", "", 540, 60, None), (1, "Puzzles", "Puzzles", 500, 240, None),
+             (1, "Play online", "Play online", 500, 528, "list"), (1, "Settings", "Settings", 500, 816, None)]
+    elif page == "list":
+        used = 3 + (1 if code else 0)
+        n = [(0, f"Play online · {used} of 5", "", 540, 60, None), back,
+             (1, "Alex · Your move", "Alex · Your move", 500, 192, "owner-game"),
+             (1, "Bea · Game cancelled", "Bea · Game cancelled", 500, 336, "owner-game"),
+             (1, "OWNR-0000 · Expires in 30h", "OWNR-0000 · Expires in 30 hours", 500, 480, "owner-code")]
+        if code:
+            n.append((1, f"{code} · Expires in 40h", f"{code} · Expires in 40 hours", 500, 624, "invite"))
+        n.append((0, "To cancel a code, open it.", "", 500, 900, None))
+        n.append((1, "FIND GAME", "Find game", 258, 1160, None))
+        n.append((1, "FAX #", "Fax numbers", 914, 1160, "fax") if fax else (1, "CODE", "Code", 914, 1160, "codepage"))
+    elif page == "codepage":
+        n = [(0, "Share or enter a code", "", 540, 60, None), back,
+             (1, "Create code", "Create code", 500, 192, "new"), (1, "Join game", "Join game", 500, 336, None)]
+    elif page == "new":
+        n = [(0, "New game", "", 540, 60, None), back, (1, "7", "7", 801, 560, None),
+             (1, "CREATE CODE", "Create code", 540, 1160, "create")]
+    elif page == "invite":
+        confirming = os.path.exists(os.path.join(d, "confirming"))
+        n = [(0, "Invite", "", 540, 60, None), back, (0, code, "", 540, 295, None),
+             (0, "Tell your friend this code. It works once, for 48 hours.", "", 540, 472, None),
+             (0, "Tap again to cancel" if confirming else "Expires in 48h", "", 540, 626, None),
+             (1, "CANCEL", "Cancel this invite", 540, 1160, "cancel")]
+    elif page == "board":
+        n = [(0, "Alex", "", 540, 60, None), back, (1, "Resign", "Resign", 500, 1160, None)]
+    return n
+def show():
+    print("@ com.thelightphone.sdk.emulator/.MainActivity" if page == "launcher" else CHESS)
+    for t, text, desc, x, y, _ in nodes():
+        parts = [f'"{text}"' if text else "", f"~{desc}" if desc else ""]
+        print(f"{'*' if t else '':>2} {' '.join(p for p in parts if p)}  ({x},{y})")
+    print("(* tappable  F focused  ✓ checked  E editable  ~label  #id)")
+def act(node):
+    global page
+    if page == "board":
+        open(os.path.join(d, "violations"), "a").write("tapped on an owner's board\n")
+    action = node[5]
+    if action in ("owner-game", "owner-code"):
+        open(os.path.join(d, "violations"), "a").write(f"tapped {node[1]}\n")
+        page = "board" if action == "owner-game" else "owner-invite"
+    elif action == "create":
+        made = int(rd("made", "0")) + 1
+        wr("made", str(made)); wr("code", f"TEST-{made:04d}"); page = "invite"
+    elif action == "cancel":
+        if os.path.exists(os.path.join(d, "confirming")):
+            os.remove(os.path.join(d, "confirming")); wr("code", ""); page = "list"
+        else:
+            open(os.path.join(d, "confirming"), "w").close()
+    elif action:
+        page = action
+    wr("page", page)
+args = sys.argv[1:]
+if not args:
+    show(); sys.exit(0)
+if args[0] == "key":
+    if args[1] == "home":
+        if page != "launcher":
+            wr("lastpage", page)
+        wr("page", "launcher")
+    elif args[1] == "back":
+        nxt = {"board": "list", "owner-invite": "list", "list": "home", "codepage": "list", "new": "codepage",
+               "invite": "codepage", "home": "launcher"}.get(page, page)
+        if nxt == "launcher":
+            wr("lastpage", "home")
+        if os.path.exists(os.path.join(d, "confirming")):
+            os.remove(os.path.join(d, "confirming"))
+        wr("page", nxt)
+    sys.exit(0)
+if args[0] == "tap":
+    rest = args[1:]
+    if len(rest) == 2 and all(a.isdigit() for a in rest):
+        hits = [n for n in nodes() if n[0] and (n[3], n[4]) == (int(rest[0]), int(rest[1]))]
+    else:
+        q = " ".join(rest).lower()
+        hits = sorted((n for n in nodes() if q in n[1].lower() or q in n[2].lower()), key=lambda n: not n[0])
+    if not hits:
+        sys.exit(f'no element matches "{" ".join(rest)}"')
+    act(hits[0])
 EOF
 
 cat >"$work/lease" <<'EOF'
@@ -137,9 +211,11 @@ run() { # <expected exit status> [env...]
 reset() {
   rm -f "$f"/*
   rm -rf "$work/run" && mkdir -p "$work/run"
-  echo on >"$f/power"; echo home >"$f/page"; echo 19 >"$f/version"
+  echo on >"$f/power"; echo 19 >"$f/version"
+  # The owner left Chess on one of their Games' boards: the first open lands there.
+  echo launcher >"$f/page"; echo board >"$f/lastpage"
 }
-code_open() { [ -s "$f/code" ]; }
+code_open() { [ -n "$(cat "$f/code" 2>/dev/null)" ]; }
 
 # A reconnect that never comes in window 1 (ON): void, stop with the phone powered, the code reported
 # still open (the phone is off adb, so the trap cannot reach it).
@@ -169,7 +245,9 @@ for w in w1-on w4-on w5-on; do [ -f "$work/run/$w/code-age.txt" ] || fail "$w ha
 [ "$(cat "$f/made")" = 2 ] || fail "not one code per ON block (TEST-0001 for w1, a new one for w4 and w5): $(cat "$f/made") made"
 ! code_open || fail "the code is left open after the run"
 [ ! -f "$work/run/code.txt" ] || fail "code.txt is left after the run"
-[ ! -f "$f/violations" ] || fail "the owner's code was opened"
+[ ! -f "$f/violations" ] || fail "an owner's Game, board or code was tapped: $(cat "$f/violations")"
+grep -qE '^tap [^0-9]' "$f/ui-calls" && fail "a tap by label (substring match) was used: taps must be exact, by coordinates"
+[ "$(cat "$f/page")" = launcher ] && [ "$(cat "$f/lastpage")" = home ] || fail "Chess is not left on Home"
 [ "$(grep -c off "$f/hub-calls")" = 6 ] && [ "$(tail -1 "$f/hub-calls")" = on ] \
   || fail "power is not off once per window and on at the end: $(tr '\n' ' ' <"$f/hub-calls")"
 awk 'p == "off" && $0 == "off" { bad = 1 } { p = $0 } END { exit bad }' "$f/hub-calls" || fail "two windows without power on between them"
@@ -193,7 +271,8 @@ echo TEST-0009 >"$f/code"
 echo "TEST-0009 $(($(date +%s) - 108000))" >"$work/run/code.txt"
 run 0
 [ "$(cat "$f/made")" = 2 ] || fail "a code too old for the window is not replaced"
-grep -qx 'tap TEST-0009' "$f/ui-calls" || fail "the old code is not cancelled"
+grep -q 'TEST-0009' "$work/out" && fail "the old code is printed as still open"
+[ ! -f "$f/violations" ] || fail "an owner's Game, board or code was tapped: $(cat "$f/violations")"
 
 # A stop with the code open (the lease lost after window 1): the trap cancels it through the UI.
 reset
@@ -209,6 +288,13 @@ mkdir -p "$work/run/w1-on" && touch "$work/run/w1-on/done"
 run 1
 grep -q 'OFF not reached: JobScheduler shows fast' "$work/out" || fail "OFF is not held to an idle JobScheduler"
 [ ! -f "$f/made" ] || fail "OFF makes a code"
+
+# Fax numbers on (FAX # in place of CODE): stop with a clear message, nothing tapped but Play online.
+reset
+touch "$f/fax"
+run 1
+grep -q 'FAX #' "$work/out" || fail "fax numbers on is not reported"
+[ ! -f "$f/made" ] && [ ! -f "$f/violations" ] || fail "fax numbers on still makes a code or taps an owner's row"
 
 # Not Light's signed 0.7.7, or no lease: refused before anything happens.
 reset

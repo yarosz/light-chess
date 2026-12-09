@@ -24,6 +24,10 @@
 # expires 48 h after it was made). The code and when it was made are in code.txt in the run folder.
 # Chess's data, its other Games and their boards are never touched: the only rows tapped are the code's.
 #
+# --rehearse makes a code on <adb serial> (an emulator with a debug build on staging) and cancels it
+# through the same page-checked steps; with `hold` it waits after making it, so stopping it (Ctrl-C,
+# kill) shows the trap cancel the code. No power, lease or mDNS.
+#
 # BATTERY_WINDOW_S sets the window (default 14400, 4 h; 28800 when the phone has no Charge counter).
 #
 # For scripts/battery-test.sh only: BATTERY_ADB, BATTERY_SSH_CMD, BATTERY_UI replace adb, ssh and
@@ -33,15 +37,23 @@
 # 6 h 30 min and 24 h.
 set -euo pipefail
 
-usage="usage: scripts/battery-run.sh <serial> <run folder>"
+usage="usage: scripts/battery-run.sh <serial> <run folder>
+       scripts/battery-run.sh --rehearse <adb serial> <run folder> [hold]"
+rehearse=""
+if [ "${1:-}" = --rehearse ]; then
+  rehearse=${4:-cycle}
+  set -- "$2" "$3"
+fi
 [ $# -eq 2 ] && [ -n "$1" ] && [ -d "$2" ] || { echo "$usage" >&2; exit 2; }
 serial=$1
 run=$(cd "$2" && pwd)
 die() { echo "battery: $1" >&2; exit 1; }
 log() { echo "battery: $(date -u +%FT%TZ) $1" | tee -a "$run/log.txt"; }
-for v in BATTERY_SSH BATTERY_HUB BATTERY_PORT BATTERY_LEASE_HOLDER LP3_LEASE_SH; do
-  [ -n "${!v:-}" ] || die "$v is not set"
-done
+if [ -z "$rehearse" ]; then
+  for v in BATTERY_SSH BATTERY_HUB BATTERY_PORT BATTERY_LEASE_HOLDER LP3_LEASE_SH; do
+    [ -n "${!v:-}" ] || die "$v is not set"
+  done
+fi
 
 cd "$(git rev-parse --show-toplevel)"
 adb="${BATTERY_ADB:-${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb}"
@@ -122,60 +134,136 @@ arm_now() {
 }
 
 ui() { ANDROID_SERIAL=$target $ui_cmd "$@"; }
-# One `mise run ui tap` per label, a label not on screen skipped: Chess reopens on its last page.
-taps() {
-  local t
-  for t; do ui tap "$t" >/dev/null 2>&1 || true; done
-}
+settle() { sleep "$((poll_s < 1 ? poll_s : 1))"; }
 open_chess() {
   a shell input keyevent KEYCODE_WAKEUP
-  a shell am start -n "$(a shell cmd package resolve-activity --brief $pkg | tr -d '\r' | tail -1)" >/dev/null
+  a shell am start -n "$(a shell cmd package resolve-activity --brief $pkg | tr -d '\r' | tail -1)" >/dev/null 2>&1
+  settle
 }
-# The code on its own invite page only (its note says so), never another code on Play online.
-code_on_screen() {
+
+# Reads the screen into $activity and $nodes: one line per element, tab-separated: tappable (1/0),
+# text, spoken label, x, y, from the `mise run ui` tree.
+screen() {
   local tree
-  tree=$(ui 2>/dev/null || true)
-  grep -q 'Tell your friend this code' <<<"$tree" || return 0
-  grep -oE '"[0-9A-Z]{4}-[0-9A-Z]{4}"' <<<"$tree" | tr -d '"' | head -1 || true
+  tree=$(ui 2>/dev/null) || tree=""
+  activity=$(sed -n 's/^@ //p' <<<"$tree" | head -1)
+  nodes=$(awk '/^@ / || /^\(\* tappable/ { next }
+    { t = ($0 ~ /^ *\*/) ? 1 : 0; text = ""; desc = ""; x = ""; y = ""
+      if (match($0, /"[^"]*"/)) text = substr($0, RSTART + 1, RLENGTH - 2)
+      if (match($0, / ~[^#(]*/)) { desc = substr($0, RSTART + 2, RLENGTH - 2); sub(/ +$/, "", desc) }
+      if (match($0, /\([0-9]+,[0-9]+\)$/)) { split(substr($0, RSTART + 1, RLENGTH - 2), xy, ","); x = xy[1]; y = xy[2] }
+      print t "\t" text "\t" desc "\t" x "\t" y }' <<<"$tree")
+}
+# The page title: the first plain text in the top bar.
+title() { awk -F'\t' '$1 == 0 && $2 != "" && $5 != "" && $5 <= 120 { print $2; exit }' <<<"$nodes"; }
+has_text() { awk -F'\t' -v t="$1" '$2 == t { f = 1 } END { exit !f }' <<<"$nodes"; }
+has_back() { awk -F'\t' '$1 == 1 && $3 == "Back" { f = 1 } END { exit !f }' <<<"$nodes"; }
+in_chess() { [[ $activity == "$pkg/"* ]]; }
+on_home() { in_chess && [ "$(title)" = Chess ] && ! has_back; }
+on_list() { in_chess && [[ $(title) == "Play online" || $(title) == "Play online · "* ]]; }
+on_page() { in_chess && [ "$(title)" = "$1" ]; }
+on_invite() { on_page Invite && has_text "$1" && has_text "Tell your friend this code. It works once, for 48 hours."; }
+
+# Taps the one tappable element whose text or spoken label is exactly $1 (any case), by its
+# coordinates; fails, tapping nothing, when there is none. Never a substring: a near miss could be
+# a row of the owner's Games.
+tap_exact() {
+  local xy
+  xy=$(awk -F'\t' -v l="$1" 'BEGIN { l = tolower(l) } $1 == 1 && (tolower($2) == l || tolower($3) == l) { print $4, $5; exit }' <<<"$nodes")
+  [ -n "$xy" ] || return 1
+  # shellcheck disable=SC2086
+  ui tap $xy >/dev/null 2>&1 || return 1
+  settle
+}
+# The code's own row on Play online: its text is the code, or the code then " · " and its state.
+tap_code_row() {
+  local xy
+  xy=$(awk -F'\t' -v c="$1" '$1 == 1 && ($2 == c || index($2, c " · ") == 1) { print $4, $5; exit }' <<<"$nodes")
+  [ -n "$xy" ] || return 1
+  # shellcheck disable=SC2086
+  ui tap $xy >/dev/null 2>&1 || return 1
+  settle
+}
+
+# Chess's Home (title "Chess", no back arrow), by system back, at most 8 steps. Chess reopens on its
+# last page; the run always leaves it on Home, so only the first open can land elsewhere (the plan asks
+# the owner to leave it on Home), and then nothing is tapped on that page: only back.
+reach_home() {
+  local i
+  for i in 1 2 3 4 5 6 7 8; do
+    screen
+    if ! in_chess; then
+      open_chess
+      continue
+    fi
+    on_home && return 0
+    log "Chess on \"$(title)\", not Home: back"
+    ui key back >/dev/null 2>&1 || true
+    settle
+  done
+  return 1
+}
+leave_on_home() { reach_home || true; ui key home >/dev/null 2>&1 || true; }
+open_list() {
+  reach_home || return 1
+  tap_exact "Play online" || tap_exact "Play online*" || return 1
+  screen
+  on_list
 }
 code_age() { echo $(($(date +%s) - $(cut -d' ' -f2 "$code_file"))); }
 
-# Play online, CODE, Create code (the row), Create code (the bar): the invite page shows ABCD-EFGH.
+# Home, Play online, CODE, Create code (the row), CREATE CODE (the bar), each on the page it belongs
+# to; the code is read from its own invite page only.
 create_code() {
   local i code=""
-  open_chess
-  taps "Play online" "Code" "Create code" "Create code"
+  open_list || die "Play online not reached from Home"
+  if awk -F'\t' '$1 == 1 && (tolower($2) == "fax #" || $3 == "Fax numbers") { f = 1 } END { exit !f }' <<<"$nodes"; then
+    leave_on_home
+    die "Play online shows FAX # (fax numbers on): this plan makes codes through CODE only; turn beta's fax numbers off or amend the plan"
+  fi
+  tap_exact Code || { leave_on_home; die "no CODE on Play online (at its cap of five?)"; }
+  screen
+  { on_page "Share or enter a code" && tap_exact "Create code"; } || { leave_on_home; die "not on Share or enter a code"; }
+  screen
+  { on_page "New game" && tap_exact "Create code"; } || { leave_on_home; die "not on New game"; }
   for i in $(seq 30); do
-    code=$(code_on_screen)
-    [ -n "$code" ] && break
+    screen
+    if on_page Invite && has_text "Tell your friend this code. It works once, for 48 hours."; then
+      code=$(awk -F'\t' '$2 ~ /^[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]-[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]$/ { print $2; exit }' <<<"$nodes")
+      [ -n "$code" ] && break
+    fi
     sleep "$((poll_s < 2 ? poll_s : 2))"
   done
-  ui key home >/dev/null 2>&1 || true
-  [ -n "$code" ] || die "no code on screen after Create code (Play online at its cap of five?)"
+  [ -n "$code" ] || { leave_on_home; die "no invite page with a code after CREATE CODE"; }
   echo "$code $(date +%s)" >"$code_file"
+  leave_on_home
   log "friend code made; ON windows start once it is $age_min_s s old"
 }
 
-# The code's row on Play online (or its own page, where Chess reopened), CANCEL, CANCEL to confirm.
-# Done when Play online no longer shows the code.
+# Home, Play online, the code's own row, then CANCEL twice on the invite page showing this code (the
+# second confirms). Done when Play online no longer lists the code. Returns 1, tapping nothing more,
+# when a page is not the expected one.
 cancel_code() {
   local code i
   code=$(cut -d' ' -f1 "$code_file")
-  open_chess
-  taps "Play online" "$code" "Cancel" "Cancel"
-  ui key home >/dev/null 2>&1 || true
+  open_list || { leave_on_home; return 1; }
+  if tap_code_row "$code"; then
+    screen
+    { on_invite "$code" && tap_exact Cancel; } || { leave_on_home; return 1; }
+    screen
+    { on_invite "$code" && has_text "Tap again to cancel" && tap_exact Cancel; } || { leave_on_home; return 1; }
+  fi
   for i in $(seq 12); do
-    open_chess
-    taps "Play online"
-    if ! ui 2>/dev/null | grep -qF "$code"; then
-      ui key home >/dev/null 2>&1 || true
+    open_list || { leave_on_home; return 1; }
+    if ! awk -F'\t' -v c="$code" '$2 == c || index($2, c " · ") == 1 { f = 1 } END { exit !f }' <<<"$nodes"; then
+      leave_on_home
       rm -f "$code_file"
       log "friend code cancelled"
       return 0
     fi
-    ui key home >/dev/null 2>&1 || true
     sleep "$((poll_s < 10 ? poll_s : 10))"
   done
+  leave_on_home
   return 1
 }
 
@@ -332,6 +420,20 @@ run_window() { # <folder> <arm>
   touch "$w/done"
   log "$(basename "$w") ended, on adb for $(cat "$w/adb-seen.txt" 2>/dev/null | wc -l | tr -d ' ') polls of ${poll_s}s"
 }
+
+if [ -n "$rehearse" ]; then
+  target=$serial
+  # shellcheck disable=SC2329 # the trap calls it
+  hub() { :; }
+  [ "$(a get-state 2>/dev/null)" = device ] || die "$target is not attached"
+  create_code
+  if [ "$rehearse" = hold ]; then
+    log "holding the code; stop this to see the trap cancel it"
+    while :; do sleep 5; done
+  fi
+  cancel_code || die "could not cancel the friend code"
+  exit 0
+fi
 
 hub on
 connect "$reconnect_s" || die "phone $serial not found by adb mdns services (_adb-tls-connect)"
