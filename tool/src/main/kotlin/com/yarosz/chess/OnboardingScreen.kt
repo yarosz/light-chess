@@ -92,12 +92,6 @@ class OnboardingViewModel : BoardViewModel<Unit>() {
         onboarding = onboarding.wheel(key) ?: return false
         return true
     }
-
-    /** System back skips the rest and goes Home, as the arrow does. */
-    override fun onBackPressed(): Boolean {
-        arrow()
-        return true
-    }
 }
 
 /**

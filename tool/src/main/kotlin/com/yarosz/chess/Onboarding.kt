@@ -167,7 +167,7 @@ data class Onboarding(
     private fun latestFrom(review: Review): Onboarding =
         copy(review = review, step = if (step == OnboardingStep.LATEST) OnboardingStep.ARROW else step)
 
-    /** The back arrow, or system back: at any step it skips the rest. */
+    /** The back arrow: at any step it skips the rest. */
     fun arrow(): Onboarding = copy(step = OnboardingStep.DONE)
 
     companion object {

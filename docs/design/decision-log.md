@@ -3162,8 +3162,9 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     at the left edge beside the wheel, "Turn the wheel back to see the game". The board's own Review
     (`Review.wheel`, one notch one Ply, "Review · N of 33"). Three Plies back: "Now turn it forward".
     One forward notch: Latest pulses, with no words. Latest tapped (or the wheel's click, which is
-    Latest in Review): the back arrow pulses, with no words. The arrow, or system back, at any step
-    skips the rest and goes Home. At the end before Latest, "Turn the wheel back" until in Review
+    Latest in Review): the back arrow pulses, with no words. The arrow at any step skips the rest and
+    goes Home. System back pops to Settings, as on every page: light-sdk's system back pops without
+    asking the screen or handing Settings a result. At the end before Latest, "Turn the wheel back" until in Review
     again. Hints never return once Latest has pulsed.
   - No brightness step: since PV80 Chess no longer sees the wheel off a board.
   - The wheel keeps the board's mapping: back is KEYCODE_WHEEL_CCW (317), forward CW (318); the owner
