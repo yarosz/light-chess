@@ -186,6 +186,6 @@ data class Onboarding(
         fun offeredAtLaunch(): Boolean = false
 
         /** Whether Settings has the How to play row (PV82): while beta is on. */
-        fun offeredInSettings(beta: BetaOwner): Boolean = beta.isOn(BetaFeature.HOW_TO_PLAY)
+        fun offeredInSettings(beta: BetaOwner): Boolean = beta.isOn(BetaFeature.ONBOARDING)
     }
 }
