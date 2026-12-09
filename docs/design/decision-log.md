@@ -2614,7 +2614,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     notifications off), `FriendPagesTest`, `HomeTest`.
 
 ## What's new after an update (owner, 2026-12-08)
-- PV63 RULING (owner, 2026-12-08): after an update, Home shows a last row, "What's new*", after
+- PV63 RULING (owner, 2026-12-08; the row moved into Settings, PV74): after an update, Home shows a last row, "What's new*", after
   About. Its asterisk keeps PV62's one meaning, news the user hasn't seen. Before, an update said
   nothing inside Chess: the release notes lived only on Light's dashboard.
   - Opening the row shows this release's two or three short lines on one page, in Play online's
@@ -2977,3 +2977,22 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   "Game" (CONTEXT.md), and the code keeps `HomeEntry.GAMES`, `Place.GAMES` and `MenuPage.GAMES`. The
   new-game page's note says the current Game "will be saved to History as unfinished", naming the
   page by its new title; "No finished Games yet" and the rows' text are unchanged. `HomeTest`.
+- PV74 RULING (owner, 2026-12-08, on PR 109's mock; AMENDS PV63, PV69 and PV72): What's new moves
+  into Settings. Contradiction: PV63 put "What's new*" as Home's last row, PV72 made Settings the
+  place for everything that isn't play; two rows of housekeeping on Home after every update.
+  - The name stays "What's new", not "Changelog".
+  - Home loses its What's new row. After an update Home's Settings row reads "Settings*" (spoken
+    "Settings, new"), PV62's asterisk, until What's new is opened.
+  - Settings' rows: "Pieces · Geometric", "Notifications", "What's new" ("What's new*" while unseen),
+    "About". What's new sits above About. Four rows still fit one screen (`SettingsTest`).
+  - The page is the whole changelog, newest first: every release in `UiCopy.WHATS_NEW` up to
+    `UiCopy.VERSION`, each under "Chess 0.7.x" (`WhatsNewOwner.releases`). On the first view after an
+    update every release not yet opened (all of them since the last one opened, not only the newest:
+    0.7.4 to 0.7.7 marks 0.7.6 and 0.7.7) is white with its heading "Chess 0.7.7 · New"; the rest are
+    grey. Opening the page records this version (`WhatsNewOwner.open()` returns the versions new on
+    that view); the next view is all grey and both asterisks are gone. PV63's seen record, fresh-
+    install rule and earlier-files union are unchanged: a fresh install marks nothing new.
+  - 0.7.7's release note says Settings has "Pieces, Notifications, What's new and About".
+  - Code: `HomeRows.of(whatsNew)`, `SettingsMenu.of(whatsNew)`, `SettingsEntry.WHATS_NEW`,
+    `UiCopy.settings`, `whatsNew`, `whatsNewRelease(version, new)`; `HomeEntry.WHATS_NEW` and
+    `Place.WHATS_NEW` are gone. Tests: `HomeTest`, `SettingsTest`, `WhatsNewTest`.

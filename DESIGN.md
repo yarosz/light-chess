@@ -12,7 +12,7 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
 - Home (`HomeScreen`, the `@InitialScreen`): LightOS's top bar titled "Chess" with no back arrow, then
   the rows `HomeRows` gives (N11): "Puzzles", "Play the computer", "Play online"
   ("Play online*" while a row of Play online has Unseen News, PV62; only with the Relay URL set), "History" (PV73: the page of finished Games), "Settings"
-  (PV72), and after an update "What's new*" until it is opened (PV63). Home shows no
+  (PV72; "Settings*" after an update until What's new is opened, PV74). Home shows no
   Player Rating (Q1): the Puzzles page does. System back from Home closes Chess.
 - The Puzzles page (`MenuPage.PUZZLES`, rows from `PuzzlesRows`, N12): the top bar with the back
   arrow and the title "Puzzles", then a first row that says what it does, "Missed · 3", "Past
@@ -375,7 +375,7 @@ copy for the object on screen, while code names the chess state a Position.
   then" (1200), "I play often and study the game" (1600), "I play in a club or in tournaments" (2000),
   and "Skip" (1500).
 - Home (N11, Q1): the title "Chess", then "Puzzles", "Play the computer", "Play online" (or
-  "Play online*"), "History" (PV73), "Settings" (PV72), then "What's new*" after an update (PV63; spoken "What's new in this update"). The rows are LightOS `Heading` size (LD1), each on one line (`ActionBarFitTest`); "Play
+  "Play online*"), "History" (PV73), "Settings" (PV72; "Settings*", spoken "Settings, new", after an update until What's new is opened, PV74). The rows are LightOS `Heading` size (LD1), each on one line (`ActionBarFitTest`); "Play
   online*" carries LightOS's asterisk while a row of Play online has Unseen News (PV62). Each page is its own
   screen, so Back, the arrow or the system's, goes from a page one level down (N16); Reset rating
   and a Missed replay go straight to the Puzzle board, over the Puzzles page.

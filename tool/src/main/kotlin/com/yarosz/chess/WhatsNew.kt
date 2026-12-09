@@ -26,11 +26,12 @@ object ReleaseVersions : Comparator<String> {
 }
 
 /**
- * Home's "What's new*" row and its page (PV63, PV69), and the last version whose What's new the user
- * has opened, kept through [SaveFile] as `whats_new.txt` in filesDir. Process-wide, like [ModeOwner].
+ * What's new under Settings (PV63, PV69, PV74), and the last version whose What's new the user has
+ * opened, kept through [SaveFile] as `whats_new.txt` in filesDir. Process-wide, like [ModeOwner].
  *
- * The page shows every release in [table] after the last one opened, up to [version], newest first:
- * an update that was never opened keeps its lines until one is.
+ * The page shows every release in [table] up to [version], newest first ([releases]). Those after
+ * the last one opened are [unseen]: they put the asterisk on Home's Settings row and Settings' What's
+ * new row, and read as new on the page's next view.
  *
  * With no record, the first read tells a fresh install from an upgrade, once: a file an earlier
  * version left means an upgrade, so nothing is seen yet and nothing is written; none means a fresh
@@ -42,28 +43,31 @@ object ReleaseVersions : Comparator<String> {
 class WhatsNewOwner private constructor(dir: File, private val version: String, table: List<ReleaseNotes>) {
     private val file = SaveFile(dir, FILE, { it }, ReleaseVersions::parse)
 
-    /**
-     * The releases the page shows, newest first. Fixed for the process, so the page keeps them once
-     * opened; a new process starts at Home, never on this page. With no record from an upgrade,
-     * every release in the table is unseen.
-     */
-    val unseen: List<ReleaseNotes>
+    /** The whole changelog the page shows: every release up to [version], newest first. */
+    val releases: List<ReleaseNotes> = table.filter { ReleaseVersions.compare(it.version, version) <= 0 }
+
+    /** The releases after the last one opened, newest first; with no record from an upgrade, all of them. */
+    var unseen: List<ReleaseNotes>
+        private set
     private val showsFlow: MutableStateFlow<Boolean>
 
     init {
         val seen = file.load() ?: if (earlierFiles(dir).any(File::isFile)) null else version.also(::save)
-        unseen = table.filter { ReleaseVersions.compare(it.version, version) <= 0 && (seen == null || ReleaseVersions.compare(it.version, seen) > 0) }
+        unseen = releases.filter { seen == null || ReleaseVersions.compare(it.version, seen) > 0 }
         showsFlow = MutableStateFlow(unseen.isNotEmpty())
     }
 
-    /** The row: some release up to [version] has lines the user hasn't opened. */
+    /** The asterisk: some release up to [version] has lines the user hasn't opened. */
     val shows: StateFlow<Boolean> = showsFlow
 
-    /** The page opened: every release up to this version is seen. */
-    fun open() {
-        if (!showsFlow.value) return
+    /** The page opens: returns the versions new on this view, and every release up to this version is seen. */
+    fun open(): Set<String> {
+        val fresh = unseen.mapTo(HashSet()) { it.version }
+        if (fresh.isEmpty()) return fresh
+        unseen = emptyList()
         showsFlow.value = false
         save(version)
+        return fresh
     }
 
     private fun save(seen: String) {

@@ -517,6 +517,8 @@ WhatsNewOwner
 ReleaseNotes
 ReleaseVersions
 Chess $version
+# PV74: a release's heading on its first view after the update.
+Chess $version · New
 # What's new's lines (PV63, PV69): release notes, held to docs/release-notes/<version>.md by
 # WhatsNewTest. Every release in UiCopy.WHATS_NEW has its lines here; a release adds its own.
 An asterisk marks an online game with an update: a new move, an offer, a result or a reminder.
@@ -525,7 +527,7 @@ While you wait for an opponent, Chess can offer you someone already waiting at a
 Fixed a bug where Find opponent needed a second tap to open your game.
 Fixed a bug where your opponent's move could take a while to show.
 Online games no longer send game codes in web addresses.
-Settings now has its own page on Home, with Pieces, Notifications and About.
+Settings now has its own page on Home, with Pieces, Notifications, What's new and About.
 Games is now called History.
 # The Referee's refusal (protocol 3.1), UI copy that DESIGN.md quotes. Listed here because the script
 # reads ChessFax's _Avoid_ word "Chessfax" without its case, so it flags the service's own name.
