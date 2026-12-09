@@ -128,21 +128,6 @@ else
   note "Light-builder simulation (lightbuilder prepare + unsigned minified release): ${lb#light-build: }"
 
   emu serial >/dev/null || fail_ctx emulator "no emulator running AVD ${CHESS_AVD:-LightPhone3-chess} (mise run emu)"
-  # The round trip changes Chess's data on a shared emulator: put it back as it was, also on failure.
-  saved=""
-  restore_on_exit() {
-    local rc=$?
-    [ -n "$saved" ] || exit $rc
-    scripts/emulator/chess-data.sh restore "$saved" >&2 && rm -rf "$saved" && exit $rc
-    echo "ci: Chess's data was not restored; the backup is in $saved" >&2
-    exit 1
-  }
-  if emu shell pm path $pkg | grep -q base.apk; then
-    dir=$(mktemp -d)
-    scripts/emulator/chess-data.sh backup "$dir" >/dev/null || { rm -rf "$dir"; fail_ctx emulator "backing up Chess's data (chess-data.sh)"; }
-    saved=$dir
-    trap restore_on_exit EXIT
-  fi
   # Android letterboxes a portrait-locked app whose area is shorter than wide; the LP3 gives
   # 1080x1168 at 480 dpi, so an emulator that differs lays out a board no phone shows.
   app=$(emu shell dumpsys window displays | grep -m1 ' app=' | tr -d '\r' | grep -oE 'app=[0-9]+x[0-9]+')
@@ -153,14 +138,37 @@ else
   fi
   # The emulator talks to the LightOS emulator app, not LightOS: swap the server package for this build.
   scripts/emulator-build.sh ./gradlew -q --console=plain :tool:assembleDebug || fail_ctx emulator "assembleDebug"
+  # The round trip changes Chess's data on a shared emulator: put it back as it was, also on failure.
+  # chess-data.sh finds the emulator the way emu does, whatever ANDROID_SERIAL this shell carries.
+  chess_data() { env -u ANDROID_SERIAL scripts/emulator/chess-data.sh "$@"; }
+  saved="" fresh=0
+  undo_on_exit() {
+    local rc=$?
+    if [ "$fresh" = 1 ]; then emu uninstall $pkg >/dev/null || { echo "ci: could not uninstall $pkg" >&2; rc=1; }; fi
+    [ -n "$saved" ] || exit $rc
+    chess_data restore "$saved" >&2 && rm -rf "$saved" && exit $rc
+    echo "ci: Chess's data was not restored; the backup is in $saved" >&2
+    exit 1
+  }
+  installed=$(emu shell pm list packages $pkg) || fail_ctx emulator "asking the emulator whether Chess is installed"
+  if grep -qx "package:$pkg" <<<"$(tr -d '\r' <<<"$installed")"; then
+    dir=$(mktemp -d)
+    chess_data backup "$dir" >/dev/null || { rm -rf "$dir"; fail_ctx emulator "backing up Chess's data (chess-data.sh)"; }
+    saved=$dir
+  else
+    fresh=1
+  fi
+  trap undo_on_exit EXIT
   line=$(roundtrip tool/build/outputs/apk/debug/tool-debug.apk) || fail_ctx emulator "round trip: $line"
   note "emulator round trip: $line"
   if [ -n "$saved" ]; then
-    restored=$(scripts/emulator/chess-data.sh restore "$saved") || fail_ctx emulator "restoring Chess's data (chess-data.sh)"
+    restored=$(chess_data restore "$saved" 2>/dev/null) || fail_ctx emulator "restoring Chess's data (chess-data.sh)"
     rm -rf "$saved"; saved=""
     note "emulator data: ${restored#chess-data: }"
   else
-    note "emulator data: Chess was not installed before the run, nothing to restore"
+    emu uninstall $pkg >/dev/null || fail_ctx emulator "uninstalling Chess, which the run installed"
+    fresh=0
+    note "emulator data: Chess was not installed before the run, so the run uninstalled it again"
   fi
 fi
 

@@ -11,8 +11,11 @@ created, chowns to the app's current uid, copies the data dir's SELinux label on
 file (toybox restorecon drops the app's MLS categories, seen on the emulator), and checks a sha256
 list ("restored N files, matches backup").
 It never reinstalls; it warns when the installed APK differs from the backup's. Refuses any serial
-but emulator-*, and emulator-5554. `scripts/ci.sh` backs up before the round trip and restores after,
-also on failure (skipped when Chess was not installed). `scripts/emulator/chess-data-test.sh` checks
+but emulator-* running a Chess AVD, and emulator-5554; a backup restores only onto its own AVD, backup
+never writes over an earlier one, and backup checks the pulled archive against the device's sums.
+`scripts/ci.sh` backs up just before the round trip and restores after, also on failure; when Chess
+was not installed before the run, it uninstalls it again. Not covered: runtime permission grants
+(POST_NOTIFICATIONS), which live in system_server, not the app's data. `scripts/emulator/chess-data-test.sh` checks
 it against a fake adb (GitHub CI and `mise run ci`). Asked for after a restore missed `no_backup/`.
 
 ## Cancel game before White's first Move, 2026-12-09 (decision log PV81; draft PR #120, branch feat/cancel-game)

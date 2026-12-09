@@ -14,19 +14,23 @@
 # current uid and the SELinux label installd gave its data dir (restorecon would drop the app's MLS
 # categories, and the app could no longer write its files), and checks a sha256 list against the backup.
 #
-# Works on any installed build (debug, benchmark, release): it reads the data as root, through a root
-# adbd (`adb root`) or `su 0`, both of which the Chess AVDs' test-keys image has. It never reinstalls
-# the APK; it warns when the installed one differs from the one at backup.
+# Works on any installed build (debug, benchmark, release): it reads the data as root, through adbd
+# if it already runs as root, else `su 0` (the Chess AVDs' userdebug image has it). It never runs
+# `adb root`, which restarts adbd under every session on that emulator. It never reinstalls the APK;
+# it warns when the installed one differs from the one at backup.
 #
 # The device is ANDROID_SERIAL if set (as for `mise run ui`), else the Chess emulator from
-# scripts/chess-emu.sh (CHESS_AVD, CHESS_EMU_HOST). Anything that is not an emulator-* serial, and
-# emulator-5554 (the Reader's), is refused.
+# scripts/chess-emu.sh (CHESS_AVD, CHESS_EMU_HOST). Anything that is not an emulator-* serial running
+# a Chess AVD is refused, and so is emulator-5554 (the Reader's). A backup restores only onto the AVD
+# it came from, and backup never writes over an earlier backup.
 set -uo pipefail
+export LC_ALL=C
+umask 077
 
 pkg=com.yarosz.chess
 adb="${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb"
 here=$(cd "$(dirname "$0")" && pwd)
-remote=/data/local/tmp/chess-data
+remote=/data/local/tmp/chess-data.$$
 die() { echo "chess-data: $*" >&2; exit 1; }
 usage() { echo "usage: scripts/emulator/chess-data.sh backup|restore|diff <dir>" >&2; exit 2; }
 
@@ -44,6 +48,10 @@ serial=$ANDROID_SERIAL
 [ "$serial" != emulator-5554 ] || die "refusing emulator-5554: it is the Reader's"
 
 a() { "$adb" -s "$serial" "$@"; }
+command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
+
+avd=$(a shell getprop ro.boot.qemu.avd_name 2>/dev/null | tr -d '\r')
+case "$avd" in LightPhone3-chess|LightPhone3-chess-2) ;; *) die "refusing $serial: it runs AVD '$avd', not a Chess AVD" ;; esac
 
 if [ "$(a shell id -u 2>/dev/null | tr -d '\r')" = 0 ]; then
   asroot=""
@@ -56,6 +64,7 @@ fi
 # Runs on the device as root. Paths are relative to <base> (/data), so the sums name the same files
 # whatever the uid or install.
 helper=$(mktemp)
+trap 'rm -f "$helper" "$helper.err"' EXIT
 cat >"$helper" <<'EOF'
 op=$1 base=$2 pkg=$3
 roots="user/0/$pkg user_de/0/$pkg"
@@ -77,7 +86,7 @@ case "$op" in
       ls -A "$r" | while read -r e; do case "$e" in
         lib|cache|code_cache) ;; *) chown -R "$uid:$uid" "$r/$e" && chcon -R "$label" "$r/$e" || exit 1 ;; esac; done || exit 1
     done ;;
-  apk) path=$(pm path "$pkg" | sed -n 's/^package://p' | grep 'base.apk$')
+  apk) path=$(pm path "$pkg" | sed -n 's/^package://p' | grep 'base.apk$') || exit 1
     echo "versionCode $(dumpsys package "$pkg" | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1)"
     if dumpsys package "$pkg" | grep -q 'pkgFlags=.*DEBUGGABLE'; then echo "debuggable true"; else echo "debuggable false"; fi
     echo "sha256 $(sha256sum "$path" | cut -d' ' -f1)" ;;
@@ -88,25 +97,31 @@ dev_op() { local o=$1; a shell $asroot sh "$remote.sh" "$o" /data "$pkg" "$remot
 
 a shell $asroot ls -d "/data/user/0/$pkg" >/dev/null 2>&1 || die "$pkg is not installed on $serial"
 cleanup_remote() { a shell $asroot rm -f "$remote.sh" "$remote.tar" >/dev/null 2>&1; }
-trap 'rm -f "$helper" "$helper.err"; cleanup_remote' EXIT
+trap 'rm -rf "$helper" "$helper.err" "$helper.d" "$helper.sums" "$dir/.data.tar" "$dir/.sums.txt" "$dir/.apk.txt"; cleanup_remote' EXIT
 a push "$helper" "$remote.sh" >/dev/null 2>"$helper.err" || die "could not push the helper to $serial: $(cat "$helper.err")"
 
 apk_line() { awk -v k="$1" '$1 == k {print $2}' <<<"$2"; }
 
 case "$op" in
   backup)
+    [ ! -e "$dir/data.tar" ] || die "$dir already holds a backup; restore it or remove it first"
     mkdir -p "$dir" || die "cannot create $dir"
     a shell am force-stop $pkg
     dev_op pack >/dev/null || die "packing the data on $serial failed"
     a pull "$remote.tar" "$dir/.data.tar" >/dev/null 2>"$helper.err" || die "pulling the data from $serial failed: $(cat "$helper.err")"
-    { dev_op sums >"$dir/.sums.txt" && dev_op apk >"$dir/.apk.txt"; } || die "reading the data on $serial failed"
+    { dev_op sums >"$dir/.sums.txt" && dev_op apk >"$dir/.apk.txt" && echo "avd $avd" >>"$dir/.apk.txt"; } \
+      || die "reading the data on $serial failed"
+    mkdir "$helper.d" && tar -xf "$dir/.data.tar" -C "$helper.d" 2>/dev/null
+    (cd "$helper.d" && find . -type f | sed 's|^\./||' | sort | while read -r f; do sha256sum "$f"; done) >"$helper.sums"
+    cmp -s "$helper.sums" "$dir/.sums.txt" || die "the archive pulled from $serial does not match its files; no backup written"
     mv "$dir/.data.tar" "$dir/data.tar" && mv "$dir/.sums.txt" "$dir/sums.txt" && mv "$dir/.apk.txt" "$dir/apk.txt"
     echo "chess-data: backed up $(grep -c . "$dir/sums.txt") files from $serial to $dir"
     ;;
   diff|restore)
     for f in data.tar sums.txt apk.txt; do [ -f "$dir/$f" ] || die "$dir is not a complete backup (no $f)"; done
-    installed=$(dev_op apk)
     saved=$(cat "$dir/apk.txt")
+    [ "$(apk_line avd "$saved")" = "$avd" ] || die "$dir is a backup of AVD $(apk_line avd "$saved"), not of $avd on $serial"
+    installed=$(dev_op apk) || die "reading the installed APK on $serial failed"
     if [ "$(apk_line sha256 "$installed")" != "$(apk_line sha256 "$saved")" ]; then
       echo "chess-data: warning: the installed APK (versionCode $(apk_line versionCode "$installed"), debuggable $(apk_line debuggable "$installed")) is not the one at backup (versionCode $(apk_line versionCode "$saved"), debuggable $(apk_line debuggable "$saved")); restore leaves the installed APK as it is" >&2
     fi
