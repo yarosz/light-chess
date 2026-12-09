@@ -65,7 +65,7 @@ class FaxNumbersTest {
     }
 
     private fun menu(phone: Phone, id: String) =
-        FriendMenu.of(phone.game(id), FriendState(phone.c.games, playAgain = phone.c.playAgain()), confirming = null)
+        FriendMenu.of(phone.game(id), FriendState(phone.c.games, playAgain = phone.c.playAgain()), confirming = null, now = relay.now)
 
     @Test
     fun `leaving a finished Find-an-opponent board asks once, and never again for that Game`() = runBlocking<Unit> {

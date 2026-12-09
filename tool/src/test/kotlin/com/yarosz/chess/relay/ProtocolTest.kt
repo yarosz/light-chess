@@ -139,11 +139,14 @@ class ProtocolTest {
 
     @Test
     fun `every error code in the doc's table is known, with its status, and nothing else is`() {
-        val pinned = Regex("""^\| (\d{3}) \| `([a-z_]+)` \| (v3:)?""", RegexOption.MULTILINE).findAll(doc).toList()
-        assertEquals(39, pinned.size)
-        // A code only v3 answers (its row starts "v3:") is not one this phone, on v1 and v2, can get.
-        val rows = pinned.filter { it.groupValues[3].isEmpty() }.map { it.groupValues[2] to it.groupValues[1].toInt() }
-        assertEquals(listOf("bad_live_ticket"), pinned.map { it.groupValues[2] } - rows.map { it.first }.toSet())
+        val pinned = Regex("""^\| (\d{3}) \| `([a-z_]+)` \| (v3(?:\.4)?:)?""", RegexOption.MULTILINE).findAll(doc).toList()
+        assertEquals(52, pinned.size)
+        // A code only v3 answers (its row starts "v3:") is not one this phone, on v1 and v2, can get; nor is
+        // one of v3.4's notes (its first row starts "v3.4:"), which this phone never sends. The first row of a
+        // code says which it is: the tables after the first repeat some codes without the prefix.
+        val first = pinned.groupBy { it.groupValues[2] }.mapValues { it.value.first() }
+        val rows = first.values.filter { it.groupValues[3].isEmpty() }.map { it.groupValues[2] to it.groupValues[1].toInt() }
+        assertEquals(setOf("bad_live_ticket", "bad_note", "note_expired", "note_spent", "note_full", "note_overdue"), first.keys - rows.map { it.first }.toSet())
         assertEquals(ErrorCode.entries.filter { it != ErrorCode.UNKNOWN }.map { it.wire }.toSet(), rows.map { it.first }.toSet())
         for ((code, status) in rows) assertEquals(status, FakeRelay.STATUS[code], code)
         // The version codes and an unknown Time Control, and only they, mean "Update Chess to continue this game" (R6).

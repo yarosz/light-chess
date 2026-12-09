@@ -2,6 +2,7 @@ a | POST | /v3/games |  | {"v":"3.0","side":"white","timeControl":{"kind":"corre
 b | POST | /v3/invites/redeem |  | {"v":"3.0","inviteCode":"<1>","seatSecret":"<2>"}
 a | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"0ba41cc55a1c7c2f831a57ad81c6987d43d5a2ee8ca9798c077fdd8d8e3750ee","seatSecret":"<3>","since":0}]}
 a | POST | /v3/events | <3> | {"v":"2.0","gameId":"0ba41cc55a1c7c2f831a57ad81c6987d43d5a2ee8ca9798c077fdd8d8e3750ee","seq":1,"ply":1,"kind":"move","uci":"e2e4","hash":"1d280bf6dbcdb7864b15a27d022ddffd9c93d74f003e0b4531a9f5570cdea709"}
+b | GET | /health |  | 
 b | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"0ba41cc55a1c7c2f831a57ad81c6987d43d5a2ee8ca9798c077fdd8d8e3750ee","seatSecret":"<2>","since":0}]}
 b | POST | /v3/events | <2> | {"v":"2.0","gameId":"0ba41cc55a1c7c2f831a57ad81c6987d43d5a2ee8ca9798c077fdd8d8e3750ee","seq":2,"ply":2,"kind":"move","uci":"e7e5","hash":"d356039df0c365fc2ba0daad0886a95bed391864715d74589519d8cb4d94b5fb"}
 a | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"0ba41cc55a1c7c2f831a57ad81c6987d43d5a2ee8ca9798c077fdd8d8e3750ee","seatSecret":"<3>","since":1}]}
@@ -18,6 +19,7 @@ a | POST | /v3/games |  | {"v":"3.0","side":"white","timeControl":{"kind":"corre
 b | POST | /v3/invites/redeem |  | {"v":"3.0","inviteCode":"<4>","seatSecret":"<5>"}
 a | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"91fb0dc2286751ebf19d55064f328935294523154a789abb2dab483250a6ef57","seatSecret":"<6>","since":0}]}
 a | POST | /v3/events | <6> | {"v":"2.0","gameId":"91fb0dc2286751ebf19d55064f328935294523154a789abb2dab483250a6ef57","seq":1,"ply":1,"kind":"move","uci":"e2e4","hash":"1d280bf6dbcdb7864b15a27d022ddffd9c93d74f003e0b4531a9f5570cdea709"}
+b | GET | /health |  | 
 b | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"91fb0dc2286751ebf19d55064f328935294523154a789abb2dab483250a6ef57","seatSecret":"<5>","since":0}]}
 b | POST | /v3/events | <5> | {"v":"2.0","gameId":"91fb0dc2286751ebf19d55064f328935294523154a789abb2dab483250a6ef57","seq":2,"ply":2,"kind":"move","uci":"e7e5","hash":"d356039df0c365fc2ba0daad0886a95bed391864715d74589519d8cb4d94b5fb"}
 a | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"91fb0dc2286751ebf19d55064f328935294523154a789abb2dab483250a6ef57","seatSecret":"<6>","since":1}]}
@@ -35,9 +37,11 @@ a | POST | /v3/invites/cancel | <8> | {"v":"3.0","gameId":"a70bc336c2f36af04e556
 a | POST | /v3/match |  | {"v":"3.0","timeControl":{"kind":"correspondence","days":3},"seatSecret":"<9>"}
 b | POST | /v3/match |  | {"v":"3.0","timeControl":{"kind":"correspondence","days":3},"seatSecret":"<10>"}
 a | GET | /v3/match | <9> | 
+a | GET | /health |  | 
 a | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"f56204a0a417d499ecb2cb62f8a54e3643efbcf57a3bbe2ccc3979526a77f1ab","seatSecret":"<9>","since":0}]}
 a | POST | /v3/events | <9> | {"v":"2.0","gameId":"f56204a0a417d499ecb2cb62f8a54e3643efbcf57a3bbe2ccc3979526a77f1ab","seq":1,"ply":0,"kind":"resign","hash":"05bd4852088c5cfdb74e9b435432b63d6699f8e7502ddb7f44235aa0b1953c6c"}
 a | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"f56204a0a417d499ecb2cb62f8a54e3643efbcf57a3bbe2ccc3979526a77f1ab","seatSecret":"<9>","since":1}]}
+b | GET | /health |  | 
 b | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"f56204a0a417d499ecb2cb62f8a54e3643efbcf57a3bbe2ccc3979526a77f1ab","seatSecret":"<10>","since":0}]}
 a | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"f56204a0a417d499ecb2cb62f8a54e3643efbcf57a3bbe2ccc3979526a77f1ab","seatSecret":"<9>","since":1}]}
 b | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"f56204a0a417d499ecb2cb62f8a54e3643efbcf57a3bbe2ccc3979526a77f1ab","seatSecret":"<10>","since":1}]}
@@ -48,6 +52,7 @@ a | POST | /v3/games/join |  | {"v":"3.0","gameId":"dbbd18e45dd6481fb35240f4181f
 a | POST | /v3/events | <9> | {"v":"2.0","gameId":"f56204a0a417d499ecb2cb62f8a54e3643efbcf57a3bbe2ccc3979526a77f1ab","seq":3,"ply":0,"kind":"rematchAccept","hash":"05bd4852088c5cfdb74e9b435432b63d6699f8e7502ddb7f44235aa0b1953c6c"}
 b | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"f56204a0a417d499ecb2cb62f8a54e3643efbcf57a3bbe2ccc3979526a77f1ab","seatSecret":"<10>","since":2},{"gameId":"dbbd18e45dd6481fb35240f4181f4cdfdafee9c4e16ba1e81b90f77b6a7e3f34","seatSecret":"<13>","since":0}]}
 b | POST | /v3/events | <13> | {"v":"2.0","gameId":"dbbd18e45dd6481fb35240f4181f4cdfdafee9c4e16ba1e81b90f77b6a7e3f34","seq":1,"ply":0,"kind":"resign","hash":"05bd4852088c5cfdb74e9b435432b63d6699f8e7502ddb7f44235aa0b1953c6c"}
+a | GET | /health |  | 
 a | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"dbbd18e45dd6481fb35240f4181f4cdfdafee9c4e16ba1e81b90f77b6a7e3f34","seatSecret":"<12>","since":0}]}
 b | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"dbbd18e45dd6481fb35240f4181f4cdfdafee9c4e16ba1e81b90f77b6a7e3f34","seatSecret":"<13>","since":1}]}
 a | POST | /v3/sync |  | {"v":"3.0","games":[{"gameId":"dbbd18e45dd6481fb35240f4181f4cdfdafee9c4e16ba1e81b90f77b6a7e3f34","seatSecret":"<12>","since":1}]}

@@ -416,6 +416,19 @@ object UiCopy {
     const val GAME_DELETED = "Game deleted"
     const val GAME_DELETED_ROW = "This game was deleted. Forget it to free its place."
     const val SEAT_LOST = "Seat lost"
+
+    /** PV81: a Game cancelled before White's first Move. Never "deleted": it has no Result and is not in History. */
+    const val GAME_CANCELLED = "Game cancelled"
+    const val GAME_CANCELLED_ROW = "Your opponent cancelled this game before the first move. No one won or lost."
+    const val GAME_CANCELLED_MOVE_DROPPED_ROW = "Your opponent cancelled this game before your move arrived. No one won or lost."
+    const val CANCEL_GAME = "Cancel game"
+    const val CANCEL_GAME_CONFIRM = "Tap again to cancel"
+    /** A cancel that lost the race with White's first Move: a strip notice, on one line, and the Game goes on. */
+    const val MOVE_PLAYED = "Your opponent moved first"
+    const val CANCEL_UNAVAILABLE = "ChessFax can't cancel yet"
+
+    /** A rated Game's cancel for Black before it opens (PV81), in Time Left's one unit: "You can cancel in 9h". */
+    fun cancelOpensIn(ms: Long) = "You can cancel in ${timeLeft(ms)}"
     const val CANCEL = "Cancel"
     const val CANCEL_DESCRIPTION = "Cancel this invite"
     const val CANCEL_CONFIRM = "Tap again to cancel"
@@ -703,6 +716,9 @@ object UiCopy {
         Refusal.MATCHMAKER_FULL -> "Try again in a minute"
         Refusal.NO_TICKET_WAITING -> NO_ONE_WAITING_THERE
         Refusal.OFFER_NOT_SENT -> OFFER_NOT_SENT
+        Refusal.MOVE_PLAYED -> MOVE_PLAYED
+        Refusal.CANCEL_TOO_EARLY -> NOT_YET
+        Refusal.CANCEL_UNAVAILABLE -> CANCEL_UNAVAILABLE
     }
 
     private const val MINUTE_MS = 60_000L

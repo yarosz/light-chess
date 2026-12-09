@@ -4,6 +4,7 @@ import com.yarosz.chess.relay.Append
 import com.yarosz.chess.relay.EntryKind
 import com.yarosz.chess.relay.LogEntry
 import com.yarosz.chess.relay.Major
+import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.WireSide
 import com.yarosz.chess.rules.Side
 import kotlinx.serialization.Serializable
@@ -40,6 +41,9 @@ enum class HaltReason {
 
     /** The Relay refuses this phone's seat secret (E6: there is no recovery). */
     SEAT_LOST,
+
+    /** The Opponent cancelled the Game before White's first Move (PV81): no Result, no slot, no History. */
+    CANCELLED,
 }
 
 /**
@@ -50,7 +54,13 @@ enum class HaltReason {
  * which counts as another version.
  */
 @Serializable
-data class Halt(val reason: HaltReason, val detail: String = "", val toolVersion: String? = null)
+data class Halt(
+    val reason: HaltReason,
+    val detail: String = "",
+    val toolVersion: String? = null,
+    /** [HaltReason.CANCELLED]: the user's first Move was waiting to send and was dropped with the Game. */
+    val pendingDropped: Boolean = false,
+)
 
 /** Where a Correspondence Game is: waiting for its invite to be redeemed, being played, or over. */
 enum class Stage { WAITING, ACTIVE, OVER }
@@ -117,6 +127,18 @@ data class CorrespondenceGame(
     val exchange: ContactExchange? = null,
     /** A code's first Game decided its automatic Contact offer, made or not, once started ([Contacts.settle]). */
     val autoOfferDecided: Boolean = false,
+    /**
+     * The user's cancel of the Game (PV81), saved before it is sent (W9) and sent again until the Relay
+     * answers. The slot stays taken, and no entry is taken, meanwhile.
+     */
+    val cancelling: Boolean = false,
+    /** The Relay's view carries `rating` (3.4): White can't cancel, and Black only from [cancelOpensAt]. */
+    val rated: Boolean = false,
+    /**
+     * The user's cancel lost the race with White's first Move (`move_played`, PV81): the Game goes on.
+     * Kept until their next entry, so a cancel resent by the background sync is still told once.
+     */
+    val cancelLost: Boolean = false,
 ) {
     /** The user's own entry waiting to send: the Pending Entry, unless it is the phone's Contact offer, which yields to any other. */
     val userPending: Append? get() = pending?.takeUnless { it.entryKind == EntryKind.CONTACT_OFFER }
@@ -156,14 +178,15 @@ data class CorrespondenceGame(
         }
 
     /**
-     * Whether an entry of the user's waits to send ("Saved · will send", PV41). The phone's own report of a time loss
-     * (PV36), which the user never made, doesn't count: the screen shows the Result while it waits.
+     * Whether an entry or a cancel (PV81) of the user's waits to send ("Saved · will send", PV41), on the board
+     * and in the list alike. The phone's own report of a time loss (PV36), which the user never made, doesn't
+     * count: the screen shows the Result while it waits.
      */
-    val unsent: Boolean get() = userPending != null && pending?.entryKind != EntryKind.TIME_RESULT
+    val unsent: Boolean get() = cancelling || userPending != null && pending?.entryKind != EntryKind.TIME_RESULT
 
     /** Whether the user is to move: the Game is played, nothing is waiting to send, and nothing stopped it. */
     val yourMove: Boolean
-        get() = halt == null && userPending == null && stage == Stage.ACTIVE && log?.game?.position?.sideToMove == seat.side
+        get() = halt == null && userPending == null && !cancelling && stage == Stage.ACTIVE && log?.game?.position?.sideToMove == seat.side
 
     /**
      * Whether the Game waits on the other Seat: its invite, its Move, or its answer to the user's
@@ -178,18 +201,43 @@ data class CorrespondenceGame(
 
     /**
      * Counts toward the cap of five (E7, F9): an open invite (a rematch offer's included) or a Game being
-     * played. A Contact Invite whose Seat was lost holds none: nothing more can come of it (PV79).
+     * played. A Game the Opponent cancelled (PV81), or a Contact Invite whose Seat was lost, holds none: nothing more can come of it (PV79).
      */
     val takesASlot: Boolean
-        get() = stage != Stage.OVER && halt?.reason != HaltReason.GONE && !(halt?.reason == HaltReason.SEAT_LOST && contactInvite != null && stage == Stage.WAITING)
+        get() = stage != Stage.OVER && halt?.reason != HaltReason.GONE && halt?.reason != HaltReason.CANCELLED && !(halt?.reason == HaltReason.SEAT_LOST && contactInvite != null && stage == Stage.WAITING)
 
     /** This phone's invite to a Contact, still at its id(n) on the Relay: waiting, its Seat not lost (PV79). */
     val isOwnContactInvite: Boolean
         get() = stage == Stage.WAITING && contactInvite != null && halt?.reason != HaltReason.SEAT_LOST
 
     /**
+     * When the user may cancel this Game (PV81), in the Relay's time, or null when they never may: a
+     * started v2 or v3 Game, its log open and holding no Move, nothing of the user's waiting to send,
+     * no cancel already saved and nothing stopping it. Unrated, at once; rated, never for White, and
+     * for Black once the shorter of 24 hours and half of White's first-move time has passed since
+     * the start (owner ruling, 2026-12-09).
+     */
+    val cancelOpensAt: Long?
+        get() {
+            val started = startedAt ?: return null
+            val log = log ?: return null
+            if (halt != null || cancelling || userPending != null || major == Major.V1) return null
+            if (log.closed || entries.any { it.entryKind == EntryKind.MOVE }) return null
+            if (!rated) return started
+            if (seat.side == Side.WHITE) return null
+            return started + minOf(Protocol.DAY_MS, daysPerMove * Protocol.DAY_MS / 2)
+        }
+
+    /** Whether "Cancel game" is open at the Relay time [now]: from [cancelOpensAt], and before the Deadline the board shows. */
+    fun canCancel(now: Long): Boolean {
+        val opens = cancelOpensAt ?: return false
+        val deadline = deadline ?: return false
+        return now in opens until deadline
+    }
+
+    /**
      * Stopped (CONTEXT.md): nothing more is sent or accepted for this Game, for [halt]'s reason (Out of
-     * Sync, Update Chess, deleted, Seat lost).
+     * Sync, Update Chess, deleted, Seat lost, cancelled by the Opponent).
      */
     val stopped: Boolean get() = halt != null
 

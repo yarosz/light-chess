@@ -1,5 +1,18 @@
 # Ledger
 
+## Cancel game before White's first Move, 2026-12-09 (decision log PV81; draft PR #120, branch feat/cancel-game)
+
+Either player cancels a started Game whose log holds no Move (protocol v3.5, `protocol/` at
+v3.5.0-rc.1). No Result, no History, the slot frees on both phones; the Opponent's phone stops the
+Game as "Game cancelled" with a grey note and Forget game. Rated Games (owner ruling): White never,
+Black after min(24 h, half the first-move time). A cancel that loses the race to White's first Move
+says "Your opponent moved first", also when the background sync sent it (`cancelLost`). Tests:
+`CancelGameTest`, `MenuTest`, `RequestsV3Test`. Verified on staging (relay f591303) with two players:
+cancel as White and as Black, the Opponent's cancel on an open board (live 4004), the lost race.
+Cancel game shows only while the Relay's `/health` says 3.5 or later (Addendum 3), so #120 may merge
+once green; ships in 0.7.8 (no `docs/release-notes/0.7.8.md` yet). A waiting cancel shows "Saved" in
+the list too.
+
 ## Release 0.7.7, 2026-12-09 (versionCode 19; PR 114, tag v0.7.7 on a134dce; submit to Light pending)
 
 The owner's "cut 0.7.7 and submit it" (2026-12-09), after PR 112. 0.7.7 ships Settings and History on

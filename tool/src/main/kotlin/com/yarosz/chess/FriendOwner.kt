@@ -90,6 +90,8 @@ data class FriendState(
     val exchangeAsked: Map<String, ExchangeAsk> = emptyMap(),
     /** Fax numbers are on (PV79, the beta switch): Play online's right corner is FAX #, and the code page is Add someone. */
     val faxNumbers: Boolean = false,
+    /** The Relay serves the cancel ([Correspondence.cancelServed], PV81): Cancel game shows only then. */
+    val cancelServed: Boolean = false,
 ) {
     fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
 
@@ -214,7 +216,7 @@ class FriendOwner(
         FriendState(
             correspondence.games, correspondence.seats, ticket = correspondence.ticket, noticeShown = correspondence.noticeShown,
             contacts = correspondence.contacts, playAgain = correspondence.playAgain(), exchangeAsked = correspondence.exchangeAsked(),
-            faxNumbers = correspondence.faxNumbersOn,
+            faxNumbers = correspondence.faxNumbersOn, cancelServed = correspondence.cancelServed,
         ),
     )
 
@@ -237,12 +239,16 @@ class FriendOwner(
 
     /** The entry the Referee refused that each Game last showed a notice for. */
     private val shownRefusals = HashMap<String, Append?>()
+
+    /** The Games whose lost cancel (PV81) has shown its notice. */
+    private val shownCancelLost = HashSet<String>()
     private val recording = Any()
 
     init {
         for (game in correspondence.games) {
             shownRollbacks[game.gameId] = game.rolledBack
             shownRefusals[game.gameId] = game.refused
+            if (game.cancelLost) shownCancelLost += game.gameId
         }
         schedule(afterUserAction = true)
         beta?.let { flow ->
@@ -373,6 +379,9 @@ class FriendOwner(
 
     fun cancelInvite(gameId: String) = run(gameId) { correspondence.cancelInvite(gameId) }
 
+    /** Cancels the Game before White's first Move (PV81); [done] gets [Delivery.Done] once it is gone. */
+    fun cancelGame(gameId: String, done: (Delivery) -> Unit = {}) = run(gameId, done = done) { correspondence.cancelGame(gameId) }
+
     fun forget(gameId: String, done: (Delivery) -> Unit = {}) = run(gameId, notify = false, done = done) { correspondence.forget(gameId) }
 
     fun rename(gameId: String, label: String) = run(gameId, notify = false) { correspondence.rename(gameId, label) }
@@ -499,6 +508,9 @@ class FriendOwner(
             Refusal.HALTED, Refusal.NEEDS_UPDATE, Refusal.ROLLED_BACK -> {}
             // Also shown by publish when a sync finds it; a request shows it even for the same entry again.
             Refusal.REFEREE -> correspondence.game(gameId)?.refused?.let { notice(gameId, refusedCopy(it)) }
+            Refusal.CANCEL_TOO_EARLY -> correspondence.game(gameId)?.cancelOpensAt
+                ?.let { notice(gameId, UiCopy.cancelOpensIn(it - correspondence.serverNow())) }
+                ?: notice(gameId, UiCopy.refusal(reason))
             else -> notice(gameId, UiCopy.refusal(reason, reach()))
         }
     }
@@ -544,6 +556,10 @@ class FriendOwner(
                 shownRefusals[game.gameId] = refused
                 if (refused != null) notice(game.gameId, refusedCopy(refused))
             }
+            for (game in games) {
+                if (!game.cancelLost) shownCancelLost -= game.gameId
+                else if (shownCancelLost.add(game.gameId)) notice(game.gameId, UiCopy.MOVE_PLAYED)
+            }
         }
         states.update { state ->
             val s = finish(state)
@@ -557,6 +573,7 @@ class FriendOwner(
                 playAgain = correspondence.playAgain(),
                 exchangeAsked = correspondence.exchangeAsked(),
                 faxNumbers = correspondence.faxNumbersOn,
+                cancelServed = correspondence.cancelServed,
                 chosen = s.chosen.filterKeys { id -> games.any { it.gameId == id && it.yourMove } },
             )
         }

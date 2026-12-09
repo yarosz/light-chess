@@ -72,6 +72,15 @@ class RelayClient(private val transport: RelayTransport) {
     }
 
     /**
+     * Cancels a started Game whose log holds no Move (3.5, PV81). A Relay older than 3.5 answers
+     * `404 not_found`.
+     */
+    suspend fun cancelGame(gameId: String, seatSecret: String): RelayReply<Cancelled> {
+        val route = Route.GAME_CANCEL
+        return post(route, seatSecret, GameRef(route.version, id(gameId)), GameRef.serializer(), Cancelled.serializer())
+    }
+
+    /**
      * The Game as [seatSecret]'s Seat sees it, with the entries after [since]: a sync of one. The
      * Game's own refusal, which a sync answers inside its `200`, comes back as [RelayReply.Refused]
      * with no HTTP status of its own (0).

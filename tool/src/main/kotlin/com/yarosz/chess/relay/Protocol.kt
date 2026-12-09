@@ -66,6 +66,12 @@ object Protocol {
     /** A digest (`hash`): the rules core's Position.digest, 64 lowercase hex characters. */
     fun isDigest(text: String): Boolean = GAME_ID.matches(text)
 
+    /** Whether the version [v] is [major].[minor] or later, compared as numbers; false when [v] is null or isn't a version. */
+    fun atLeast(v: String?, major: Int, minor: Int): Boolean {
+        val (a, b) = VERSION_TEXT.matchEntire(v ?: return false)?.destructured ?: return false
+        return a.toInt() > major || a.toInt() == major && b.toInt() >= minor
+    }
+
     /** The major of a `major.minor` version, or null when [v] isn't one. */
     fun majorOf(v: String): Int? = VERSION_TEXT.matchEntire(v)?.groupValues?.get(1)?.toIntOrNull()
 
@@ -86,7 +92,7 @@ object Protocol {
         encodeDefaults = true
     }
 
-    private val VERSION_TEXT = Regex("""(\d{1,4})\.\d{1,4}""")
+    private val VERSION_TEXT = Regex("""(\d{1,4})\.(\d{1,4})""")
     private val GAME_ID = Regex("[0-9a-f]{64}")
     private val TOKEN = Regex("[A-Za-z0-9_-]{43}")
     private val LIVE_TICKET = Regex("[A-Za-z0-9_-]{133}[AQgw]")
@@ -465,6 +471,8 @@ data class GameView(
     val entries: List<LogEntry> = emptyList(),
     /** v2: how the log closed, once it has. */
     val ended: Ended? = null,
+    /** 3.4: present when both Tickets had a note, so the Game is rated; only its presence is read (PV81). */
+    val rating: JsonElement? = null,
 ) {
     val waiting: Boolean get() = status == "waiting"
 
@@ -549,6 +557,10 @@ data class ErrorDetail(
     val majors: List<Int>? = null,
     /** `time_up`: the side that ran out. */
     @Serializable(with = WireSide::class) val side: Side? = null,
+    /** 3.5, `game_not_found`: the Game was cancelled before White's first Move (PV81). */
+    val cancelled: Boolean? = null,
+    /** 3.5, `cancel_too_early`: when Black's cancel of a rated Game opens, in the Relay's time. */
+    val opensAt: Long? = null,
 )
 
 @Serializable
@@ -599,6 +611,15 @@ enum class ErrorCode(val wire: String) {
 
     /** 3.1, the Referee: an entry whose `hash` is not the Position's digest. */
     WRONG_HASH("wrong_hash"),
+
+    /** 3.5: a cancel came after White's first Move was stored; the Game goes on (PV81). */
+    MOVE_PLAYED("move_played"),
+
+    /** 3.5: Black's cancel of a rated Game before it opens (`opensAt`). */
+    CANCEL_TOO_EARLY("cancel_too_early"),
+
+    /** 3.5: White's cancel of a rated Game, which White can never cancel. */
+    CANCEL_NOT_ALLOWED("cancel_not_allowed"),
     UNKNOWN(""),
     ;
 
