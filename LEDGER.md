@@ -31,7 +31,7 @@ Cancel game shows only while the Relay's `/health` says 3.5 or later (Addendum 3
 once green; ships in 0.7.8 (no `docs/release-notes/0.7.8.md` yet). A waiting cancel shows "Saved" in
 the list too.
 
-## Release 0.7.7, 2026-12-09 (versionCode 19; PR 114, tag v0.7.7 on a134dce; submit to Light pending)
+## Release 0.7.7, 2026-12-09 (versionCode 19; PR 114, tag v0.7.7 on a134dce; Light build 2178939b, Version 19 available)
 
 The owner's "cut 0.7.7 and submit it" (2026-12-09), after PR 112. 0.7.7 ships Settings and History on
 Home (PR 109, PV72, PV73, PV75), Play online's count of five and its bottom bar (PR 111, PV77), the
@@ -48,11 +48,15 @@ feedback sections merged. `Beta.AVAILABLE` stays as PR 112 has it. Released 2026
 squash-merged as a134dce, signed tag `v0.7.7`, GitHub Release with the notes file. Checks on the
 release head (13250b8, the merged tree): `mise run ci` on the second Chess emulator, 860 tests;
 `release-check` relay, apk, run and upgrade v0.7.6 OK; domain-drift 0; the scan adds nothing new.
-`release-drive.py`'s `about` now reaches About through Settings (PV72). Still to do: "submit build"
-on Light's dashboard with a134dce's full SHA and `docs/release-notes/0.7.7.md` unshortened, once the
-maintainer is logged in there; Light's build; its signed APK checked with `aapt dump badging` and
-`light-trust.json` (gitCommit a134dce). Then: the README's Home screenshot (PV73), and an LP3 check of
-Light's signed build: Settings* on Home, What's new* in Settings, 0.7.7 New, gone once opened; the
+`release-drive.py`'s `about` now reaches About through Settings (PV72). Submitted to Light on
+2026-12-09 with a134dce's full SHA and `docs/release-notes/0.7.7.md` unshortened: build 2178939b
+succeeded in 7 min 4 s, and Version 19 is available on the dashboard (sdk 0.4.2, LightOS 608 and
+up). Light's signed APK checked: `aapt2 dump badging` gives versionCode 19 and 0.7.7 with the local
+build's permissions; signed v3 only by Light's per-Tool cert, with Light's source stamp;
+`light-trust.json` names that build, gitCommit a134dce and light-sdk v0.4.2's commit; arm64-v8a only;
+all 707 shared non-META-INF entries CRC-identical to `mise run light-build` of a134dce. Still to do:
+the README's Home screenshot (PV73), and an LP3 check of Light's signed build once the owner installs
+it from the Tool Library: Settings* on Home, What's new* in Settings, 0.7.7 New, gone once opened; the
 wheel sets brightness on Home and steps Moves on a board.
 
 ## How to play (onboarding), beta only, 2026-12-09 (decision log PV82; PR 121, on main for 0.7.7)
