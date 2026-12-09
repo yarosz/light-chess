@@ -10,6 +10,19 @@ one function, `Correspondence.slotsUsed`. The inner pages lose "Finish a game fi
 disabled states; the cap's refusal now reads "Five is the most at once". `OnlineListTest`. Not in
 What's new yet: the release PR adds the line. Screenshots: before and after, in the PR.
 
+## The wheel sets brightness off the board, 2026-12-08 (decision log PV80; draft PR, branch fix/wheel-brightness)
+
+The owner found screens where the wheel changed brightness and others where Chess ate it to scroll
+(About, Past Puzzles, the Moves list, a board's Menu, Play online's pages). PV80 reverses F3: Chess
+takes the wheel only while a board is in view; every other screen leaves it with LightOS and
+scrolls by touch. Code: `WheelViewModel` is now `BoardViewModel`, extended only by the four boards;
+every other view model extends `LightViewModel`, so a new screen passes the wheel through. The
+pages' `scrolls` flags and wheel scroll steps are gone. Chess never touches brightness (no
+`screenBrightness`, no `Settings.System` write). Tests: `GameOwnerTest`, `FriendOwnerTest`.
+Emulator: walked with raw 317/318 injected through `app_process` (`input keyevent` sends keycode 0
+for them). Still to do: the owner's check on the LP3 that brightness changes on every page and
+stays when a board returns. What's new 0.7.7 has a line for it.
+
 ## Settings and History on Home, 2026-12-08 (decision log PV72, PV73; draft PR 109, branch ui/settings)
 
 The owner's "ship the new home settings as mocked": Home's "About" row is now "Settings", a page with

@@ -5,7 +5,6 @@ import com.yarosz.chess.board.BarLayout
 import com.yarosz.chess.board.PieceSet
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The Settings page (PV72): Home's row, its rows, and that it fits the LP3. */
@@ -67,8 +66,7 @@ class SettingsTest {
     }
 
     /**
-     * The four rows fit under the top bar with no scrolling, so the page leaves the wheel with LightOS
-     * (N20). A row is `Copy` at its 1.5 line height and 12 dp above and below, at least [Rows.HEIGHT];
+     * The four rows fit under the top bar with no scrolling. A row is `Copy` at its 1.5 line height and 12 dp above and below, at least [Rows.HEIGHT];
      * the Pieces row's drawn set is [Rows.PIECE] tall, 12 dp after the text. Each row holds one line in
      * the page's 24 dp margins, for every Piece Set. Measured with [AkkuratProxy], as `OnlinePagesFitTest`.
      */
@@ -88,7 +86,6 @@ class SettingsTest {
                 assertTrue(w <= room, "\"${item.text}\" is $w dp of $room")
             }
         }
-        assertFalse(MenuPage.SETTINGS.scrolls, "a page that always fits leaves the wheel with LightOS (N20)")
     }
 
     private companion object {

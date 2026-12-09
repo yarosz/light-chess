@@ -83,6 +83,7 @@ object UiCopy {
             listOf(
                 "Settings now has its own page on Home, with Pieces, Notifications, What's new and About.",
                 "Games is now called History.",
+                "The wheel still steps through the Moves on a board, and now sets the brightness everywhere else.",
             ),
         ),
         ReleaseNotes(

@@ -58,11 +58,10 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
   over a board (`overGame` false), so nothing they open lets the computer think.
 - Every Menu page is its own screen (S3, N6): the computer's Moves and New game, a Correspondence
   Game's Moves and Rename. A second tap ("Tap again to resign") changes its row in place.
-- The wheel (N10, N20): Home's rows fit the LP3 (40 dp top bar, 16 dp, then up to six 53 dp `Heading` rows, What's new included: 376 dp of 389, LD1),
-  so it leaves the wheel with LightOS; it still measures, and would take the wheel if a row ever
-  overflowed. So do the Puzzles page, the Player Rating page, Settings (three rows, `SettingsTest`)
-  and the Puzzle board's and Games Review's Menus, which always fit. Missed, Past Puzzles and the Game Menus may scroll and take it
-  (F3).
+- The wheel (PV80): every page leaves it with LightOS, for brightness, and scrolls by touch only.
+  Home's rows fit the LP3 (40 dp top bar, 16 dp, then up to five 53 dp `Heading` rows, LD1,
+  `HomeTest`), as do the Puzzles page, the Player Rating page, Settings (`SettingsTest`) and the
+  Puzzle board's and Games Review's Menus; Missed, Past Puzzles and the Game Menus may scroll.
 
 ## Layout (R1.8, layout E: E1-E3, E12-E14)
 
@@ -211,19 +210,24 @@ maps touches to squares. Every legality question goes to the rules core.
 
 - Counter-clockwise enters Review one Ply back, then steps back to the start. Clockwise steps forward;
   reaching the latest Position leaves Review. A click returns to the latest Position.
+- Only a board in view takes the wheel (PV80); every other screen, a board's Menu and its pages
+  included, leaves it with LightOS, which sets the brightness. Chess never touches the brightness.
 - A board takes every turn (N20), even one that moves nothing: clockwise at the latest Position,
   counter-clockwise at Ply 0 or before any Move. A fast scrub back to the present overshoots the end,
   and each detent past it used to change LightOS's brightness. The click outside Review returns false,
-  so LightOS keeps the flashlight. Pages that aren't boards keep F3 (one that fits leaves the wheel
-  with LightOS, brightness included); so do the seed screen and the end of the Pack.
+  so LightOS keeps the flashlight. The seed screen and the end of the Pack draw no board and leave
+  the wheel with LightOS.
 - A key's up and repeats go where its down went (R4.17): LightActivity asks the screen about each
   separately and hands LightOS every wheel event the screen doesn't take, so a screen that took only
   the down turned the flashlight on with the up of a click it had used (seen on the LP3). Every view
-  model that takes the wheel extends `WheelViewModel`, which records the taken presses (`TakenKeys`).
+  model that takes the wheel extends `BoardViewModel`, which records the taken presses (`TakenKeys`);
+  only boards extend it, and every other view model extends `LightViewModel`.
 - A tap on the board during Review returns to the latest Position (the "live" tap of R1.9); the
   action row shows a Latest button while Review is on.
-- The emulator's Android build doesn't know Light's wheel keycodes: an injected 317-319 arrives as
-  keycode 0. The wheel is covered by `ReviewTest` and must be checked on the LP3.
+- The emulator's Android build doesn't know Light's wheel keycodes: `adb shell input keyevent`
+  turns 317-319 into keycode 0. A raw `KeyEvent` injected through `InputManagerGlobal` from
+  `app_process` arrives intact; the emulator's LightOS ignores the wheel, so brightness itself must
+  be checked on the LP3.
 
 ## Buttons, the title and the strip (R1.8, F11, contradiction 2, E1-E3)
 
@@ -390,7 +394,7 @@ copy for the object on screen, while code names the chess state a Position.
   "Difficulty · Easier" (PD2: Easiest, Easier, Normal, Harder, Hardest, a tap moves to the next and
   stays on the Menu), and last "Puzzle 00sHx" over "lichess.org/training/00sHx".
 - Settings (PV72): the title "Settings", then "Pieces · Geometric", "Notifications" and "About".
-- About (D7; a page under Settings, PV72): plain text, one paragraph per line below, that scrolls by touch and by the wheel (F3).
+- About (D7; a page under Settings, PV72): plain text, one paragraph per line below, that scrolls by touch (PV80).
   - "Chess $VERSION" (0.6.0, equal to `versionName`)
   - "Copyright 2026 Nicolas Yarosz."
   - "Free software under the GNU General Public License, version 3 or later, with no warranty."
@@ -527,14 +531,12 @@ The Menu while a Game shows, top to bottom (`GameMenu`; only this board's action
   game; Offer draw and Resign are not in it.
 - "Flip board", then back to the board.
 - "Moves": the Game's SAN in two columns, "12." then White's Move then Black's (… for a Game whose
-  first Move is Black's), one row per Move number, scrolled by the wheel (F3, F11). "No Moves yet"
+  first Move is Black's), one row per Move number, scrolled by touch (F11, PV80). "No Moves yet"
   before the first.
 - "Think Time · 3 s" at Level 8: each tap goes to the next of 3, 10 and 30 s, for the computer's next
   Move and the next Games.
 - "New game": the new-game page, its own screen over the Menu; "START GAME" in its bottom bar (LD2)
-  returns to the board. The page
-  scrolls by the wheel, one row per detent; it takes every wheel event there, a click included,
-  which does nothing (F3).
+  returns to the board. The page scrolls by touch; the wheel stays with LightOS (PV80).
 
 Games, on Home, lists the finished Games, newest first, at most 50 (B7): "2026.09.28 · Level 3 · Won"
 (Won, Lost, Draw or Unfinished); "No finished Games yet" when empty. A tap opens the Game at its

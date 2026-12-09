@@ -1,7 +1,6 @@
 package com.yarosz.chess
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -17,11 +16,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.thelightphone.sdk.LightScreen
+import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.textentry.LightTextEditResult
@@ -37,7 +36,6 @@ import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.board.StripButton
-import com.yarosz.chess.board.Wheel
 import com.yarosz.chess.board.menuMark
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.Delivery
@@ -50,23 +48,20 @@ import com.yarosz.chess.relay.InviteCodes
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.rules.Side
 import kotlin.random.Random
-import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
 
 /**
  * The Play a friend pages that aren't the list or a board (W6). Each is its own [FriendScreen] on the
  * back stack, so system back pops one level (S3, N6); only New game turns into its invite in place.
  */
-enum class FriendPage(val title: String, val scrolls: Boolean) {
-    FIND(UiCopy.FIND_OPPONENT, true),
-    CODE(UiCopy.SHARE_OR_ENTER_CODE, true),
-    NEW(UiCopy.NEW_GAME, true),
-    INVITE(UiCopy.INVITE, false),
-    ENTER_CODE(UiCopy.JOIN_GAME, false),
-    MENU(UiCopy.MENU_TITLE, true),
-    MOVES(UiCopy.MOVES, true),
+enum class FriendPage(val title: String) {
+    FIND(UiCopy.FIND_OPPONENT),
+    CODE(UiCopy.SHARE_OR_ENTER_CODE),
+    NEW(UiCopy.NEW_GAME),
+    INVITE(UiCopy.INVITE),
+    ENTER_CODE(UiCopy.JOIN_GAME),
+    MENU(UiCopy.MENU_TITLE),
+    MOVES(UiCopy.MOVES),
 }
 
 /**
@@ -89,7 +84,7 @@ class FriendViewModel(
     startPage: FriendPage,
     startGame: String?,
     private val clock: () -> Long = System::currentTimeMillis,
-) : WheelViewModel<FriendExit?>() {
+) : LightViewModel<FriendExit?>() {
     /** The page on screen: New game becomes its invite once the code is made, so back from the invite goes to the list (N6). */
     var page by mutableStateOf(startPage)
         private set
@@ -156,9 +151,6 @@ class FriendViewModel(
 
     var confirming by mutableStateOf<FriendConfirm?>(null)
         private set
-
-    private val steps = MutableSharedFlow<Int>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    val scroll: SharedFlow<Int> = steps
 
     /**
      * A first tap asks for a second (true on the second, which acts). As with Resign against the
@@ -307,16 +299,6 @@ class FriendViewModel(
         }
     }
 
-    override fun onWheel(key: Wheel): Boolean {
-        touched()
-        if (!page.scrolls) return false
-        when (key) {
-            Wheel.BACK -> steps.tryEmit(-1)
-            Wheel.FORWARD -> steps.tryEmit(1)
-            Wheel.CLICK -> {}
-        }
-        return true
-    }
 
     /** W7: Play a friend on screen syncs. */
     override fun onScreenShow(screen: SimpleLightScreen<FriendExit?>) = shown()
@@ -431,15 +413,11 @@ class FriendScreen(
         }
     }
 
-    /** A page's body under its top bar, scrolled one row per wheel detent (F3). */
+    /** A page's body under its top bar, scrolled by touch; a page that turns into another starts at its top. */
     @Composable
     private fun ColumnScope.Scrolling(content: @Composable ColumnScope.() -> Unit) {
         val scrollState = rememberScrollState()
-        val rowPx = with(LocalDensity.current) { Rows.HEIGHT.toPx() }
-        LaunchedEffect(viewModel.page) {
-            scrollState.scrollTo(0)
-            viewModel.scroll.collect { scrollState.animateScrollBy(it * rowPx) }
-        }
+        LaunchedEffect(viewModel.page) { scrollState.scrollTo(0) }
         LightScrollView(Modifier.weight(1f).fillMaxWidth(), scrollState = scrollState, content = content)
     }
 

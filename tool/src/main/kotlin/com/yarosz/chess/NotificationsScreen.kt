@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.thelightphone.sdk.LightScreen
+import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.rememberPermissionRequestLauncher
@@ -25,7 +26,6 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.yarosz.chess.board.StripButton
-import com.yarosz.chess.board.Wheel
 
 /** The permission Chess asks LightOS for before posting its notification (PV52). */
 const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
@@ -43,11 +43,9 @@ fun AskForNotifications(center: NotificationCenter?) {
 }
 
 /** The Notifications page's view model: whether LightOS lets Chess post, read each time it shows. */
-class NotificationsViewModel(private val center: NotificationCenter) : WheelViewModel<Unit>() {
+class NotificationsViewModel(private val center: NotificationCenter) : LightViewModel<Unit>() {
     var granted by mutableStateOf(center.granted())
         private set
-
-    override fun onWheel(key: Wheel): Boolean = false
 
     /** Back from LightOS's question: what it answered shows. */
     override fun onScreenShow(screen: SimpleLightScreen<Unit>) {

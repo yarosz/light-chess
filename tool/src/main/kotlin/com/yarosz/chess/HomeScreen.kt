@@ -1,7 +1,6 @@
 package com.yarosz.chess
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,14 +8,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import com.thelightphone.sdk.InitialScreen
 import com.thelightphone.sdk.LightScreen
+import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightScrollView
@@ -26,39 +23,13 @@ import com.thelightphone.sdk.ui.LightThemeController
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
-import com.yarosz.chess.board.Wheel
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
 
-/**
- * Home's wheel (N10, F3): one row per detent while the list scrolls, else the wheel stays with LightOS.
- * With N11's five rows it fits on the LP3, so the wheel stays with LightOS; it still measures.
- */
 class HomeViewModel(
     private val owner: PuzzleOwner,
     private val game: GameOwner,
     /** Play a friend's owner, or null while the Relay URL is empty (W8). */
     private val friends: () -> FriendOwner?,
-) : WheelViewModel<Unit>() {
-    private val steps = MutableSharedFlow<Int>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-
-    /** One row per wheel detent: -1 up, +1 down. */
-    val scroll: SharedFlow<Int> = steps
-
-    /** Whether the list is longer than the screen, from its layout: only then does it take the wheel. */
-    var scrolls = false
-
-    override fun onWheel(key: Wheel): Boolean {
-        if (!scrolls) return false
-        owner.touched()
-        when (key) {
-            Wheel.BACK -> steps.tryEmit(-1)
-            Wheel.FORWARD -> steps.tryEmit(1)
-            Wheel.CLICK -> {}
-        }
-        return true
-    }
+) : LightViewModel<Unit>() {
 
     /** The Tool opening, or Home showing again: Play a friend syncs (W7). */
     override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
@@ -142,7 +113,6 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
         val themeColors by LightThemeController.colors.collectAsState()
         val online = friends
         val friendState = online?.state?.collectAsState()?.value
-        val vm = viewModel
         // "Play online*" while some row of Play online has Unseen News (PV62).
         val unseenGames = online?.notifications?.data?.collectAsState()?.value?.unseenGames.orEmpty()
         // "Settings*" while What's new has a release not yet opened (PV75).
@@ -151,15 +121,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
         LightTheme(colors = themeColors) {
             Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
                 LightTopBar(center = LightTopBarCenter.Text(UiCopy.HOME_TITLE))
-                val scrollState = rememberScrollState()
-                val rowPx = with(LocalDensity.current) { Rows.HEIGHT.toPx() }
-                LaunchedEffect(scrollState) {
-                    snapshotFlow { scrollState.maxValue > 0 }.collect { vm.scrolls = it }
-                }
-                LaunchedEffect(Unit) {
-                    vm.scroll.collect { scrollState.animateScrollBy(it * rowPx) }
-                }
-                LightScrollView(Modifier.weight(1f).fillMaxWidth(), scrollState = scrollState) {
+                LightScrollView(Modifier.weight(1f).fillMaxWidth(), scrollState = rememberScrollState()) {
                     Spacer(Modifier.height(Rows.HOME_TOP))
                     for (row in rows) MenuRow(row.text, variant = LightTextVariant.Heading, vertical = Rows.HOME_ROW_PADDING, description = row.description) { tap(row.entry) }
                 }

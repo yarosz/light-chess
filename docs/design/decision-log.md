@@ -38,7 +38,7 @@ there, from PV60 on.
   "Menu" text button SUPERSEDED by N4's mark, beside at most three text buttons. On the boards, the
   strip SUPERSEDED by layout E: a LightOS top bar over the board, E1, and an action row under it, E2.)
 - R1.9 Keys: the wheel browses history in review AND mid-game (a "live" tap returns); otherwise return
-  false. Volume and shutter stay with LightOS.
+  false. Volume and shutter stay with LightOS. (NARROWED by PV80: only while a board is in view.)
 - R1.10 Identity: "Chess", com.yarosz.chess, github.com/yarosz/light-chess, light-reader template;
   vendor/pirarucu + scripts/vendor.py modelled on light-doom's.
 - R1.11 Game model: Game = startFen + List<GameEvent> (Move(uci), Resign, DrawOffer/Accept, later Flag
@@ -229,7 +229,8 @@ and makes the attempt unrated. Glicko: 1500, RD 500, min 45, vol 0.09, provision
 - F2 Wheel click: returns to the latest Position while in Review, in every mode; otherwise false (no
   click-for-Next).
 - F3 Wheel on scrollable screens: one row / ~3 lines per detent, consumes every event even at the
-  ends; false only where nothing scrolls.
+  ends; false only where nothing scrolls. (REVERSED by PV80: lists scroll by touch only, and the wheel
+  stays with LightOS.)
 - F4 Clean Missed replays: silent.
 - F5 Reset rating: only the Player Rating (re-asks D4); keeps finished + Missed; "Tap again to reset".
 - F6 The seed screen before the first puzzle; on the first puzzle the strip reads "Tap a piece, then a
@@ -1390,6 +1391,7 @@ Home), RIGHT always opens this board's actions, and a fixed Home list goes place
   measures every strip with the arrow and the mark, at the LP3's width. (On the boards, E1 and E2:
   "Draw?" or "Rematch?" is the top bar's title beside the mark, Accept and Decline the action row.)
 - N10 The wheel. KEEPS R1.9, F2, F3 and R4.17 on every board and page. RULING: Home is a list page.
+  (Home's wheel SUPERSEDED by PV80: it always stays with LightOS.)
   While it scrolls (on the LP3 its eight rows under the top bar need more than the app area's 389
   dp), it takes the wheel one row per detent and takes every event, a click included (F3). If
   all its rows fit, the wheel stays with LightOS, as it did on the puzzle Menu (P2).
@@ -1675,6 +1677,7 @@ every detent past it changed the brightness.
   boards keep F3: one that scrolls takes the wheel, one that fits leaves it with LightOS (Home, a
   Menu that fits, the lists), so brightness still works there. The seed screen and the end of the
   Pack draw no board and leave the wheel with LightOS. `Review.wheel` holds the rule (`ReviewTest`).
+  (Pages' F3 REVERSED by PV80; the boards' rule stands.)
 
 ## Puzzles page review follow-ups (orchestrator, 2026-09-30)
 From the review of the Puzzles page PR (#20).
@@ -3036,3 +3039,24 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Code: `OnlineList.of(state, now, unseen)`, `OnlineCorner`, `Correspondence.slotsUsed`,
     `FriendState.slotsUsed`, `UiCopy.playOnlineTitle`, `AT_FIVE`, `FIVE_AT_ONCE`; `findRow` is null
     without a waiting Ticket. Test: `OnlineListTest`.
+
+## The wheel sets brightness off the board (owner, 2026-12-08)
+- PV80 RULING (owner, 2026-12-08; REVERSES F3, NARROWS R1.9, SUPERSEDES N10's Home wheel and N20's
+  "pages keep F3"): Chess takes the wheel only while a board is in view. Contradiction: on the LP3
+  the wheel is LightOS's brightness control, and it worked on some screens and not others; F3 took
+  it wherever a page could scroll (About, Past Puzzles, the Moves list, a board's Menu, Play online's
+  pages), N20 left it with LightOS where a page fit.
+  - A board in view (a Puzzle, a Game against the computer, a Correspondence Game, a Game's Review)
+    keeps R1.9, F2 and N20: turns step through the Moves, the click returns to the latest Position.
+  - Everywhere else the wheel goes to LightOS whole (R4.17): Home, Settings, About, What's new,
+    Notifications, Play online and its pages, the Puzzles pages, History, New game, the Moves list,
+    a board's Menu and every page under it (the board is not in view there), the seed screen and
+    the end of the Pack. Lists scroll by touch only.
+  - Brightness set anywhere sticks. Chess never reads, saves or restores it and sets no window
+    brightness, so a return to a board doesn't change it.
+  - Code: only a board's view model extends `BoardViewModel` (was `WheelViewModel`); every other
+    screen extends `LightViewModel`, whose keys all go to LightOS, so a new screen leaves the wheel
+    alone unless it draws a board. `MenuPage.scrolls`, `FriendPage.scrolls` and Home's measured
+    `scrolls` are gone. Tests: `GameOwnerTest` (Home, every Menu page over or off the board,
+    Notifications, the seed screen; the boards take it) and `FriendOwnerTest` (every Play online page
+    and the list).
