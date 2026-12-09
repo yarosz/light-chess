@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.LightScreen
+import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.ui.LightBarButton
@@ -22,7 +23,6 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.yarosz.chess.board.StripButton
-import com.yarosz.chess.board.Wheel
 import com.yarosz.chess.relay.ErrorCode
 import com.yarosz.chess.relay.Feedback
 import com.yarosz.chess.relay.RelayReply
@@ -107,13 +107,11 @@ object FeedbackReview {
             feedback.features.map { wire -> UiCopy.feedbackFeature(checkNotNull(BetaFeature.ofWire(wire))) }
 }
 
-class BetaFeedbackViewModel(private val friends: FriendOwner, beta: BetaOwner) : WheelViewModel<Unit>() {
+class BetaFeedbackViewModel(private val friends: FriendOwner, beta: BetaOwner) : LightViewModel<Unit>() {
     val flow = FeedbackFlow(beta::features)
 
     /** LightOS's editor is open: this page coming back into view meanwhile (its own return) opens no second one. */
     var editing = false
-
-    override fun onWheel(key: Wheel): Boolean = false
 
     /** SEND, in this page's scope, so leaving the review page mid-send still shows how it ended. */
     fun send() {
@@ -166,9 +164,7 @@ class BetaFeedbackScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit
 }
 
 /** The review page's view model: the page popped by Back, the arrow or the system's, edits the message. */
-class FeedbackReviewViewModel(private val flow: FeedbackFlow) : WheelViewModel<Unit>() {
-    override fun onWheel(key: Wheel): Boolean = false
-
+class FeedbackReviewViewModel(private val flow: FeedbackFlow) : LightViewModel<Unit>() {
     override fun onCleared() = flow.edit()
 }
 

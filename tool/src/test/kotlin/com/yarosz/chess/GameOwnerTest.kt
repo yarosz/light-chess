@@ -96,7 +96,7 @@ class GameOwnerTest {
         val modes = ModeOwner.of(dir)
         waitFor("puzzles.json read") { puzzles.session.value != null }
         val pages = MenuPage.entries.flatMap { page ->
-            listOf(false, true).map { over -> "$page${if (over) " over the board" else ""}" to MenuViewModel(puzzles, game, modes, page, over) }
+            listOf(false, true).map { over -> "$page${if (over) " over the board" else ""}" to MenuViewModel(puzzles, game, modes, page, over, BetaOwner.of(dir)) }
         }
         val center = NotificationCenter(null, object : Notifier {
             override fun granted() = true
