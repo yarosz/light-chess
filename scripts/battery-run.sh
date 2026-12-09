@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# The battery run of docs/battery-plan.md with no person: six 4 h windows on the Light Phone III,
-# Chess's background sync ON or OFF in the order ON OFF OFF ON ON OFF. The phone sits on a USB hub port
+# The battery run of docs/battery-plan.md with no person: six 4 h windows on the Light Phone III, on
+# Light's signed Chess (versionCode 19, production), in the order ON OFF OFF ON ON OFF. ON is one pending
+# friend code, made through Chess's UI and aged 6 h 30 min to 24 h, so the background sync runs hourly
+# (NotificationRules.cadence); OFF is no code. The phone sits on a USB hub port
 # that uhubctl on the second Mac switches (over ssh); adb reaches the phone over wireless debugging from
 # this Mac only, found again by mDNS each time because its port can change.
 #
@@ -10,20 +12,25 @@
 # -l and -p for the phone's port; BATTERY_LEASE_HOLDER, the holder of the LP3 lease you took; LP3_LEASE_SH,
 # the lp3 plugin's lp3-lease.sh. Keep all of them, and the serial, out of the repo.
 #
-# Each window: power on and connect, recharge to 100 % and 30 min more, renew the lease, switch the arm
-# and check it in JobScheduler, reset batterystats, power off, SLEEP, adb disconnect, wait 4 h (every
+# Each window: power on and connect; for ON, make a code if none is young enough, for OFF cancel it;
+# recharge to 100 %; for ON wait until the code is 6 h 30 min old; 30 min more on the charger; check the
+# arm in JobScheduler; renew the lease; reset batterystats, power off, SLEEP, adb disconnect, wait 4 h (every
 # minute the phone is back on adb is logged in adb-seen.txt), power on, reconnect within 30 min, dump,
 # renew the lease. Once per run, before the first window, a 5 min probe records whether the shared adb
 # server attaches the phone again by itself (adb-auto-connect.txt). A window is done when its folder holds `done` and no `void`; the script skips done windows, so
 # rerunning it resumes, and an unfinished or void window is moved aside and run again (at most 3 tries).
 # The run ends by releasing the lease. Exit 0 = six windows done; 1 = stopped (the phone is left powered).
+# On any stop, Ctrl-C included, a trap cancels the code through the UI, or says it is still open (it
+# expires 48 h after it was made). The code and when it was made are in code.txt in the run folder.
+# Chess's data, its other Games and their boards are never touched: the only rows tapped are the code's.
 #
 # BATTERY_WINDOW_S sets the window (default 14400, 4 h; 28800 when the phone has no Charge counter).
 #
 # For scripts/battery-test.sh only: BATTERY_ADB, BATTERY_SSH_CMD, BATTERY_UI replace adb, ssh and
-# `mise run ui`; BATTERY_TOPUP_S, BATTERY_POLL_S, BATTERY_RECONNECT_S, BATTERY_CHARGE_S and
-# BATTERY_PROBE_S replace 30 min, the 60 s poll, the 30 min reconnect and 6 h charge deadlines, and the
-# 5 min auto-connect probe.
+# `mise run ui`; BATTERY_TOPUP_S, BATTERY_POLL_S, BATTERY_RECONNECT_S, BATTERY_CHARGE_S, BATTERY_PROBE_S,
+# BATTERY_ARM_WAIT_S, BATTERY_AGE_MIN_S and BATTERY_AGE_MAX_S replace 30 min, the 60 s poll, the 30 min
+# reconnect and 6 h charge deadlines, the 5 min auto-connect probe, the 6 h wait for OFF, and the code's
+# 6 h 30 min and 24 h.
 set -euo pipefail
 
 usage="usage: scripts/battery-run.sh <serial> <run folder>"
@@ -39,14 +46,19 @@ done
 cd "$(git rev-parse --show-toplevel)"
 adb="${BATTERY_ADB:-${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb}"
 ssh_cmd="${BATTERY_SSH_CMD:-ssh}"
-ui="${BATTERY_UI:-mise run ui}"
+ui_cmd="${BATTERY_UI:-mise run ui}"
 window_s=${BATTERY_WINDOW_S:-14400}
 topup_s=${BATTERY_TOPUP_S:-1800}
 poll_s=${BATTERY_POLL_S:-60}
 reconnect_s=${BATTERY_RECONNECT_S:-1800}
 charge_s=${BATTERY_CHARGE_S:-21600}
 probe_s=${BATTERY_PROBE_S:-300}
+arm_wait_s=${BATTERY_ARM_WAIT_S:-21600}
+age_min_s=${BATTERY_AGE_MIN_S:-23400}
+age_max_s=${BATTERY_AGE_MAX_S:-86400}
+version_code=19
 pkg=com.yarosz.chess
+code_file="$run/code.txt"
 order=(on off off on on off)
 target=""
 
@@ -81,48 +93,161 @@ wait_power() {
   done
 }
 
-# The arm in JobScheduler. WorkManager registers friend-sync as a one-off job that it re-enqueues each
-# period, so ON is a Chess job with a minimum latency of about 15 min, OFF no Chess job at all.
-arm_now() {
-  a shell dumpsys jobscheduler | tr -d '\r' | awk -v p="$pkg/" '
-    /^ *JOB / { chess = index($0, p) > 0; if (chess) jobs++ }
-    chess && /Minimum latency: \+1[45]m/ { on = 1 }
-    END { print on ? "on" : (jobs ? "other" : "off") }'
+renewed=0
+# Renews the lease for 600 min, at most every 30 min unless $1 is "now".
+renew() {
+  if [ "${1:-}" = now ] || [ $((SECONDS - renewed)) -ge 1800 ]; then
+    "$LP3_LEASE_SH" renew "$BATTERY_LEASE_HOLDER" 600 >/dev/null || die "lease renew failed: not your lease?"
+    renewed=$SECONDS
+  fi
 }
 
-# Taps to the arm through Chess's own UI (labels from UiCopy), then waits up to 2 min for JobScheduler.
-# Chess reopens on its last page, so each tap is its own step and a label not on screen is skipped:
-# ON works from Home, Play online or Find an opponent; OFF from Find an opponent's waiting page.
-switch_arm() {
-  local want=$1 i t
-  [ "$(arm_now)" = "$want" ] && return 0
+# The arm in JobScheduler: the shortest Minimum latency of Chess's jobs. WorkManager registers
+# friend-sync as a one-off job it enqueues again each period: about 15 min is "fast"; up to 70 min is
+# "periodic" (the hourly band, or 30 min, or an hourly job updated mid-period); longer, or no Chess job,
+# is "idle" (the owner's Games waiting more than 24 h ask for 3 h).
+arm_now() {
+  a shell dumpsys jobscheduler | tr -d '\r' | awk -v p="$pkg/" '
+    /^ *JOB / { chess = index($0, p) > 0 }
+    chess && /Minimum latency: \+/ {
+      s = $0; sub(/.*Minimum latency: \+/, "", s); sub(/ .*/, "", s); t = 0
+      while (match(s, /^[0-9]+(ms|d|h|m|s)/)) {
+        u = substr(s, 1, RLENGTH); n = u + 0; unit = u; sub(/^[0-9]+/, "", unit)
+        t += unit == "d" ? n * 86400 : unit == "h" ? n * 3600 : unit == "m" ? n * 60 : unit == "s" ? n : 0
+        s = substr(s, RLENGTH + 1)
+      }
+      if (!found || t < min) { min = t; found = 1 }
+    }
+    END { print (!found ? "idle" : min <= 1200 ? "fast" : min <= 4200 ? "periodic" : "idle") }'
+}
+
+ui() { ANDROID_SERIAL=$target $ui_cmd "$@"; }
+# One `mise run ui tap` per label, a label not on screen skipped: Chess reopens on its last page.
+taps() {
+  local t
+  for t; do ui tap "$t" >/dev/null 2>&1 || true; done
+}
+open_chess() {
   a shell input keyevent KEYCODE_WAKEUP
   a shell am start -n "$(a shell cmd package resolve-activity --brief $pkg | tr -d '\r' | tail -1)" >/dev/null
-  local steps=("Play online" "Find an opponent" "Cancel")
-  [ "$want" = on ] && steps=("Play online" "Find game" "7" "Find opponent")
-  for t in "${steps[@]}"; do
-    ANDROID_SERIAL=$target $ui tap "$t" >/dev/null 2>&1 || true
+}
+# The code on its own invite page only (its note says so), never another code on Play online.
+code_on_screen() {
+  local tree
+  tree=$(ui 2>/dev/null || true)
+  grep -q 'Tell your friend this code' <<<"$tree" || return 0
+  grep -oE '"[0-9A-Z]{4}-[0-9A-Z]{4}"' <<<"$tree" | tr -d '"' | head -1 || true
+}
+code_age() { echo $(($(date +%s) - $(cut -d' ' -f2 "$code_file"))); }
+
+# Play online, CODE, Create code (the row), Create code (the bar): the invite page shows ABCD-EFGH.
+create_code() {
+  local i code=""
+  open_chess
+  taps "Play online" "Code" "Create code" "Create code"
+  for i in $(seq 30); do
+    code=$(code_on_screen)
+    [ -n "$code" ] && break
+    sleep "$((poll_s < 2 ? poll_s : 2))"
   done
-  ANDROID_SERIAL=$target $ui key home >/dev/null 2>&1 || true
+  ui key home >/dev/null 2>&1 || true
+  [ -n "$code" ] || die "no code on screen after Create code (Play online at its cap of five?)"
+  echo "$code $(date +%s)" >"$code_file"
+  log "friend code made; ON windows start once it is $age_min_s s old"
+}
+
+# The code's row on Play online (or its own page, where Chess reopened), CANCEL, CANCEL to confirm.
+# Done when Play online no longer shows the code.
+cancel_code() {
+  local code i
+  code=$(cut -d' ' -f1 "$code_file")
+  open_chess
+  taps "Play online" "$code" "Cancel" "Cancel"
+  ui key home >/dev/null 2>&1 || true
   for i in $(seq 12); do
-    [ "$(arm_now)" = "$want" ] && return 0
+    open_chess
+    taps "Play online"
+    if ! ui 2>/dev/null | grep -qF "$code"; then
+      ui key home >/dev/null 2>&1 || true
+      rm -f "$code_file"
+      log "friend code cancelled"
+      return 0
+    fi
+    ui key home >/dev/null 2>&1 || true
     sleep "$((poll_s < 10 ? poll_s : 10))"
   done
   return 1
 }
 
-# Power on, connect, then level 100 and $topup_s more.
-charge() {
+# Any stop: cancel the code if there is one, or say it is still open.
+on_exit() {
+  local status=$?
+  trap - EXIT
+  if [ "$status" -ne 0 ] && [ -f "$code_file" ]; then
+    hub on || true
+    if { [ -n "$target" ] && [ "$("$adb" -s "$target" get-state 2>/dev/null)" = device ]; } || connect "$((reconnect_s < 120 ? reconnect_s : 120))"; then
+      cancel_code || true
+    fi
+    [ -f "$code_file" ] && echo "battery: friend code $(cut -d' ' -f1 "$code_file") is still open: cancel it in" \
+      "Chess (Play online, the code, CANCEL twice); it expires 48 h after it was made" >&2
+  fi
+  exit "$status"
+}
+trap on_exit EXIT
+trap 'exit 130' INT TERM
+
+# For ON: a code that will still be under 24 h old when the window ends, made now if needed. For OFF:
+# no code, and JobScheduler idle within $arm_wait_s (the owner's Games may ask faster for a while).
+prepare_arm() {
+  local until
+  if [ "$1" = on ]; then
+    # 4 h of margin for the recharge and the 30 min on the charger before the window starts.
+    if [ -f "$code_file" ] && [ "$(code_age)" -gt $((age_max_s - window_s - 14400)) ]; then
+      cancel_code || die "could not cancel the old friend code"
+    fi
+    [ -f "$code_file" ] || create_code
+  else
+    if [ -f "$code_file" ]; then cancel_code || die "could not cancel the friend code"; fi
+    until=$((SECONDS + arm_wait_s))
+    until [ "$(arm_now)" = idle ]; do
+      [ "$SECONDS" -lt "$until" ] || die "OFF not reached: JobScheduler shows $(arm_now) after ${arm_wait_s}s"
+      renew
+      sleep "$poll_s"
+    done
+  fi
+}
+
+# For ON, after the recharge: wait for the code's age, then JobScheduler must show the periodic job.
+check_arm() {
+  local i
+  if [ "$1" = on ]; then
+    until [ "$(code_age)" -ge "$age_min_s" ]; do
+      renew
+      sleep "$poll_s"
+    done
+    for i in $(seq 12); do
+      [ "$(arm_now)" = periodic ] && return 0
+      sleep "$((poll_s < 10 ? poll_s : 10))"
+    done
+    die "ON not reached: the code is $(code_age) s old, JobScheduler shows $(arm_now)"
+  fi
+  [ "$(arm_now)" = idle ] || die "OFF lost before the window: JobScheduler shows $(arm_now)"
+}
+
+power_on() {
   hub on
   connect "$reconnect_s" || die "phone not on adb within ${reconnect_s}s of power on"
   wait_power true 60 || die "uhubctl on, but the phone does not report USB powered"
+}
+
+# Level 100, within $charge_s.
+charge() {
   local until=$((SECONDS + charge_s))
   until [ "$(battery_field level)" = 100 ]; do
     [ "$SECONDS" -lt "$until" ] || die "not at 100 % after ${charge_s}s on the charger"
+    renew
     sleep "$poll_s"
   done
-  log "at 100 %, $topup_s s more on the charger"
-  sleep "$topup_s"
 }
 
 attached() { "$adb" devices | awk '{ print $1 }' | grep -qxF "$target"; }
@@ -157,9 +282,23 @@ wait_window() {
 run_window() { # <folder> <arm>
   local w=$1 arm=$2 k
   mkdir -p "$w"
+  power_on
+  prepare_arm "$arm"
   charge
-  "$LP3_LEASE_SH" renew "$BATTERY_LEASE_HOLDER" 600 >/dev/null || die "lease renew failed: not your lease?"
-  switch_arm "$arm" || die "arm $arm not reached: JobScheduler shows $(arm_now)"
+  if [ "$arm" = on ]; then check_arm on; fi
+  log "at 100 %, $topup_s s more on the charger"
+  sleep "$topup_s"
+  check_arm "$arm"
+  renew now
+  if [ "$arm" = on ]; then
+    if [ $(($(code_age) + window_s)) -gt "$age_max_s" ]; then
+      echo "the code would pass $age_max_s s during the window" >"$w/void"
+      touch "$w/done"
+      log "$(basename "$w") not started: the code is too old; a new one is made"
+      return 0
+    fi
+    echo "code age at start: $(code_age) s" >"$w/code-age.txt"
+  fi
   a shell dumpsys battery >"$w/battery-start.txt"
   for k in system:screen_brightness system:screen_brightness_mode global:wifi_on global:bluetooth_on \
     global:airplane_mode_on global:mobile_data global:adb_wifi_enabled; do
@@ -189,7 +328,7 @@ run_window() { # <folder> <arm>
   a shell dumpsys battery >"$w/battery-end.txt"
   a shell dumpsys jobscheduler >"$w/jobs.txt"
   a shell am get-standby-bucket $pkg >"$w/bucket-end.txt"
-  "$LP3_LEASE_SH" renew "$BATTERY_LEASE_HOLDER" 600 >/dev/null || die "lease renew failed: not your lease?"
+  renew now
   touch "$w/done"
   log "$(basename "$w") ended, on adb for $(cat "$w/adb-seen.txt" 2>/dev/null | wc -l | tr -d ' ') polls of ${poll_s}s"
 }
@@ -197,9 +336,11 @@ run_window() { # <folder> <arm>
 hub on
 connect "$reconnect_s" || die "phone $serial not found by adb mdns services (_adb-tls-connect)"
 [ "$(a shell getprop ro.product.model | tr -d '\r')" = TLP301 ] || die "$target is not a Light Phone III"
-a shell dumpsys package $pkg | grep -q 'versionCode=' || die "$pkg is not installed"
-a shell dumpsys package $pkg | grep pkgFlags | grep -q DEBUGGABLE && die "$pkg is debuggable: install the benchmark build"
+a shell dumpsys package $pkg | grep -qE "versionCode=$version_code([^0-9]|\$)" \
+  || die "$pkg is not Light's signed 0.7.7 (versionCode $version_code)"
+a shell dumpsys package $pkg | grep pkgFlags | grep -q DEBUGGABLE && die "$pkg is debuggable: not Light's signed build"
 "$LP3_LEASE_SH" renew "$BATTERY_LEASE_HOLDER" 600 >/dev/null || die "take the LP3 lease as $BATTERY_LEASE_HOLDER first"
+renewed=$SECONDS
 [ -f "$run/adb-auto-connect.txt" ] || probe_auto_connect
 
 i=0
@@ -212,6 +353,7 @@ while [ "$i" -lt 6 ]; do
   if [ -d "$w" ]; then mv "$w" "$w.void-$((tries + 1))"; fi
   run_window "$w" "$arm"
 done
+if [ -f "$code_file" ]; then cancel_code || die "could not cancel the friend code at the end"; fi
 hub on
 "$LP3_LEASE_SH" release "$BATTERY_LEASE_HOLDER" >/dev/null || true
 log "six windows done; lease released"

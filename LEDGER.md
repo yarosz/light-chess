@@ -79,18 +79,19 @@ emulator; `RelayEndToEndTest` (`-Drelay.e2e=https://staging.chessfax.com`) passe
 build on the emulator created an Invite Code on staging and synced the redemption. Not yet seen: a
 Move sent from the emulator reaching staging (another session reinstalled the app mid-Game).
 
-## Battery cost of the background sync, plan only, 2026-12-09 (#117; unattended revision, branch docs/battery-unattended)
+## Battery cost of the background sync, plan only, 2026-12-09 (#117, #125; option (e), branch docs/battery-arm-e)
 
-`docs/battery-plan.md`: how to measure what `friend-sync` costs on the LP3, an open Ticket (every 15
-minutes, the worst case) against no Ticket, six 4 h windows on battery in a balanced order, from
-batterystats' screen-off discharge, with the noise floor. Pass mark: 2 % of capacity per day (owner,
-2026-12-09). No person needed: `scripts/battery-run.sh` switches the phone's hub port with uhubctl on
-the second Mac, drives adb over wireless debugging (kept on by ADB Keeper, the same in both arms),
-switches the arm and checks it in JobScheduler, records the minutes the shared adb server re-attaches
-the phone (mDNS auto-connect) instead of voiding them, and resumes a stopped run;
-`scripts/battery-test.sh` checks it against fakes. The arm-switch taps and the JobScheduler check were
-rehearsed on the Chess emulator against staging. Not run: it needs the LP3 lease (a real `until`,
-renewed twice a window) for 30 to 40 h, and starts only after the main coordinator merges the revision.
+`docs/battery-plan.md`: what `friend-sync` costs on the LP3, on Light's signed 0.7.7 (production),
+six 4 h windows on battery in a balanced order, from batterystats' screen-off discharge, with the noise
+floor. ON is one pending Invite Code made through the UI and aged 6 h 30 min to 24 h (the hourly
+cadence); OFF is none (owner's option (e), 2026-12-09: no Ticket on production, nothing played). The
+per-check cost is measured; the 15-minute worst case is INFERRED from it (about four times the hourly
+effect, which may fall below detection). Pass mark: 2 % of capacity per day at 15 minutes (owner,
+2026-12-09), so the verdict is INFERRED. `scripts/battery-run.sh` runs it with no person: uhubctl on
+the second Mac for power, adb over wireless debugging, one code per ON block cancelled before OFF and on
+any stop (trap), the lease renewed with a real `until`; `scripts/battery-test.sh` checks it against
+fakes. Not run: it needs the LP3 lease for 45 to 50 h and the main coordinator's go after the merge.
+The code taps are not yet rehearsed on a device.
 
 ## Play online's cap of five and the bottom bar, 2026-12-08 (decision log PV77; draft PR, branch ui/limit-five)
 
