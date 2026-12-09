@@ -251,7 +251,9 @@ class MenuScreen(
     /** The Log codes of finished online Games (PV39), from the Tool's word list. */
     private val logCodes: LogCodes? by lazy { LogCodes.shared(lightContext::readAsset) }
 
-    override fun createViewModel() = MenuViewModel(owner, game, modes, page, overGame, BetaOwner.of(lightContext.filesDir))
+    private val beta: BetaOwner by lazy { BetaOwner.of(lightContext.filesDir) }
+
+    override fun createViewModel() = MenuViewModel(owner, game, modes, page, overGame, beta)
 
     /** The Puzzles page's places and pages (N16): over it, never over a board. */
     private val navigator by lazy { HomeNavigator(modes::set, this::pushPlace) }
@@ -275,6 +277,8 @@ class MenuScreen(
         val pieceSet by owner.pieceSet.collectAsState()
         val gone by owner.missedGone.collectAsState()
         val whatsNewShows by whatsNew.shows.collectAsState()
+        // Read so Settings redraws when About turns beta on or off.
+        val betaOn by beta.on.collectAsState()
         // Play a friend exists only once the Relay URL is set (W8).
         val friendState = friends?.state?.collectAsState()?.value
         val vm = viewModel
@@ -311,7 +315,7 @@ class MenuScreen(
                             MenuItems(PuzzlesPages.missed(data.missed, gone)) { id -> if (vm.replay(id)) done() }
                         }
                         MenuPage.PAST_PUZZLES -> if (data != null) MenuItems(PuzzlesPages.past(data.history)) {}
-                        MenuPage.SETTINGS -> MenuItems(SettingsMenu.of(pieceSet, friends?.notifications != null, whatsNewShows)) { entry ->
+                        MenuPage.SETTINGS -> MenuItems(SettingsMenu.of(pieceSet, friends?.notifications != null, whatsNewShows, betaOn && Onboarding.offeredInSettings(beta))) { entry ->
                             when (entry) {
                                 SettingsEntry.PIECES -> vm.nextPieceSet()
                                 SettingsEntry.NOTIFICATIONS -> {
@@ -319,6 +323,11 @@ class MenuScreen(
                                     navigateTo({ NotificationsScreen(it) })
                                 }
                                 SettingsEntry.WHATS_NEW -> open(MenuPage.WHATS_NEW, whatsNew.open())
+                                // Done or skipped, How to play goes Home: Settings goes back with it.
+                                SettingsEntry.HOW_TO_PLAY -> {
+                                    vm.leaving()
+                                    navigateTo({ OnboardingScreen(it) }) { goBack() }
+                                }
                                 SettingsEntry.ABOUT -> open(MenuPage.ABOUT)
                             }
                         }

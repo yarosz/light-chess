@@ -15,7 +15,16 @@ class SettingsTest {
     @Test
     fun `Settings lists Pieces, Notifications, What's new and About, as mocked (PV75)`() {
         assertEquals(listOf("Pieces · Geometric", "Notifications", "What's new", "About"), texts(PieceSet.DEFAULT, notifications = true))
-        assertEquals(SettingsEntry.entries, SettingsMenu.of(PieceSet.DEFAULT, true).map { it.entry })
+        assertEquals(SettingsEntry.entries - SettingsEntry.HOW_TO_PLAY, SettingsMenu.of(PieceSet.DEFAULT, true).map { it.entry })
+    }
+
+    @Test
+    fun `How to play sits before About while it is offered (PV82)`() {
+        assertEquals(
+            listOf("Pieces · Geometric", "Notifications", "What's new", "How to play", "About"),
+            SettingsMenu.of(PieceSet.DEFAULT, notifications = true, howToPlay = true).map { it.text },
+        )
+        assertEquals(SettingsEntry.entries, SettingsMenu.of(PieceSet.DEFAULT, true, howToPlay = true).map { it.entry })
     }
 
     @Test
@@ -43,7 +52,7 @@ class SettingsTest {
 
     @Test
     fun `every row can be tapped and none is lightened`() {
-        for (item in SettingsMenu.of(PieceSet.DEFAULT, true, whatsNew = true)) {
+        for (item in SettingsMenu.of(PieceSet.DEFAULT, true, whatsNew = true, howToPlay = true)) {
             assertTrue(item.entry != null && !item.lighten, item.text)
         }
     }
@@ -66,19 +75,19 @@ class SettingsTest {
     }
 
     /**
-     * The four rows fit under the top bar with no scrolling. A row is `Copy` at its 1.5 line height and 12 dp above and below, at least [Rows.HEIGHT];
+     * The five rows (How to play's included, PV82) fit under the top bar with no scrolling. A row is `Copy` at its 1.5 line height and 12 dp above and below, at least [Rows.HEIGHT];
      * the Pieces row's drawn set is [Rows.PIECE] tall, 12 dp after the text. Each row holds one line in
      * the page's 24 dp margins, for every Piece Set. Measured with [AkkuratProxy], as `OnlinePagesFitTest`.
      */
     @Test
-    fun `Settings' four rows fit the LP3 without scrolling`() {
+    fun `Settings' five rows fit the LP3 without scrolling`() {
         val width = 360f
         val page = AkkuratProxy.LP3_APP_HEIGHT_PX / 3f - BarLayout.topBarHeight(width.dp).value
         val room = width - 2 * 24f
         val row = maxOf(Rows.HEIGHT.value, maxOf(AkkuratProxy.size(COPY_PX * 1.5f), Rows.PIECE.value) + 2 * 12f)
         for (set in PieceSet.entries) {
-            val items = SettingsMenu.of(set, notifications = true, whatsNew = true)
-            assertEquals(4, items.size)
+            val items = SettingsMenu.of(set, notifications = true, whatsNew = true, howToPlay = true)
+            assertEquals(5, items.size)
             assertTrue(items.size * row <= page, "${items.size} rows take ${items.size * row} dp, in $page dp")
             for (item in items) {
                 val drawn = if (item.pieces != null) 12f + Rows.PREVIEW.size * Rows.PIECE.value else 0f

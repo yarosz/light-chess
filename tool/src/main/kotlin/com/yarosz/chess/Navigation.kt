@@ -254,19 +254,21 @@ data class MenuItem<A>(
 /** The Pieces row (N17, P2): "Pieces · Geometric", with the set drawn beside it (N19). */
 fun <A> piecesItem(set: PieceSet, entry: A, gap: Boolean = false) = MenuItem(UiCopy.piecesRow(set), entry, gap = gap, pieces = set)
 
-/** The Settings page's rows (PV72, PV75). */
-enum class SettingsEntry { PIECES, NOTIFICATIONS, WHATS_NEW, ABOUT }
+/** The Settings page's rows (PV72, PV75, PV82). */
+enum class SettingsEntry { PIECES, NOTIFICATIONS, WHATS_NEW, HOW_TO_PLAY, ABOUT }
 
 /**
  * The Settings page (PV72, PV75), a place under Home: Pieces (the board Menus' row, N17, N19),
- * Notifications (PV52), What's new ("What's new*" while [whatsNew], PV63) and About. [pieceSet] null (not read yet, M4) leaves Pieces out; [notifications] is false
+ * Notifications (PV52), What's new ("What's new*" while [whatsNew], PV63), How to play (while
+ * [howToPlay], [Onboarding.offeredInSettings], PV82) and About. [pieceSet] null (not read yet, M4) leaves Pieces out; [notifications] is false
  * without Play online or a [NotificationCenter], which leaves Notifications out.
  */
 object SettingsMenu {
-    fun of(pieceSet: PieceSet?, notifications: Boolean, whatsNew: Boolean = false): List<MenuItem<SettingsEntry>> = buildList {
+    fun of(pieceSet: PieceSet?, notifications: Boolean, whatsNew: Boolean = false, howToPlay: Boolean = false): List<MenuItem<SettingsEntry>> = buildList {
         if (pieceSet != null) add(piecesItem(pieceSet, SettingsEntry.PIECES))
         if (notifications) add(MenuItem(UiCopy.NOTIFICATIONS, SettingsEntry.NOTIFICATIONS))
         add(MenuItem(UiCopy.whatsNew(whatsNew), SettingsEntry.WHATS_NEW))
+        if (howToPlay) add(MenuItem(UiCopy.HOW_TO_PLAY, SettingsEntry.HOW_TO_PLAY))
         add(MenuItem(UiCopy.ABOUT, SettingsEntry.ABOUT))
     }
 }
