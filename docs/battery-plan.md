@@ -66,7 +66,7 @@ Games. If the phone has a Light-signed Chess, stop and ask the owner before anyt
 | --- | --- | --- |
 | Phone | The same LP3 for every window | `getprop ro.serialno`, kept out of the repo |
 | Power | Off for the window, by uhubctl on the hub port, the cable never moved | `dumpsys battery` `USB powered: false`, `status: 3` at the start (`battery-unplugged.txt`) |
-| Wireless debugging | On, held by the ADB Keeper app ("Keep on"), in both arms; adb disconnected for the window | `global:adb_wifi_enabled` = 1; `adb-seen.txt` absent |
+| Wireless debugging | On, held by the ADB Keeper app ("Keep on"), in both arms; `adb disconnect` at the start of the window | `global:adb_wifi_enabled` = 1; `adb-auto-connect.txt` once per run; minutes back on adb per window in `adb-seen.txt` |
 | Build | The same benchmark APK, installed once, compiled `speed-profile` | `dumpsys package` `versionCode`, `pkgFlags` |
 | Screen | Off for the whole window: `KEYCODE_SLEEP` at the start | batterystats "Screen on" time, must be ~0 |
 | Brightness | Unchanged; the screen is off anyway | `system:screen_brightness`, `system:screen_brightness_mode` |
@@ -94,13 +94,25 @@ hours, not milliseconds. The noise floor below is what keeps n = 3 honest.
   that way, so adb runs here and uhubctl runs there. The address, `<ip:port>`, comes from
   `adb mdns services` (the phone's `_adb-tls-connect` service); the port can change, so the script finds
   it again every time it connects.
-- During a window adb is disconnected (`adb disconnect <ip:port>`), so no adb connection holds the radio
-  or keeps the phone awake. The script checks `adb devices` once a minute; if anything connected the
-  phone again it disconnects it, writes `adb-seen.txt`, and the window is void.
+- Each window starts with `adb disconnect <ip:port>`, so this Mac's adb holds no connection to the
+  phone. But recent adb servers attach a paired device that advertises `_adb-tls-connect` again by
+  themselves (mDNS auto-connect, on by default), and the server here is shared, so it is never
+  restarted with that turned off (`adb kill-server` is out, AGENTS.md). So the script measures it
+  instead of fighting it:
+  - Once per run, before the first window, it disconnects and watches `adb devices` for 5 min, and
+    writes the answer to `adb-auto-connect.txt` ("yes, after N s" or "no"). That first check on the
+    phone settles whether the rule below matters.
+  - During every window it checks `adb devices` once a minute and appends a line to `adb-seen.txt`
+    while the phone is attached. It does not disconnect again: a disconnect a minute would cost a TLS
+    handshake a minute. With auto-connect on, the phone is attached for nearly all of every window in
+    both arms, a shared condition like ADB Keeper's; with it off, it stays detached.
+  - A window whose `adb-seen.txt` count differs from the run's other windows by more than 30 is void
+    when the windows are read (below): the condition was not held the same.
 - Screen: `adb shell input keyevent KEYCODE_SLEEP` at the start, `KEYCODE_WAKEUP` before an arm switch.
   Both are idempotent, unlike `KEYCODE_POWER`, which toggles.
 - A cost both arms share: with wireless debugging on, adbd keeps its listening socket and the Wi-Fi
-  stays associated, and ADB Keeper runs its own keep-on work. Both are the same in ON and OFF, so they
+  stays associated, ADB Keeper runs its own keep-on work, and an auto-connected adb session may hold
+  the radio. Both are the same in ON and OFF, so they
   drop out of `E = ON - OFF` but sit inside both arms' absolute numbers. A real user has neither, so the
   absolute mAh per hour is an upper bound for an idle LP3; only the difference is this plan's answer.
 
@@ -110,8 +122,10 @@ hours, not milliseconds. The noise floor below is what keeps n = 3 honest.
   it to the other sessions first, then take it for the first window:
   `LP3_SERIAL=<serial> lp3-lease.sh take "<holder>" "battery run: 6 windows of 4 h, phone powered by script" 600`.
 - `lp3-lease.sh` takes at most 1440 minutes, and the run is 30 to 40 h, so the script renews the lease
-  for 600 minutes (one recharge, one window, and margin) at the start of every window. A stalled run
-  lets the lease lapse within 10 h instead of holding the phone for days.
+  for 600 minutes twice per window: after the recharge, before the arm switch, and again after the
+  end-of-window dumps. Each renewal covers at most a 4 h window plus a 30 min reconnect, or one
+  recharge (deadline 6 h) plus 30 min, so a slow charge cannot outrun it. A stalled run lets the lease
+  lapse within 10 h instead of holding the phone for days.
 - The script releases the lease after the sixth window. Then say "LP3 free", and whether the benchmark
   build is still installed.
 - Settings are only read, not changed. If one has to change (to match an earlier window), save it
@@ -173,24 +187,29 @@ Run it from a shell that outlives the session (a Rex tab or `nohup`): it takes 3
 `scripts/battery-test.sh` checks it against a fake adb, ssh, `mise run ui` and lease (CI runs it).
 
 Preflight, once per start: power on, find the phone by mDNS and connect, check it is a TLP301 with Chess
-installed and not debuggable, renew the lease. Then for each window in the order ON OFF OFF ON ON OFF
+installed and not debuggable, renew the lease, and on the first start only, the 5 min auto-connect check
+(see "The rig"). Then for each window in the order ON OFF OFF ON ON OFF
 (folders `w1-on` to `w6-off` under `$RUN`):
 
 1. Charge: uhubctl `on`, reconnect, wait for `USB powered: true`, then for level 100 (deadline 6 h),
    then 30 min more. Renew the lease for 600 minutes.
-2. Arm switch, only when JobScheduler shows the other arm: `KEYCODE_WAKEUP`, open Chess, then through
-   `mise run ui`:
+2. Arm switch, only when JobScheduler shows the other arm: `KEYCODE_WAKEUP`, open Chess, then one
+   `mise run ui tap` per label, a label not on screen skipped (Chess reopens on its last page, so a
+   chained call would stop at the first miss):
    - ON: Play online, Find game, 7 (days per move), Find opponent.
-   - OFF: Play online, Find an opponent, Cancel, Cancel (the second tap confirms).
+   - OFF: Play online, Find an opponent, Cancel.
 
-   Then home. The switch counts only when `dumpsys jobscheduler` agrees within 2 min: ON is a Chess job
-   with `interval=+15m`, OFF is no periodic Chess job. Otherwise the script stops before the window,
-   with the phone charging. The taps follow the labels in `UiCopy`; if they move, the check catches it.
+   Then home. The switch counts only when `dumpsys jobscheduler` agrees within 2 min. WorkManager
+   registers the periodic `friend-sync` as a one-off job it enqueues again each period, so ON is a
+   `JOB` line naming `com.yarosz.chess/` with `Minimum latency: +14m59s...`, and OFF is no Chess job at
+   all; there is no `Periodic: interval=` line to look for. Otherwise the script stops before the
+   window, with the phone charging. Rehearsed on the Chess emulator against staging (2026-12-09): ON
+   from Play online and from Find an opponent, OFF from the waiting page, each confirmed by this check.
 3. Start: `battery-start.txt`, `settings.txt` (brightness, Wi-Fi, Bluetooth, airplane mode, mobile data,
    `adb_wifi_enabled`), `bucket-start.txt`, `jobs-start.txt`, then `dumpsys batterystats --reset`.
    uhubctl `off`; the window starts when `USB powered: false` (within 60 s, or power goes back on and
    the script stops). `start.txt`, `battery-unplugged.txt`, `KEYCODE_SLEEP`, `adb disconnect`.
-4. Wait 4 h, watching `adb devices` once a minute (above).
+4. Wait 4 h, counting the minutes the phone is on adb (above).
 5. End: uhubctl `on` at once, `end.txt`. batterystats stops counting discharge at the plug, so the
    reconnect's delay costs nothing. Reconnect: mDNS again (the port may have changed), `adb connect`,
    every minute until 30 min after power on.
@@ -198,8 +217,8 @@ installed and not debuggable, renew the lease. Then for each window in the order
      phone stays on the charger and the lease lapses at its `until`. Rerun the same command once the
      phone is back on adb (re-enable wireless debugging or ADB Keeper if they dropped): the run
      resumes.
-6. Dumps: `batterystats.txt`, `checkin.txt`, `battery-end.txt`, `jobs.txt`, `bucket-end.txt`. `void`
-   if `adb-seen.txt` exists. `done`.
+6. Dumps: `batterystats.txt`, `checkin.txt`, `battery-end.txt`, `jobs.txt`, `bucket-end.txt`. Renew
+   the lease. `done`.
 
 Rerunning the script resumes: a window with `done` and no `void` is skipped; an unfinished or void
 window is moved to `w<n>-<arm>.void-<k>` and run again from step 1, at most three times, then the
@@ -229,8 +248,8 @@ Per window, the row of the table:
 
 `% of capacity per day = mAh per hour × 24 / capacity × 100`.
 
-A window is void, and run again, when the screen was on for more than a minute, anything connected the
-phone over adb during it (`adb-seen.txt`), an ON window shows fewer than 12 Chess job runs (16 expected in 4 h; WorkManager's flex
+A window is void, and run again, when the screen was on for more than a minute, its minutes on adb
+(`adb-seen.txt`) differ from the other windows' by more than 30, an ON window shows fewer than 12 Chess job runs (16 expected in 4 h; WorkManager's flex
 lets a few slip), an OFF window shows any, or the Ticket was matched.
 
 ## How to compute the answer

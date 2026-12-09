@@ -11,17 +11,19 @@
 # the lp3 plugin's lp3-lease.sh. Keep all of them, and the serial, out of the repo.
 #
 # Each window: power on and connect, recharge to 100 % and 30 min more, renew the lease, switch the arm
-# and check it in JobScheduler, reset batterystats, power off, SLEEP, adb disconnect, wait 4 h (a
-# reconnect of the phone by anything is logged and voids the window), power on, reconnect within 30 min,
-# dump. A window is done when its folder holds `done` and no `void`; the script skips done windows, so
+# and check it in JobScheduler, reset batterystats, power off, SLEEP, adb disconnect, wait 4 h (every
+# minute the phone is back on adb is logged in adb-seen.txt), power on, reconnect within 30 min, dump,
+# renew the lease. Once per run, before the first window, a 5 min probe records whether the shared adb
+# server attaches the phone again by itself (adb-auto-connect.txt). A window is done when its folder holds `done` and no `void`; the script skips done windows, so
 # rerunning it resumes, and an unfinished or void window is moved aside and run again (at most 3 tries).
 # The run ends by releasing the lease. Exit 0 = six windows done; 1 = stopped (the phone is left powered).
 #
 # BATTERY_WINDOW_S sets the window (default 14400, 4 h; 28800 when the phone has no Charge counter).
 #
 # For scripts/battery-test.sh only: BATTERY_ADB, BATTERY_SSH_CMD, BATTERY_UI replace adb, ssh and
-# `mise run ui`; BATTERY_TOPUP_S, BATTERY_POLL_S, BATTERY_RECONNECT_S and BATTERY_CHARGE_S replace
-# 30 min, the 60 s poll, and the 30 min reconnect and 6 h charge deadlines.
+# `mise run ui`; BATTERY_TOPUP_S, BATTERY_POLL_S, BATTERY_RECONNECT_S, BATTERY_CHARGE_S and
+# BATTERY_PROBE_S replace 30 min, the 60 s poll, the 30 min reconnect and 6 h charge deadlines, and the
+# 5 min auto-connect probe.
 set -euo pipefail
 
 usage="usage: scripts/battery-run.sh <serial> <run folder>"
@@ -43,6 +45,7 @@ topup_s=${BATTERY_TOPUP_S:-1800}
 poll_s=${BATTERY_POLL_S:-60}
 reconnect_s=${BATTERY_RECONNECT_S:-1800}
 charge_s=${BATTERY_CHARGE_S:-21600}
+probe_s=${BATTERY_PROBE_S:-300}
 pkg=com.yarosz.chess
 order=(on off off on on off)
 target=""
@@ -78,24 +81,29 @@ wait_power() {
   done
 }
 
-# Chess's periodic job at 15 min (on) or none (off), from JobScheduler.
+# The arm in JobScheduler. WorkManager registers friend-sync as a one-off job that it re-enqueues each
+# period, so ON is a Chess job with a minimum latency of about 15 min, OFF no Chess job at all.
 arm_now() {
   a shell dumpsys jobscheduler | tr -d '\r' | awk -v p="$pkg/" '
-    /^ *JOB #/ { chess = index($0, p) > 0 }
-    chess && /interval=\+15m/ { on = 1 }
-    chess && /Periodic|interval=/ { periodic = 1 }
-    END { print on ? "on" : (periodic ? "other" : "off") }'
+    /^ *JOB / { chess = index($0, p) > 0; if (chess) jobs++ }
+    chess && /Minimum latency: \+1[45]m/ { on = 1 }
+    END { print on ? "on" : (jobs ? "other" : "off") }'
 }
 
 # Taps to the arm through Chess's own UI (labels from UiCopy), then waits up to 2 min for JobScheduler.
+# Chess reopens on its last page, so each tap is its own step and a label not on screen is skipped:
+# ON works from Home, Play online or Find an opponent; OFF from Find an opponent's waiting page.
 switch_arm() {
-  local want=$1 i
+  local want=$1 i t
   [ "$(arm_now)" = "$want" ] && return 0
   a shell input keyevent KEYCODE_WAKEUP
   a shell am start -n "$(a shell cmd package resolve-activity --brief $pkg | tr -d '\r' | tail -1)" >/dev/null
-  local steps=(tap "Play online" "then" tap "Find an opponent" "then" tap "Cancel" "then" tap "Cancel")
-  [ "$want" = on ] && steps=(tap "Play online" "then" tap "Find game" "then" tap "7" "then" tap "Find opponent")
-  ANDROID_SERIAL=$target $ui "${steps[@]}" "then" key home >/dev/null
+  local steps=("Play online" "Find an opponent" "Cancel")
+  [ "$want" = on ] && steps=("Play online" "Find game" "7" "Find opponent")
+  for t in "${steps[@]}"; do
+    ANDROID_SERIAL=$target $ui tap "$t" >/dev/null 2>&1 || true
+  done
+  ANDROID_SERIAL=$target $ui key home >/dev/null 2>&1 || true
   for i in $(seq 12); do
     [ "$(arm_now)" = "$want" ] && return 0
     sleep "$((poll_s < 10 ? poll_s : 10))"
@@ -117,15 +125,32 @@ charge() {
   sleep "$topup_s"
 }
 
-# Watches for the phone on adb during the wait: anything connecting it holds the radio, so it voids the window.
+attached() { "$adb" devices | awk '{ print $1 }' | grep -qxF "$target"; }
+
+# Once per run: after `adb disconnect`, does the shared adb server attach the phone again by itself
+# (mDNS auto-connect of _adb-tls-connect)? Watched for $probe_s; the answer goes in adb-auto-connect.txt.
+probe_auto_connect() {
+  local start=$SECONDS
+  "$adb" disconnect "$target" >/dev/null 2>&1 || true
+  while [ $((SECONDS - start)) -lt "$probe_s" ]; do
+    sleep "$poll_s"
+    if attached; then
+      echo "yes, after $((SECONDS - start)) s" >"$run/adb-auto-connect.txt"
+      log "the adb server attaches the phone again by itself: windows record it, the same in both arms"
+      return 0
+    fi
+  done
+  echo "no, in $probe_s s" >"$run/adb-auto-connect.txt"
+  connect "$reconnect_s" || die "phone not back on adb after the auto-connect probe"
+}
+
+# The wait. The adb server may attach the phone again (probe_auto_connect); the script does not fight
+# it, since a disconnect per minute costs a handshake each. adb-seen.txt gets one line per poll attached.
 wait_window() {
   local w=$1 until=$((SECONDS + window_s))
   while [ "$SECONDS" -lt "$until" ]; do
     sleep "$poll_s"
-    if "$adb" devices | awk '{ print $1 }' | grep -qxF "$target"; then
-      date -u +%FT%TZ >>"$w/adb-seen.txt"
-      "$adb" disconnect "$target" >/dev/null 2>&1 || true
-    fi
+    if attached; then date -u +%FT%TZ >>"$w/adb-seen.txt"; fi
   done
 }
 
@@ -164,9 +189,9 @@ run_window() { # <folder> <arm>
   a shell dumpsys battery >"$w/battery-end.txt"
   a shell dumpsys jobscheduler >"$w/jobs.txt"
   a shell am get-standby-bucket $pkg >"$w/bucket-end.txt"
-  if [ -f "$w/adb-seen.txt" ]; then echo "the phone was on adb during the window" >"$w/void"; fi
+  "$LP3_LEASE_SH" renew "$BATTERY_LEASE_HOLDER" 600 >/dev/null || die "lease renew failed: not your lease?"
   touch "$w/done"
-  log "$(basename "$w") ended$([ -f "$w/void" ] && echo ", void: $(cat "$w/void")")"
+  log "$(basename "$w") ended, on adb for $(cat "$w/adb-seen.txt" 2>/dev/null | wc -l | tr -d ' ') polls of ${poll_s}s"
 }
 
 hub on
@@ -175,6 +200,7 @@ connect "$reconnect_s" || die "phone $serial not found by adb mdns services (_ad
 a shell dumpsys package $pkg | grep -q 'versionCode=' || die "$pkg is not installed"
 a shell dumpsys package $pkg | grep pkgFlags | grep -q DEBUGGABLE && die "$pkg is debuggable: install the benchmark build"
 "$LP3_LEASE_SH" renew "$BATTERY_LEASE_HOLDER" 600 >/dev/null || die "take the LP3 lease as $BATTERY_LEASE_HOLDER first"
+[ -f "$run/adb-auto-connect.txt" ] || probe_auto_connect
 
 i=0
 while [ "$i" -lt 6 ]; do

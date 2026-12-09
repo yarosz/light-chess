@@ -44,10 +44,11 @@ minutes, the worst case) against no Ticket, six 4 h windows on battery in a bala
 batterystats' screen-off discharge, with the noise floor. Pass mark: 2 % of capacity per day (owner,
 2026-12-09). No person needed: `scripts/battery-run.sh` switches the phone's hub port with uhubctl on
 the second Mac, drives adb over wireless debugging (kept on by ADB Keeper, the same in both arms),
-switches the arm and checks it in JobScheduler, and resumes a stopped run; `scripts/battery-test.sh`
-checks it against fakes. Not run: it needs the LP3 lease (a real `until`, renewed every window) for 30
-to 40 h, and starts only after the main coordinator merges the revision. The arm-switch taps are
-untested on the phone; the JobScheduler check stops the run if they miss.
+switches the arm and checks it in JobScheduler, records the minutes the shared adb server re-attaches
+the phone (mDNS auto-connect) instead of voiding them, and resumes a stopped run;
+`scripts/battery-test.sh` checks it against fakes. The arm-switch taps and the JobScheduler check were
+rehearsed on the Chess emulator against staging. Not run: it needs the LP3 lease (a real `until`,
+renewed twice a window) for 30 to 40 h, and starts only after the main coordinator merges the revision.
 
 ## Play online's cap of five and the bottom bar, 2026-12-08 (decision log PV77; draft PR, branch ui/limit-five)
 
