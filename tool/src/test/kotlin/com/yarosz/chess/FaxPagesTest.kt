@@ -147,7 +147,7 @@ class FaxPagesTest {
         assertEquals(FaxPage.EXCHANGE, page.page, "never Name them for an offer that wasn't saved")
         assertEquals(UiCopy.OFFER_NOT_SENT, page.error)
         assertEquals(PlayAgain.CAN_OFFER, owner.state.value.playAgain[id])
-        assertEquals(FriendMenuEntry.EXCHANGE, FriendMenu.of(assertNotNull(owner.state.value.game(id)), owner.state.value, null).first().entry)
+        assertEquals(FriendMenuEntry.EXCHANGE, FriendMenu.of(assertNotNull(owner.state.value.game(id)), owner.state.value, null, now = relay.now).first().entry)
 
         relay.contactKeys = true
         page.yes()
@@ -163,7 +163,7 @@ class FaxPagesTest {
         FaxViewModel(owner, FaxPage.EXCHANGE, id, null).shown()
         assertEquals(ExchangeAsk.ON_LEAVING, owner.state.value.exchangeAsked[id])
         assertFalse(Exchange.asksOnLeaving(assertNotNull(owner.state.value.game(id)), owner.state.value.playAgain[id], owner.state.value.exchangeAsked[id]))
-        assertEquals(FriendMenuEntry.EXCHANGE, FriendMenu.of(assertNotNull(owner.state.value.game(id)), owner.state.value, null).first().entry, "NO is not now")
+        assertEquals(FriendMenuEntry.EXCHANGE, FriendMenu.of(assertNotNull(owner.state.value.game(id)), owner.state.value, null, now = relay.now).first().entry, "NO is not now")
     }
 
     @Test
@@ -176,7 +176,7 @@ class FaxPagesTest {
         relay.now += 1
         val owner = owner()
         assertEquals(PlayAgain.NOT_AVAILABLE, owner.state.value.playAgain[id], "a late yes could make a one-sided Contact (coordinator ruling, 2026-12-08)")
-        assertTrue(FriendMenu.of(assertNotNull(owner.state.value.game(id)), owner.state.value, null).none { it.entry == FriendMenuEntry.EXCHANGE })
+        assertTrue(FriendMenu.of(assertNotNull(owner.state.value.game(id)), owner.state.value, null, now = relay.now).none { it.entry == FriendMenuEntry.EXCHANGE })
 
         val late = finishedMatch()
         relay.now += Correspondence.REMATCH_WINDOW_MS
