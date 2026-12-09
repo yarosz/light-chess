@@ -1,5 +1,15 @@
 # Ledger
 
+## Cancel game before White's first Move, 2026-12-09 (decision log PV81; draft PR #120, branch feat/cancel-game)
+
+Either player cancels a started Game whose log holds no Move (protocol v3.5, `protocol/` at
+v3.5.0-rc.1). No Result, no History, the slot frees on both phones; the Opponent's phone stops the
+Game as "Game cancelled" with Forget game. Rated Games (owner ruling): White never, Black after
+min(24 h, half the first-move time). Tests: `CancelGameTest`, `MenuTest`, `RequestsV3Test`. Open:
+the two-player run on staging waits for the chessfax/relay cancel deploy (emulator runs so far used
+a local Relay with a v3.5 stand-in); `signoff/emulator` on the final head; no release-notes file
+for the release after 0.7.7 yet, so What's new needs its line in the release PR.
+
 ## Release 0.7.7, 2026-12-09 (versionCode 19; PR 114, tag v0.7.7 on a134dce; submit to Light pending)
 
 The owner's "cut 0.7.7 and submit it" (2026-12-09), after PR 112. 0.7.7 ships Settings and History on
