@@ -32,6 +32,10 @@ run = [
   "scripts/chess-emu.sh install -r light-sdk/sdk/emulator/build/outputs/apk/debug/emulator-debug.apk",
 ]
 
+[tasks.chess-data]
+description = "Back up, restore or diff all of Chess's data on the Chess emulator (args: backup|restore|diff <dir>; AGENTS.md Devices)"
+run = "scripts/emulator/chess-data.sh"
+
 [tasks.ci]
 description = "Local CI: tests, Light-builder simulation, emulator round trip on the Chess AVD; posts signoff statuses"
 run = "scripts/ci.sh"

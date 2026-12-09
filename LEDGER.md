@@ -1,5 +1,17 @@
 # Ledger
 
+## Back up and restore Chess's data on an emulator, 2026-12-09 (B2 unit D1; draft PR, branch tools/chess-data)
+
+`scripts/emulator/chess-data.sh backup|restore|diff <dir>` (`mise run chess-data`) saves all of
+Chess's data on a Chess emulator, as root (`adb root` or `su 0`), so it covers debug, benchmark and
+release builds alike: everything in the app's data dir and user_de dir but cache/ and code_cache/.
+WorkManager's `androidx.work.workdb` is saved: after the force-stop that ends a restore, WorkManager
+reconciles JobScheduler with it at the next launch. Restore removes what the run created, chowns to
+the app's current uid, runs restorecon, and checks a sha256 list ("restored N files, matches backup").
+It never reinstalls; it warns when the installed APK differs from the backup's. Refuses any serial
+but emulator-*, and emulator-5554. `scripts/ci.sh` backs up before the round trip and restores after,
+also on failure (skipped when Chess was not installed). `scripts/emulator/chess-data-test.sh` checks
+it against a fake adb (GitHub CI and `mise run ci`). Asked for after a restore missed `no_backup/`.
 ## Cancel game before White's first Move, 2026-12-09 (decision log PV81; draft PR #120, branch feat/cancel-game)
 
 Either player cancels a started Game whose log holds no Move (protocol v3.5, `protocol/` at

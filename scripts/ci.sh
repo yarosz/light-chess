@@ -116,6 +116,8 @@ else
   note "benchmark harness: JVM test and bench.sh check passed"
   scripts/battery-test.sh >/dev/null || fail_ctx emulator "battery-run.sh check"
   note "battery run: battery-run.sh check passed"
+  scripts/emulator/chess-data-test.sh >/dev/null || fail_ctx emulator "chess-data.sh check"
+  note "emulator data: chess-data.sh check passed"
 
   lblog=$(mktemp)
   if ! scripts/light-build.sh >"$lblog" 2>&1; then
@@ -126,6 +128,21 @@ else
   note "Light-builder simulation (lightbuilder prepare + unsigned minified release): ${lb#light-build: }"
 
   emu serial >/dev/null || fail_ctx emulator "no emulator running AVD ${CHESS_AVD:-LightPhone3-chess} (mise run emu)"
+  # The round trip changes Chess's data on a shared emulator: put it back as it was, also on failure.
+  saved=""
+  restore_on_exit() {
+    local rc=$?
+    [ -n "$saved" ] || exit $rc
+    scripts/emulator/chess-data.sh restore "$saved" >&2 && rm -rf "$saved" && exit $rc
+    echo "ci: Chess's data was not restored; the backup is in $saved" >&2
+    exit 1
+  }
+  if emu shell pm path $pkg | grep -q base.apk; then
+    dir=$(mktemp -d)
+    scripts/emulator/chess-data.sh backup "$dir" >/dev/null || { rm -rf "$dir"; fail_ctx emulator "backing up Chess's data (chess-data.sh)"; }
+    saved=$dir
+    trap restore_on_exit EXIT
+  fi
   # Android letterboxes a portrait-locked app whose area is shorter than wide; the LP3 gives
   # 1080x1168 at 480 dpi, so an emulator that differs lays out a board no phone shows.
   app=$(emu shell dumpsys window displays | grep -m1 ' app=' | tr -d '\r' | grep -oE 'app=[0-9]+x[0-9]+')
@@ -138,6 +155,13 @@ else
   scripts/emulator-build.sh ./gradlew -q --console=plain :tool:assembleDebug || fail_ctx emulator "assembleDebug"
   line=$(roundtrip tool/build/outputs/apk/debug/tool-debug.apk) || fail_ctx emulator "round trip: $line"
   note "emulator round trip: $line"
+  if [ -n "$saved" ]; then
+    restored=$(scripts/emulator/chess-data.sh restore "$saved") || fail_ctx emulator "restoring Chess's data (chess-data.sh)"
+    rm -rf "$saved"; saved=""
+    note "emulator data: ${restored#chess-data: }"
+  else
+    note "emulator data: Chess was not installed before the run, nothing to restore"
+  fi
 fi
 
 note "run: $(( $(date +%s) - started ))s by \`scripts/ci.sh\` (local CI, agent session)"
