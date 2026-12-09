@@ -243,8 +243,7 @@ object FriendRows {
         val playing = live.filter { it.stage == Stage.ACTIVE }
         val yours = playing.filter { it.log?.game?.position?.sideToMove == it.seat.side }.sortedBy(::left)
         val theirs = (playing - yours.toSet()).sortedBy(::left)
-        // This phone's invite to a Contact shows on the Fax numbers page, not here.
-        val invites = live.filter { it.stage == Stage.WAITING && it.contactInvite == null }
+        val invites = live.filter { it.stage == Stage.WAITING }
         val over = live.filter { it.stage == Stage.OVER && inRematchWindow(it, now) }.sortedByDescending { it.closedAt ?: 0 }
         return buildList {
             fun row(label: String, state: String, game: CorrespondenceGame, invite: Boolean = false, menu: Boolean = false) =
@@ -300,6 +299,7 @@ object FriendRows {
         val invite = game.invite
         val code = invite?.code
         return when {
+            game.contactInvite != null -> UiCopy.inviteTo(game.label) to if (invite?.cancelling == true) saved else UiCopy.expiresIn((invite?.expiresAt ?: now) - now)
             code == null -> game.label to UiCopy.REMATCH_SENT
             invite.cancelling -> InviteCodes.display(code) to saved
             else -> InviteCodes.display(code) to UiCopy.expiresIn(invite.expiresAt - now)

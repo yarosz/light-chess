@@ -763,14 +763,16 @@ beta is turned back on.
 - When both said yes, the phone that asked first hears "Fax numbers" over `"$label said yes"`, with
   the asterisk on the Game's row; the phone that answered just did it. Play online's "FAX #" has
   an asterisk while a Contact is new or its invite lapsed unseen; only that Contact's own page clears
-  it (PV62), never the list. At the cap of five, Play online's note is `"Finish a game first. Your
-  invite to $name counts as one."` while this phone's invite to a Contact, listed only on Fax numbers,
-  holds one of the five (an invite still being opened counts too); Fax numbers' line under Add someone
-  says the same, and Invite to a game is refused with it. Add someone's inner pages lose the cap, as
-  PV77 has it for Share or enter a code.
+  it (PV62), never the list. This phone's invite to a Contact is also a row on Play online among the
+  waiting ones, `"Invite to $name · Expires in 47h"` (`"· Saved · will send"` while being sent), which
+  opens its page with CANCEL, so it counts in the title like any row. At the cap of five Play online
+  says PV77's line, "Five is the most at once. Finish a game or cancel a code to start another.", and
+  Fax numbers shows the same line in Add someone's place, then the list. Add someone's and Invite to a
+  game's pages lose the cap, as PV77 has it for Share or enter a code: a refused request says "Five is
+  the most at once".
 - The Contacts' rows on "Fax numbers": the name; "Ben · Expires in 47h" while this phone's invite
   waits, "Mira · Invites you · 47h" while theirs does; then "These names stay on this phone. ChessFax
-  never sees your fax numbers.", lightened. This phone's invite shows here, not among Play online's Games.
+  never sees your fax numbers.", lightened.
 - One Contact, titled with its name: "Invite to a game" (or "Invite sent · Expires in 47h", or
   "Invites you · 47h"), "Rename", `"Forget $name"`, then lightened `"First played $date"` in the Games
   list's date style ("First played 2026.12.08", the day the exchange was made). Forget works in place,

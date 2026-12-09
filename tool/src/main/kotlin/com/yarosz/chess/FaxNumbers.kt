@@ -61,7 +61,7 @@ object Exchange {
 }
 
 /** What a Fax numbers row opens: a Contact's page, or its invite to this phone. */
-enum class FaxTap { CONTACT, INCOMING }
+enum class FaxTap { CONTACT, INCOMING, SENT }
 
 /** A row of Play online or of the Fax numbers page for [contactId]. */
 data class FaxRow(val text: String, val contactId: String, val tap: FaxTap, val unseen: Boolean = false, val description: String = text)
@@ -82,6 +82,16 @@ object FaxNumbers {
 
     /** Fax numbers has Unseen News, FAX #'s asterisk: a new Contact, or an invite of this phone's that lapsed unseen. */
     fun listUnseen(contacts: List<Contact>): Boolean = contacts.any { !it.listed || it.unanswered }
+
+    /**
+     * Play online's rows for this phone's invites still being sent ("Invite to Ben · Saved · will
+     * send"); once the Relay has it, the waiting Game is the row ([FriendRows]). Each opens the Sent page.
+     */
+    fun openingRows(contacts: List<Contact>, reach: Reach): List<FaxRow> = contacts.filter { it.opening != null }.map { c ->
+        val label = UiCopy.inviteTo(c.name)
+        val state = UiCopy.saved(reach)
+        FaxRow(UiCopy.friendRow(label, state), c.id, FaxTap.SENT, description = UiCopy.friendRowDescription(label, state))
+    }
 
     /** Play online's rows for the invites Contacts sent this phone: "Mira* · Invites you · 47h". */
     fun incomingRows(contacts: List<Contact>, now: Long): List<FaxRow> = contacts.mapNotNull { c ->
@@ -177,14 +187,5 @@ object FaxNumbers {
             contact.unanswered -> Sent(listOf(UiCopy.didntAnswer(contact.name)), cancellable = false, waits = false)
             else -> Sent(listOf(name), cancellable = false, waits = false)
         }
-    }
-
-    /**
-     * The cap of five's line on Play online and its pages: "Finish a game first", and why when this
-     * phone's invite to a Contact, which Play online doesn't list, holds one of the five.
-     */
-    fun capLine(contacts: List<Contact>, games: List<CorrespondenceGame>, otherwise: String = UiCopy.refusal(Refusal.CAP_REACHED)): String {
-        val held = contacts.firstOrNull { it.opening != null || invitation(it, games) != null }
-        return if (held == null) otherwise else UiCopy.capWithInvite(held.name)
     }
 }

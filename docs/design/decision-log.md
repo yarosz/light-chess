@@ -3327,16 +3327,20 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
      offers in a code Game already started (its automatic offer is decided once, PV70.3's rule).
   5. Unchanged from PV70 and its rounds: the exchange after a Find an opponent Game, one exchange deadline
      per chain, Name them, the list, inviting, Forget, and no copy about ratings (Games between Contacts
-     stay unrated). At the cap of five, Contacts stay rows that open; Invite to a game is refused with
-     "Finish a game first. Your invite to $name counts as one." when this phone's invite holds a slot.
+     stay unrated). At the cap of five, Contacts stay rows that open; a refused invite says the
+     Refusal's copy, "Five is the most at once" (PV77).
   6. Fax numbers get no What's new line while they are a beta feature.
   With Play online's bottom bar (PV77; owner, 2026-12-08, later) the right corner reads "FAX #", in
   the beta and after, spoken "Fax numbers" so TalkBack never says "number sign", and opens Fax
   numbers (no "Fax numbers" row); the empty state's line is "FAX # plays someone you know: add them
   once, then invite them anytime."; at five FAX # stays while FIND GAME goes. The cap counts a
-  Contact Invite still being opened (`Correspondence.slotsUsed`), and at five Play online's note names
-  the Contact whose invite from this phone holds a slot ("Your invite to $name counts as one"), since
-  Play online doesn't list it. With fax numbers off, such an invite and a yes to one saved offline are
+  Contact Invite still being opened (`Correspondence.slotsUsed`).
+  Coordinator, on the shots (2026-12-09): this phone's invite to a Contact is a row on Play online like
+  an unused code, "Invite to Ben · Expires in 48h" ("· Saved · will send" while it is being sent), that
+  opens its page with CANCEL, so "5 of 5" always shows five things; at five Play online says the
+  owner's line, "Five is the most at once. Finish a game or cancel a code to start another." (the
+  "Finish a game first. Your invite to $name counts as one." variant is gone), and Fax numbers shows
+  that line in Add someone's place, then the list: nothing grey looks like a button. With fax numbers off, such an invite and a yes to one saved offline are
   hidden with their Contacts and take no slot (`Correspondence.games`, `.seats`). Code: `OnlineCorner.FAX`, `OnlineCorner.of`, `UiCopy.FAX_CORNER`.
   Test: `OnlineListTest`.
   Owner, 2026-12-08, later: players "exchange" fax numbers, never "swap", in every user-visible string

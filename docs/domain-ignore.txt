@@ -651,7 +651,7 @@ These names stay on this phone. ChessFax never sees your fax numbers.
 Your phones keep the numbers. ChessFax never sees them.
 $name didn't answer
 $name's invite ends in 
-Finish a game first. Your invite to $name counts as one.
+Invite to $name
 First played $date
 A draw, a rematch, fax numbers or a game is offered, or someone waits at other days.
 # Fax numbers behind the beta switch (decision log PV79): Add someone, Share or enter a code's page

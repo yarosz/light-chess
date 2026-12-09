@@ -412,10 +412,13 @@ class FaxScreen(
     private fun ColumnScope.List(state: FriendState, now: Long) {
         TopBar(UiCopy.FAX_NUMBERS)
         LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
-            MenuRow(UiCopy.ADD_SOMEONE, lighten = state.full) {
-                navigateTo({ FriendScreen(it, FriendPage.CODE) }) { exit -> if (exit?.open != null) pop(exit) }
+            if (state.full) {
+                MenuLine(UiCopy.AT_FIVE, lighten = true, vertical = Rows.ROW_PADDING)
+            } else {
+                MenuRow(UiCopy.ADD_SOMEONE) {
+                    navigateTo({ FriendScreen(it, FriendPage.CODE) }) { exit -> if (exit?.open != null) pop(exit) }
+                }
             }
-            if (state.full) MenuLine(FaxNumbers.capLine(state.contacts, state.games), lighten = true)
             for (row in FaxNumbers.list(state.contacts, state.games, now, state.reach)) {
                 MenuRow(row.text, description = row.description) {
                     open(if (row.tap == FaxTap.INCOMING) FaxPage.INCOMING else FaxPage.CONTACT, row.contactId)
@@ -470,11 +473,10 @@ class FaxScreen(
             MenuChoices(listOf(UiCopy.WHITE, UiCopy.BLACK, UiCopy.RANDOM), vm.side.ordinal) { vm.side = SideChoice.entries[it] }
             MenuLine(UiCopy.DAYS_PER_MOVE)
             MenuChoices(Protocol.DAYS_PER_MOVE.map { "$it" }, Protocol.DAYS_PER_MOVE.indexOf(vm.days)) { vm.days = Protocol.DAYS_PER_MOVE[it] }
-            val error = vm.error ?: FaxNumbers.capLine(state.contacts, state.games).takeIf { state.full }
-            if (error != null) MenuLine(error, lighten = true)
+            vm.error?.let { MenuLine(it, lighten = true) }
         }
         val label = if (vm.busy) UiCopy.SENDING else UiCopy.INVITE
-        ActionBar(listOf(StripButton(label, label, enabled = !vm.busy && !state.full) { vm.invite() }))
+        ActionBar(listOf(StripButton(label, label, enabled = !vm.busy) { vm.invite() }))
     }
 
     /** The invite sent: "Waiting for Anna", "Expires in 48h", CANCEL; "Anna didn't answer" once it lapsed. Accepted, it opens the board. */

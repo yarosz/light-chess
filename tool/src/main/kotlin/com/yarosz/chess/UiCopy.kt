@@ -281,6 +281,9 @@ object UiCopy {
     const val CODE_HELP = "CODE plays someone you know: give them a code, or enter theirs."
     const val SHARE_OR_ENTER_CODE = "Share or enter a code"
 
+    /** This phone's invite to a Contact, as Play online's row names it (PV79): "Invite to Ben · Expires in 47h". */
+    fun inviteTo(name: String) = "Invite to $name"
+
     /**
      * Play online's right corner with fax numbers on (PV79; owner, 2026-12-08): it opens Fax numbers.
      * Spoken as [FAX_NUMBERS], so TalkBack never says "number sign".
@@ -482,9 +485,6 @@ object UiCopy {
 
     /** A Contact's page after a no to their invite: none can go to them until it ends. "Mira's invite ends in 47h". */
     fun inviteEnds(name: String, left: Long) = "$name's invite ends in " + oneUnit(left, days = false)
-
-    /** The cap's line when this phone's invite to a Contact, not listed on Play online, holds one of the five. */
-    fun capWithInvite(name: String) = "Finish a game first. Your invite to $name counts as one."
 
     /** The invited phone's question: "Play Mira at 3 days per move?"; "Play Mira?" at a Time Control this Chess doesn't know. */
     fun playAt(name: String, days: Int?) = if (days == null) "Play $name?" else "Play $name at ${dayCount(days)} per move?"

@@ -174,7 +174,8 @@ class FaxNumbersTest {
         val sentRow = FaxNumbers.list(a.c.contacts, a.c.games, relay.now).single()
         assertEquals("${ca.name} · Expires in 48h", sentRow.text)
         assertEquals(listOf(UiCopy.waitingFor(ca.name), "Expires in 48h"), FaxNumbers.sent(a.c.contacts.single(), a.c.games, relay.now).lines)
-        assertTrue(FriendRows.of(a.c.games, a.c.seats, relay.now).none { it.gameId == FaxNumbers.invitation(a.c.contacts.single(), a.c.games)?.gameId }, "not on Play online")
+        val onPlayOnline = FriendRows.of(a.c.games, a.c.seats, relay.now).single { it.gameId == FaxNumbers.invitation(a.c.contacts.single(), a.c.games)?.gameId }
+        assertEquals("Invite to ${ca.name} · Expires in 48h", onPlayOnline.text, "a row on Play online, like an unused code")
 
         b.c.syncAll()
         val cb = b.c.contacts.single()

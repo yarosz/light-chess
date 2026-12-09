@@ -147,7 +147,7 @@ class OnlineListTest {
     )
 
     /** This phone's invite to [contact], waiting at its id(n). */
-    private fun invitation(contact: Contact) = scenes.waiting().copy(contactId = contact.id, contactInvite = contact.inviteId, invite = null)
+    private fun invitation(contact: Contact) = scenes.waiting().copy(label = contact.name, contactId = contact.id, contactInvite = contact.inviteId)
 
     @Test
     fun `with fax numbers on the right corner reads FAX # and is spoken Fax numbers`() {
@@ -175,11 +175,16 @@ class OnlineListTest {
     }
 
     @Test
-    fun `an invite to a Contact being opened takes a slot, and at five the note names who it is for`() {
+    fun `an invite to a Contact being sent is a row and a slot, and at five the line is the owner's`() {
         val held = contact("Ana", opening = true)
         val state = FriendState(games = listOf(scenes.yourMove(), scenes.waiting()), seats = listOf(seat), ticket = ticket, contacts = listOf(contact("Bo"), held), faxNumbers = true)
         assertEquals(5, state.slotsUsed)
-        assertEquals(listOf("Finish a game first. Your invite to Ana counts as one."), OnlineList.of(state, now).notes)
+        val list = OnlineList.of(state, now)
+        assertEquals(listOf("Five is the most at once. Finish a game or cancel a code to start another."), list.notes)
+        val row = list.invites.single()
+        assertEquals("Invite to Ana · ${UiCopy.saved(state.reach)}", row.text)
+        assertEquals(FaxTap.SENT, row.tap)
+        assertEquals(5, listOfNotNull(list.ticket).size + list.invites.size + list.rows.size, "5 of 5 shows five rows")
     }
 
     @Test
@@ -190,20 +195,25 @@ class OnlineListTest {
     }
 
     @Test
-    fun `at five the note names the Contact whose waiting invite holds a slot`() {
+    fun `this phone's waiting invite to a Contact is a row among the waiting ones, so 5 of 5 shows five rows`() {
         val ana = contact("Ana")
-        val state = FriendState(games = listOf(scenes.yourMove(), scenes.waiting(), invitation(ana)), seats = listOf(seat), ticket = ticket, contacts = listOf(ana), faxNumbers = true)
+        val invite = invitation(ana)
+        val state = FriendState(games = listOf(scenes.yourMove(), scenes.waiting(), invite), seats = listOf(seat), ticket = ticket, contacts = listOf(ana), faxNumbers = true)
         assertEquals(5, state.slotsUsed)
-        assertEquals(listOf(UiCopy.capWithInvite("Ana")), OnlineList.of(state, now).notes)
+        val list = OnlineList.of(state, now)
+        assertEquals(listOf(UiCopy.AT_FIVE), list.notes)
+        val row = list.rows.single { it.gameId == invite.gameId }
+        assertTrue(row.text.startsWith("Invite to Ana · Expires in "), row.text)
+        assertEquals(5, listOfNotNull(list.ticket).size + list.invites.size + list.rows.size)
     }
 
     @Test
-    fun `an invite to a Contact alone holds a slot, so the page drops No games yet but keeps the corners' lines`() {
+    fun `an invite to a Contact alone is the page's one row, under 1 of 5`() {
         val ana = contact("Ana")
         val list = OnlineList.of(FriendState(games = listOf(invitation(ana)), contacts = listOf(ana), faxNumbers = true), now)
         assertEquals("Play online · 1 of 5", list.title)
-        assertTrue(list.rows.isEmpty())
-        assertEquals(listOf(OnlineCorner.FIND_GAME, OnlineCorner.FAX).map { it.help }, list.notes)
+        assertEquals(1, list.rows.size)
+        assertTrue(list.notes.isEmpty())
     }
 
     @Test
