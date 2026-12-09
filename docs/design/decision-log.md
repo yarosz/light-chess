@@ -3036,3 +3036,21 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Code: `OnlineList.of(state, now, unseen)`, `OnlineCorner`, `Correspondence.slotsUsed`,
     `FriendState.slotsUsed`, `UiCopy.playOnlineTitle`, `AT_FIVE`, `FIVE_AT_ONCE`; `findRow` is null
     without a waiting Ticket. Test: `OnlineListTest`.
+
+## Ratings on the phone (design; coordinator defaults, 2026-12-09; owner may override)
+- PV74 DESIGN (coordinator default, 2026-12-09; owner may override; chessfax/relay decision log PV74
+  holds the Relay's side, protocol v3.4). Only Find an opponent Games are rated, ratings can't be
+  turned off (owner), and the phone keeps one rating note. The design is `docs/design/ratings.md`,
+  with its mocks in `docs/design/ratings/`:
+  - One file, `rating.json`, in `no_backup` (V3): the note, the one request in flight (written before
+    it is sent, W9), the tokens by seat hash, the keys, and the changes History shows. The next
+    request is a pure function of the file: a pending retry, then a Settle, then the player's Ticket,
+    then a Renew.
+  - Every answer's note is checked (form, signature, exact tokens) before it replaces the held one;
+    two failures make it Stuck, and FIND OPPONENT offers UNRATED or RESET.
+  - Shown: Find an opponent and a Your rating page; the board's action-row ends on a Rated Game (the
+    Opponent left, the user right, as J1's Captured Pieces); the Game's Menu; the change at the end
+    and in History. Home shows nothing (Q1 kept). "?" while Provisional.
+  - The Conduct Count is "Left unfinished": always on Your rating, on the Opponent only above 0.
+  - Open with the owner: the board placement, "?" beside Puzzles' parentheses, the conduct wording,
+    no general reset, the What's new line.

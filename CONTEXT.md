@@ -238,6 +238,49 @@ never asked. The phone proposes one at a time, the first the Relay lists; saying
 keeps waiting at the Ticket's own days.
 _Avoid_: cross-match (the feature request's word), Time Control change
 
+**Correspondence Rating**:
+The user's strength in rated Games, a Glicko-2 rating with its deviation and volatility, read from
+the Rating Note. Shown with "?" while Provisional. Never the Player Rating, which is for Puzzles.
+_Avoid_: rating (alone), Elo, score
+
+**Rating Note**:
+The one signed record of the Correspondence Rating the phone keeps (protocol v3.4 "note"). It also holds the
+number of Rated Games, the Conduct Count, the day it was issued, a random id and the Rating Token of each
+open rated Ticket or Game. Every request that carries it uses it once and answers the next one. Kept
+out of every backup.
+_Avoid_: token, certificate, account
+
+**Rated Game**:
+A Game from Find an opponent whose two Tickets were opened with a Rating Note, that has a Move, and
+that the Referee judged throughout. Decided by the Relay when the Game closes.
+_Avoid_: ranked game, competitive
+
+**Rating Token**:
+The Relay's 16-byte name for one rated Ticket and the Game it becomes, held in the Rating Note until
+it is Settled. Only the Relay can compute one. Not a Live ticket, not an Invite Code.
+_Avoid_: slot (that is the cap of five's unit)
+
+**Settle**:
+Asking the Relay to take every finished Game and ended Ticket on the Rating Note into it, at once,
+in the order their results were written. Chess settles as soon as one ends, and always within 30 days.
+_Avoid_: sync, claim, collect (the privacy statement's word for readers; fine in copy, not in code)
+
+**Provisional**:
+An Correspondence Rating whose deviation is above 110. Shown with "?" after the number ("1500?"). On a
+measured run of the reference Glicko-2 this lasts 11 to 22 Rated Games, depending on how sure the
+opponents' ratings are.
+_Avoid_: unrated, beginner
+
+**Conduct Count**:
+The number of Rated Games a player lost on time after leaving them (the Relay never sent them the
+latest Move) or after a refused entry. Shown, never punished, in v3.4. Shown as "Left unfinished".
+_Avoid_: penalty, strikes, abandonment rate
+
+**Start over**:
+Taking a fresh Rating Note at 1500, Provisional, because the old one is lost or refused. It can't be
+undone and nothing carries over.
+_Avoid_: reset (the Puzzles' word for the Player Rating; the RESET button is UI copy only)
+
 **Invite Code**:
 A short code that one player passes to another, outside the Tool, to let them take the other Seat
 of a new Correspondence Game: Share or enter a code, in Play online. It works once and expires after
