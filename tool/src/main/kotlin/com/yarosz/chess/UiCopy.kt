@@ -81,7 +81,10 @@ object UiCopy {
 
     fun feedbackFeature(feature: BetaFeature) = "${feature.display} (beta)"
 
-    fun feedbackTooLong(length: Int) = "Too long, $length characters of ${Feedback.MAX_CHARS} at most. Go back to shorten it."
+    fun feedbackTooLong(length: Int): String {
+        val over = length - Feedback.MAX_CHARS
+        return (if (over == 1) "1 character" else "$over characters") + " too long. Go back to shorten it."
+    }
 
     /** Why SEND didn't send, grey, with no retry of its own: SEND again is the player's choice. */
     fun feedbackFailed(result: FeedbackResult): String = when (result) {

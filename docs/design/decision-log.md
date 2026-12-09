@@ -3105,3 +3105,6 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     `HomeTest`.
   Why: the owner's dark launch. Kept on the phone so the Relay holds no list of testers; one registry
   so a feature joins the beta by adding an entry, and a release can drop the whole beta in one line.
+  - Too long (owner, 2026-12-09): the review page counts what to cut, "1 character too long. Go back
+    to shorten it." or "N characters too long. Go back to shorten it.", N being the length less
+    `Feedback.MAX_CHARS`. `UiCopy.feedbackTooLong`, tested in `BetaFeedbackTest`.

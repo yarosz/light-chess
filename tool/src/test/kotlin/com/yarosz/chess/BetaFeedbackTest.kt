@@ -85,7 +85,8 @@ class BetaFeedbackTest {
         assertTrue(review(flow).tooLong)
         flow.sendTo(relay)
         assertEquals(emptyList(), relay.requests)
-        assertEquals("Too long, 2001 characters of 2000 at most. Go back to shorten it.", UiCopy.feedbackTooLong(2001))
+        assertEquals("1 character too long. Go back to shorten it.", UiCopy.feedbackTooLong(Feedback.MAX_CHARS + 1))
+        assertEquals("37 characters too long. Go back to shorten it.", UiCopy.feedbackTooLong(Feedback.MAX_CHARS + 37))
     }
 
     @Test
