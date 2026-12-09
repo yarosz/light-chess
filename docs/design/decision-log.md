@@ -3060,3 +3060,47 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     `scrolls` are gone. Tests: `GameOwnerTest` (Home, every Menu page over or off the board,
     Notifications, the seed screen; the boards take it) and `FriendOwnerTest` (every Play online page
     and the list).
+
+## The beta switch and Beta feedback (owner, 2026-12-08; plan 2 spec sections 2 and 3)
+- PV76 RULING (owner, 2026-12-08: "a dark launch: 7 taps on the version number; Beta feedback goes to
+  the relay"; AMENDS PV72's About and N11's Home rows): Chess gets a beta switch and, while it is on, a
+  way to tell the owner what went wrong. Contradiction: beta features (fax numbers, PV79) need real
+  players before they are public, and those players need a channel back, but Chess keeps no
+  accounts and the Relay must not learn who plays whom, or who is in the beta.
+  - The switch: seven taps on About's version line ("Chess 0.7.x") ask "Turn on beta features? They
+    may change or break, and you can send feedback from Home." YES / NO in the bar. Seven more taps
+    while on ask "Turn off beta features?" (coordinator's words, for the owner). NO, or the back
+    arrow, leaves it as it was. The line looks like the others; anyone can find it. Not a secret and
+    not a security boundary.
+  - Stored on the phone only: `beta.txt` in filesDir ("on" or "off"), through `SaveFile`. The Relay is
+    never told who is in the beta: the only time the switch leaves the phone is inside a Beta feedback
+    message the player chose to send, as its features list.
+  - One switch for a registry: `BetaFeature` (one entry now, `FAX_NUMBERS`, wire "fax-numbers"); beta
+    on turns every entry on (`BetaOwner.isOn`, `features`). A release turns the whole beta off with
+    `Beta.AVAILABLE = false`: then nothing is on and the taps offer nothing, whatever `beta.txt` says,
+    and the file stays for a later build.
+  - Home: "Beta feedback" while beta is on (and Play online exists), the last row before Settings
+    (coordinator's default; six rows still fit one screen, `HomeTest`). It writes no mode.
+  - Beta feedback: LightOS's editor ("Beta feedback", NEXT), then a review page, "Chess will send
+    this:", with the message, "Version: 0.7.x" and "Beta features: fax-numbers", exactly the body's
+    three fields; SEND alone sends. Back from the review page, the arrow or the system's, reopens the
+    editor on the same words (the review page is a screen of its own for this, and its view model
+    tells the flow when it is popped); cancelling the editor leaves Beta feedback. A message is
+    trimmed, 1 to 2,000 characters; a longer one shows "Too long" and SEND greyed. Sent: "Sent. Thank
+    you." Refused or unanswered: one grey line under the review ("Too many messages for now. Try
+    again later." for `rate_limited`, "ChessFax couldn't take this message." for any other refusal,
+    PV41's words plus "Not sent." with no network, else "It may not have arrived."); no retry of its
+    own, SEND again is the player's.
+  - The request: `POST /v3/feedback`, `{"message", "version", "features"}`, no bearer, the usual
+    User-Agent (PV64). Only 204 is kept: another 2xx is no answer, as staging's Cloudflare Access
+    redirect showed (a 302 that OkHttp follows to a 200 login page). `RelayClient.answered` counts a
+    204 as the Relay answering, so Play online's words (PV41) stay right after a send. OkHttp's
+    retry on a dropped pooled connection may deliver a message twice; accepted. Not a protocol route, so not a `Route` (relay side PV78). No device
+    data, no Seat, no Game id, no key. Only `FriendOwner` makes the Relay's client (BoundaryTest), so
+    the request goes through `FriendOwner.sendFeedback`; test builds talk to staging (PV58).
+  - Code: `Beta.kt` (`BetaFeature`, `Beta`, `BetaOwner`, `VersionTaps`), `BetaFeedback.kt`
+    (`FeedbackFlow`, `FeedbackStep`, `FeedbackResult`, `FeedbackReview`, the two screens),
+    `relay/Feedback.kt`, `RelayClient.feedback`. Tests: `BetaTest`, `BetaFeedbackTest`, `BetaHomeTest`,
+    `HomeTest`.
+  Why: the owner's dark launch. Kept on the phone so the Relay holds no list of testers; one registry
+  so a feature joins the beta by adding an entry, and a release can drop the whole beta in one line.

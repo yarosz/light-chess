@@ -33,7 +33,7 @@ object Beta {
  * it. Process-wide, like [ModeOwner]. With [available] false (a release without a beta) nothing is
  * on, whatever `beta.txt` says, and the file stays for a later build that has one.
  */
-class BetaOwner private constructor(dir: File, private val available: Boolean) {
+class BetaOwner private constructor(dir: File, val available: Boolean) {
     private val file = SaveFile(dir, FILE, { if (it) ON else OFF }, { text -> text.trim().let { if (it == ON) true else if (it == OFF) false else null } })
     private val onFlow = MutableStateFlow(available && file.load() == true)
 
@@ -77,11 +77,11 @@ enum class BetaOffer { TURN_ON, TURN_OFF }
  * The taps on one About page's version line (PV76): every [Beta.TAPS]th offers to turn beta on, or
  * off while it is on, and counting starts again. A build without a beta offers nothing.
  */
-class VersionTaps(private val beta: BetaOwner, private val available: Boolean = Beta.AVAILABLE) {
+class VersionTaps(private val beta: BetaOwner) {
     private var count = 0
 
     fun tap(): BetaOffer? {
-        if (!available || ++count < Beta.TAPS) return null
+        if (!beta.available || ++count < Beta.TAPS) return null
         count = 0
         return if (beta.on.value) BetaOffer.TURN_OFF else BetaOffer.TURN_ON
     }

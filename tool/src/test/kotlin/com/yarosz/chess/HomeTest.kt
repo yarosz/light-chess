@@ -10,10 +10,10 @@ import kotlin.test.assertTrue
 class HomeTest {
 
     @Test
-    fun `Home lists its rows in N11's order, Settings last with its asterisk after an update (PV72, PV75)`() {
-        val rows = HomeRows.of(unseen = true, whatsNew = true)
+    fun `Home lists its rows in N11's order, Beta feedback while beta is on, Settings last with its asterisk after an update (PV72, PV75, PV76)`() {
+        val rows = HomeRows.of(unseen = true, whatsNew = true, beta = true)
         assertEquals(
-            listOf("Puzzles", "Play the computer", "Play online*", "History", "Settings*"),
+            listOf("Puzzles", "Play the computer", "Play online*", "History", "Beta feedback", "Settings*"),
             rows.map { it.text },
         )
         assertEquals(HomeEntry.entries, rows.map { it.entry }, "one row per entry, in the enum's order")
@@ -40,7 +40,7 @@ class HomeTest {
     }
 
     /**
-     * N11 with N10's rule, at LD1's size: five rows ("Settings*" included, PV75) under the top bar fit the LP3's app area. A `Heading` row is 38 design px at a line height of 1.35 (33.3 dp
+     * N11 with N10's rule, at LD1's size: six rows ("Beta feedback" and "Settings*" included, PV75, PV76) under the top bar fit the LP3's app area. A `Heading` row is 38 design px at a line height of 1.35 (33.3 dp
      * on the LP3) and [Rows.HOME_ROW_PADDING] above and below, each on one line; the bar is
      * 40 dp and [Rows.HOME_TOP] sits above the first row.
      */
@@ -48,7 +48,7 @@ class HomeTest {
     fun `Home fits one screen on the LP3 (N11, N10, LD1)`() {
         val line = AkkuratProxy.size(38f) * 1.35f
         val room = 360f - 2 * 24f
-        val total = 40f + Rows.HOME_TOP.value + HomeRows.of(true, whatsNew = true).sumOf { row ->
+        val total = 40f + Rows.HOME_TOP.value + HomeRows.of(true, whatsNew = true, beta = true).sumOf { row ->
             val lines = if (AkkuratProxy.width(row.text, 38f) <= room) 1 else 2
             (lines * line + 2 * Rows.HOME_ROW_PADDING.value).toDouble()
         }.toFloat()

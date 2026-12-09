@@ -39,7 +39,7 @@ class BetaTest {
     @Test
     fun `seven taps offer to turn beta on, and seven more while it is on offer to turn it off`() {
         val beta = restart()
-        val taps = VersionTaps(beta, available = true)
+        val taps = VersionTaps(beta)
         assertEquals(List(6) { null }, taps.tapTimes(6))
         assertEquals(BetaOffer.TURN_ON, taps.tap())
         beta.set(true)
@@ -52,7 +52,7 @@ class BetaTest {
     @Test
     fun `NO leaves beta as it was, and the next seven taps offer again`() {
         val beta = restart()
-        val taps = VersionTaps(beta, available = true)
+        val taps = VersionTaps(beta)
         assertEquals(BetaOffer.TURN_ON, taps.tapTimes(7).last())
         assertEquals(List(6) { null } + BetaOffer.TURN_ON, taps.tapTimes(7))
         assertFalse(beta.on.value)
@@ -88,7 +88,7 @@ class BetaTest {
         assertFalse(beta.on.value)
         assertFalse(beta.isOn(BetaFeature.FAX_NUMBERS))
         assertEquals(emptyList(), beta.features())
-        assertNull(VersionTaps(beta, available = false).tapTimes(21).firstOrNull { it != null })
+        assertNull(VersionTaps(beta).tapTimes(21).firstOrNull { it != null })
         assertTrue(restart().on.value, "a later build with a beta finds it as it was left")
     }
 }

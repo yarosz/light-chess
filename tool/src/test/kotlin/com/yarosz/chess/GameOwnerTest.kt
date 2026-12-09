@@ -151,11 +151,11 @@ class GameOwnerTest {
         val modes = ModeOwner.of(dir)
 
         // Home's Play the computer before games.json is read, or with no Game in progress, opens New game.
-        MenuViewModel(puzzles, game, modes, MenuPage.NEW_GAME, overGame = false).shown()
+        MenuViewModel(puzzles, game, modes, MenuPage.NEW_GAME, overGame = false, BetaOwner.of(dir)).shown()
         assertFalse(engine.searches.tryAcquire(300, TimeUnit.MILLISECONDS), "no search behind a page opened from Home")
 
         // The same page opened from the board's Result (Next) or its Menu sits over the board.
-        MenuViewModel(puzzles, game, modes, MenuPage.NEW_GAME, overGame = true).shown()
+        MenuViewModel(puzzles, game, modes, MenuPage.NEW_GAME, overGame = true, BetaOwner.of(dir)).shown()
         assertTrue(engine.searches.tryAcquire(5, TimeUnit.SECONDS), "the computer thinks behind a page over its board")
         game.pause()
     }

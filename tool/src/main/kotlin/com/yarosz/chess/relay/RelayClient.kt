@@ -128,6 +128,27 @@ class RelayClient(private val transport: RelayTransport) {
             .checked { Protocol.isLiveTicket(it.ticket) }
     }
 
+    /**
+     * Sends one Beta feedback message (PV76). Only 204 is the Relay keeping it; a 4xx is the protocol's
+     * error shape (`bad_request`, `rate_limited`); anything else is no answer, another 2xx included
+     * (a login or captive-portal page that a redirect led to). The phone never repeats it on its own,
+     * OkHttp's retry on a dropped pooled connection aside; a lost response leaves SEND again to the
+     * player.
+     */
+    suspend fun feedback(feedback: Feedback): RelayReply<Unit> {
+        val response = try {
+            transport.exchange(RelayRequest("POST", Feedback.PATH, null, feedback.body()))
+        } catch (e: IOException) {
+            return RelayReply.Unreachable("no response: ${e.message ?: "I/O error"}")
+        }
+        if (response.status == NO_CONTENT) return RelayReply.Ok(Unit, response.status)
+        return when (val reply = decode(response, JsonElement.serializer())) {
+            is RelayReply.Ok -> RelayReply.Unreachable("status ${response.status}, not Beta feedback's 204")
+            is RelayReply.Refused -> reply
+            is RelayReply.Unreachable -> reply
+        }
+    }
+
     // ---- Find an opponent -------------------------------------------------------------------------
 
     /**
@@ -227,9 +248,14 @@ class RelayClient(private val transport: RelayTransport) {
         /**
          * Whether [response] is the Relay speaking its protocol: a 2xx with a JSON body, or a 4xx with
          * the error shape. A 5xx, a 429 with Cloudflare's page in place of ours (its daily limit, 1027),
-         * or any body that isn't the protocol's is the Relay not answering (PV41).
+         * or any body that isn't the protocol's is the Relay not answering (PV41). A 204 is Beta
+         * feedback kept.
          */
-        fun answered(response: RelayResponse): Boolean = decode(response, JsonElement.serializer()) !is RelayReply.Unreachable
+        fun answered(response: RelayResponse): Boolean =
+            response.status == NO_CONTENT || decode(response, JsonElement.serializer()) !is RelayReply.Unreachable
+
+        /** Beta feedback's success (PV76), the one answer with no body. */
+        const val NO_CONTENT = 204
 
         /** A response as a [RelayReply]: a 2xx body read as [serializer], a 4xx as the error shape, anything else unreachable. */
         fun <T> decode(response: RelayResponse, serializer: KSerializer<T>): RelayReply<T> = try {

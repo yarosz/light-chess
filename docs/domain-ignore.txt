@@ -554,3 +554,28 @@ OnlineList
 Find game
 Share or enter a code
 $FIVE_AT_ONCE. Finish a game or cancel a code to start another.
+
+# The beta switch and Beta feedback (decision log PV76): implementation names and UI copy. The domain
+# terms, Beta feature and Beta feedback, are in CONTEXT.md.
+Beta
+BetaOffer
+BetaOwner
+VersionTaps
+BetaFeedbackScreen
+BetaFeedbackViewModel
+Feedback
+FeedbackFlow
+FeedbackResult
+FeedbackReview
+FeedbackReviewScreen
+FeedbackReviewViewModel
+FeedbackStep
+Beta features:
+Chess will send this:
+Sent. Thank you.
+${unreachable(result.reach)}. Not sent.
+ChessFax couldn't take this message.
+Too long: $length characters, ${Feedback.MAX_CHARS} at most. Go back to shorten it.
+Too many messages for now. Try again later.
+Turn off beta features?
+Turn on beta features? They may change or break, and you can send feedback from Home.

@@ -61,6 +61,7 @@ fun SimpleLightScreen<*>.pushPlace(place: Place, onDone: (() -> Unit)?) {
         Place.MISSED -> page(MenuPage.MISSED)
         Place.PAST_PUZZLES -> page(MenuPage.PAST_PUZZLES)
         Place.GAMES -> page(MenuPage.GAMES)
+        Place.BETA_FEEDBACK -> navigateTo({ BetaFeedbackScreen(it) }, done)
         Place.SETTINGS -> page(MenuPage.SETTINGS)
     }
 }
@@ -77,6 +78,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
         get() = HomeViewModel::class.java
 
     private val whatsNew = WhatsNewOwner.of(lightContext.filesDir)
+    private val beta = BetaOwner.of(lightContext.filesDir)
 
     private val owner: PuzzleOwner by lazy { PuzzleOwner.of(lightContext.filesDir, lightContext::readAsset) }
     private val game: GameOwner by lazy { GameOwner.of(lightContext.filesDir, lightContext::readAsset) }
@@ -117,7 +119,8 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
         val unseenGames = online?.notifications?.data?.collectAsState()?.value?.unseenGames.orEmpty()
         // "Settings*" while What's new has a release not yet opened (PV75).
         val whatsNewShows by whatsNew.shows.collectAsState()
-        val rows = HomeRows.of(friendState?.let { FriendRows.anyUnseen(it.games, it.seats, it.ticket, online.serverNow(), unseenGames) }, whatsNewShows)
+        val betaOn by beta.on.collectAsState()
+        val rows = HomeRows.of(friendState?.let { FriendRows.anyUnseen(it.games, it.seats, it.ticket, online.serverNow(), unseenGames) }, whatsNewShows, betaOn)
         LightTheme(colors = themeColors) {
             Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
                 LightTopBar(center = LightTopBarCenter.Text(UiCopy.HOME_TITLE))

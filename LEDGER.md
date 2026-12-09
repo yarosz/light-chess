@@ -31,6 +31,19 @@ Emulator: walked with raw 317/318 injected through `app_process` (`input keyeven
 for them). Still to do: the owner's check on the LP3 that brightness changes on every page and
 stays when a board returns. What's new 0.7.7 has a line for it.
 
+## The beta switch and Beta feedback, app side, 2026-12-08 (decision log PV76; draft PR, branch feat/beta)
+
+Seven taps on About's version line ask to turn beta features on (YES / NO), seven more to turn them
+off; kept in `beta.txt` in filesDir, never sent except inside a Beta feedback message. While on, Home
+has "Beta feedback" before Settings: LightOS's editor, a review page with exactly the body's fields,
+SEND to `POST /v3/feedback` (204 only). Code: `Beta.kt` (`BetaFeature.FAX_NUMBERS`, `Beta.AVAILABLE`,
+`BetaOwner.isOn`, which fax numbers (PV79) reads), `BetaFeedback.kt`, `relay/Feedback.kt`,
+`RelayClient.feedback`, `FriendOwner.sendFeedback`. Tests: `BetaTest`, `BetaFeedbackTest`, `HomeTest`.
+Checked on the emulator against a local stub answering 204; the end-to-end check on staging waits
+for the Relay's route (chessfax/relay, PV78). Still to do: `Beta.AVAILABLE` stays true for the
+release that carries fax numbers in beta (owner's call per release); the privacy statement's line on
+Beta feedback is the owner's words, before release.
+
 ## Settings and History on Home, 2026-12-08 (decision log PV72, PV73; draft PR 109, branch ui/settings)
 
 The owner's "ship the new home settings as mocked": Home's "About" row is now "Settings", a page with
