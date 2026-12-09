@@ -1,5 +1,13 @@
 # Ledger
 
+## Battery cost of the background sync, plan only, 2026-12-09 (draft PR, branch docs/battery-plan)
+
+`docs/battery-plan.md`: how to measure what `friend-sync` costs on the LP3, an open Ticket (every 15
+minutes, the worst case) against no Ticket, six 4 h unplugged windows in a balanced order, from
+batterystats' screen-off discharge, with the noise floor and a proposed 2 %-of-capacity-per-day
+threshold (owner to confirm). Not run: it needs the LP3 lease as an open hold for about two days and a
+person to unplug and replug the phone 12 times.
+
 ## Play online's cap of five and the bottom bar, 2026-12-08 (decision log PV77; draft PR, branch ui/limit-five)
 
 The owner's pick (Fable 1 plus the bar mocks): Play online's title counts the slots in use, "Play
