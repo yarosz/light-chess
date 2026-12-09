@@ -542,3 +542,12 @@ SettingsMenu
 # only. CONTEXT.md's _Avoid_ "history" is about the Public Log, which this page is not.
 History
 Your current Game will be saved to History as unfinished.
+# Play online's limit of five and the bottom bar (decision log PV77): the title's count (CONTEXT.md
+# "Cap of five" owns "slot"), the bar's corners and the page's model, UI vocabulary like OnlinePage,
+# and the copy DESIGN.md quotes whole.
+$PLAY_ONLINE · $slotsUsed of ${Correspondence.MAX_GAMES}
+OnlineCorner
+OnlineList
+Find game
+Share or enter a code
+$FIVE_AT_ONCE. Finish a game or cancel a code to start another.

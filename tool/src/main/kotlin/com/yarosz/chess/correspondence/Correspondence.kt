@@ -43,7 +43,7 @@ enum class Refusal {
     /** The rules or the protocol don't allow it now; the phone didn't send it. */
     NOT_ALLOWED,
 
-    /** Five Games already, open invites and outgoing rematch offers included (E7, F9): "Finish a game first". */
+    /** Five slots used already ([Correspondence.slotsUsed], E7, F9, PV77). */
     CAP_REACHED,
     NO_SUCH_GAME,
 
@@ -536,8 +536,7 @@ class Correspondence(
         data = data.copy(clockOffset = serverTime - clock())
     }
 
-    /** The cap of five (E7, F9): Games being played, open invites, Seats being taken and an open Ticket. */
-    private fun slotsFull() = data.games.count { it.takesASlot } + data.seats.size + (if (data.ticket?.open == true) 1 else 0) >= MAX_GAMES
+    private fun slotsFull() = slotsUsed(data.games, data.seats, data.ticket) >= MAX_GAMES
 
     /**
      * Sends [seat]'s redeem or join with the phone's own secret (W9). The Relay's Seat becomes the
@@ -1066,6 +1065,14 @@ class Correspondence(
     companion object {
         /** The cap on Games at once (E7, F9). */
         const val MAX_GAMES = 5
+
+        /**
+         * The slots of the cap of five in use (E7, F9, PV77): Games being played, open invites (unused
+         * codes and the user's rematch offers), Seats being taken and an open Ticket. The cap refuses at
+         * [MAX_GAMES], and Play online's title shows the same count.
+         */
+        fun slotsUsed(games: List<CorrespondenceGame>, seats: List<PendingSeat>, ticket: OpenTicket?): Int =
+            games.count { it.takesASlot } + seats.size + (if (ticket?.open == true) 1 else 0)
 
         /** Send attempts per pending entry in one call, each after reading what displaced it. */
         const val MAX_ROUNDS = 4

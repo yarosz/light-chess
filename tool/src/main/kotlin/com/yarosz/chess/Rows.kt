@@ -43,6 +43,9 @@ object Rows {
     /** One wheel detent scrolls one row (F3). */
     val HEIGHT = 48.dp
 
+    /** A page row's padding above and below: a line set with it keeps the rows' rhythm (PV77). */
+    val ROW_PADDING = 12.dp
+
     /** Home's space above its first row (LD1), from Light's mock-up: its list sits lower than a page's. */
     val HOME_TOP = 16.dp
 
@@ -101,11 +104,11 @@ fun PiecesRow(label: String, set: PieceSet, onClick: () -> Unit) {
 }
 
 /**
- * A tappable row; [lighten] for one that does nothing now (W6: at the cap of five). [variant] is
+ * A tappable row; [lighten] for one that does nothing now. [variant] is
  * `Copy` on pages, `Heading` on Home (LD1), the size of LightOS's own top-level lists.
  */
 @Composable
-fun MenuRow(label: String, lighten: Boolean = false, variant: LightTextVariant = LightTextVariant.Copy, vertical: Dp = 12.dp, description: String = label, onClick: () -> Unit) {
+fun MenuRow(label: String, lighten: Boolean = false, variant: LightTextVariant = LightTextVariant.Copy, vertical: Dp = Rows.ROW_PADDING, description: String = label, onClick: () -> Unit) {
     LightText(
         text = label,
         variant = variant,
@@ -121,13 +124,13 @@ fun MenuRow(label: String, lighten: Boolean = false, variant: LightTextVariant =
 
 /**
  * A page's text buttons in LightOS's bottom bar (LD2): light-sdk `LightBottomBar`'s geometry (4 grid
- * units tall; one button centred, two at its ends with 2 units of padding), its `Button` text, all
- * caps. Unlike the SDK's bar, a button that can't act now ([StripButton.enabled] false) shows
+ * units tall; one button centred, two at its ends with 2 units of padding, none an empty bar), its
+ * `Button` text, all caps. Unlike the SDK's bar, a button that can't act now ([StripButton.enabled] false) shows
  * lightened, ignores taps and is disabled for TalkBack (W6).
  */
 @Composable
 fun ActionBar(buttons: List<StripButton>) {
-    require(buttons.size in 1..2) { "the action bar holds one or two text buttons" }
+    require(buttons.size <= 2) { "the action bar holds at most two text buttons" }
     val padding = if (buttons.size > 1) ActionBarLayout.PADDING_UNITS.gridUnitsAsDp() else 0.dp
     HorizontalRow(
         Modifier.fillMaxWidth().height(ActionBarLayout.HEIGHT_UNITS.gridUnitsAsDp()).padding(horizontal = padding),
@@ -167,12 +170,12 @@ object ActionBarLayout {
 }
 
 @Composable
-fun MenuLine(text: String, lighten: Boolean = false) {
+fun MenuLine(text: String, lighten: Boolean = false, vertical: Dp = 8.dp) {
     LightText(
         text = text,
         variant = LightTextVariant.Copy,
         lighten = lighten,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = vertical),
     )
 }
 

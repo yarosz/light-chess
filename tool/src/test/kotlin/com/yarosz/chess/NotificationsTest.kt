@@ -358,7 +358,7 @@ class NotificationsTest {
     // ---- An offer Find an opponent hasn't shown (PV61, owner 2026-12-08) --------------------------
 
     /** Find an opponent's row on Play online as the user sees it. */
-    private fun findRow(owner: FriendOwner): FriendRow {
+    private fun findRow(owner: FriendOwner): FriendRow? {
         val state = owner.state.value
         return findRow(state.ticket, state.reach, assertNotNull(owner.notifications).data.value.unseenGames)
     }
@@ -386,26 +386,26 @@ class NotificationsTest {
     fun `an offer the page hasn't shown notifies in Offers, marks Find an opponent's row and Home, and the page showing it clears both`() {
         val owner = owner()
         offered(owner, 1)
-        assertEquals("Find an opponent · Saved · will send", findRow(owner).text)
+        assertEquals("Find an opponent · Saved · will send", findRow(owner)?.text)
         job(owner)
         assertEquals(someoneWaiting, notifier.current)
-        assertEquals("Find an opponent* · Waiting", findRow(owner).text)
-        assertEquals("Find an opponent, new · Waiting", findRow(owner).description)
+        assertEquals("Find an opponent* · Waiting", findRow(owner)?.text)
+        assertEquals("Find an opponent, new · Waiting", findRow(owner)?.description)
         assertEquals("Play online*", home(owner))
 
         val list = Any()
         owner.attend(list, true)
         assertNull(notifier.current, "the list cancels LightOS's notification")
-        assertEquals("Find an opponent* · Waiting", findRow(owner).text, "and keeps the row's asterisk")
+        assertEquals("Find an opponent* · Waiting", findRow(owner)?.text, "and keeps the row's asterisk")
         assertEquals("Play online*", home(owner))
         owner.attend(list, false)
 
         val page = findPage(owner)
-        assertEquals("Find an opponent · Waiting", findRow(owner).text)
+        assertEquals("Find an opponent · Waiting", findRow(owner)?.text)
         assertEquals("Play online", home(owner))
         page.displayed(ticket(owner))
         page.hidden()
-        assertEquals("Find an opponent · Waiting", findRow(owner).text)
+        assertEquals("Find an opponent · Waiting", findRow(owner)?.text)
         job(owner)
         assertNull(notifier.current, "seen: nothing posted again")
     }
@@ -438,7 +438,7 @@ class NotificationsTest {
         page.hidden()
         job(owner)
         assertNull(notifier.current, "seen: no notification")
-        assertEquals("Find an opponent · Waiting", findRow(owner).text)
+        assertEquals("Find an opponent · Waiting", findRow(owner)?.text)
         assertEquals("Play online", home(owner))
 
         page.shown()
@@ -597,7 +597,7 @@ class NotificationsTest {
         page.onAppPause()
         job(owner)
         assertNull(notifier.current)
-        assertEquals("Find an opponent · Waiting", findRow(owner).text)
+        assertEquals("Find an opponent · Waiting", findRow(owner)?.text)
     }
 
     @Test
@@ -613,7 +613,7 @@ class NotificationsTest {
         runBlocking { first.c.cancelFind() }
         job(owner)
         assertEquals(NotificationText("Someone is waiting", "at 7 days per move"), notifier.current)
-        assertEquals("Find an opponent* · Waiting", findRow(owner).text)
+        assertEquals("Find an opponent* · Waiting", findRow(owner)?.text)
         assertEquals("Play online*", home(owner))
     }
 
@@ -626,7 +626,7 @@ class NotificationsTest {
         runBlocking { first.c.cancelFind() }
         job(owner)
         assertEquals(NotificationText("Someone is waiting", "at 7 days per move"), notifier.current)
-        assertEquals("Find an opponent* · Waiting", findRow(owner).text)
+        assertEquals("Find an opponent* · Waiting", findRow(owner)?.text)
     }
 
     @Test
@@ -639,7 +639,7 @@ class NotificationsTest {
         phones += Phone(relay, 21, "waiting1").also { runBlocking { it.c.findOpponent(1) } }
         job(owner)
         assertTrue(notifier.shown.isEmpty(), notifier.shown.toString())
-        assertEquals("Find an opponent · Waiting", findRow(owner).text)
+        assertEquals("Find an opponent · Waiting", findRow(owner)?.text)
         page.displayed(ticket(owner))
         page.hidden()
         job(owner)
@@ -668,7 +668,7 @@ class NotificationsTest {
     private fun assertOfferGone(owner: FriendOwner) {
         val data = assertNotNull(owner.notifications).data.value
         assertTrue(NotificationData.TICKET !in data.unseen && NotificationData.TICKET !in data.unseenGames, data.toString())
-        assertEquals(UiCopy.FIND_OPPONENT, findRow(owner).text)
+        assertNull(findRow(owner))
         assertTrue(notifier.current != someoneWaiting, notifier.shown.toString())
     }
 
@@ -717,7 +717,7 @@ class NotificationsTest {
         runBlocking { owner.syncNow() }
         job(owner)
         assertTrue(notifier.shown.isEmpty(), notifier.shown.toString())
-        assertEquals("Find an opponent* · Waiting", findRow(owner).text)
+        assertEquals("Find an opponent* · Waiting", findRow(owner)?.text)
     }
 
     @Test
@@ -727,7 +727,7 @@ class NotificationsTest {
         offered(owner, 1)
         job(owner)
         assertTrue(notifier.shown.isEmpty(), notifier.shown.toString())
-        assertEquals("Find an opponent* · Waiting", findRow(owner).text)
+        assertEquals("Find an opponent* · Waiting", findRow(owner)?.text)
         assertEquals("Play online*", home(owner))
     }
 
@@ -740,7 +740,7 @@ class NotificationsTest {
         runBlocking { waiting.c.cancelFind() }
         job(owner)
         assertNull(notifier.current, "cancelled")
-        assertEquals("Find an opponent · Waiting", findRow(owner).text)
+        assertEquals("Find an opponent · Waiting", findRow(owner)?.text)
         assertEquals("Play online", home(owner))
     }
 

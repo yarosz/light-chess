@@ -415,17 +415,16 @@ class FriendScreen(
                         Scrolling {
                             when (page) {
                                 FriendPage.CODE -> {
-                                    MenuRow(UiCopy.CREATE_CODE, lighten = state.full) { open(FriendPage.NEW) }
-                                    MenuRow(UiCopy.JOIN_GAME, lighten = state.full) { open(FriendPage.ENTER_CODE) }
-                                    if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
+                                    MenuRow(UiCopy.CREATE_CODE) { open(FriendPage.NEW) }
+                                    MenuRow(UiCopy.JOIN_GAME) { open(FriendPage.ENTER_CODE) }
                                 }
-                                FriendPage.NEW -> NewGame(state)
+                                FriendPage.NEW -> NewGame()
                                 FriendPage.MENU -> if (game != null) GameMenu(game, state, puzzles.pieceSet.collectAsState().value.takeIf { overBoard })
                                 FriendPage.MOVES -> game?.log?.let { MoveList(it.game) }
                                 else -> {}
                             }
                         }
-                        if (page == FriendPage.NEW) NewGameBar(state)
+                        if (page == FriendPage.NEW) NewGameBar()
                     }
                 }
             }
@@ -491,7 +490,7 @@ class FriendScreen(
                     vm.days = Protocol.DAYS_PER_MOVE[it]
                 }
                 MenuLine(UiCopy.FIND_NOTE, lighten = true)
-                val error = vm.findError ?: UiCopy.NO_OPPONENT.takeIf { state.ticket?.expired == true } ?: UiCopy.refusal(Refusal.CAP_REACHED).takeIf { state.full }
+                val error = vm.findError ?: UiCopy.NO_OPPONENT.takeIf { state.ticket?.expired == true }
                 if (error != null) MenuLine(error, lighten = true)
             }
         }
@@ -536,29 +535,28 @@ class FriendScreen(
             }
         } else {
             val label = if (vm.finding) UiCopy.SENDING else UiCopy.FIND
-            listOf(StripButton(label, label, enabled = !vm.finding && !state.full) { vm.find() })
+            listOf(StripButton(label, label, enabled = !vm.finding) { vm.find() })
         }
         ActionBar(buttons)
     }
 
     /** New game (W6): Play as, Days per move (1 / 3 / 7, default 3, C2); Create code is in its bar (LD3). */
     @Composable
-    private fun NewGame(state: FriendState) {
+    private fun NewGame() {
         val vm = viewModel
         MenuLine(UiCopy.PLAY_AS)
         MenuChoices(listOf(UiCopy.WHITE, UiCopy.BLACK, UiCopy.RANDOM), vm.side.ordinal) { vm.side = SideChoice.entries[it] }
         MenuLine(UiCopy.DAYS_PER_MOVE)
         MenuChoices(Protocol.DAYS_PER_MOVE.map { "$it" }, Protocol.DAYS_PER_MOVE.indexOf(vm.days)) { vm.days = Protocol.DAYS_PER_MOVE[it] }
-        val error = vm.createError ?: UiCopy.refusal(Refusal.CAP_REACHED).takeIf { state.full }
-        if (error != null) MenuLine(error, lighten = true)
+        vm.createError?.let { MenuLine(it, lighten = true) }
     }
 
-    /** New game's bar (LD3): Create code, "Sending" and lightened while it is sent or at the cap of five (W6). */
+    /** New game's bar (LD3): Create code, "Sending" and lightened while it is sent (W6). */
     @Composable
-    private fun NewGameBar(state: FriendState) {
+    private fun NewGameBar() {
         val vm = viewModel
         val label = if (vm.creating) UiCopy.SENDING else UiCopy.CREATE_CODE
-        ActionBar(listOf(StripButton(label, label, enabled = !vm.creating && !state.full) { vm.create() }))
+        ActionBar(listOf(StripButton(label, label, enabled = !vm.creating) { vm.create() }))
     }
 
     /**

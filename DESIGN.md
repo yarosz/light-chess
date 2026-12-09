@@ -244,8 +244,8 @@ light-sdk `LightBottomBar`'s geometry (4 grid units tall, one button centred, tw
 2 units of padding) and its `Button` text, all caps: Play online's one-time notice's "OK" and its Notifications page's "CONTINUE", Find an
 opponent's "FIND OPPONENT" ("SENDING" while it is sent) or, while its Ticket waits, "CANCEL" (with
 "RETRY" while it is not sent), the computer's new-game page's "START GAME", the New game page's
-"CREATE CODE" ("SENDING" while it is sent), and the invite page's "CANCEL" or "RETRY". The Play
-online page itself has no bottom bar: Find an opponent and Share or enter a code are its first rows. A button that can't act now
+"CREATE CODE" ("SENDING" while it is sent), the invite page's "CANCEL" or "RETRY", and the Play online
+page's corners, "FIND GAME" and "CODE", gone at the cap of five (PV77). A button that can't act now
 is lightened, which the SDK's bar can't show. Join game's "JOIN" is the SDK text editor's own bar,
 given the caps label. Menu rows (Resign, Offer draw, Reset rating, ...) are list items and stay
 `Copy`.
@@ -566,20 +566,26 @@ set (`RelayConfig`, W8).
   and Chess may not post yet; with all off it never asks. Back leaves the switches unsaved, and the
   page shows again next time. A 0.7.0 user who accepted the notice sees it once. Then the page
   follows.
-- The Play online page (`FriendListScreen`, N7; owner 2026-12-04, one path): LightOS's top bar with the
-  back arrow (to Home) and the title "Play online", and no Menu; then "Find an opponent" ("Find an
-  opponent · Waiting" while its Ticket waits, "Find an opponent · Saved · will send" (PV41) before the Relay has
-  answered), "Share or enter a code", then the Games in E7's order ("ABCD · Your move · 2d", "ABCD ·
-  Their move · 2d", "ABCD-EFGH · Expires in 47h", "ABCD · Rematch sent", "ABCD · Won", "ABCD · Out of
-  sync", a Seat being taken as "ABCD-EFGH · Saved · will send"). A Game with Unseen News has an
-  asterisk after its code, "ABCD* · Your move · 2d" (TalkBack: "ABCD, new · Your move · 2 days"),
-  until its board shows (PV62). Find an opponent has one after its name while the Switch its page would
-  propose hasn't been shown there, "Find an opponent* · Waiting" (TalkBack: "Find an opponent, new · Waiting"), until
-  the page shows it or the Relay stops listing it (PV61). At the cap of five (an open Ticket counts)
-  both rows are lightened, with "Finish a game first" under them. A row opens the Game's board, or its
-  invite; an "ABCD · Game deleted" row opens the Game's Menu, which starts "This game was deleted.
-  Forget it to free its place." and has "Forget game" (W13). Nothing follows the Games: the
-  Notifications row moved to Settings (PV72).
+- The Play online page (`FriendListScreen`, N7; owner 2026-12-04, one path; PV77): LightOS's top bar
+  with the back arrow (to Home) and the title, "Play online · 3 of 5" counting the slots of the cap of
+  five in use (no count at 0: "Play online"), and no Menu. LightOS's bottom bar has two corners, "FIND
+  GAME" (opens Find an opponent) and "CODE" (opens Share or enter a code), one entry each in
+  `OnlineCorner`. With nothing on the page: "No games yet.", "FIND GAME plays whoever else is looking,
+  at the days per move you choose." and "CODE plays someone you know: give them a code, or enter
+  theirs." Otherwise the rows are the whole page: "Find an opponent · Waiting" while its Ticket waits
+  ("Find an opponent · Saved · will send" (PV41) before the Relay has answered), then the Games in E7's
+  order ("ABCD · Your move · 2d", "ABCD · Their move · 2d", "ABCD-EFGH · Expires in 47h", "ABCD ·
+  Rematch sent", "ABCD · Won", "ABCD · Out of sync", a Seat being taken as "ABCD-EFGH · Saved · will
+  send"). A Game with Unseen News has an asterisk after its code, "ABCD* · Your move · 2d" (TalkBack:
+  "ABCD, new · Your move · 2 days"), until its board shows (PV62). Find an opponent's row has one after
+  its name while the Switch its page would propose hasn't been shown there, "Find an opponent* ·
+  Waiting" (TalkBack: "Find an opponent, new · Waiting"), until the page shows it or the Relay stops
+  listing it (PV61). At the cap of five the bar is empty and one lightened line comes first, spaced
+  like a row: "Five is the most at once. Finish a game or cancel a code to start another." Every row
+  still opens: an unused code or a rematch offer opens its invite page with Cancel, the waiting
+  Ticket opens Find an opponent with Cancel. A row opens the Game's board, or its invite; an "ABCD ·
+  Game deleted" row opens the Game's Menu, which starts "This game was deleted. Forget it to free its
+  place." and has "Forget game" (W13). The Notifications row moved to Settings (PV72).
 - Find an opponent (v2, `/v2/match`): "Days per move" (1, 3, 7), the note "You play whoever else
   asks for the same days per move.", and "FIND OPPONENT" alone in the bottom bar ("SENDING" while it
   is sent). While the Ticket waits: "Waiting for an opponent", then "Days per move · 3" and "Expires
@@ -610,7 +616,10 @@ set (`RelayConfig`, W8).
   Ticket waiting; a Ticket paired while the page was closed just becomes the Game's row. A Ticket
   that expired shows "No opponent found" under the choices.
   A Game Find an opponent paired is named by the first four characters of its id, in capitals.
-- Share or enter a code: two rows, "Create code" (the New game page below) and "Join game".
+- Share or enter a code: two rows, "Create code" (the New game page below) and "Join game". It and
+  Find an opponent open only from Play online's corners, which are gone at the cap of five (PV77), so
+  neither page shows the cap; a request the cap refuses anyway (the fifth slot filled while the page
+  was open) shows "Five is the most at once" where the page shows its errors.
 - A v2 Game has no claim: once its Deadline passes the board reads "Time is up" with no button, or
   the unanswered request's words (PV41: "No connection", "ChessFax can't be reached", "Couldn't
   reach ChessFax") when the Relay can't be reached, and the next read ends it "You lost on time" or
@@ -620,7 +629,7 @@ set (`RelayConfig`, W8).
   "24h" and a fresh 3-day Game "3d" on both phones, a fresh invite "Expires in 48h", and "0m" comes
   with "Time is up" (W12).
 - New game: "Play as" (White, Black, Random), "Days per move" (1, 3, 7), and "CREATE CODE" alone in
-  the bottom bar (LD3), "SENDING" and lightened while it is sent, lightened at the cap of five. The
+  the bottom bar (LD3), "SENDING" and lightened while it is sent. The
   invite page shows the code in LightOS Subtitle, alone on its line, then "Tell your friend this
   code. It works once, for 48 hours." and its status, lightened (LD3). Once the code is made the
   invite replaces New game, so back from it goes to the list (N6). Its top bar has the back arrow
@@ -653,7 +662,7 @@ set (`RelayConfig`, W8).
   With a Move chosen, the Menu holds "Send and offer draw". "Draw: dead position" replaces "Draw:
   insufficient material", which needs three lines next to Rematch and Menu. The list's row for a draw
   offer keeps "Draw offered".
-- The Refusals' copy: "Not allowed now", "Finish a game first", "Game deleted", "This game stopped",
+- The Refusals' copy: "Not allowed now", "Five is the most at once" (PV77), "Game deleted", "This game stopped",
   "Not a code", "No such code", "Code already used", "Your friend joined", "Try again in a minute",
   "Update Chess", "No connection" (or, by PV41, "ChessFax can't be reached", "Couldn't reach
   ChessFax"), "The game moved on", "ChessFax refused it" (the Referee, protocol 3.1;

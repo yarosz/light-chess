@@ -1,0 +1,106 @@
+package com.yarosz.chess
+
+import com.yarosz.chess.correspondence.CorrespondenceGame
+import com.yarosz.chess.correspondence.OpenTicket
+import com.yarosz.chess.correspondence.PendingSeat
+import com.yarosz.chess.correspondence.Stage
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+
+/** Play online's title, notes, rows and bar corners as the slots of the cap of five fill (PV77). */
+class OnlineListTest {
+    private val scenes = FriendScenes()
+
+    @AfterTest
+    fun clean() = scenes.clean()
+
+    private val now get() = scenes.now
+
+    /** The Game a rematch offer made: waiting for the other Seat, with no Invite Code. */
+    private fun rematchOffer(): CorrespondenceGame = runBlocking {
+        val p = scenes.started()
+        p.a.c.resign(p.id)
+        p.b.c.syncAll()
+        p.a.c.offerRematch(p.id)
+        p.a.c.games.single { it.stage == Stage.WAITING }
+    }
+
+    private val seat = PendingSeat("seat-secret", "WXYZ", code = "WXYZBCDF")
+    private val ticket = OpenTicket("ticket-secret", 3, expiresAt = Long.MAX_VALUE)
+
+    @Test
+    fun `with nothing on it the page says what each corner does, and the title has no count`() {
+        val list = OnlineList.of(FriendState(), now)
+        assertEquals("Play online", list.title)
+        assertEquals(
+            listOf(
+                "No games yet.",
+                "FIND GAME plays whoever else is looking, at the days per move you choose.",
+                "CODE plays someone you know: give them a code, or enter theirs.",
+            ),
+            list.notes,
+        )
+        assertFalse(list.lightNotes)
+        assertEquals(listOf(OnlineCorner.FIND_GAME, OnlineCorner.CODE), list.corners)
+        assertNull(list.ticket)
+        assertTrue(list.rows.isEmpty())
+    }
+
+    @Test
+    fun `the corners read FIND GAME and CODE and open Find an opponent and Share or enter a code`() {
+        assertEquals(listOf("FIND GAME", "CODE"), OnlineCorner.entries.map { ActionBarLayout.label(it.label) })
+        assertEquals(listOf(FriendPage.FIND, FriendPage.CODE), OnlineCorner.entries.map { it.page })
+    }
+
+    @Test
+    fun `a finished Game takes no slot, and the rows are the whole page`() {
+        val list = OnlineList.of(FriendState(games = listOf(scenes.over())), now)
+        assertEquals("Play online", list.title)
+        assertEquals(1, list.rows.size)
+        assertTrue(list.notes.isEmpty())
+        assertEquals(OnlineCorner.entries, list.corners)
+    }
+
+    @Test
+    fun `three slots, a Game, an unused code and a rematch offer, show in the title with both corners`() {
+        val state = FriendState(games = listOf(scenes.yourMove(), scenes.waiting(), rematchOffer(), scenes.over()))
+        assertEquals(3, state.slotsUsed)
+        val list = OnlineList.of(state, now)
+        assertEquals("Play online · 3 of 5", list.title)
+        assertTrue(list.notes.isEmpty())
+        assertEquals(OnlineCorner.entries, list.corners)
+        assertEquals(4, list.rows.size)
+    }
+
+    @Test
+    fun `at five the bar empties and one lightened note takes the help's place, and every row still opens`() {
+        val code = scenes.waiting()
+        val offer = rematchOffer()
+        val state = FriendState(games = listOf(scenes.yourMove(), code, offer), seats = listOf(seat), ticket = ticket)
+        assertEquals(5, state.slotsUsed)
+        assertTrue(state.full)
+        val list = OnlineList.of(state, now)
+        assertEquals("Play online · 5 of 5", list.title)
+        assertEquals(listOf("Five is the most at once. Finish a game or cancel a code to start another."), list.notes)
+        assertTrue(list.lightNotes)
+        assertTrue(list.corners.isEmpty())
+        assertNotNull(list.ticket, "the waiting search is a row, opening Find an opponent to cancel it")
+        val opened = list.rows.mapNotNull { it.gameId ?: it.seat?.secret }
+        assertTrue(code.gameId in opened && offer.gameId in opened && seat.secret in opened, opened.toString())
+    }
+
+    @Test
+    fun `four slots leave both corners, and an expired search holds none`() {
+        val state = FriendState(games = listOf(scenes.yourMove(), scenes.waiting()), seats = listOf(seat), ticket = ticket)
+        assertEquals(4, state.slotsUsed)
+        assertFalse(state.full)
+        assertEquals(OnlineCorner.entries, OnlineList.of(state, now).corners)
+        assertEquals(2, FriendState(games = listOf(scenes.yourMove()), seats = listOf(seat), ticket = ticket.copy(expired = true)).slotsUsed)
+    }
+}
