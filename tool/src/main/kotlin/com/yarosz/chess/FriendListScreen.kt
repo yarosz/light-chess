@@ -84,8 +84,7 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                         unseen = notificationData?.unseenGames.orEmpty(),
                         onBack = { goBack() },
                         onRow = { row -> open(row, state) },
-                        onFind = { openPage(FriendPage.FIND) },
-                        onCorner = { openPage(it.page) },
+                        onCorner = { corner -> navigateTo({ FriendScreen(it, corner.page) }, ::openNext) },
                     )
                 }
             }
@@ -109,8 +108,6 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
         }
     }
 
-    private fun openPage(page: FriendPage) = navigateTo({ FriendScreen(it, page) }, ::openNext)
-
     private fun openGame(gameId: String) = navigateTo({ FriendGameScreen(it, gameId) }, ::openNext)
 
     /** A Play a friend screen closed, maybe into a Game's board (a code just joined, a rematch accepted). */
@@ -129,8 +126,8 @@ enum class OnlineCorner(val label: String, val help: String, val page: FriendPag
 }
 
 /**
- * What Play online's list shows (PV77): the title with the slots in use, Find an opponent's row while
- * its Ticket waits, then the Games in E7's order. With nothing on the page, [notes] say what each corner
+ * What Play online's list shows (PV77), top to bottom: [notes], Find an opponent's row while it has a
+ * Ticket, then the Games in E7's order; the title has the slots in use. With nothing on the page, [notes] say what each corner
  * does; at the cap of five the bar empties and one lightened note says why ([lightNotes]).
  */
 data class OnlineList(
@@ -143,10 +140,11 @@ data class OnlineList(
 ) {
     companion object {
         fun of(state: FriendState, now: Long, unseen: Set<String> = emptySet()): OnlineList {
+            val full = state.full
             val ticket = findRow(state.ticket, state.reach, unseen)
             val rows = FriendRows.of(state.games, state.seats, now, state.reach, unseen)
             val notes = when {
-                state.full -> listOf(UiCopy.AT_FIVE)
+                full -> listOf(UiCopy.AT_FIVE)
                 ticket == null && rows.isEmpty() -> listOf(UiCopy.NO_ONLINE_GAMES) + OnlineCorner.entries.map { it.help }
                 else -> emptyList()
             }
@@ -155,8 +153,8 @@ data class OnlineList(
                 ticket = ticket,
                 rows = rows,
                 notes = notes,
-                lightNotes = state.full,
-                corners = if (state.full) emptyList() else OnlineCorner.entries,
+                lightNotes = full,
+                corners = if (full) emptyList() else OnlineCorner.entries,
             )
         }
     }
@@ -174,7 +172,6 @@ fun FriendList(
     unseen: Set<String> = emptySet(),
     onBack: () -> Unit,
     onRow: (FriendRow) -> Unit,
-    onFind: () -> Unit,
     onCorner: (OnlineCorner) -> Unit,
 ) {
     val list = OnlineList.of(state, now, unseen)
@@ -182,10 +179,10 @@ fun FriendList(
         OnlineTopBar(onBack, list.title)
         LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
             for (note in list.notes) MenuLine(note, lighten = list.lightNotes, vertical = Rows.ROW_PADDING)
-            list.ticket?.let { MenuRow(it.text, description = it.description, onClick = onFind) }
+            list.ticket?.let { MenuRow(it.text, description = it.description) { onCorner(OnlineCorner.FIND_GAME) } }
             for (row in list.rows) MenuRow(row.text, description = row.description) { onRow(row) }
         }
-        ActionBar(list.corners.map { corner -> StripButton(corner.label, corner.label) { onCorner(corner) } })
+        if (list.corners.isNotEmpty()) ActionBar(list.corners.map { corner -> StripButton(corner.label, corner.label) { onCorner(corner) } })
     }
 }
 

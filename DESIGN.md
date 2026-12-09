@@ -573,14 +573,15 @@ set (`RelayConfig`, W8).
   `OnlineCorner`. With nothing on the page: "No games yet.", "FIND GAME plays whoever else is looking,
   at the days per move you choose." and "CODE plays someone you know: give them a code, or enter
   theirs." Otherwise the rows are the whole page: "Find an opponent · Waiting" while its Ticket waits
-  ("Find an opponent · Saved · will send" (PV41) before the Relay has answered), then the Games in E7's
+  ("Find an opponent · Saved · will send" (PV41) before the Relay has answered, "Find an opponent · No
+  opponent found" once it expired, until Find an opponent shows it), then the Games in E7's
   order ("ABCD · Your move · 2d", "ABCD · Their move · 2d", "ABCD-EFGH · Expires in 47h", "ABCD ·
   Rematch sent", "ABCD · Won", "ABCD · Out of sync", a Seat being taken as "ABCD-EFGH · Saved · will
   send"). A Game with Unseen News has an asterisk after its code, "ABCD* · Your move · 2d" (TalkBack:
   "ABCD, new · Your move · 2 days"), until its board shows (PV62). Find an opponent's row has one after
   its name while the Switch its page would propose hasn't been shown there, "Find an opponent* ·
   Waiting" (TalkBack: "Find an opponent, new · Waiting"), until the page shows it or the Relay stops
-  listing it (PV61). At the cap of five the bar is empty and one lightened line comes first, spaced
+  listing it (PV61). At the cap of five the bar is gone and one lightened line comes first, spaced
   like a row: "Five is the most at once. Finish a game or cancel a code to start another." Every row
   still opens: an unused code or a rematch offer opens its invite page with Cancel, the waiting
   Ticket opens Find an opponent with Cancel. A row opens the Game's board, or its invite; an "ABCD ·

@@ -1,6 +1,6 @@
 # Ledger
 
-## Play online's limit of five and the bottom bar, 2026-12-08 (decision log PV77; draft PR, branch ui/limit-five)
+## Play online's cap of five and the bottom bar, 2026-12-08 (decision log PV77; draft PR, branch ui/limit-five)
 
 The owner's pick (Fable 1 plus the bar mocks): Play online's title counts the slots in use, "Play
 online · 3 of 5" (none at 0); its bottom bar has "FIND GAME" and "CODE" (`OnlineCorner`, one entry

@@ -668,7 +668,7 @@ class NotificationsTest {
     private fun assertOfferGone(owner: FriendOwner) {
         val data = assertNotNull(owner.notifications).data.value
         assertTrue(NotificationData.TICKET !in data.unseen && NotificationData.TICKET !in data.unseenGames, data.toString())
-        assertNull(findRow(owner))
+        assertTrue(findRow(owner)?.unseen != true, "the row's asterisk is gone")
         assertTrue(notifier.current != someoneWaiting, notifier.shown.toString())
     }
 

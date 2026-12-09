@@ -124,13 +124,13 @@ fun MenuRow(label: String, lighten: Boolean = false, variant: LightTextVariant =
 
 /**
  * A page's text buttons in LightOS's bottom bar (LD2): light-sdk `LightBottomBar`'s geometry (4 grid
- * units tall; one button centred, two at its ends with 2 units of padding, none an empty bar), its
- * `Button` text, all caps. Unlike the SDK's bar, a button that can't act now ([StripButton.enabled] false) shows
+ * units tall; one button centred, two at its ends with 2 units of padding), its `Button` text, all
+ * caps. Unlike the SDK's bar, a button that can't act now ([StripButton.enabled] false) shows
  * lightened, ignores taps and is disabled for TalkBack (W6).
  */
 @Composable
 fun ActionBar(buttons: List<StripButton>) {
-    require(buttons.size <= 2) { "the action bar holds at most two text buttons" }
+    require(buttons.size in 1..2) { "the action bar holds one or two text buttons" }
     val padding = if (buttons.size > 1) ActionBarLayout.PADDING_UNITS.gridUnitsAsDp() else 0.dp
     HorizontalRow(
         Modifier.fillMaxWidth().height(ActionBarLayout.HEIGHT_UNITS.gridUnitsAsDp()).padding(horizontal = padding),

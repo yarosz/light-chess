@@ -2997,7 +2997,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     `UiCopy.settings`, `whatsNew`, `whatsNewRelease(version, new)`; `HomeEntry.WHATS_NEW` and
     `Place.WHATS_NEW` are gone. Tests: `HomeTest`, `SettingsTest`, `WhatsNewTest`.
 
-## Play online's limit of five and the bottom bar (owner, 2026-12-08)
+## Play online's cap of five and the bottom bar (owner, 2026-12-08)
 - PV77 RULING (owner, 2026-12-08, final: picked Fable 1, "Count in the title", then the bar's labels
   and the empty page on the coordinator's mocks; AMENDS W6, LD2 (the bar's two ends come back), the
   Play online page of 2026-12-04 and E7's copy). Contradiction: at the cap of five "Finish a game first"
@@ -3027,6 +3027,10 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     just before the fifth slot filled, shows the Refusal's copy, now "Five is the most at once" (it
     fits a board's top bar, where a refused rematch shows it). The Relay's and `Correspondence`'s
     refusals stay.
+  - A Ticket that expired stays a row, "Find an opponent · No opponent found", until Find an opponent
+    shows it and drops it; it takes no slot.
+  - At five the bar is gone, not an empty strip, so the five rows and the line fit the LP3 without
+    scrolling.
   - Unchanged: the one-time privacy notice comes first, then the one-time Notifications page.
   - Code: `OnlineList.of(state, now, unseen)`, `OnlineCorner`, `Correspondence.slotsUsed`,
     `FriendState.slotsUsed`, `UiCopy.playOnlineTitle`, `AT_FIVE`, `FIVE_AT_ONCE`; `findRow` is null

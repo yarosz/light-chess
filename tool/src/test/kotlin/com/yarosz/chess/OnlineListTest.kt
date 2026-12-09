@@ -3,6 +3,7 @@ package com.yarosz.chess
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.OpenTicket
 import com.yarosz.chess.correspondence.PendingSeat
+import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Stage
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -56,6 +57,34 @@ class OnlineListTest {
     fun `the corners read FIND GAME and CODE and open Find an opponent and Share or enter a code`() {
         assertEquals(listOf("FIND GAME", "CODE"), OnlineCorner.entries.map { ActionBarLayout.label(it.label) })
         assertEquals(listOf(FriendPage.FIND, FriendPage.CODE), OnlineCorner.entries.map { it.page })
+    }
+
+    @Test
+    fun `each corner's help line starts with its own label, so one entry swaps a corner`() {
+        for (corner in OnlineCorner.entries) assertTrue(corner.help.startsWith("${ActionBarLayout.label(corner.label)} "), corner.help)
+    }
+
+    @Test
+    fun `a waiting search alone is a row, one slot, with no help`() {
+        val list = OnlineList.of(FriendState(ticket = ticket), now)
+        assertEquals("Play online · 1 of 5", list.title)
+        assertEquals(UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.WAITING), list.ticket?.text)
+        assertTrue(list.notes.isEmpty())
+        assertEquals(OnlineCorner.entries, list.corners)
+    }
+
+    @Test
+    fun `an expired search takes no slot and stays a row until Find an opponent shows it`() {
+        val list = OnlineList.of(FriendState(ticket = ticket.copy(expired = true)), now)
+        assertEquals("Play online", list.title)
+        assertEquals(UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.NO_OPPONENT), list.ticket?.text)
+        assertTrue(list.notes.isEmpty())
+    }
+
+    @Test
+    fun `a request the cap refuses says the line's first sentence`() {
+        assertEquals("Five is the most at once", UiCopy.refusal(Refusal.CAP_REACHED))
+        assertTrue(UiCopy.AT_FIVE.startsWith(UiCopy.refusal(Refusal.CAP_REACHED)))
     }
 
     @Test
