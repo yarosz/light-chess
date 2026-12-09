@@ -134,6 +134,11 @@ data class CorrespondenceGame(
     val cancelling: Boolean = false,
     /** The Relay's view carries `rating` (3.4): White can't cancel, and Black only from [cancelOpensAt]. */
     val rated: Boolean = false,
+    /**
+     * The user's cancel lost the race with White's first Move (`move_played`, PV81): the Game goes on.
+     * Kept until their next entry, so a cancel resent by the background sync is still told once.
+     */
+    val cancelLost: Boolean = false,
 ) {
     /** The user's own entry waiting to send: the Pending Entry, unless it is the phone's Contact offer, which yields to any other. */
     val userPending: Append? get() = pending?.takeUnless { it.entryKind == EntryKind.CONTACT_OFFER }

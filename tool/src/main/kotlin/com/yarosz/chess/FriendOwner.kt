@@ -237,12 +237,16 @@ class FriendOwner(
 
     /** The entry the Referee refused that each Game last showed a notice for. */
     private val shownRefusals = HashMap<String, Append?>()
+
+    /** The Games whose lost cancel (PV81) has shown its notice. */
+    private val shownCancelLost = HashSet<String>()
     private val recording = Any()
 
     init {
         for (game in correspondence.games) {
             shownRollbacks[game.gameId] = game.rolledBack
             shownRefusals[game.gameId] = game.refused
+            if (game.cancelLost) shownCancelLost += game.gameId
         }
         schedule(afterUserAction = true)
         beta?.let { flow ->
@@ -549,6 +553,10 @@ class FriendOwner(
                 if (shownRefusals.containsKey(game.gameId) && shownRefusals[game.gameId] == refused) continue
                 shownRefusals[game.gameId] = refused
                 if (refused != null) notice(game.gameId, refusedCopy(refused))
+            }
+            for (game in games) {
+                if (!game.cancelLost) shownCancelLost -= game.gameId
+                else if (shownCancelLost.add(game.gameId)) notice(game.gameId, UiCopy.MOVE_PLAYED)
             }
         }
         states.update { state ->

@@ -1054,7 +1054,7 @@ class Correspondence(
             val early = kind == EntryKind.CLAIM && log.draft(game.seat.side, kind) != null
             return Delivery.Refused(if (early) Refusal.TOO_EARLY else Refusal.NOT_ALLOWED, game)
         }
-        save(data.with(game.copy(pending = append, rolledBack = null, refused = null, drawOfferHeld = holdOffer && kind == EntryKind.MOVE)))
+        save(data.with(game.copy(pending = append, rolledBack = null, refused = null, cancelLost = false, drawOfferHeld = holdOffer && kind == EntryKind.MOVE)))
         return flush(gameId)
     }
 
@@ -1210,6 +1210,7 @@ class Correspondence(
                 Delivery.Refused(refusal(error), data.game(gameId))
             }
             error.code == ErrorCode.MOVE_PLAYED || error.code == ErrorCode.GAME_CLOSED -> {
+                if (error.code == ErrorCode.MOVE_PLAYED) save(data.with(kept.copy(cancelLost = true)))
                 refresh(gameId)
                 Delivery.Refused(if (error.code == ErrorCode.MOVE_PLAYED) Refusal.MOVE_PLAYED else Refusal.NOT_ALLOWED, data.game(gameId))
             }

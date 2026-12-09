@@ -114,6 +114,25 @@ class CancelGameTest {
         assertTrue(game.yourMove)
         assertFalse(game.canCancel(relay.now))
         assertFalse(relay.cancelled(id))
+        assertTrue(game.cancelLost, "the screen says so")
+        done(black.c.play(id, black.move(id, "e7e5")))
+        assertFalse(black.game(id).cancelLost, "the user's next entry clears it")
+    }
+
+    @Test
+    fun `a saved cancel that syncAll sends after White's Move is told as lost, and the Game goes on`() = runBlocking<Unit> {
+        val id = started()
+        black.weather = offline
+        queued(black.c.cancelGame(id))
+        done(white.c.play(id, white.move(id, "e2e4")))
+        black.weather = Weather()
+        black.c.syncAll()
+        val game = black.game(id)
+        assertFalse(game.cancelling)
+        assertNull(game.halt)
+        assertTrue(game.cancelLost)
+        assertTrue(game.yourMove)
+        assertEquals(1, black.slots())
     }
 
     @Test
