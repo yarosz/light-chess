@@ -56,7 +56,7 @@ class NotificationsViewModel(private val center: NotificationCenter) : WheelView
 }
 
 /**
- * The Notifications page (PV52), the last row of Play online: one switch per [NotificationGroup], each
+ * The Notifications page (PV52), a row of Settings (PV72): one switch per [NotificationGroup], each
  * with what it covers, and "Allow notifications" while LightOS doesn't let Chess post. LightOS has no
  * per-Tool notification settings, so these are Chess's own.
  */

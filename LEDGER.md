@@ -1,5 +1,23 @@
 # Ledger
 
+## Settings and History on Home, 2026-12-08 (decision log PV72, PV73; draft PR 109, branch ui/settings)
+
+The owner's "ship the new home settings as mocked": Home's "About" row is now "Settings", a page with
+"Pieces · Geometric" (the board Menus' row), "Notifications" (PV52's page, while Play online can
+notify) and "About". Play online loses its "Notifications" row and gets no Menu; Pieces stays in
+every board's Menu. Code: `SettingsMenu` and `SettingsEntry` (`Navigation.kt`), `MenuPage.SETTINGS`,
+`Place.SETTINGS` (`Place.ABOUT` is gone: About is a page under Settings). What's new 0.7.7 has one
+line for it; PR 108 also adds a 0.7.7 line, and the later PR to land merges both. Tests:
+`SettingsTest` (rows, Home's row, fit), `HomeTest`, `MenuTest`, `WhatsNewTest`.
+PV73 (owner, same day): Home's "Games" row and its page read "History"; UI wording only, the code
+and CONTEXT.md keep "Game". What's new 0.7.7 says so. Still to do: the README's Home screenshot
+(it still shows Games and About), at the next release.
+PV75 (owner, same day, on this PR's mock): What's new moves into Settings, above About; Home loses its
+row and shows "Settings*" until What's new is opened. The page is the whole changelog, newest first,
+the releases not yet opened white with "· New" on that first view, the rest grey. The 0.7.7 line
+names What's new among Settings' rows. Tests: `HomeTest`, `SettingsTest`, `WhatsNewTest`. The LP3
+check after release becomes: Settings* on Home, What's new* in Settings, 0.7.7 New, gone once opened.
+
 ## User-Agent `Chess/<versionName>`, 2026-12-08 (decision log PV64; ships in the next release)
 
 Every request to the Relay, the live socket included, now says `User-Agent: Chess/<versionName>`,

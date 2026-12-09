@@ -66,12 +66,17 @@ enum class MenuPage(val title: String, val scrolls: Boolean) {
     PLAYER_RATING(UiCopy.PLAYER_RATING, false),
     MISSED(UiCopy.MISSED, true),
     PAST_PUZZLES(UiCopy.PAST_PUZZLES, true),
+
+    /** Settings (PV72): a place under Home, with Pieces, Notifications and About. */
+    SETTINGS(UiCopy.SETTINGS, false),
+
+    /** About, a page under Settings (PV72). */
     ABOUT(UiCopy.ABOUT, true),
 
-    /** Every release the user hasn't opened, newest first; several can pass one screen (PV69). */
+    /** The whole changelog, newest first (PV69, PV75): a page under Settings that passes one screen. */
     WHATS_NEW(UiCopy.WHATS_NEW_TITLE, true),
     NEW_GAME(UiCopy.NEW_GAME, true),
-    GAMES(UiCopy.GAMES, true),
+    GAMES(UiCopy.HISTORY, true),
     MOVES(UiCopy.MOVES, true),
 }
 
@@ -228,6 +233,8 @@ class MenuScreen(
     private val overGame: Boolean,
     /** Games Review's Menu: the reviewed Game's Log code, for a finished v2 online Game (PV39). */
     private val logCode: String? = null,
+    /** What's new: the versions new on this view, white with "· New"; the rest are grey (PV75). */
+    private val fresh: Set<String> = emptySet(),
 ) : LightScreen<Unit, MenuViewModel>(sealedActivity) {
 
     override val viewModelClass: Class<MenuViewModel>
@@ -248,9 +255,9 @@ class MenuScreen(
     private val navigator by lazy { HomeNavigator(modes::set, this::pushPlace) }
 
     /** A page over this one: over the board when this one is. */
-    private fun open(next: MenuPage) {
+    private fun open(next: MenuPage, fresh: Set<String> = emptySet()) {
         viewModel.leaving()
-        navigateTo({ MenuScreen(it, next, overGame) }) { goBack() }
+        navigateTo({ MenuScreen(it, next, overGame, fresh = fresh) }) { goBack() }
     }
 
     /** Done: back past this page, with a result (see the class). */
@@ -265,6 +272,7 @@ class MenuScreen(
         val gameAwake by game.awake.collectAsState()
         val pieceSet by owner.pieceSet.collectAsState()
         val gone by owner.missedGone.collectAsState()
+        val whatsNewShows by whatsNew.shows.collectAsState()
         // Play a friend exists only once the Relay URL is set (W8).
         val friendState = friends?.state?.collectAsState()?.value
         val vm = viewModel
@@ -306,13 +314,25 @@ class MenuScreen(
                             MenuItems(PuzzlesPages.missed(data.missed, gone)) { id -> if (vm.replay(id)) done() }
                         }
                         MenuPage.PAST_PUZZLES -> if (data != null) MenuItems(PuzzlesPages.past(data.history)) {}
+                        MenuPage.SETTINGS -> MenuItems(SettingsMenu.of(pieceSet, friends?.notifications != null, whatsNewShows)) { entry ->
+                            when (entry) {
+                                SettingsEntry.PIECES -> vm.nextPieceSet()
+                                SettingsEntry.NOTIFICATIONS -> {
+                                    vm.leaving()
+                                    navigateTo({ NotificationsScreen(it) })
+                                }
+                                SettingsEntry.WHATS_NEW -> open(MenuPage.WHATS_NEW, whatsNew.open())
+                                SettingsEntry.ABOUT -> open(MenuPage.ABOUT)
+                            }
+                        }
                         MenuPage.ABOUT -> {
                             val about = UiCopy.about(owner.packDate, owner.notices, friends = friendState != null)
                             for ((i, paragraph) in about.withIndex()) MenuLine(paragraph, lighten = i > 0)
                         }
-                        MenuPage.WHATS_NEW -> for (release in whatsNew.unseen) {
-                            MenuLine(UiCopy.whatsNewRelease(release.version), lighten = true)
-                            for (line in release.lines) NoticeLine(line)
+                        MenuPage.WHATS_NEW -> for (release in whatsNew.releases) {
+                            val new = release.version in fresh
+                            MenuLine(UiCopy.whatsNewRelease(release.version, new), lighten = !new)
+                            for (line in release.lines) NoticeLine(line, lighten = !new)
                         }
                         MenuPage.NEW_GAME -> NewGame(gameState)
                         MenuPage.GAMES -> {

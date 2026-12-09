@@ -87,7 +87,6 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                         onRow = { row -> open(row, state) },
                         onFind = { navigateTo({ FriendScreen(it, FriendPage.FIND) }, ::openNext) },
                         onCode = { navigateTo({ FriendScreen(it, FriendPage.CODE) }, ::openNext) },
-                        onNotifications = center?.let { { navigateTo({ NotificationsScreen(it) }) } },
                     )
                 }
             }
@@ -122,8 +121,8 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
 /**
  * Play online (owner, 2026-12-04, one path): the top bar, Find an opponent (with its Ticket's state)
  * and Share or enter a code, then the Games in E7's order. At the cap of five, Share or enter a code is
- * lightened with "Finish a game first"; Find an opponent stays open while its Ticket waits. The last
- * row opens the Notifications page (PV52), with [onNotifications]. A Game in [unseen] has an
+ * lightened with "Finish a game first"; Find an opponent stays open while its Ticket waits. The
+ * Notifications page is under Settings (PV72). A Game in [unseen] has an
  * asterisk after its code (PV62), and Find an opponent after its name (PV61).
  */
 @Composable
@@ -135,7 +134,6 @@ fun FriendList(
     onRow: (FriendRow) -> Unit,
     onFind: () -> Unit,
     onCode: () -> Unit,
-    onNotifications: (() -> Unit)? = null,
 ) {
     val rows = FriendRows.of(state.games, state.seats, now, state.reach, unseen)
     Column(Modifier.fillMaxSize()) {
@@ -146,7 +144,6 @@ fun FriendList(
             MenuRow(UiCopy.SHARE_OR_ENTER_CODE, lighten = state.full, onClick = onCode)
             if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
             for (row in rows) MenuRow(row.text, description = row.description) { onRow(row) }
-            if (onNotifications != null) MenuRow(UiCopy.NOTIFICATIONS, onClick = onNotifications)
         }
     }
 }

@@ -11,8 +11,8 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
 
 - Home (`HomeScreen`, the `@InitialScreen`): LightOS's top bar titled "Chess" with no back arrow, then
   the rows `HomeRows` gives (N11): "Puzzles", "Play the computer", "Play online"
-  ("Play online*" while a row of Play online has Unseen News, PV62; only with the Relay URL set), "Games", "About",
-  and after an update "What's new*" until it is opened (PV63). Home shows no
+  ("Play online*" while a row of Play online has Unseen News, PV62; only with the Relay URL set), "History" (PV73: the page of finished Games), "Settings"
+  (PV72; "Settings*" after an update until What's new is opened, PV75). Home shows no
   Player Rating (Q1): the Puzzles page does. System back from Home closes Chess.
 - The Puzzles page (`MenuPage.PUZZLES`, rows from `PuzzlesRows`, N12): the top bar with the back
   arrow and the title "Puzzles", then a first row that says what it does, "Missed · 3", "Past
@@ -38,15 +38,20 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
 - Past Puzzles (N14): the rated Attempts, newest first, read-only, up to 100 (`HISTORY_CAP`).
 - Player Rating (N15): the rating, "The parentheses go after about 50 rated Puzzles." while it is
   provisional, and Reset rating ("Tap again to reset").
+- Settings (`MenuPage.SETTINGS`, rows from `SettingsMenu`, PV72): the top bar with the back arrow
+  and the title "Settings", then "Pieces · Geometric" (the board Menus' row with its set drawn, N17,
+  N19; a tap moves to the next set and the page stays), "Notifications" (only while Play online is on
+  and Chess can notify; opens the Notifications page, PV52) and "About" (opens About). Pieces stays
+  in every board's Menu too.
 - Launch (`Navigation.launch`, N16): the place last used (`mode.txt`) is pushed over Home on the
   activity's first show, before Home is drawn: for Puzzles the Puzzles page and the board over it
   (so Chess opens on the board and back walks down the levels), else the computer's board or the Play
   online page (the Puzzle when the Relay URL is empty). The launch doesn't write `mode.txt`; opening
   the Puzzles page, the board, the computer's board or Play online does.
-- Depth (N16): Home; a place (the Puzzles page, the computer's board, Play online, Games, About,
+- Depth (N16): Home; a place (the Puzzles page, the computer's board, Play online, History, Settings,
   What's new); a
   page or board over it (the Puzzle board, Missed, Past Puzzles, Player Rating, a Correspondence
-  Game's board or an invite, Games Review); a detail over that (a board's Menu and its pages).
+  Game's board or an invite, Games Review, About and Notifications under Settings); a detail over that (a board's Menu and its pages).
   Play the computer with no Game in progress opens the new-game page, and Start replaces it with the
   board; Reset rating and a Missed replay replace their page with the Puzzle board, over the Puzzles
   page. Home and the Puzzles page each open places through a `HomeNavigator`, whose pushes never sit
@@ -55,8 +60,8 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
   Game's Moves and Rename. A second tap ("Tap again to resign") changes its row in place.
 - The wheel (N10, N20): Home's rows fit the LP3 (40 dp top bar, 16 dp, then up to six 53 dp `Heading` rows, What's new included: 376 dp of 389, LD1),
   so it leaves the wheel with LightOS; it still measures, and would take the wheel if a row ever
-  overflowed. So do the Puzzles page, the Player Rating page and the Puzzle board's and Games
-  Review's Menus, which always fit. Missed, Past Puzzles and the Game Menus may scroll and take it
+  overflowed. So do the Puzzles page, the Player Rating page, Settings (three rows, `SettingsTest`)
+  and the Puzzle board's and Games Review's Menus, which always fit. Missed, Past Puzzles and the Game Menus may scroll and take it
   (F3).
 
 ## Layout (R1.8, layout E: E1-E3, E12-E14)
@@ -370,7 +375,7 @@ copy for the object on screen, while code names the chess state a Position.
   then" (1200), "I play often and study the game" (1600), "I play in a club or in tournaments" (2000),
   and "Skip" (1500).
 - Home (N11, Q1): the title "Chess", then "Puzzles", "Play the computer", "Play online" (or
-  "Play online*"), "Games", "About", then "What's new*" after an update (PV63; spoken "What's new in this update"). The rows are LightOS `Heading` size (LD1), each on one line (`ActionBarFitTest`); "Play
+  "Play online*"), "History" (PV73), "Settings" (PV72; "Settings*", spoken "Settings, new", after an update until What's new is opened, PV75). The rows are LightOS `Heading` size (LD1), each on one line (`ActionBarFitTest`); "Play
   online*" carries LightOS's asterisk while a row of Play online has Unseen News (PV62). Each page is its own
   screen, so Back, the arrow or the system's, goes from a page one level down (N16); Reset rating
   and a Missed replay go straight to the Puzzle board, over the Puzzles page.
@@ -384,7 +389,8 @@ copy for the object on screen, while code names the chess state a Position.
   (P2, M1; a tap moves to the next set and stays on the Menu); on the Puzzle board, first
   "Difficulty · Easier" (PD2: Easiest, Easier, Normal, Harder, Hardest, a tap moves to the next and
   stays on the Menu), and last "Puzzle 00sHx" over "lichess.org/training/00sHx".
-- About (D7): plain text, one paragraph per line below, that scrolls by touch and by the wheel (F3).
+- Settings (PV72): the title "Settings", then "Pieces · Geometric", "Notifications" and "About".
+- About (D7; a page under Settings, PV72): plain text, one paragraph per line below, that scrolls by touch and by the wheel (F3).
   - "Chess $VERSION" (0.6.0, equal to `versionName`)
   - "Copyright 2026 Nicolas Yarosz."
   - "Free software under the GNU General Public License, version 3 or later, with no warranty."
@@ -432,7 +438,7 @@ process-wide owner that runs the computer on `EngineHost.shared`, the clock and 
   and "Think Time" with "3 s", "10 s" and "30 s" at Level 8 only. The chosen option is in the content
   colour, the others lightened. "START GAME", in the bottom bar (LD2), starts; with a Game in
   progress it still starts at once, one tap (LD4), and the page says "Your current Game will be
-  saved to Games as unfinished." The choices are remembered
+  saved to History as unfinished." The choices are remembered
   (Level 1, White, 3 s the first time).
 - The computer's Move lands no sooner than 300 ms after the user's (A5's reply delay), so a book Move
   or a quick Level doesn't land with the user's own, and slides in over 200 ms (F11). The user's
@@ -497,7 +503,7 @@ Review keeps Latest alone, which leaves room for "Review · 9999 of 9999".
 room for any status, and "New game" leaves too little for a Result. The labels are "Hint" and "Next";
 their semantics labels are "Game Hint: show the computer's best Move" and "Start a new game". The
 others: "Move now: the computer plays at once". Next opens the new-game page. Games Review's
-arrow returns to the Games (N3, in the top bar since E1: it replaces the old "Back" button).
+arrow returns to History (N3, in the top bar since E1: it replaces the old "Back" button).
 
 Results, from the user's view: "You won by checkmate", "You lost by checkmate", "You resigned", "You
 won by resignation" (never, since the computer never resigns, F8, but a hand-edited file can say so),
@@ -516,7 +522,7 @@ The Menu while a Game shows, top to bottom (`GameMenu`; only this board's action
   Game (checkmate, stalemate, or a draw by repetition, the 50-move rule or insufficient material),
   never after Resign, an agreed draw or the user's own ending Move (X1); the action row then reads
   "Takeback · Next", the same action (its description "Take back your last Move"). It cuts back to
-  before the user's latest Move, takes the Game off the Games page, and the Game is in play again.
+  before the user's latest Move, takes the Game off the History page, and the Game is in play again.
   A Result's Menu holds Takeback (when allowed), Flip board, Moves, "Think Time" at Level 8 and New
   game; Offer draw and Resign are not in it.
 - "Flip board", then back to the board.
@@ -572,7 +578,8 @@ set (`RelayConfig`, W8).
   the page shows it or the Relay stops listing it (PV61). At the cap of five (an open Ticket counts)
   both rows are lightened, with "Finish a game first" under them. A row opens the Game's board, or its
   invite; an "ABCD · Game deleted" row opens the Game's Menu, which starts "This game was deleted.
-  Forget it to free its place." and has "Forget game" (W13).
+  Forget it to free its place." and has "Forget game" (W13). Nothing follows the Games: the
+  Notifications row moved to Settings (PV72).
 - Find an opponent (v2, `/v2/match`): "Days per move" (1, 3, 7), the note "You play whoever else
   asks for the same days per move.", and "FIND OPPONENT" alone in the bottom bar ("SENDING" while it
   is sent). While the Ticket waits: "Waiting for an opponent", then "Days per move · 3" and "Expires
@@ -685,8 +692,8 @@ set (`RelayConfig`, W8).
   found" over "ABCD · You play Black" (`"You play ${sideName(side)}"`); "Game over" over "ABCD · You
   won by resignation"; "Your move" over "ABCD · 4h left" (`"${timeLeft(left)} left"`). Several:
   "Your move" over "2 games" (`"$count games"`), or "1 game · Someone is waiting" when one is Find an
-  opponent's unseen Switch, which alone reads "Someone is waiting" over "at 3 days per move". The page's last row, "Notifications", opens a page
-  of that title, where the one-time page's choices can be changed: "Allow notifications" first while
+  opponent's unseen Switch, which alone reads "Someone is waiting" over "at 3 days per move". Settings' row "Notifications" (PV72; Play online's
+  last row until then) opens a page of that title, where the one-time page's choices can be changed: "Allow notifications" first while
   LightOS doesn't let Chess post, then a switch per group with what it covers, lightened: "Moves · On", "Your opponent moved, joined your code, or
   Find an opponent paired you."; "Offers · On", "A draw or a rematch is offered, or someone waits at
   other days."; "Game over ·

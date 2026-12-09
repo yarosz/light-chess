@@ -53,15 +53,23 @@ object UiCopy {
     const val HOME_TITLE = "Chess"
     const val MENU_TITLE = "Menu"
     const val MISSED = "Missed"
-    const val ABOUT = "About"
 
-    /** Home's last row after an update (PV63), with LightOS's asterisk: news the user hasn't seen (PV62). */
-    const val WHATS_NEW_ROW = "What's new*"
-    const val WHATS_NEW_DESCRIPTION = "What's new in this update"
+    /** Home's row and its page (PV72, PV75): Pieces, Notifications, What's new and About. The phone's word, not "Preferences". */
+    const val SETTINGS = "Settings"
+    const val ABOUT = "About"
     const val WHATS_NEW_TITLE = "What's new"
 
-    /** Above each release's lines on the What's new page (PV69). */
-    fun whatsNewRelease(version: String) = "Chess $version"
+    /** Home's Settings row, with LightOS's asterisk while What's new has a release not yet opened (PV62, PV75). */
+    fun settings(unseen: Boolean) = "$SETTINGS${asterisk(unseen)}"
+
+    /** [settings]' spoken label: the asterisk read as "new". */
+    fun settingsDescription(unseen: Boolean) = "$SETTINGS${spokenNew(unseen)}"
+
+    /** Settings' What's new row (PV63, PV75), its asterisk as Home's Settings row's. */
+    fun whatsNew(unseen: Boolean) = "$WHATS_NEW_TITLE${asterisk(unseen)}"
+
+    /** Above each release's lines on the What's new page (PV69): "Chess 0.7.7 · New" on its first view after the update (PV75). */
+    fun whatsNewRelease(version: String, new: Boolean = false) = if (new) "Chess $version · New" else "Chess $version"
 
     /**
      * Every release's What's new lines since 0.7.3, the first with the page, newest first (PV63, PV69).
@@ -69,6 +77,13 @@ object UiCopy {
      * leaves the table, and the next release's lines carry its changes: 0.7.6's carry 0.7.5's.
      */
     val WHATS_NEW = listOf(
+        ReleaseNotes(
+            "0.7.7",
+            listOf(
+                "Settings now has its own page on Home, with Pieces, Notifications, What's new and About.",
+                "Games is now called History.",
+            ),
+        ),
         ReleaseNotes(
             "0.7.6",
             listOf(
@@ -137,7 +152,8 @@ object UiCopy {
     const val FLIP_BOARD = "Flip board"
     const val MOVES = "Moves"
     const val NO_MOVES = "No Moves yet"
-    const val GAMES = "Games"
+    /** Home's row and its page of finished Games (PV73): the word, not the page's contents, is "History". */
+    const val HISTORY = "History"
     const val NO_GAMES = "No finished Games yet"
     const val THINK_TIME = "Think Time"
     const val LEVEL = "Level"
@@ -149,7 +165,7 @@ object UiCopy {
 
     /** New game's bar button (LD2). */
     const val START_GAME = "Start game"
-    const val REPLACE_NOTE = "Your current Game will be saved to Games as unfinished."
+    const val REPLACE_NOTE = "Your current Game will be saved to History as unfinished."
 
     /** The Tool's version; `ToolMetadataTest` holds it equal to `versionName` in `tool/lighttool.toml`. */
     const val VERSION = "0.7.6"
@@ -457,7 +473,7 @@ object UiCopy {
     /** A Deadline Reminder: "Your move" over "ABCD · 4h left". */
     fun reminder(label: String, left: Long) = friendRow(label, "${timeLeft(left)} left")
 
-    /** The Notifications page (PV52), from the end of Play online: one switch per group. */
+    /** The Notifications page (PV52), from Settings (PV72): one switch per group. */
     const val NOTIFICATIONS = "Notifications"
     const val ON = "On"
     const val OFF = "Off"

@@ -195,10 +195,11 @@ object NoticeLayout {
 
 /** A paragraph of a one-time page, in [NoticeLayout]. */
 @Composable
-fun NoticeLine(text: String) {
+fun NoticeLine(text: String, lighten: Boolean = false) {
     LightText(
         text = text,
         variant = LightTextVariant.Copy,
+        lighten = lighten,
         lineHeight = (NoticeLayout.DESIGN_PX * NoticeLayout.LINE_HEIGHT).designVerticalPxToSp(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = NoticeLayout.PADDING_H, vertical = NoticeLayout.PADDING_V),
     )

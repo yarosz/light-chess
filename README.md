@@ -26,7 +26,7 @@ _Home, a Puzzle with its Hint, and a live Game with a friend. Taken on a Light P
 ## What it does
 
 - **Home.** Chess opens where you left off, with Home underneath: Puzzles, Play the computer, Play
-  online, Games and About. "Play online*" has LightOS's asterisk while a Game on it has news you haven't seen. After an update, a last row, "What's new*", shows what changed until you open it. Puzzles opens a page of its own: continue the Puzzle on screen, Missed,
+  online, History and Settings (Pieces, Notifications, What's new and About). "Play online*" has LightOS's asterisk while a Game on it has news you haven't seen. After an update, Settings and its What's new row carry the asterisk until you open What's new, which lists every release, the ones you haven't seen marked New. Puzzles opens a page of its own: continue the Puzzle on screen, Missed,
   Past Puzzles and your Player Rating, in parentheses until it has settled. On a board, the top bar
   says what is happening: its arrow goes back, as the phone's back does, and the three squares at
   its right open the board's Menu, with Pieces (and, for Puzzles, Difficulty). The buttons for the
@@ -43,8 +43,8 @@ _Home, a Puzzle with its Hint, and a live Game with a friend. Taken on a Light P
   opens from a Book of strong players' Games. HINT shows the computer's best Move (a Game Hint), and
   MOVE NOW makes it play at once. The Menu has Takeback, Offer draw, Resign, Flip board and the
   Game's Moves. When the computer's Move ends the Game, the Result offers TAKEBACK and NEXT. START
-  GAME replaces a Game in progress at once, and the old one goes to Games, unfinished. A Game
-  in progress is kept when you leave, and Games lists your last 50 finished ones to look back
+  GAME replaces a Game in progress at once, and the old one goes to History, unfinished. A Game
+  in progress is kept when you leave, and History lists your last 50 finished ones to look back
   through.
 - **Play online.** The first time it opens, a notice says who receives your IP address and that online Games are published, with OK.
   The page lists Find an opponent, Share or enter a code, then your Games. Find an opponent: choose

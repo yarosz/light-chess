@@ -90,8 +90,7 @@ fun SimpleLightScreen<*>.pushPlace(place: Place, onDone: (() -> Unit)?) {
         Place.MISSED -> page(MenuPage.MISSED)
         Place.PAST_PUZZLES -> page(MenuPage.PAST_PUZZLES)
         Place.GAMES -> page(MenuPage.GAMES)
-        Place.ABOUT -> page(MenuPage.ABOUT)
-        Place.WHATS_NEW -> page(MenuPage.WHATS_NEW)
+        Place.SETTINGS -> page(MenuPage.SETTINGS)
     }
 }
 
@@ -135,7 +134,6 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
 
     private fun tap(entry: HomeEntry) {
         owner.touched()
-        if (entry == HomeEntry.WHATS_NEW) whatsNew.open()
         navigator.open(Navigation.open(entry, gameInProgress = game.state.value?.inProgress == true))
     }
 
@@ -147,6 +145,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
         val vm = viewModel
         // "Play online*" while some row of Play online has Unseen News (PV62).
         val unseenGames = online?.notifications?.data?.collectAsState()?.value?.unseenGames.orEmpty()
+        // "Settings*" while What's new has a release not yet opened (PV75).
         val whatsNewShows by whatsNew.shows.collectAsState()
         val rows = HomeRows.of(friendState?.let { FriendRows.anyUnseen(it.games, it.seats, it.ticket, online.serverNow(), unseenGames) }, whatsNewShows)
         LightTheme(colors = themeColors) {

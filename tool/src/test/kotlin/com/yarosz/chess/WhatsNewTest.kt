@@ -17,8 +17,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 /**
- * What's new (PV63, PV69): Home's last row after an update, gone once opened, never on a fresh
- * install; its page collects every release not yet opened, and its lines are the release notes Light's
+ * What's new (PV63, PV69, PV75): a row under Settings whose asterisk, and Home's Settings row's, shows
+ * after an update until it is opened, never on a fresh install; its page is the whole changelog, the
+ * releases not yet opened new on its first view, and its lines are the release notes Light's
  * dashboard shows.
  */
 class WhatsNewTest {
@@ -42,6 +43,9 @@ class WhatsNewTest {
         return WhatsNewOwner.of(filesDir, version, table)
     }
 
+    /** Home's Settings row while What's new has a release not yet opened. */
+    private val STARRED = "Settings*"
+
     /** Home's row texts after [start], as `HomeScreen` builds them. */
     private fun home(version: String): List<String> = rows(start(version))
 
@@ -58,9 +62,9 @@ class WhatsNewTest {
 
     @Test
     fun `a fresh install shows no row, and still none after a restart once Chess has saved its files`() {
-        assertFalse(UiCopy.WHATS_NEW_ROW in home("0.7.3"))
+        assertFalse(STARRED in home("0.7.3"))
         PuzzleStore(filesDir).save(PuzzleData(seeded = true))
-        assertFalse(UiCopy.WHATS_NEW_ROW in home("0.7.3"), "the files written after the first read are not an upgrade")
+        assertFalse(STARRED in home("0.7.3"), "the files written after the first read are not an upgrade")
     }
 
     @Test
@@ -68,7 +72,7 @@ class WhatsNewTest {
         try {
             ModeOwner.of(filesDir).set(Mode.GAME)
             assertTrue(File(filesDir, "mode.txt").isFile, "the store wrote its file")
-            assertFalse(UiCopy.WHATS_NEW_ROW in home(UiCopy.VERSION), "read as a fresh install, before the file")
+            assertFalse(STARRED in home(UiCopy.VERSION), "read as a fresh install, before the file")
         } finally {
             ModeOwner.forget(filesDir)
         }
@@ -79,7 +83,7 @@ class WhatsNewTest {
         val owner = PuzzleOwner.of(filesDir, { File("src/test/resources/fixture-pack", it).readBytes() }, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
         try {
             GameOwnerTest.waitFor("puzzles.json saved") { File(filesDir, "puzzles.json").isFile }
-            assertFalse(UiCopy.WHATS_NEW_ROW in home(UiCopy.VERSION), "read as a fresh install, before the file")
+            assertFalse(STARRED in home(UiCopy.VERSION), "read as a fresh install, before the file")
         } finally {
             owner.close()
         }
@@ -88,39 +92,41 @@ class WhatsNewTest {
     @Test
     fun `an empty no_backup directory is not an earlier version`() {
         CorrespondenceStore.noBackupDir(filesDir).mkdirs()
-        assertFalse(UiCopy.WHATS_NEW_ROW in home("0.7.3"))
+        assertFalse(STARRED in home("0.7.3"))
     }
 
     @Test
-    fun `an upgrade from 0_7_2's puzzles json ends Home with About, then What's new`() {
+    fun `an upgrade from 0_7_2's puzzles json ends Home with Settings*, and no What's new row`() {
         PuzzleStore(filesDir).save(PuzzleData(seeded = true))
-        assertEquals(listOf(UiCopy.ABOUT, "What's new*"), home("0.7.3").takeLast(2))
+        val rows = home("0.7.3")
+        assertEquals(STARRED, rows.last())
+        assertTrue(rows.none { it.startsWith(UiCopy.WHATS_NEW_TITLE) }, "$rows")
     }
 
     @Test
     fun `an upgrade that left only games json or Play online's files shows it too`() {
         GameStore(filesDir).save(GameData())
-        assertTrue(UiCopy.WHATS_NEW_ROW in home("0.7.3"), "games.json")
+        assertTrue(STARRED in home("0.7.3"), "games.json")
         WhatsNewOwner.forget(filesDir)
         File(filesDir, GameStore.FILE).delete()
         NotificationStore(CorrespondenceStore.noBackupDir(filesDir)).save(NotificationData())
-        assertTrue(UiCopy.WHATS_NEW_ROW in home("0.7.3"), "notifications.json in no_backup")
+        assertTrue(STARRED in home("0.7.3"), "notifications.json in no_backup")
     }
 
     @Test
     fun `an upgrade that left only mode txt, or only a backup, shows it too`() {
         File(filesDir, "mode.txt").writeText("GAME")
-        assertTrue(UiCopy.WHATS_NEW_ROW in home("0.7.3"), "mode.txt")
+        assertTrue(STARRED in home("0.7.3"), "mode.txt")
         WhatsNewOwner.forget(filesDir)
         File(filesDir, "mode.txt").delete()
         File(filesDir, "puzzles.json.bak").writeText("{}")
-        assertTrue(UiCopy.WHATS_NEW_ROW in home("0.7.3"), "puzzles.json.bak")
+        assertTrue(STARRED in home("0.7.3"), "puzzles.json.bak")
     }
 
     @Test
     fun `an upgrade that never opens it keeps the row on every restart`() {
         PuzzleStore(filesDir).save(PuzzleData(seeded = true))
-        repeat(3) { assertTrue(UiCopy.WHATS_NEW_ROW in home("0.7.3")) }
+        repeat(3) { assertTrue(STARRED in home("0.7.3")) }
     }
 
     @Test
@@ -128,15 +134,15 @@ class WhatsNewTest {
         PuzzleStore(filesDir).save(PuzzleData(seeded = true))
         home("0.7.3")
         open("0.7.3")
-        assertFalse(UiCopy.WHATS_NEW_ROW in home("0.7.3"), "after a restart too")
-        assertTrue(UiCopy.WHATS_NEW_ROW in home("0.7.4"), "0.7.4 with its own lines")
+        assertFalse(STARRED in home("0.7.3"), "after a restart too")
+        assertTrue(STARRED in home("0.7.4"), "0.7.4 with its own lines")
     }
 
     @Test
     fun `a fresh install's next update shows it`() {
         home("0.7.3")
         PuzzleStore(filesDir).save(PuzzleData(seeded = true))
-        assertTrue(UiCopy.WHATS_NEW_ROW in home("0.7.4"))
+        assertTrue(STARRED in home("0.7.4"))
     }
 
     @Test
@@ -150,12 +156,12 @@ class WhatsNewTest {
     fun `an upgrade that never opened What's new shows every release in the table`() {
         upgraded()
         assertEquals(listOf("0.7.6", "0.7.4", "0.7.3"), page("0.7.6"))
-        assertTrue(UiCopy.WHATS_NEW_ROW in home("0.7.6"))
+        assertTrue(STARRED in home("0.7.6"))
     }
 
     @Test
     fun `a first install shows no row, and no older release ever`() {
-        assertFalse(UiCopy.WHATS_NEW_ROW in home("0.7.4"))
+        assertFalse(STARRED in home("0.7.4"))
         upgraded()
         assertEquals(emptyList(), page("0.7.4"), "after a restart too")
         assertEquals(listOf("0.7.6"), page("0.7.6"), "the next update shows only its own")
@@ -194,15 +200,15 @@ class WhatsNewTest {
     }
 
     @Test
-    fun `opening keeps the page's releases while the row goes, and records this version`() {
+    fun `opening clears the asterisk and records this version`() {
         upgraded()
         seen("0.7.3")
         val owner = start("0.7.6")
         owner.open()
-        assertFalse(UiCopy.WHATS_NEW_ROW in rows(owner), "gone at once")
-        assertEquals(listOf("0.7.6", "0.7.4"), owner.unseen.map { it.version }, "the page still has them")
+        assertFalse(STARRED in rows(owner), "gone at once")
+        assertEquals(emptyList(), owner.unseen.map { it.version })
         assertEquals("0.7.6", File(filesDir, WhatsNewOwner.FILE).readText().trim())
-        assertFalse(UiCopy.WHATS_NEW_ROW in home("0.7.6"), "after a restart too")
+        assertFalse(STARRED in home("0.7.6"), "after a restart too")
     }
 
     @Test
@@ -217,20 +223,40 @@ class WhatsNewTest {
     }
 
     @Test
-    fun `the row has its spoken label, and opening it writes no mode`() {
+    fun `Home's Settings row is spoken as new while What's new is unseen`() {
         val row = HomeRows.of(unseen = null, whatsNew = true).last()
-        assertEquals(HomeEntry.WHATS_NEW, row.entry)
-        assertEquals("What's new in this update", row.description)
-        val place = Navigation.open(HomeEntry.WHATS_NEW, gameInProgress = true)
-        assertEquals(Place.WHATS_NEW, place)
-        val modes = mutableListOf<Mode>()
-        val pushed = mutableListOf<Place>()
-        HomeNavigator({ modes += it }) { p, onDone ->
-            pushed += p
-            assertEquals(null, onDone, "back only returns to Home")
-        }.open(place)
-        assertEquals(listOf(Place.WHATS_NEW), pushed)
-        assertEquals(emptyList(), modes, "mode.txt is unchanged")
+        assertEquals(HomeEntry.SETTINGS, row.entry)
+        assertEquals("Settings, new", row.description)
+        assertEquals("Settings", HomeRows.of(unseen = null).last().description)
+    }
+
+    @Test
+    fun `the page is the whole changelog up to this version, newest first`() {
+        upgraded()
+        seen("0.7.4")
+        assertEquals(listOf("0.7.4", "0.7.3"), start("0.7.4").releases.map { it.version })
+        assertEquals(listOf("0.7.6", "0.7.4", "0.7.3"), start("0.7.6").releases.map { it.version }, "seen ones included")
+    }
+
+    @Test
+    fun `a jump past several releases marks every one missed new, and the next view none`() {
+        upgraded()
+        seen("0.7.3")
+        val owner = start("0.7.6")
+        assertEquals(setOf("0.7.6", "0.7.4"), owner.open(), "0.7.4 was skipped, so it is new too")
+        assertEquals(emptySet(), owner.open(), "the second view is all grey")
+        assertEquals(emptySet(), start("0.7.6").open(), "after a restart too")
+    }
+
+    @Test
+    fun `a fresh install's first view marks nothing new`() {
+        assertEquals(emptySet(), start("0.7.6").open())
+    }
+
+    @Test
+    fun `the release heading reads New only on its first view`() {
+        assertEquals("Chess 0.7.7 · New", UiCopy.whatsNewRelease("0.7.7", new = true))
+        assertEquals("Chess 0.7.6", UiCopy.whatsNewRelease("0.7.6"))
     }
 
     /**
