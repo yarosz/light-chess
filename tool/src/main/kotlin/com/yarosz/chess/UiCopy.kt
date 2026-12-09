@@ -288,7 +288,7 @@ object UiCopy {
     const val FAX_CORNER = "Fax #"
     const val FAX_CORNER_HELP = "FAX # plays someone you know: add them once, then invite them anytime."
 
-    /** A bar corner's label, with an asterisk while its page has Unseen News (PV62). */
+    /** A bar corner's or a Contact's label, with an asterisk while it has Unseen News (PV62), spoken as ", new". */
     fun corner(label: String, unseen: Boolean) = label + asterisk(unseen)
 
     fun cornerDescription(description: String, unseen: Boolean) = description + spokenNew(unseen)

@@ -108,7 +108,7 @@ object FaxNumbers {
             invite != null -> UiCopy.invitesYou(invite.expiresAt - now).let { s ->
                 FaxRow(UiCopy.friendRow(c.name, s, unseen), c.id, FaxTap.INCOMING, unseen, UiCopy.friendRowDescription(c.name, s, unseen))
             }
-            else -> FaxRow(c.name + if (unseen) "*" else "", c.id, FaxTap.CONTACT, unseen)
+            else -> FaxRow(UiCopy.corner(c.name, unseen), c.id, FaxTap.CONTACT, unseen, UiCopy.cornerDescription(c.name, unseen))
         }
     }
 

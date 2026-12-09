@@ -226,4 +226,11 @@ class OnlineListTest {
         assertEquals(1, accepting.rows.size)
         assertTrue(OnlineList.of(FriendState(contacts = listOf(mira), faxNumbers = false), now).invites.isEmpty())
     }
+
+    @Test
+    fun `a new Contact's row on Fax numbers shows an asterisk and says new aloud`() {
+        val row = FaxNumbers.list(listOf(contact("Ana", listed = false)), emptyList(), now).single()
+        assertEquals("Ana*", row.text)
+        assertEquals("Ana, new", row.description)
+    }
 }
