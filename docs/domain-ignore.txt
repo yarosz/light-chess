@@ -583,3 +583,6 @@ Too many messages for now. Try again later.
 Turn off beta features?
 Turn on beta features? They may change or break, and you can send feedback from Home.
 ${unreachable(result.reach)}. It may not have arrived.
+# Staging behind Cloudflare Access (decision log PV83): the service token a test build sends to
+# staging.chessfax.com. Test infrastructure, not domain language.
+StagingAccess

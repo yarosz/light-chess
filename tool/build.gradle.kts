@@ -19,6 +19,24 @@ val testRelayPattern = """https://staging\.chessfax\.com|http://(127\.0\.0\.1|lo
 fun isTestRelay(url: String): Boolean =
     !runCatching { URI(url).host }.getOrNull().isNullOrEmpty() && Regex(testRelayPattern).matches(url)
 
+// The staging Relay's Cloudflare Access service token (decision log PV83): staging sits behind Access,
+// production does not. It comes from this machine, never the repo: -Prelay.accessId and
+// -Prelay.accessSecret (or the same keys in ~/.gradle/gradle.properties), else the environment's
+// CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET. Both or neither. Only debug and benchmark call
+// this; release keeps defaultConfig's empty strings, and the app sends the token to staging only
+// (relay/StagingAccess.kt).
+fun stagingAccess(): Pair<String, String> {
+    fun read(property: String, variable: String) =
+        providers.gradleProperty(property).orElse(providers.environmentVariable(variable)).getOrElse("")
+    val id = read("relay.accessId", "CF_ACCESS_CLIENT_ID")
+    val secret = read("relay.accessSecret", "CF_ACCESS_CLIENT_SECRET")
+    require(id.isEmpty() == secret.isEmpty()) {
+        "relay.accessId and relay.accessSecret (or CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET) go together: set both or neither"
+    }
+    require(Regex("[A-Za-z0-9._-]*").matches(id + secret)) { "the Access token is letters, digits, '.', '_' or '-'" }
+    return id to secret
+}
+
 android {
     compileSdk = rootProject.ext["compileSdk"] as Int
 
@@ -40,6 +58,9 @@ android {
         // Empty here, so release talks to RelayConfig.URL, committed (W8). Debug and benchmark set
         // their own below, staging by default, and never production (PV58).
         buildConfigField("String", "RELAY_URL", "\"\"")
+        // Empty here, so release carries no Access token (PV83). Debug and benchmark set theirs below.
+        buildConfigField("String", "RELAY_ACCESS_ID", "\"\"")
+        buildConfigField("String", "RELAY_ACCESS_SECRET", "\"\"")
     }
 
     buildTypes {
@@ -54,6 +75,9 @@ android {
                 "relay.url must be $stagingRelay or a local Worker (http:// to 127.0.0.1, localhost or 10.0.2.2, with an optional port), never production, whose Public Log is permanent (PV58); got $relayUrl"
             }
             buildConfigField("String", "RELAY_URL", "\"$relayUrl\"")
+            val (accessId, accessSecret) = stagingAccess()
+            buildConfigField("String", "RELAY_ACCESS_ID", "\"$accessId\"")
+            buildConfigField("String", "RELAY_ACCESS_SECRET", "\"$accessSecret\"")
         }
         release {
             isMinifyEnabled = true
@@ -80,6 +104,9 @@ android {
             // Not the build Light makes, so not production's Relay either (PV58).
             require(isTestRelay(stagingRelay))
             buildConfigField("String", "RELAY_URL", "\"$stagingRelay\"")
+            val (accessId, accessSecret) = stagingAccess()
+            buildConfigField("String", "RELAY_ACCESS_ID", "\"$accessId\"")
+            buildConfigField("String", "RELAY_ACCESS_SECRET", "\"$accessSecret\"")
         }
     }
 

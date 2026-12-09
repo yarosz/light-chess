@@ -111,13 +111,16 @@ class OkHttpTransport(
          * live socket takes as a failed open; and a Beta feedback message (PV76) may arrive twice.
          *
          * Every request, the live socket's upgrade included, carries [USER_AGENT] in place of
-         * OkHttp's own (PV64).
+         * OkHttp's own (PV64). With [access], every request to staging also carries its token and no
+         * redirect is followed, so the token can't be carried to another host; Access answers a
+         * refused token with a redirect to its login page, which the client then sees as a 302 (PV83).
          */
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+        fun defaultClient(access: StagingAccess? = RelayConfig.access): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
             .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build()) }
+            .apply { access?.let { addInterceptor(it.interceptor).followRedirects(false) } }
             .build()
 
         /**

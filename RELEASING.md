@@ -63,6 +63,13 @@ Release PR (version bump, notes, and the `light-sdk` submodule at Light's newest
       `https://staging.chessfax.com` (PV58, `BoundaryTest`). Test online Games on those, or with
       chessfax/relay's `node scripts/play-games.mjs` (staging by default): production's Public Log is permanent,
       for real players' Games and the owner's famous Games played on Light's signed release.
+      Staging is behind Cloudflare Access (PV83). A test build reaches it with a service token
+      from the environment of the machine that builds it, `CF_ACCESS_CLIENT_ID` and
+      `CF_ACCESS_CLIENT_SECRET`, for example `op run --env-file <a local file of op:// references>
+      -- mise run ci`, or `-Prelay.accessId` and `-Prelay.accessSecret`. Gradle refuses one without
+      the other. Never write the values into the repo, a commit, a PR or a log. The app sends the
+      two headers to staging.chessfax.com only, and release carries neither (`BoundaryTest`,
+      `scripts/release-check.sh apk`), so nothing changes in the build Light makes.
 - [ ] Release order for a protocol major: the deployed Relay must serve major N before any Chess
       whose requests go through `/vN/` is submitted to Light. `scripts/release-check.sh relay` reads
       N from `Protocol.REQUEST_VERSION` in `relay/Protocol.kt` and prints the step: `curl -s
@@ -71,7 +78,12 @@ Release PR (version bump, notes, and the `light-sdk` submodule at Light's newest
       work.
 - [ ] `scripts/release-check.sh apk`: the unsigned, minified release, as Light builds it. It checks
       the package, `versionCode` and `versionName` with `aapt dump badging`, fails on any permission
-      beyond the set Light's SDK merges in, and prints the APK's size.
+      beyond the set Light's SDK merges in, and prints the APK's size. It fails if the APK carries
+      any of the staging Access token (PV83): a `BuildConfig.RELAY_ACCESS_ID` or `RELAY_ACCESS_SECRET`
+      with a value, a string shaped like an Access client id, or the header names, which R8 drops
+      from a release with no token. Run it under the token's environment (`op run ...`) and it also
+      fails if either value is anywhere in the APK. `scripts/release-check.sh apk <file>` checks an
+      APK already built.
 - [ ] `scripts/release-check.sh run`: the minified release (dev-signed, emulator only) opens, solves a
       Puzzle and shows About with the Pack's dump date, and the Tool's uid shows no network traffic.
       R8 must not strip what kotlinx-serialization needs: the save file and the Pack manifest are read

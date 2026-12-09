@@ -1,5 +1,17 @@
 # Ledger
 
+## Staging behind Cloudflare Access, 2026-12-08 (decision log PV83; draft PR)
+
+staging.chessfax.com goes behind Cloudflare Access (the coordinator does the account and the Relay).
+Test builds send the Access service token's two headers to staging only, from
+`CF_ACCESS_CLIENT_ID`/`CF_ACCESS_CLIENT_SECRET` or `-Prelay.accessId`/`-Prelay.accessSecret` on the
+machine that builds; release carries none (`BoundaryTest`). Code: `relay/StagingAccess.kt`,
+`RelayConfig.access`, `OkHttpTransport.defaultClient`, `tool/build.gradle.kts` `stagingAccess()`.
+Access is live on staging (2026-12-08). With the token exported: `mise run ci` passed on the
+emulator; `RelayEndToEndTest` (`-Drelay.e2e=https://staging.chessfax.com`) passed 3 of 3; a debug
+build on the emulator created an Invite Code on staging and synced the redemption. Not yet seen: a
+Move sent from the emulator reaching staging (another session reinstalled the app mid-Game).
+
 ## Battery cost of the background sync, plan only, 2026-12-09 (draft PR, branch docs/battery-plan)
 
 `docs/battery-plan.md`: how to measure what `friend-sync` costs on the LP3, an open Ticket (every 15
