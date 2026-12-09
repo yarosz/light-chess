@@ -1,8 +1,10 @@
 package com.yarosz.chess
 
+import com.yarosz.chess.correspondence.Contact
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.CorrespondenceStore
 import com.yarosz.chess.correspondence.OpenTicket
+import com.yarosz.chess.correspondence.OwnOffer
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.relay.EntryKind
 import com.yarosz.chess.relay.Protocol
@@ -31,7 +33,10 @@ enum class NotificationGroup(val on: Boolean) {
     /** The opponent's Move, a code joined, Match found. */
     MOVES(true),
 
-    /** A draw offer, a rematch offer, someone waiting at other days for Find an opponent's Ticket. */
+    /**
+     * A draw offer, a rematch offer, someone waiting at other days for Find an opponent's Ticket, an
+     * ask to exchange fax numbers and its yes, an invite from a Contact.
+     */
     OFFERS(true),
 
     /** A Game the user didn't end: the opponent resigned or mated, or time ran out. */
@@ -49,6 +54,9 @@ enum class NotificationKind(val group: NotificationGroup) {
     DRAW_OFFER(NotificationGroup.OFFERS),
     REMATCH_OFFER(NotificationGroup.OFFERS),
     OFFER_WAITING(NotificationGroup.OFFERS),
+    EXCHANGE_ASKED(NotificationGroup.OFFERS),
+    EXCHANGE_MADE(NotificationGroup.OFFERS),
+    CONTACT_INVITE(NotificationGroup.OFFERS),
     GAME_OVER(NotificationGroup.ENDINGS),
     REMINDER(NotificationGroup.REMINDERS),
 }
@@ -83,6 +91,8 @@ data class NotificationData(
      * offer its page hasn't shown (PV61).
      */
     val unseenGames: Set<String> = unseen.keys,
+    /** The Games in [unseenGames] only for a fax-number ask: beta off takes their asterisk (PV79), and no other. */
+    val faxOnlyGames: Set<String> = emptySet(),
     val reminded: Map<String, Reminded> = emptyMap(),
     /** The switches the user changed from their [NotificationGroup.on]. */
     val switches: Map<NotificationGroup, Boolean> = emptyMap(),
@@ -102,6 +112,9 @@ data class NotificationData(
     companion object {
         /** The Ticket's key among the Games': a Relay Game id is hex, so none is this. */
         const val TICKET = "ticket"
+
+        /** A Contact's incoming invite, among the notification's news only: its own row keeps its asterisk ([Contact.news]). */
+        fun contactKey(contactId: String) = "contact:$contactId"
 
         private val json = Json {
             ignoreUnknownKeys = true
@@ -141,13 +154,16 @@ object NotificationRules {
      * the user would want to hear of, per Game: the newest thing only. A change the user made (their own
      * Move, resignation or code typed) is no news, nor is any Stopped Game. The Ticket's, under
      * [NotificationData.TICKET], is the Switch its page would offer now, not yet shown there, when the
-     * last read had another or none (PV61).
+     * last read had another or none (PV61). A Contact's invite, under [NotificationData.contactKey], is
+     * news when its open invite is one the last read didn't have and its player hasn't seen.
      */
     fun news(
         before: List<CorrespondenceGame>,
         beforeTicket: OpenTicket?,
         after: List<CorrespondenceGame>,
         afterTicket: OpenTicket? = null,
+        beforeContacts: List<Contact> = emptyList(),
+        afterContacts: List<Contact> = emptyList(),
     ): Map<String, Unseen> {
         val out = LinkedHashMap<String, Unseen>()
         for (game in after) {
@@ -157,8 +173,24 @@ object NotificationRules {
             if (news != null) out[game.gameId] = news
         }
         offered(beforeTicket, afterTicket)?.let { out[NotificationData.TICKET] = it }
+        for (contact in afterContacts) {
+            val invite = contact.invitesYou?.takeIf { contact.news } ?: continue
+            if (beforeContacts.firstOrNull { it.id == contact.id }?.invitesYou == invite) continue
+            out[NotificationData.contactKey(contact.id)] = Unseen(NotificationKind.CONTACT_INVITE, UiCopy.INVITED_TITLE, UiCopy.invitesYouNews(contact.name))
+        }
         return out
     }
+
+    /**
+     * The Games whose ask to exchange fax numbers lapsed unanswered between [before] and [after]: the other
+     * Seat's key gone with no Contact, as at the chain's deadline (PV70). The ask shows no more, and
+     * neither does its asterisk.
+     */
+    fun lapsedAsks(before: List<CorrespondenceGame>, after: List<CorrespondenceGame>): Set<String> =
+        after.filter { game ->
+            game.exchange?.let { it.otherKey == null && it.contactId == null } == true &&
+                before.any { it.gameId == game.gameId && it.exchange?.otherKey != null }
+        }.map { it.gameId }.toSet()
 
     private fun offered(before: OpenTicket?, after: OpenTicket?): Unseen? {
         val days = after?.newOffer ?: return null
@@ -199,6 +231,19 @@ object NotificationRules {
         // The code was joined, and the opponent hasn't moved yet (that would be their Move, above).
         if (old.stage == Stage.WAITING && game.stage != Stage.WAITING) {
             return Unseen(NotificationKind.JOINED, if (game.yourMove) UiCopy.YOUR_MOVE else UiCopy.GAME_STARTED, UiCopy.joined(game.label))
+        }
+        // Fax numbers (PV70): the other Seat's key after this Seat's yes (saved or sent) is their yes, whether
+        // it made the Contact at once or the Contact waits for this Seat's offer to send; before any yes
+        // here, it is their ask. The player's own yes to a key already held is no news.
+        val x = game.exchange
+        val was = old.exchange
+        val saidYes = listOf(was?.own, x?.own).any { it == OwnOffer.SAVED || it == OwnOffer.SENT }
+        val theirKey = x?.otherKey != null && was?.otherKey == null && x.contactId == null
+        if (saidYes && was?.otherKey == null && (theirKey || x?.contactId != null && was?.contactId == null)) {
+            return Unseen(NotificationKind.EXCHANGE_MADE, UiCopy.FAX_NUMBERS, UiCopy.saidYes(game.label))
+        }
+        if (theirKey && (x?.own == OwnOffer.NONE || x?.own == OwnOffer.NOT_SENT)) {
+            return Unseen(NotificationKind.EXCHANGE_ASKED, UiCopy.exchangeQuestion(game.label), UiCopy.exchangeAskedNews(game.label))
         }
         return null
     }
@@ -311,6 +356,8 @@ interface Notifier {
     fun cancel()
 }
 
+private val FAX_KINDS = setOf(NotificationKind.EXCHANGE_ASKED, NotificationKind.EXCHANGE_MADE, NotificationKind.CONTACT_INVITE)
+
 /**
  * Chess's notifications in this process (PV52), one per [FriendOwner]: it hears every change to the
  * Games ([record]), keeps what the user hasn't seen, and posts it only from the background sync
@@ -323,6 +370,7 @@ class NotificationCenter(
     private val notifier: Notifier,
     games: List<CorrespondenceGame>,
     ticket: OpenTicket?,
+    contacts: List<Contact> = emptyList(),
 ) {
     private val datas = MutableStateFlow(store?.load() ?: NotificationData())
 
@@ -336,6 +384,7 @@ class NotificationCenter(
 
     private var previous = games
     private var previousTicket = ticket
+    private var previousContacts = contacts
     /** The list or boards on screen, each with the Game its board shows (null: the list). */
     private val attending = HashMap<Any, String?>()
 
@@ -352,33 +401,52 @@ class NotificationCenter(
      * show, not yet shown there (PV61).
      */
     @Synchronized
-    fun record(games: List<CorrespondenceGame>, ticket: OpenTicket?, now: Long) {
+    fun record(games: List<CorrespondenceGame>, ticket: OpenTicket?, now: Long, contacts: List<Contact> = emptyList(), faxNumbers: Boolean = false) {
         val data = datas.value
-        val allNews = NotificationRules.news(previous, previousTicket, games, ticket)
+        val allNews = NotificationRules.news(previous, previousTicket, games, ticket, previousContacts, contacts)
+            .filterValues { faxNumbers || it.kind !in FAX_KINDS }
         val news = allNews.filterValues { data.isOn(it.kind.group) }
+        val lapsedAsks = NotificationRules.lapsedAsks(previous, games)
         previous = games
         previousTicket = ticket
+        previousContacts = contacts
         val unseen = LinkedHashMap(data.unseen)
-        unseen.putAll(news)
+        // A fax-number ask never takes the place of a Game's other news: beta off clears it alone (PV79).
+        for ((key, value) in news) if (value.kind !in FAX_KINDS || unseen[key]?.kind.let { it == null || it in FAX_KINDS }) unseen[key] = value
         val unseenGames = LinkedHashSet(data.unseenGames)
-        unseenGames.addAll(allNews.keys)
+        val faxOnly = LinkedHashSet(data.faxOnlyGames)
+        for ((key, value) in allNews) {
+            if (value.kind == NotificationKind.CONTACT_INVITE) continue
+            if (value.kind !in FAX_KINDS) faxOnly -= key else if (key !in unseenGames) faxOnly += key
+            unseenGames += key
+        }
         val reminded = data.reminded.filterKeys { id -> games.any { it.gameId == id } }.toMutableMap()
         for (game in games) {
             val due = NotificationRules.reminderDue(game, now, reminded[game.gameId]) ?: continue
             reminded[game.gameId] = due
             val deadline = game.deadline ?: continue
             unseenGames += game.gameId
+            faxOnly -= game.gameId
             if (data.isOn(NotificationGroup.REMINDERS)) {
                 unseen[game.gameId] = Unseen(NotificationKind.REMINDER, UiCopy.YOUR_MOVE, UiCopy.reminder(game.label, deadline - now))
             }
         }
         val live = games.filter { it.halt == null }.map { it.gameId }.toSet() +
-            listOfNotNull(NotificationData.TICKET.takeIf { ticket?.newOffer != null })
+            listOfNotNull(NotificationData.TICKET.takeIf { ticket?.newOffer != null }) +
+            contacts.filter { it.news }.map { NotificationData.contactKey(it.id) }
         unseen.keys.retainAll(live)
+        val faxNews = unseen.filterValues { it.kind in FAX_KINDS }.keys.toSet()
+        unseen.keys.removeAll { it in lapsedAsks && unseen[it]?.kind == NotificationKind.EXCHANGE_ASKED }
+        if (!faxNumbers) {
+            unseen.keys.removeAll(faxNews)
+            unseenGames.removeAll(faxOnly)
+        }
         unseenGames.retainAll(live)
+        unseenGames.removeAll(lapsedAsks)
         unseenGames.removeAll(attending.values.filterNotNull().toSet())
         if (attending.isNotEmpty()) unseen.clear()
-        save(data.copy(unseen = unseen, unseenGames = unseenGames, reminded = reminded))
+        faxOnly.retainAll(unseenGames)
+        save(data.copy(unseen = unseen, unseenGames = unseenGames, faxOnlyGames = faxOnly, reminded = reminded))
     }
 
     /**

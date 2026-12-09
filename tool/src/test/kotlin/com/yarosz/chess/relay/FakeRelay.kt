@@ -55,6 +55,9 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     /** Waiting answers list `waitingTimeControls`, and the Switch is served (`/v3/match/switch`, `/v2/match/switch`). Off, a Relay without them. */
     var switches = true
 
+    /** Serves protocol 3.2: a `contactOffer` may carry `contactKey`. Off, a Relay of 3.1 or older, which answers one `400 bad_request`. */
+    var contactKeys = true
+
     /** Outage Grace added to every v2 Deadline (the heartbeat's gaps, protocol/protocol.md "Losing on time"). */
     var extension = 0L
 
@@ -391,6 +394,10 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             "/v3/match" -> match(o)
             "/v3/match/cancel" -> cancelTicket(bearer(request))
             "/v3/match/switch" -> switchTicket(bearer(request), o)
+            "/v3/contact-invites/open" -> openContact(o)
+            "/v3/contact-invites/read" -> readContact(contactId(o))
+            "/v3/contact-invites/redeem" -> redeemContact(contactId(o), seatSecret(o))
+            "/v3/contact-invites/cancel" -> cancelContact(contactId(o), bearer(request))
             else -> fail("not_found")
         }
     }
@@ -490,10 +497,29 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             val token = r.string("joinToken")?.takeIf { Protocol.isToken(it) } ?: fail("bad_request")
             rematch = RematchRef(gameId, token)
         } else if ("rematch" in o) fail("bad_request")
-        return Pending(v, seq, ply, kind, uci, end, hash, rematch, result)
+        // v3.2: exactly one of `contact` and `contactKey` on a contactOffer, each in its form; neither on any other kind.
+        val contact = o.string("contact")
+        val contactKey = o.string("contactKey")
+        if (("contact" in o && contact == null) || ("contactKey" in o && contactKey == null)) fail("bad_request")
+        if (kind == "contactOffer") {
+            if ((contact == null) == (contactKey == null)) fail("bad_request")
+            if (contact != null && !Protocol.isToken(contact)) fail("bad_request")
+            if (contactKey != null && (!contactKeys || !isContactKey(contactKey))) fail("bad_request")
+        } else if (contact != null || contactKey != null) fail("bad_request")
+        return Pending(v, seq, ply, kind, uci, end, hash, rematch, result, contactKey, contact)
     }
 
-    private class Pending(val v: String, val seq: Long, val ply: Int, val kind: String, val uci: String?, val end: Boolean?, val hash: String, val rematch: RematchRef?, val result: String?)
+    /** The Relay's form check of a Contact key: 87 base64url characters, the canonical encoding of 65 bytes starting 0x04. No curve check. */
+    private fun isContactKey(text: String): Boolean {
+        if (!Regex("[A-Za-z0-9_-]{87}").matches(text)) return false
+        val bytes = runCatching { java.util.Base64.getUrlDecoder().decode(text) }.getOrNull() ?: return false
+        return bytes.size == 65 && bytes[0] == 0x04.toByte() && java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes) == text
+    }
+
+    private class Pending(
+        val v: String, val seq: Long, val ply: Int, val kind: String, val uci: String?, val end: Boolean?, val hash: String,
+        val rematch: RematchRef?, val result: String?, val contactKey: String? = null, val contact: String? = null,
+    )
 
     // ---- The Durable Object (game.ts) --------------------------------------------------------
 
@@ -518,6 +544,8 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         var rematch: RematchStatus? = null,
         /** v2: how the log closed. */
         var ended: JsonObject? = null,
+        /** Each Seat's highest read `since` (v3.2 forgets a Contact key once both are at or past it). */
+        val readSince: MutableMap<Side, Long> = mutableMapOf(),
     ) {
         fun seatOf(secret: String): Side? = seats.entries.firstOrNull { it.value == secret }?.key
         val major: Int get() = v.substringBefore('.').toInt()
@@ -629,6 +657,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         val side = game.seatOf(secret) ?: fail("bad_seat_secret")
         if (major != 3 && game.major != major) fail("version_mismatch", extra = mapOf("gameV" to JsonPrimitive(game.v)))
         closeIfTimeUp(game)
+        forget(game, side, since)
         return buildJsonObject {
             put("v", game.v); put("gameId", game.gameId)
             put("status", if (game.invite != null) "waiting" else if (game.closed) "closed" else "active")
@@ -652,6 +681,16 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     private fun read(gameId: String, secret: String, since: Long, major: Int) = ok(view(gameId, secret, since, major))
 
+    /** PV20, v3.2: once both Seats have read with `since` at or past a contactOffer, its key or half is blanked. */
+    private fun forget(game: Stored, side: Side, since: Long) {
+        game.readSince[side] = maxOf(game.readSince[side] ?: 0, minOf(since, game.entries.size.toLong()))
+        val both = minOf(game.readSince[Side.WHITE] ?: 0, game.readSince[Side.BLACK] ?: 0)
+        for (i in game.entries.indices) {
+            val e = game.entries[i]
+            if (e.seq <= both && (e.contactKey != null || e.contact != null)) game.entries[i] = e.copy(contactKey = null, contact = null, contactForgotten = true)
+        }
+    }
+
     private fun append(gameId: String, secret: String, e: Pending): RelayResponse {
         if (!Protocol.isGameId(gameId)) fail("game_not_found")
         val game = live(gameId) ?: fail("game_not_found")
@@ -663,7 +702,8 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         if (e.seq <= latestSeq) {
             val stored = game.entries[(e.seq - 1).toInt()]
             val same = stored.side == side && stored.kind == e.kind && stored.ply == e.ply && stored.hash == e.hash &&
-                stored.uci == e.uci && stored.end == e.end && stored.rematch == e.rematch && stored.result == e.result
+                stored.uci == e.uci && stored.end == e.end && stored.rematch == e.rematch && stored.result == e.result &&
+                (stored.contactForgotten == true || stored.contactKey == e.contactKey && stored.contact == e.contact)
             if (same) return ok(buildJsonObject { put("entry", Protocol.json.encodeToJsonElement(LogEntry.serializer(), stored)) })
         }
         if (e.kind == "timeResult") {
@@ -688,7 +728,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         val winner = if (e.kind == "timeResult") ranOut(gameId)!!.opponent else side
         if (e.result != null && e.result != "1/2-1/2" && e.result != (if (winner == Side.WHITE) "1-0" else "0-1")) fail("bad_request")
 
-        val entry = LogEntry(e.v, gameId, e.seq, e.ply, side, e.kind, e.uci, e.end, e.hash, e.rematch, now, e.result)
+        val entry = LogEntry(e.v, gameId, e.seq, e.ply, side, e.kind, e.uci, e.end, e.hash, e.rematch, now, e.result, e.contactKey, e.contact)
         game.entries += entry
         game.latestPly = e.ply
         if (e.kind == "move") game.lastMoveAt = now
@@ -731,7 +771,8 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
                 game.rematch!!.offeredBy == side -> no("not_your_turn")
                 else -> null
             }
-            "contactOffer", "timeResult" -> null
+            "contactOffer" -> if (game.entries.any { it.side == side && it.kind == "contactOffer" }) no("contact_already_offered") else null
+            "timeResult" -> null
             else -> {
                 if (game.closed) return no("game_closed")
                 val toMove = if ((game.latestPly + 1) % 2 == 1) Side.WHITE else Side.BLACK
@@ -770,6 +811,66 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             }
         }
         return ok(buildJsonObject { put("results", JsonArray(results)) })
+    }
+
+    // ---- Contact Invites (protocol.md "Contacts") --------------------------------------------------
+
+    /** Each id ever opened: its Game, the creator's secret and the open's answer, as the Durable Object `contact:<id>` holds them. */
+    private class ContactSlot(val gameId: String, val creatorSecret: String, val opened: JsonObject)
+
+    private val contactSlots = HashMap<String, ContactSlot>()
+
+    private fun contactId(o: JsonObject): String = o.string("contactInviteId")?.takeIf { Protocol.isGameId(it) } ?: fail("bad_request")
+
+    /** The slot at [id] whose Game still exists, or null (never opened, or expired and deleted). */
+    private fun contactSlot(id: String): ContactSlot? {
+        val slot = contactSlots[id] ?: return null
+        if (live(slot.gameId) == null) {
+            contactSlots.remove(id)
+            return null
+        }
+        return slot
+    }
+
+    private fun openContact(o: JsonObject): RelayResponse {
+        val id = contactId(o)
+        val seat = seatSecret(o)
+        val side = when (o.string("side")) { "white" -> Side.WHITE; "black" -> Side.BLACK; else -> fail("bad_request") }
+        val days = days(o, 2)
+        contactSlot(id)?.let { slot -> return if (slot.creatorSecret == seat) ok(slot.opened) else fail("invite_used") }
+        val gameId = hex("contact:$id:${random.nextLong()}")
+        val game = Stored(defaultPin, gameId, now, days, side, mutableMapOf(Side.WHITE to null, Side.BLACK to null), Invite("contact", id, now + INVITE_TTL), deleteAt = now + INVITE_TTL)
+        game.seats[side] = seat
+        games[gameId] = game
+        val opened = buildJsonObject {
+            put("v", game.v); put("gameId", gameId); put("side", WireSide.name(side)); timeControl(2, days)
+            put("inviteExpiresAt", now + INVITE_TTL); put("serverTime", now)
+        }
+        contactSlots[id] = ContactSlot(gameId, seat, opened)
+        return ok(opened, 201)
+    }
+
+    private fun readContact(id: String): RelayResponse {
+        val slot = contactSlot(id) ?: fail("invite_not_found")
+        val game = games.getValue(slot.gameId)
+        val invite = game.invite ?: fail("invite_not_found")
+        return ok(buildJsonObject {
+            timeControl(2, game.daysPerMove); put("side", WireSide.name(game.creatorSide.opponent)); put("inviteExpiresAt", invite.expiresAt)
+        })
+    }
+
+    private fun redeemContact(id: String, seat: String): RelayResponse {
+        val slot = contactSlot(id) ?: fail("invite_not_found")
+        return redeem(slot.gameId, null, id, seat)
+    }
+
+    private fun cancelContact(id: String, secret: String): RelayResponse {
+        val slot = contactSlot(id) ?: fail("game_not_found")
+        if (slot.creatorSecret != secret) fail("bad_seat_secret")
+        if (games.getValue(slot.gameId).invite == null) fail("invite_redeemed")
+        games.remove(slot.gameId)
+        contactSlots.remove(id)
+        return ok(buildJsonObject { put("cancelled", true); put("gameId", slot.gameId) })
     }
 
     // ---- The Matchmaker (v2) ------------------------------------------------------------------
@@ -901,12 +1002,14 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
         private val VERSION = Regex("""\d{1,4}\.\d{1,4}""")
 
-        /** Every `/v3/` path and its methods (protocol.md "Request shapes (v3)"), the Contact Invites and the Public Log aside. */
+        /** Every `/v3/` path and its methods (protocol.md "Request shapes (v3)"), the Public Log aside. */
         private val V3_ROUTES = mapOf(
             "/v3/games" to setOf("POST"), "/v3/invites/redeem" to setOf("POST"), "/v3/games/join" to setOf("POST"),
             "/v3/invites/cancel" to setOf("POST"), "/v3/sync" to setOf("POST"), "/v3/events" to setOf("POST"),
             "/v3/live/ticket" to setOf("POST"), "/v3/live" to setOf("GET"), "/v3/match" to setOf("POST", "GET"),
             "/v3/match/cancel" to setOf("POST"), "/v3/match/switch" to setOf("POST"),
+            "/v3/contact-invites/open" to setOf("POST"), "/v3/contact-invites/read" to setOf("POST"),
+            "/v3/contact-invites/redeem" to setOf("POST"), "/v3/contact-invites/cancel" to setOf("POST"),
         )
 
         /** game.ts: PRESENCE_TIMEOUT_MS and MAX_WS_MESSAGE_BYTES. */

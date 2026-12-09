@@ -393,12 +393,17 @@ class FriendScreen(
                         Find(state)
                     }
                     else -> {
-                        PageTopBar(page)
+                        PageTopBar(page, title = if (page == FriendPage.CODE && state.faxNumbers) UiCopy.ADD_SOMEONE else page.title)
                         Scrolling {
                             when (page) {
                                 FriendPage.CODE -> {
-                                    MenuRow(UiCopy.CREATE_CODE) { open(FriendPage.NEW) }
-                                    MenuRow(UiCopy.JOIN_GAME) { open(FriendPage.ENTER_CODE) }
+                                    val fax = state.faxNumbers
+                                    MenuRow(if (fax) UiCopy.GIVE_CODE else UiCopy.CREATE_CODE) { open(FriendPage.NEW) }
+                                    MenuRow(if (fax) UiCopy.ENTER_THEIR_CODE else UiCopy.JOIN_GAME) { open(FriendPage.ENTER_CODE) }
+                                    if (fax) {
+                                        Spacer(Modifier.padding(top = Rows.GAP))
+                                        MenuLine(UiCopy.ADD_NOTE, lighten = true)
+                                    }
                                 }
                                 FriendPage.NEW -> NewGame()
                                 FriendPage.MENU -> if (game != null) GameMenu(game, state, puzzles.pieceSet.collectAsState().value.takeIf { overBoard })
@@ -423,10 +428,10 @@ class FriendScreen(
 
     /** A page's LightOS top bar: the back arrow, its title, and the Menu mark where it has one ([menu], E1, LD3). */
     @Composable
-    private fun PageTopBar(page: FriendPage, menu: StripButton? = null, back: () -> Unit = { goBack() }) {
+    private fun PageTopBar(page: FriendPage, menu: StripButton? = null, title: String = page.title, back: () -> Unit = { goBack() }) {
         LightTopBar(
             leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = back, contentDescription = UiCopy.BACK_DESCRIPTION),
-            center = LightTopBarCenter.Text(page.title),
+            center = LightTopBarCenter.Text(title),
             rightButton = menu?.let { menuMark(it) },
         )
     }
@@ -634,6 +639,10 @@ class FriendScreen(
         val id = game.gameId
         MenuItems(FriendMenu.of(game, state, vm.confirming, pieceSet, logCodes)) { entry ->
             when (entry) {
+                FriendMenuEntry.EXCHANGE -> {
+                    vm.leaving()
+                    navigateTo({ FaxScreen(it, FaxPage.EXCHANGE, gameId = id) })
+                }
                 FriendMenuEntry.SEND_AND_OFFER_DRAW -> {
                     friends.send(id, offerDraw = true)
                     goBack()

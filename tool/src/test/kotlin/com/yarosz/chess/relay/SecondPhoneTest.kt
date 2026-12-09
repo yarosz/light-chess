@@ -25,7 +25,9 @@ import org.junit.Assume.assumeTrue
  * Commands: `create white|black DAYS`, `redeem CODE`, `match DAYS` (Find an opponent), `ticket` (read
  * the Ticket), `sync`, `play UCI [draw]`, `offer`, `accept`,
  * `decline`, `resign`, `claim`, `rematch`, `acceptRematch`, `declineRematch`, `show`. The Game acted on
- * is the newest one not over, else the newest.
+ * is the newest one not over, else the newest. With `-Drelay.phone.fax=on` (fax numbers on, PV79):
+ * `exchange` (offer on the newest Game), `invite white|black [DAYS]` (the newest Contact),
+ * `acceptInvite` (the newest Contact's incoming invite).
  */
 class SecondPhoneTest {
 
@@ -35,7 +37,8 @@ class SecondPhoneTest {
         assumeTrue("set -Drelay.phone=<Relay URL> to run the second phone", !property.isNullOrEmpty())
         val url = TestRelay.require(property!!, "relay.phone")
         val dir = File(checkNotNull(System.getProperty("relay.phone.dir")) { "set -Drelay.phone.dir" })
-        val c = Correspondence(RelayClient(OkHttpTransport(url)), CorrespondenceStore(dir))
+        val fax = System.getProperty("relay.phone.fax") == "on"
+        val c = Correspondence(RelayClient(OkHttpTransport(url)), CorrespondenceStore(dir), faxNumbers = { fax })
         val out = StringBuilder()
         runBlocking {
             for (command in System.getProperty("relay.phone.cmd").orEmpty().split(';').map { it.trim() }.filter { it.isNotEmpty() }) {
@@ -60,6 +63,9 @@ class SecondPhoneTest {
                     "rematch" -> c.offerRematch(c.games.last { it.stage == Stage.OVER }.gameId)
                     "acceptRematch" -> c.acceptRematch(c.games.last { it.stage == Stage.OVER }.gameId)
                     "declineRematch" -> c.declineRematch(c.games.last { it.stage == Stage.OVER }.gameId)
+                    "exchange" -> c.offerContact(c.games.last().gameId)
+                    "invite" -> c.inviteContact(c.contacts.last().id, if (words.getOrNull(1) == "black") Side.BLACK else Side.WHITE, words.getOrNull(2)?.toInt() ?: Protocol.DEFAULT_DAYS_PER_MOVE)
+                    "acceptInvite" -> c.acceptContactInvite(c.contacts.last { it.incoming != null }.id)
                     "show" -> null
                     else -> error("unknown command $command")
                 }
@@ -67,6 +73,7 @@ class SecondPhoneTest {
             }
         }
         for (game in c.games) out.appendLine(describe(game))
+        for (contact in c.contacts) out.appendLine("contact ${contact.name} n=${contact.n} incoming=${contact.incoming?.side} opening=${contact.opening != null}")
         for (seat in c.seats) out.appendLine("seat being taken: $seat")
         c.ticket?.let { out.appendLine("ticket: ${it.daysPerMove}d open=${it.open} expiresAt=${it.expiresAt} waiting=${it.waitingDays} switchingTo=${it.switchingTo}") }
         File(dir, "last.txt").writeText(out.toString())

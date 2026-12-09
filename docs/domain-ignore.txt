@@ -598,3 +598,72 @@ Paul Morphy, Paris, 1858
 Turn the wheel back to see the game
 Now turn it forward
 Turn the wheel back
+# Contacts on protocol v3.2 (decision log PV70): the crypto module, one Game's exchange state and its
+# two sides' offers, the open and incoming invites a Contact holds, the request and answer bodies of
+# the Contact Invites, the screens' "Play again sometime" state, and a toString. The domain words are
+# the glossary's (Contact, Contact key, Contact Offer, Contact Invite, Origin).
+ContactCrypto
+ContactExchange
+ContactOpening
+IncomingInvite
+OwnOffer
+OtherOffer
+PlayAgain
+ContactInviteOpen
+ContactInviteOpened
+ContactInviteRedeem
+ContactInviteRef
+ContactInviteView
+PendingSeat(${code ?: gameId ?: 
+# Fax numbers (decision log PV70; owner, 2026-12-08): the screens' word for Contacts ("exchange fax
+# numbers", CONTEXT.md's Contact). UI vocabulary: the question and its pages, the rows of Play online
+# and the Fax numbers page, a Contact's page and the screen that shows them. ExchangeAsk is which question
+# a Game already put by itself. Templated copy is quoted in DESIGN.md "Fax numbers".
+Exchange
+ExchangeAsk
+ExchangePage
+ExchangeQuestion
+FaxNumbers
+FaxRow
+FaxTap
+FaxPage
+FaxScreen
+FaxViewModel
+ContactEntry
+Fax numbers
+Exchange fax numbers
+Name them
+Invite sent
+Invite to a game
+Invited to play
+Invites you ·
+$label asked
+$label said yes
+$name invites you to a game
+Forget $name
+Invite $name
+Waiting for $name
+Play $name?
+# The service's own name, read as its _Avoid_ word "Chessfax" (see the Referee's lines above), and
+# "answer" and "date" in owner-approved copy, where they are plain English, not Solution or Log Day.
+These names stay on this phone. ChessFax never sees your fax numbers.
+Your phones keep the numbers. ChessFax never sees them.
+$name didn't answer
+$name's invite ends in 
+Invite to $name
+# The turn-off prompt's line while this phone's invites to Contacts wait (PV79, coordinator 2026-12-09).
+Your invite to ${names[0]} will be cancelled.
+Your invites to ${names[0]} and ${names[1]} will be cancelled.
+Your ${names.size} invites will be cancelled.
+First played $date
+A draw, a rematch, fax numbers or a game is offered, or someone waits at other days.
+# Fax numbers behind the beta switch (decision log PV79): Add someone, Share or enter a code's page
+# while fax numbers are on, its rows and note, and the Fax numbers page with nobody yet. UI vocabulary.
+Add someone
+Give them a code
+Enter their code
+A code works once, for 48 hours. When they join, you exchange fax numbers and play your first game.
+Nobody yet. Add someone you know, or exchange with an opponent after a game.
+# Play online's right corner with fax numbers on (PV79) and its empty-state line.
+Fax #
+FAX # plays someone you know: add them once, then invite them anytime.

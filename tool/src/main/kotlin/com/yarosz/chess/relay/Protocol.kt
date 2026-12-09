@@ -204,8 +204,8 @@ enum class EntryKind(val wire: String) {
     REMATCH_DECLINE("rematchDecline"),
 
     /**
-     * v2 only: one Seat's half of a Contact. The phone sends none yet (the Contact UI waits for its
-     * design review) but reads one: it changes nothing in the Game.
+     * v2 and v3 Games: one Seat's offer of a Contact, with its Contact key (v3.2, PV70), or an older
+     * client's half, which no Chess sent and the phone ignores. It changes nothing in the Game.
      */
     CONTACT_OFFER("contactOffer"),
 
@@ -248,13 +248,26 @@ data class LogEntry(
     val rematch: RematchRef? = null,
     val serverTime: Long,
     val result: String? = null,
+    /** v3.2, on a `contactOffer`: the sender's Contact key, until the Relay forgets it. */
+    val contactKey: String? = null,
+    /** v2, on a `contactOffer`: an older client's half. No Chess sends one, and none makes a Contact. */
+    val contact: String? = null,
+    /** On a `contactOffer` whose key or half the Relay has forgotten. */
+    val contactForgotten: Boolean? = null,
 ) {
     val entryKind: EntryKind? get() = EntryKind.of(kind)
 
-    /** Whether this stored entry is the one [append] asked for: what the Relay's idempotent retry compares. */
+    /**
+     * Whether this stored entry is the one [append] asked for: what the Relay's idempotent retry
+     * compares. A Contact key the Relay has forgotten matches any (v3.2).
+     */
     fun matches(append: Append, side: Side): Boolean =
         seq == append.seq && this.side == side && kind == append.kind && ply == append.ply && uci == append.uci &&
-            (end == true) == (append.end == true) && hash == append.hash && rematch == append.rematch && result == append.result
+            (end == true) == (append.end == true) && hash == append.hash && rematch == append.rematch && result == append.result &&
+            (contactKey == append.contactKey || contactForgotten == true)
+
+    /** This entry without what the Relay forgets: what the phone keeps in its log (a Contact key is kept with its exchange). */
+    val kept: LogEntry get() = if (contactKey == null && contact == null && contactForgotten == null) this else copy(contactKey = null, contact = null, contactForgotten = null)
 }
 
 /**
@@ -272,6 +285,8 @@ data class Append(
     val hash: String,
     val rematch: RematchRef? = null,
     val result: String? = null,
+    /** v3.2: this Seat's Contact key, on its `contactOffer` only. */
+    val contactKey: String? = null,
 ) {
     init {
         require(end == null || end) { "end is true or absent (R2)" }
@@ -372,6 +387,49 @@ object SeatSecrets {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
     }
 }
+
+/** `POST /v3/contact-invites/open` (v3, protocol.md "Contacts"): opens id(n) with the seat secret this phone chose (W9). */
+@Serializable
+data class ContactInviteOpen(
+    val v: String,
+    val contactInviteId: String,
+    @Serializable(with = WireSide::class) val side: Side,
+    val timeControl: TimeControl,
+    val seatSecret: String,
+) {
+    override fun toString() = "ContactInviteOpen($v, $side, $timeControl)"
+}
+
+/** `POST /v3/contact-invites/read` and `/cancel`: the id alone (the cancel with the creator's bearer). */
+@Serializable
+data class ContactInviteRef(val v: String, val contactInviteId: String) {
+    override fun toString() = "ContactInviteRef($v)"
+}
+
+/** `POST /v3/contact-invites/redeem`, with the seat secret this phone chose (W9). */
+@Serializable
+data class ContactInviteRedeem(val v: String, val contactInviteId: String, val seatSecret: String) {
+    override fun toString() = "ContactInviteRedeem($v)"
+}
+
+/** `201` (or `200` for a retry with the same secret) from the open: the creator's Seat of a waiting Game. [v] is the Game's pin. */
+@Serializable
+data class ContactInviteOpened(
+    val v: String,
+    val gameId: String,
+    @Serializable(with = WireSide::class) val side: Side,
+    val timeControl: TimeControl,
+    val inviteExpiresAt: Long,
+    val serverTime: Long,
+)
+
+/** `200` from the read, while the invite at an id is open: the joiner's [side], the Time Control and when it expires. */
+@Serializable
+data class ContactInviteView(
+    val timeControl: TimeControl,
+    @Serializable(with = WireSide::class) val side: Side,
+    val inviteExpiresAt: Long,
+)
 
 /** `200` from `POST /v3/invites/cancel`. */
 @Serializable

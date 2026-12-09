@@ -4,6 +4,8 @@ import com.yarosz.chess.correspondence.Correspondence
 import com.yarosz.chess.correspondence.CorrespondenceStore
 import com.yarosz.chess.correspondence.Delivery
 import com.yarosz.chess.correspondence.LiveOwner
+import com.yarosz.chess.correspondence.Origin
+import com.yarosz.chess.correspondence.PlayAgain
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.rules.DrawReason
 import com.yarosz.chess.rules.Result
@@ -34,10 +36,10 @@ class RelayEndToEndTest {
     private val url: String? = System.getProperty("relay.e2e")?.takeIf { it.isNotBlank() }?.let { TestRelay.require(it, "relay.e2e") }
 
     /** A phone on this Chess, or on [olderChess] (an Opponent who hasn't updated). */
-    private fun phone(olderChess: Major? = null): Correspondence {
+    private fun phone(olderChess: Major? = null, faxNumbers: Boolean = false): Correspondence {
         val dir = Files.createTempDirectory("relay-e2e").toFile().also { it.deleteOnExit() }
         val transport = OkHttpTransport(url!!).let { t -> olderChess?.let { OlderChess(it, t) } ?: t }
-        return Correspondence(RelayClient(transport), CorrespondenceStore(dir))
+        return Correspondence(RelayClient(transport), CorrespondenceStore(dir), faxNumbers = { faxNumbers })
     }
 
     private fun done(delivery: Delivery) = assertIs<Delivery.Done>(delivery, "$delivery").game
@@ -208,5 +210,45 @@ class RelayEndToEndTest {
         assertEquals(game.seat.side.opponent, theirs.seat.side)
         assertEquals(null, older.ticket)
         println("e2e switch: ${Correspondence.matchedLabel(game.gameId)} at ${game.daysPerMove} days, read by both")
+    }
+
+    @Test
+    fun `two phones exchange fax numbers and invite each other through the local Worker`() = runBlocking<Unit> {
+        assumeTrue("set -Drelay.e2e=<local Worker URL> to run", url != null)
+        val a = phone(faxNumbers = true)
+        val b = phone(faxNumbers = true)
+        suspend fun syncBoth() = repeat(2) { a.syncAll(); b.syncAll() }
+
+        val coded = assertNotNull(done(a.createInvite(Side.WHITE, 3)))
+        done(b.redeemInvite(coded.invite!!.code!!))
+        syncBoth()
+        val (ca, cb) = listOf(a, b).map { assertNotNull(it.contacts.singleOrNull(), "a code's first Game exchanges by itself") }
+        assertEquals(ca.secret, cb.secret)
+        assertEquals(PlayAgain.CONTACT_MADE, a.playAgain(coded.gameId))
+
+        val invited = assertNotNull(done(a.inviteContact(ca.id, Side.BLACK, 7)))
+        assertEquals(Stage.WAITING, invited.stage)
+        syncBoth()
+        assertNotNull(b.contacts.single().incoming, "B reads A's invite on sync")
+        val started = assertNotNull(done(b.acceptContactInvite(cb.id)))
+        a.syncAll()
+        assertEquals(Stage.ACTIVE, a.game(started.gameId)!!.stage)
+        assertEquals(Origin.CONTACT, a.game(started.gameId)!!.origin)
+        assertEquals(2L, a.contacts.single().n)
+        assertEquals(2L, b.contacts.single().n)
+
+        assertEquals(null, done(a.findOpponent(1)))
+        val matched = assertNotNull(done(b.findOpponent(1))).gameId
+        syncBoth()
+        assertEquals(PlayAgain.CAN_OFFER, a.playAgain(matched), "no exchange after Find an opponent until asked")
+        done(a.offerContact(matched))
+        b.syncAll()
+        assertEquals(PlayAgain.THEY_OFFERED, b.playAgain(matched))
+        done(b.offerContact(matched))
+        a.syncAll()
+        assertEquals(PlayAgain.CONTACT_MADE, a.playAgain(matched))
+        assertEquals(2, a.contacts.size)
+        assertEquals(a.contacts.map { it.secret }.toSet(), b.contacts.map { it.secret }.toSet())
+        println("e2e fax numbers: code exchange, invite accepted (n=2), matched exchange; ${a.contacts.size} Contacts on each phone")
     }
 }

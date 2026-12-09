@@ -125,7 +125,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
         // "Settings*" while What's new has a release not yet opened (PV75).
         val whatsNewShows by whatsNew.shows.collectAsState()
         val betaOn by beta.on.collectAsState()
-        val rows = HomeRows.of(friendState?.let { FriendRows.anyUnseen(it.games, it.seats, it.ticket, online.serverNow(), unseenGames) }, whatsNewShows, betaOn)
+        val rows = HomeRows.of(friendState?.let { FriendRows.anyUnseen(it.games, it.seats, it.ticket, online.serverNow(), unseenGames, it.contacts) }, whatsNewShows, betaOn)
         LightTheme(colors = themeColors) {
             Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
                 LightTopBar(center = LightTopBarCenter.Text(UiCopy.HOME_TITLE))

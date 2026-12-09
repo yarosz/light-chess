@@ -73,7 +73,7 @@ class CorrespondencePropertyTest {
         // Half the Games are v1 (claims, late Moves), half v2 (the Relay ends a Game on time).
         val major = if (seed % 2 == 0) Major.V1 else Major.V2
         val createsOn = major.takeIf { it == Major.V1 }
-        val phones = listOf(Phone(relay, seed * 2, "a$seed", createsOn = createsOn), Phone(relay, seed * 2 + 1, "b$seed", createsOn = createsOn))
+        val phones = listOf(Phone(relay, seed * 2, "a$seed", createsOn = createsOn, contactOffers = true), Phone(relay, seed * 2 + 1, "b$seed", createsOn = createsOn, contactOffers = true))
         try {
             val id = start(phones, random)
             stats.games++
@@ -109,8 +109,12 @@ class CorrespondencePropertyTest {
                 val game = phone.game(id)
                 assertNull(game.halt, "seed $seed ${phone.name}: ${game.halt}")
                 assertNull(game.pending, "seed $seed ${phone.name}")
-                assertEquals(entries, game.entries, "seed $seed ${phone.name}")
+                assertEquals(entries.map { it.kept }, game.entries, "seed $seed ${phone.name}")
             }
+            // PV70: a code's Game makes one Contact on each phone, the same secret, whatever the weather and restarts.
+            val secrets = phones.map { p -> p.c.contacts.map { it.secret } }
+            assertEquals(if (major == Major.V1) 0 else 1, secrets[0].size, "seed $seed: ${phones[0].game(id).exchange}")
+            assertEquals(secrets[0], secrets[1], "seed $seed: both phones hold the same Contact")
             val (a, b) = phones.map { it.log(id) }
             assertEquals(a.game.position.digest, b.game.position.digest)
             assertEquals(a.game.result, b.game.result)
@@ -197,7 +201,7 @@ class CorrespondencePropertyTest {
         val game = phone.game(id)
         assertNull(game.halt, "${phone.name}: ${game.halt}")
         val relayed = relay.entries(id)
-        assertEquals(relayed.take(game.entries.size), game.entries, "${phone.name}'s log is a prefix of the Relay's")
+        assertEquals(relayed.take(game.entries.size).map { it.kept }, game.entries, "${phone.name}'s log is a prefix of the Relay's")
         replay(game.entries)
         replay(relayed)
         assertNotNull(game.log, "${phone.name}'s saved log replays")
@@ -229,7 +233,7 @@ class CorrespondencePropertyTest {
     private suspend fun tampered(seed: Int) {
         val random = Random(seed + 10_000)
         val relay = FakeRelay(seed = seed)
-        val phones = listOf(Phone(relay, seed * 2, "a$seed"), Phone(relay, seed * 2 + 1, "b$seed"))
+        val phones = listOf(Phone(relay, seed * 2, "a$seed", contactOffers = true), Phone(relay, seed * 2 + 1, "b$seed", contactOffers = true))
         try {
             val id = start(phones, random)
             repeat(random.nextInt(0, 12)) {
@@ -263,7 +267,7 @@ class CorrespondencePropertyTest {
                 phone.c.syncAll()
                 val game = phone.game(id)
                 assertEquals(HaltReason.OUT_OF_SYNC, game.halt?.reason, "seed $seed ${phone.name}")
-                assertEquals(honest, game.entries, "seed $seed ${phone.name}: the corrupted entry never joined the log")
+                assertEquals(honest.map { it.kept }, game.entries, "seed $seed ${phone.name}: the corrupted entry never joined the log")
                 replay(game.entries)
                 val refused = phone.c.play(id, legal)
                 assertIs<Delivery.Refused>(refused)

@@ -81,6 +81,23 @@ for the Relay's route (chessfax/relay, PV78). Still to do: `Beta.AVAILABLE` stay
 release that carries fax numbers in beta (owner's call per release); the privacy statement's line on
 Beta feedback is the owner's words, before release.
 
+## Fax numbers behind the beta switch, 2026-12-08 (decision log PV79; draft PR, supersedes 107 and 108)
+
+#107 (Contacts core) and #108 (the fax-number screens) carried onto feat/beta as one change, every
+fax-number behaviour behind `BetaFeature.FAX_NUMBERS` (`Correspondence(faxNumbers = ...)`, asked at
+each use; `FriendOwner` republishes on the switch). Beta off sends exactly what Chess sent before
+Contacts: `BetaOffWireTest` against `beta-off-wire.txt`, recorded from feat/beta 6bb367d. Turning it
+off hides Contacts and withdraws what they have pending, once per time off
+(`Correspondence.withdrawFaxNumbers`, coordinator 2026-12-09): own waiting invites cancelled, an
+open or yes without an answer taken back by a cancel or read of its id, never dropped blind (W9);
+the off prompt names the invites it cancels. On again shows the Contacts (`FaxNumbersTest`). With it on: Play online is Find an opponent, Fax
+numbers, the Contacts' invites, the Games; Fax numbers starts with Add someone (Share or enter a
+code's page, retitled); a code's first Game exchanges fax numbers by itself (PV70.3 ruled). On main after
+#110, #111 and #112: the bar's right corner is "FAX #" (spoken "Fax numbers"), at five it stays while
+FIND GAME goes, and the cap counts a Contact Invite being opened (`OnlineListTest`). After the
+coordinator's shots and the code review: an own invite to a Contact is a Play online row (opens
+its Sent page), at five both pages show the owner's line and nothing grey.
+
 ## Settings and History on Home, 2026-12-08 (decision log PV72, PV73; draft PR 109, branch ui/settings)
 
 The owner's "ship the new home settings as mocked": Home's "About" row is now "Settings", a page with

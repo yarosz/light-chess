@@ -8,6 +8,7 @@ import com.thelightphone.sdk.LightJobResult
 import com.thelightphone.sdk.LightNotifications
 import com.thelightphone.sdk.LightWork
 import com.thelightphone.sdk.SealedLightContext
+import com.yarosz.chess.correspondence.Contact
 import com.yarosz.chess.correspondence.Correspondence
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.CorrespondenceStore
@@ -15,7 +16,9 @@ import com.yarosz.chess.correspondence.Delivery
 import com.yarosz.chess.correspondence.LiveOwner
 import com.yarosz.chess.correspondence.OpenTicket
 import com.yarosz.chess.correspondence.PendingSeat
+import com.yarosz.chess.correspondence.PlayAgain
 import com.yarosz.chess.correspondence.Refusal
+import com.yarosz.chess.correspondence.ExchangeAsk
 import com.yarosz.chess.correspondence.SyncReport
 import com.yarosz.chess.relay.Append
 import com.yarosz.chess.relay.EntryKind
@@ -74,14 +77,33 @@ data class FriendState(
      * send") and for a request that wasn't answered, and a passed Deadline shows it, never a loss.
      */
     val reach: Reach = Reach.ANSWERED,
+    /**
+     * This phone's Contacts (PV70): each one's name, its open outgoing invite (its waiting Game, by
+     * [Contact.id], in [games]; or [Contact.opening] while the open waits to send), its incoming
+     * invite ([Contact.incoming], with this phone's side, days per Move and expiry) and its Unseen
+     * News ([Contact.news]).
+     */
+    val contacts: List<Contact> = emptyList(),
+    /** Each Game's "Play again sometime" (PV70). */
+    val playAgain: Map<String, PlayAgain> = emptyMap(),
+    /** Each Game's chain's "Exchange fax numbers?" question already put to the player (PV70). */
+    val exchangeAsked: Map<String, ExchangeAsk> = emptyMap(),
+    /** Fax numbers are on (PV79, the beta switch): Play online's right corner is FAX #, and the code page is Add someone. */
+    val faxNumbers: Boolean = false,
 ) {
     fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
+
+    fun contact(id: String): Contact? = contacts.firstOrNull { it.id == id }
+
+    /** [contactId]'s open outgoing invite: the waiting Game this phone opened at its id(n), or null. */
+    fun invitation(contactId: String): CorrespondenceGame? =
+        games.firstOrNull { it.contactId == contactId && it.contactInvite != null && it.startedAt == null }
 
     /** The Menu's "Your move: N" (W10): the user's Move and not Stopped. */
     val yourMove: Int get() = games.count { it.yourMove }
 
-    /** The slots of the cap of five in use, as the cap counts them (PV77). */
-    val slotsUsed: Int get() = Correspondence.slotsUsed(games, seats, ticket)
+    /** The slots of the cap of five in use, as the cap counts them (PV77), a Contact Invite being opened included (PV79). */
+    val slotsUsed: Int get() = Correspondence.slotsUsed(games, seats, ticket, contacts)
 
     /** The cap of five is reached (E7, F9, V13): Play online's bar empties (PV77). */
     val full: Boolean get() = slotsUsed >= Correspondence.MAX_GAMES
@@ -185,13 +207,21 @@ class FriendOwner(
     notificationStore: NotificationStore? = null,
     /** Beta feedback's request (PV76), [RelayClient.feedback] on the Relay's client. */
     private val feedback: suspend (Feedback) -> RelayReply<Unit> = { RelayReply.Unreachable("unwired") },
+    /** The beta switch (PV79): each change shows or hides the fax numbers at once. */
+    beta: StateFlow<Boolean>? = null,
 ) {
-    private val states = MutableStateFlow(FriendState(correspondence.games, correspondence.seats, ticket = correspondence.ticket, noticeShown = correspondence.noticeShown))
+    private val states = MutableStateFlow(
+        FriendState(
+            correspondence.games, correspondence.seats, ticket = correspondence.ticket, noticeShown = correspondence.noticeShown,
+            contacts = correspondence.contacts, playAgain = correspondence.playAgain(), exchangeAsked = correspondence.exchangeAsked(),
+            faxNumbers = correspondence.faxNumbersOn,
+        ),
+    )
 
     private val liveOwner: LiveOwner? = live?.let { LiveOwner(correspondence, it, scope, clock, tickMs = liveTickMs, changed = { publish() }) }
 
     /** Chess's notifications (PV52), or null without a [Notifier]. */
-    val notifications: NotificationCenter? = notifier?.let { NotificationCenter(notificationStore, it, correspondence.games, correspondence.ticket) }
+    val notifications: NotificationCenter? = notifier?.let { NotificationCenter(notificationStore, it, correspondence.games, correspondence.ticket, correspondence.contacts) }
 
     val state: StateFlow<FriendState> = states
 
@@ -215,6 +245,16 @@ class FriendOwner(
             shownRefusals[game.gameId] = game.refused
         }
         schedule(afterUserAction = true)
+        beta?.let { flow ->
+            scope.launch {
+                flow.collect { on ->
+                    if (on == states.value.faxNumbers) return@collect
+                    if (!on) correspondence.withdrawFaxNumbers()
+                    publish(afterUserAction = true)
+                    sync()
+                }
+            }
+        }
     }
 
     /** The phone's estimate of the Relay's clock, for Time Left (V14). */
@@ -337,6 +377,46 @@ class FriendOwner(
 
     fun rename(gameId: String, label: String) = run(gameId, notify = false) { correspondence.rename(gameId, label) }
 
+    // ---- Contacts (PV70): "Exchange fax numbers" and the Fax numbers pages ---------------------------
+
+    /**
+     * YES to "Exchange fax numbers?" on [gameId]: offers a Contact (PV70). Not tied to the Game's own sending,
+     * so it waits for an entry being sent rather than being dropped; [done] gets what came of it.
+     */
+    fun offerContact(gameId: String, done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.offerContact(gameId) }
+
+    /** [contactId]'s invite from this phone, read alone (the Sent page's poll). */
+    fun readOwnInvite(contactId: String) = run(null, notify = false) { correspondence.readOwnInvite(contactId) }
+
+    /** [gameId]'s chain put its "Exchange fax numbers?" question [ask]: no Game of it does again by itself. */
+    fun exchangeAsked(gameId: String, ask: ExchangeAsk) = run(null, notify = false) { correspondence.exchangeAsked(gameId, ask) }
+
+    /** "Name them" after YES on [gameId]. */
+    fun nameExchange(gameId: String, name: String) = run(null, notify = false) { correspondence.nameExchange(gameId, name) }
+
+    /** NO to [contactId]'s invite: it shows no more, and the other phone isn't told. */
+    fun declineContactInvite(contactId: String) = run(null, notify = false) { correspondence.declineContactInvite(contactId) }
+
+    /** [contactId]'s page showed: it is no longer new, and a lapsed invite has been said (PV62: only its own page clears its news). */
+    fun contactShown(contactId: String) = run(null, notify = false) { correspondence.contactShown(contactId) }
+
+    /** Invites [contactId] to a Game, the user on [side]; [done] gets the waiting Game or why not. */
+    fun inviteContact(contactId: String, side: Side, daysPerMove: Int, done: (Delivery) -> Unit = {}) =
+        run(null, done = done) { correspondence.inviteContact(contactId, side, daysPerMove) }
+
+    fun cancelContactInvite(contactId: String, done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.cancelContactInvite(contactId) }
+
+    /** The player's yes to [contactId]'s invite; [done] gets the Game. */
+    fun acceptContactInvite(contactId: String, done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.acceptContactInvite(contactId) }
+
+    fun renameContact(contactId: String, name: String) = run(null, notify = false) { correspondence.renameContact(contactId, name) }
+
+    /** Deletes [contactId] and cancels the user's open invite to it; the other phone is never told. */
+    fun deleteContact(contactId: String, done: (Delivery) -> Unit = {}) = run(null, done = done) { correspondence.deleteContact(contactId) }
+
+    /** A screen showed [contactId]'s incoming invite: its Unseen News goes. */
+    fun contactInviteShown(contactId: String) = run(null, notify = false) { correspondence.contactInviteShown(contactId) }
+
     // ---- Invites (C3, W6) -----------------------------------------------------------------------
 
     /** Creates a Game with an Invite Code; [done] gets the Game (its code shows) or the refusal. */
@@ -445,7 +525,7 @@ class FriendOwner(
         // stale one after a fresh one would raise an offer already shown again (PV61).
         val games = synchronized(recording) {
             val ticket = correspondence.ticket
-            correspondence.games.also { notifications?.record(it, ticket, correspondence.serverNow()) }
+            correspondence.games.also { notifications?.record(it, ticket, correspondence.serverNow(), correspondence.contacts, correspondence.faxNumbersOn) }
         }
         synchronized(shownRollbacks) {
             for (game in games) {
@@ -473,6 +553,10 @@ class FriendOwner(
                 ticket = correspondence.ticket,
                 noticeShown = correspondence.noticeShown,
                 reach = reach(),
+                contacts = correspondence.contacts,
+                playAgain = correspondence.playAgain(),
+                exchangeAsked = correspondence.exchangeAsked(),
+                faxNumbers = correspondence.faxNumbersOn,
                 chosen = s.chosen.filterKeys { id -> games.any { it.gameId == id && it.yourMove } },
             )
         }
@@ -505,9 +589,7 @@ class FriendOwner(
             if (every == null && (periodicEvery != null || stopIdlePeriodic)) jobs.periodic(null)
             periodicEvery = every
         }
-        val unsent = correspondence.seats.isNotEmpty() || correspondence.ticket?.unsent == true ||
-            games.any { it.halt == null && (it.pending != null || it.invite?.cancelling == true) }
-        if (afterUserAction && unsent) jobs.soon()
+        if (afterUserAction && correspondence.unsent) jobs.soon()
     }
 
     companion object {
@@ -539,11 +621,12 @@ class FriendOwner(
                     val http = OkHttpTransport.defaultClient()
                     val transport = ReachTransport(OkHttpTransport(url, http), online)
                     val client = RelayClient(transport)
-                    val correspondence = Correspondence(client, store)
+                    val beta = BetaOwner.of(filesDir)
+                    val correspondence = Correspondence(client, store, faxNumbers = { beta.isOn(BetaFeature.FAX_NUMBERS) })
                     val live = OkHttpLiveConnector(url, http)
                     FriendOwner(
                         correspondence, jobs(), CoroutineScope(SupervisorJob() + Dispatchers.IO), live = live, reach = { transport.reach },
-                        notifier = notifier(), notificationStore = NotificationStore(dir), feedback = client::feedback,
+                        notifier = notifier(), notificationStore = NotificationStore(dir), feedback = client::feedback, beta = beta.on,
                     )
                 }
             }

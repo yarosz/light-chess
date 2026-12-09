@@ -2139,7 +2139,8 @@ time).
   a Game.
 - PV10 Contacts ship as protocol and Relay support only; the phone's Contact screens ("Play again
   sometime", Contact Invites) wait for the owner's design review. Decided overnight, owner to
-  confirm.
+  confirm. AMENDED by PV70: the phone now holds the core (offers, Contacts, Contact Invites) with
+  no screens yet.
 - PV11 Find an opponent pairs first in, first out among Tickets with an identical Time Control (the
   same canonical JSON). No rating, no region, no other preference. Decided overnight, owner to
   confirm.
@@ -3184,3 +3185,182 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     `SettingsTest`, `BetaTest`.
   Why: the owner's mock, kept to a board and a wheel the player already has; the wheel's direction
   waits for the phone before anyone is shown it unasked.
+## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
+- PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
+  phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an
+  ECDH exchange on P-256, not from two halves. Each Seat that offers sends a fresh Contact key (SEC1
+  uncompressed, 87 base64url characters) in its `contactOffer`; the secret is HKDF-SHA256 of the
+  shared X coordinate `z` (32 bytes, no salt, info `chessfax-contact-3.2.<lower key>.<higher key>`,
+  the keys compared as ASCII). The Contact Invite ids, id(n), are PV21's, from this secret. On the
+  Tool:
+  1. Crypto on the platform's JCA only (`EC` secp256r1, `ECDH`, `HmacSHA256`), no Bouncy Castle and
+     no new dependency. The phone checks the other Seat's key itself: canonical form, X and Y below p,
+     on the curve, not its own (`ContactCrypto.parse`). Held to every vector of
+     `contacts-v3.2.json`, from both Seats.
+  2. The key pair is saved with the Contact Offer, before the first send, in `correspondence.json`
+     in `no_backup` with the seat secrets (C3, F10); a retry sends the same key. The other Seat's key
+     is saved on first read, in the save that records the entry, while this phone could still use
+     it. The log keeps no Contact key. Holding both keys, with its own offer stored, the phone makes
+     the Contact and deletes both keys in one save. A refused key deletes this Seat's private key at
+     once. `contact_already_offered` makes no Contact from that Game. A `400` (a Relay before 3.2)
+     is an offer not sent: the key pair goes and the player may offer again.
+  3. One offer per chain (a Game and its rematches), by Origin: an Invite Code's first Game offers
+     once started, by itself; its rematches don't. After Find an opponent only on "Play again
+     sometime". Never in a Game from a Contact Invite or its rematches. A Game saved before Contacts
+     has Origin unknown: it never offers by itself, and its player may offer on a tap (no Contact
+     Invite existed before, so it can't be one's). A chain that offered is remembered after its Game
+     is dropped, and a rematch Seat being taken keeps its old Game's origin and chain. A code's first
+     Game decides its automatic offer once, in the save that first finds it started, and records it:
+     turning the automatic offer on later never offers in a Game already started. It ships off
+     (`Correspondence`'s default) until the screens do.
+     Within a chain, this Seat's stored offer pairs with the other Seat's key wherever each sits (an
+     offer in the first Game, the answer in a rematch): one Contact per chain, and both phones get
+     the same secret since it depends only on the two keys. "Play again sometime" shows the other
+     Seat's offer in every Game of the chain. A phone that has not offered sees that offer only while
+     it still reads the Game holding it, which for a finished Game is the rematch window; its tap still
+     works later, since its append gets `seq_conflict` and the read that follows brings the other key.
+  4. A Contact offer is the Pending Entry only while no other entry waits, and yields to any the
+     player makes (a Move, a resignation, a rematch, the phone's `timeResult`), which go first. It
+     never hides "Your move".
+  5. Each sync reads each Contact's id(n), except while this phone's own invite is there. A found
+     invite starts a Game only on the player's yes, redeemed with a seat secret saved first (W9);
+     `n` moves in the save that stores the Game started through id(n), on both phones. The opener's
+     seat secret is saved before the open (W9). If the other phone opened id(n) first
+     (`invite_used`), its invite shows instead.
+  6. Deleting a Contact deletes its secret and `n` and cancels this phone's open invite; an open
+     still unanswered is sent first, and with no answer nothing is deleted. The other phone is never
+     told.
+  7. A Game's offer lapses (both keys deleted) when the Relay deleted it or its Seat is lost, or when
+     the phone drops it. An offer stored and waiting for the other Seat's key keeps its Game read,
+     however long ago it ended, and so does any offer in the log until a read has been sent with
+     `since` at or past it, so that the Relay forgets both keys. The other Seat's key goes as soon
+     as its chain can make no Contact (one made, or no key pair of this Seat's and no Game that may
+     still offer). An offer forgotten before it was read, or an old client's half, deletes this
+     Seat's key pair at once, and an offer of this Seat's still unsent is not sent. A stopped Contact
+     Invite still waiting is cancelled at the next sync, so its Contact can read and open id(n) again;
+     if the other phone took it, the read that follows starts it and moves `n`.
+  8. Games whose chain began with a Contact Invite are marked never rated (`Origin.CONTACT`,
+     `CorrespondenceGame.mayBeRated`); there is no online rating yet.
+  Implementer's choices: every save runs `Contacts.settle`, which makes each rule above a function
+  of the file, so a save interrupted anywhere is finished by the next one; an auto offer to a Relay
+  before 3.2 shows no notice (the Game's Play again shows it can be offered again).
+  Why: from what the Relay stores, two public keys, it can't compute the secret, then or later
+  (protocol.md "What the Relay can and cannot learn (v3.2)").
+- Coordinator decision 6 (coordinator default, 2026-12-08; owner may override): the Contacts
+  screens ("Play again sometime", the Contacts list, an invite and its answer) are designed with mocks
+  and reviewed by the coordinator before they are built; until then the Tool has the core and the
+  owner API only. Games between Contacts stay unrated.
+- Owner rulings on the Contacts screens (2026-12-08, after the v2 mocks; AMENDS decision 6's
+  "Play again sometime"): players "swap fax numbers"; a Contact is a fax number on screen, and the list
+  is "Fax numbers". A finished board keeps only Rematch. Leaving a finished Find-an-opponent board with
+  the back arrow asks "Swap fax numbers with 6RSV?" once ever for that Game; Home skips it; no pending
+  row on Play online; the Game's Menu keeps "Swap fax numbers" any time later. The question pages'
+  copy is the owner's (DESIGN.md "Fax numbers"). Code Games make no automatic offer until PV70.3 is
+  ruled: both players say yes. No copy about ratings. Coordinator default (owner may override): the
+  other phone hears of an ask by a notification and the Unseen News asterisk on that Game's row, and
+  opening the Game, once, or its Menu row, asks the same question.
+  Implementer's choices: a code's first Game gets the Menu row but never the ask on leaving (core
+  `mayOffer` allows it with the automatic offer off); the Menu row shows only once a Game is over;
+  "Name them" names the Game, which the Contact takes when it is made; this phone's invite to a
+  Contact shows on Fax numbers, not among Play online's Games; NO to an invite hides it on this phone
+  (`Contact.declined`); a lapsed invite is said once on the Contact's page (`Contact.unanswered`);
+  "First played" is the day the swap was made (`Contact.madeAt`); the phone that answered the ask gets
+  no "said yes" news, since its own YES made the Contact.
+  After the review (Opus and Sonnet, 2026-12-08), the implementer's fixes: the ask is recorded per
+  chain (`CorrespondenceData.swapAsked`), so a chain asks once on leaving (the question opened from
+  the Menu counts) and once on opening; a finished Game is read for the whole rematch window while
+  its chain may still offer, whatever came of the rematch, and every Game of a chain is read while
+  this phone's offer in it waits for the other key, so one phone can't make a Contact the other never
+  makes; a first ask is open only within that window (`Contacts.playAgain`, `offerContact`), an answer
+  any time; only a Contact's own page clears its asterisk (PV62); NO to an invite leaves "Mira's
+  invite ends in 47h" in place of Invite until it ends; the Sent page reads its invite alone, on
+  screen and awake only (PV28's rule); the list's note says "ChessFax never sees your fax numbers"
+  (the Relay holds both offers of a Game, so "can't tell who you swap with" overstated v3.2).
+  Not changed: the background job still runs only while a Game waits on the opponent (W7), so an
+  idle phone hears of an ask, like a rematch offer, at its next sync, and an ask made late in the
+  window can lapse unread.
+  Coordinator ruling, 2026-12-08 (fix round 2; owner may override): one swap deadline for both phones,
+  the rematch window of the chain's latest finished Game (`Contacts.deadline`; a rematch started
+  before it moves it, one started after it doesn't). Before it, as above. From it, neither phone may
+  ask or answer (`mayOffer`), so a late yes can't make a one-sided Contact; an offer saved and not yet
+  stored is dropped, and the other phone's unanswered ask goes: its question, Menu row, asterisk and
+  saved key. The asker reads for a grace of 24 hours more (`Contacts.SWAP_GRACE_MS`) to collect a yes
+  sent just before the deadline; "Waiting for 6RSV to say yes" shows until the grace ends. Then the
+  offer lapses per protocol.md "Expiry (v3.2)": once a read at or past the grace's end finds no key,
+  its private key is deleted and the Game is read no more for it (a phone off through the whole grace
+  reads once more, so a yes stored in time still pairs). The coordinator asked for the Menu row back
+  after the window; it is not offered, because the chain can't ask again: the Relay keeps one
+  `contactOffer` per Seat per Game (`409 contact_already_offered`) and the phone one offer per chain,
+  and a first ask after the window is refused by the rule above. The Menu shows no swap row for that
+  chain and no line about it: the asker is never told whether the other player said no or never saw
+  the ask.
+- Coordinator decision 7 (coordinator default, 2026-12-08; owner may override): new protocol
+  requests and fields ship as additive minors (3.1, 3.2, ...): no new major, path or pin, and a phone
+  of an older minor keeps working.
+
+## Fax numbers behind the beta switch (owner, 2026-12-08)
+- PV79 RULING (owner, 2026-12-08, spec "a beta channel, Beta feedback and fax numbers", section 4 and
+  its "Decided" list; AMENDS PV70, PV70.3 and the owner rulings on the Contacts screens): fax numbers
+  ship as a beta feature, behind the beta switch (PV76, `BetaFeature.FAX_NUMBERS`), in the design of
+  the hybrid storyboard. Contradiction: PV70's screens were to land for everyone, with Contacts read
+  on every sync; the owner wants real players to try them first, and a release with beta off must not
+  change what a phone sends.
+  1. Off (the default, and every phone outside the beta): the phone sends exactly what it sent before
+     Contacts. No Contact Offer is a Pending Entry or sent (one saved stays saved), no Contact Invite
+     is read, opened or redeemed, this phone's own open Contact Invite is not read, no finished Game is read longer for an
+     exchange, and no fax-number news is recorded (news already shown is cleared). Play online keeps "Share or enter a code" and shows no Fax numbers, ask or Menu row.
+     `Correspondence(faxNumbers = ...)` asks the switch at each use. Test: `BetaOffWireTest` compares
+     every request of two phones (code Games, a declined and an accepted rematch, Find an opponent,
+     syncs through the rematch window) with the requests the Chess before Contacts sent
+     (`beta-off-wire.txt`, recorded from feat/beta 6bb367d with the same test).
+  2. Turning beta off after Contacts exist hides them and stops their reads; the file keeps them, so
+     turning it on again shows them and reads resume (`FaxNumbersTest`). A Game already started with a
+     Contact goes on as any Game. Coordinator default (2026-12-09, after the code review; owner may
+     override): off also withdraws what fax numbers have pending, once per time off (marked in the
+     file, at the switch or else at the next sync: `Correspondence.withdrawFaxNumbers`), so nothing
+     hidden holds or later adds a slot. This phone's
+     waiting Contact Invites are cancelled on the Relay. An open or a yes saved without an answer may
+     have reached the Relay (W9), so it is not dropped blind: an open is taken back by cancelling id(n)
+     with its secret (gone or another phone's: it never landed); a yes by reading id(n) first (still
+     open: it never landed, and goes; gone: the redeem is sent again with the same secret, and gets
+     the Seat it already took or is refused). An open the other phone took first is sent again to get
+     its Game, which is then read like any Game, beta or not. These cancels and reads are the only fax-number requests
+     a phone with beta off sends, kept for the next sync if offline. Past the cap, a deferred open or
+     yes is taken back the same way before it is sent. While an own
+     invite waits, "Turn off beta features?" adds one line (coordinator addendum, same day): "Your invite to ABCD will
+     be cancelled.", "Your invites to ABCD and EFGH will be cancelled.", or "Your 3 invites will be
+     cancelled."; nothing with none. Also: a Contact Invite whose Seat was lost holds no slot and its
+     row opens the Game's Menu with Forget game, and an open the Relay answers at an unknown version is
+     cancelled at once (the player sees "Update Chess"), so it is never read back as theirs. Code: `Correspondence.withdrawFaxNumbers`, `UiCopy.betaOffCancels`, `FaxNumbers.withdrawnBy`.
+     Tests: `FaxNumbersTest`, `BetaOffWireTest` (a phone turned off after an exchange sends only the
+     withdrawal's cancel and read, and no other fax-number request), `OnlineListTest`.
+  3. On: Play online's right corner is FAX # (below); its rows are each Contact's invite, then the Games. Fax
+     numbers starts with "Add someone" (Share or enter a code's page, retitled, with "Give them a code",
+     "Enter their code" and "A code works once, for 48 hours. When they join, you exchange fax numbers
+     and play your first game."), then the Contacts and the note, or "Nobody yet. Add someone you know, or
+     exchange with an opponent after a game." with nobody yet.
+  4. PV70.3 ruled: a code's first Game exchanges fax numbers by itself once it starts, with no question
+     (adding them is the code's stated purpose); its rematches offer nothing. Turning beta on never
+     offers in a code Game already started (its automatic offer is decided once, PV70.3's rule).
+  5. Unchanged from PV70 and its rounds: the exchange after a Find an opponent Game, one exchange deadline
+     per chain, Name them, the list, inviting, Forget, and no copy about ratings (Games between Contacts
+     stay unrated). At the cap of five, Contacts stay rows that open; a refused invite says the
+     Refusal's copy, "Five is the most at once" (PV77).
+  6. Fax numbers get no What's new line while they are a beta feature.
+  With Play online's bottom bar (PV77; owner, 2026-12-08, later) the right corner reads "FAX #", in
+  the beta and after, spoken "Fax numbers" so TalkBack never says "number sign", and opens Fax
+  numbers (no "Fax numbers" row); the empty state's line is "FAX # plays someone you know: add them
+  once, then invite them anytime."; at five FAX # stays while FIND GAME goes. The cap counts a
+  Contact Invite still being opened (`Correspondence.slotsUsed`).
+  Coordinator, on the shots (2026-12-09): this phone's invite to a Contact is a row on Play online like
+  an unused code, "Invite to Ben · Expires in 48h" ("· Saved · will send" while it is being sent), that
+  opens its page with CANCEL, so "5 of 5" always shows five things; at five Play online says the
+  owner's line, "Five is the most at once. Finish a game or cancel a code to start another." (the
+  "Finish a game first. Your invite to $name counts as one." variant is gone), and Fax numbers shows
+  that line in Add someone's place, then the list: nothing grey looks like a button. With fax numbers off, such an invite and a yes to one saved offline are
+  hidden with their Contacts and take no slot (`Correspondence.games`, `.seats`). Code: `OnlineCorner.FAX`, `OnlineCorner.of`, `UiCopy.FAX_CORNER`.
+  Test: `OnlineListTest`.
+  Owner, 2026-12-08, later: players "exchange" fax numbers, never "swap", in every user-visible string
+  (menus, the back arrow's question, notifications, help, empty states, CONTEXT.md, DESIGN.md);
+  `FaxCopyTest` holds UiCopy to it. PV70's text above PV79 keeps its words as history. The rematch's
+  "Sides swapped" is about colours and stays.

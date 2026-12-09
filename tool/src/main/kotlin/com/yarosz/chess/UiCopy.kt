@@ -71,6 +71,18 @@ object UiCopy {
 
     fun betaQuestion(offer: BetaOffer) = if (offer == BetaOffer.TURN_ON) BETA_ON_QUESTION else BETA_OFF_QUESTION
 
+    /**
+     * Under "Turn off beta features?" while this phone's invites to Contacts wait, since turning beta
+     * off cancels them (PV79; coordinator 2026-12-09): "Your invite to ABCD will be cancelled.", "Your
+     * invites to ABCD and EFGH will be cancelled.", "Your 3 invites will be cancelled."; null with none.
+     */
+    fun betaOffCancels(names: List<String>): String? = when (names.size) {
+        0 -> null
+        1 -> "Your invite to ${names[0]} will be cancelled."
+        2 -> "Your invites to ${names[0]} and ${names[1]} will be cancelled."
+        else -> "Your ${names.size} invites will be cancelled."
+    }
+
     /** Home's row while beta is on, the page's title and the editor's. */
     const val BETA_FEEDBACK = "Beta feedback"
 
@@ -281,10 +293,25 @@ object UiCopy {
     const val CODE_HELP = "CODE plays someone you know: give them a code, or enter theirs."
     const val SHARE_OR_ENTER_CODE = "Share or enter a code"
 
+    /** This phone's invite to a Contact, as Play online's row names it (PV79): "Invite to Ben · Expires in 47h". */
+    fun inviteTo(name: String) = "Invite to $name"
+
+    /**
+     * Play online's right corner with fax numbers on (PV79; owner, 2026-12-08): it opens Fax numbers.
+     * Spoken as [FAX_NUMBERS], so TalkBack never says "number sign".
+     */
+    const val FAX_CORNER = "Fax #"
+    const val FAX_CORNER_HELP = "FAX # plays someone you know: add them once, then invite them anytime."
+
+    /** A bar corner's or a Contact's label, with an asterisk while it has Unseen News (PV62), spoken as ", new". */
+    fun corner(label: String, unseen: Boolean) = label + asterisk(unseen)
+
+    fun cornerDescription(description: String, unseen: Boolean) = description + spokenNew(unseen)
+
     /** What the cap's refusal says, on a page or in a board's top bar (PV77): [AT_FIVE]'s first sentence, which fits both. */
     const val FIVE_AT_ONCE = "Five is the most at once"
 
-    /** Play online at the cap of five, in place of its bar's corners (PV77). */
+    /** Play online at the cap of five, in place of FIND GAME and CODE (PV77) or of FIND GAME beside FAX # (PV79). */
     const val AT_FIVE = "$FIVE_AT_ONCE. Finish a game or cancel a code to start another."
 
     /** Find an opponent's bar button (LD3). */
@@ -408,6 +435,82 @@ object UiCopy {
     const val FORGET_CONFIRM = "Tap again to forget"
     const val INVITE = "Invite"
     const val SAVE = "Save"
+
+    // ---- Fax numbers (PV70; owner, 2026-12-08): players "exchange fax numbers", a Contact on screen ----
+
+    /** The Game's Menu row that asks, any time after a finished Game. */
+    const val EXCHANGE_FAX_NUMBERS = "Exchange fax numbers"
+
+    /** The question's heading, on both phones: "Exchange fax numbers with 6RSV?". */
+    fun exchangeQuestion(label: String) = "Exchange fax numbers with $label?"
+
+    /** Under the question, on the phone that asks first. */
+    fun exchangeAskNote(label: String) = "If $label says yes too, you can invite each other to a game later."
+
+    /** Under the question, on the phone the other Seat asked. NO is never sent. */
+    fun exchangeAnswerNote(label: String) = "$label asked. Say yes, and you can invite each other to a game later. If you say no, $label isn't told."
+
+    /** Under the question, on both phones (protocol.md "What the Relay can and cannot learn (v3.2)"). */
+    const val EXCHANGE_PRIVACY = "Your phones keep the numbers. ChessFax never sees them."
+
+    /** The Menu's lightened line after YES, until the other Seat says yes too. */
+    fun waitingToSayYes(label: String) = "Waiting for $label to say yes"
+
+    const val NAME_THEM = "Name them"
+
+    fun whoIs(label: String) = "Who is $label? Only this phone keeps the name."
+
+    /** Fax numbers' title, and FAX #'s spoken label (PV79). */
+    const val FAX_NUMBERS = "Fax numbers"
+
+
+
+    const val FAX_NOTE = "These names stay on this phone. ChessFax never sees your fax numbers."
+
+    const val FAX_NOBODY = "Nobody yet. Add someone you know, or exchange with an opponent after a game."
+
+    const val ADD_SOMEONE = "Add someone"
+    const val GIVE_CODE = "Give them a code"
+    const val ENTER_THEIR_CODE = "Enter their code"
+    const val ADD_NOTE = "A code works once, for 48 hours. When they join, you exchange fax numbers and play your first game."
+
+    const val INVITE_TO_GAME = "Invite to a game"
+
+    /** A Contact's row while this phone's invite waits: "Ben · Expires in 47h" (as the Games list says it). */
+    const val INVITE_SENT = "Invite sent"
+
+    /** The row of a Contact's invite to this phone: "Mira* · Invites you · 47h", in hours as an invite's expiry. */
+    fun invitesYou(left: Long) = "Invites you · " + oneUnit(left, days = false)
+
+    fun forgetContact(name: String) = "Forget $name"
+
+    fun forgetNote(name: String) = "$name isn't told. Their invites stop reaching you. Games you are playing go on."
+
+    /** "First played 2026.12.08", in the Games list's date style. */
+    fun firstPlayed(date: String) = "First played $date"
+
+    fun inviteTitle(name: String) = "Invite $name"
+
+    fun waitingFor(name: String) = "Waiting for $name"
+
+    fun didntAnswer(name: String) = "$name didn't answer"
+
+    /** A Contact's page after a no to their invite: none can go to them until it ends. "Mira's invite ends in 47h". */
+    fun inviteEnds(name: String, left: Long) = "$name's invite ends in " + oneUnit(left, days = false)
+
+    /** The invited phone's question: "Play Mira at 3 days per move?"; "Play Mira?" at a Time Control this Chess doesn't know. */
+    fun playAt(name: String, days: Int?) = if (days == null) "Play $name?" else "Play $name at ${dayCount(days)} per move?"
+
+    fun youPlay(side: Side, left: Long) = "You play ${sideName(side)}. ${expiresIn(left)}."
+
+    /** Notifications (PV52) for fax numbers: "6RSV asked", "6RSV said yes", "Mira invites you to a game". */
+    fun exchangeAskedNews(label: String) = "$label asked"
+
+    fun saidYes(label: String) = "$label said yes"
+
+    const val INVITED_TITLE = "Invited to play"
+
+    fun invitesYouNews(name: String) = "$name invites you to a game"
 
     /** W4: a Result's copy in a Correspondence Game. Next to Rematch and Menu, "Draw: insufficient material" needs three lines. */
     fun friendResult(result: Result?, userSide: Side): String =
@@ -553,7 +656,7 @@ object UiCopy {
     /** What each group covers, under its row. */
     fun groupNote(group: NotificationGroup) = when (group) {
         NotificationGroup.MOVES -> "Your opponent moved, joined your code, or Find an opponent paired you."
-        NotificationGroup.OFFERS -> "A draw or a rematch is offered, or someone waits at other days."
+        NotificationGroup.OFFERS -> "A draw, a rematch, fax numbers or a game is offered, or someone waits at other days."
         NotificationGroup.ENDINGS -> "A game ended by your opponent, or on time."
         NotificationGroup.REMINDERS -> "Your move, a quarter of its time left and 4 hours before it runs out."
     }
@@ -599,6 +702,7 @@ object UiCopy {
         Refusal.ALREADY_MATCHED -> "Opponent found"
         Refusal.MATCHMAKER_FULL -> "Try again in a minute"
         Refusal.NO_TICKET_WAITING -> NO_ONE_WAITING_THERE
+        Refusal.OFFER_NOT_SENT -> OFFER_NOT_SENT
     }
 
     private const val MINUTE_MS = 60_000L

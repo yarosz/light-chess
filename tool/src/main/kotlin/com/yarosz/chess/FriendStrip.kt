@@ -2,6 +2,7 @@ package com.yarosz.chess
 
 import com.yarosz.chess.board.StripLayout
 import com.yarosz.chess.correspondence.Correspondence
+import com.yarosz.chess.correspondence.Contact
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.PendingSeat
@@ -218,6 +219,8 @@ data class FriendRow(
     val menu: Boolean = false,
     /** Its Game has Unseen News (PV62): the asterisk after its code. */
     val unseen: Boolean = false,
+    /** This phone's waiting invite to this Contact: a tap opens its Sent page, with CANCEL (PV79). */
+    val sentTo: String? = null,
     /** The spoken label: the asterisk read as "new", Time Left in words. */
     val description: String = text,
 )
@@ -250,7 +253,7 @@ object FriendRows {
             for (g in yours + theirs) add(row(g.label, playingState(g, now, saved), g))
             for (g in invites) {
                 val (label, state) = inviteText(g, now, saved)
-                add(row(label, state, g, invite = g.invite?.code != null))
+                add(row(label, state, g, invite = g.invite?.code != null).copy(sentTo = g.contactId.takeIf { g.contactInvite != null }))
             }
             for (s in seats) {
                 val label = s.code?.let(InviteCodes::display) ?: s.label
@@ -258,13 +261,17 @@ object FriendRows {
                 add(FriendRow(UiCopy.friendRow(label, state), seat = s, description = UiCopy.friendRowDescription(label, state)))
             }
             for (g in over) add(row(g.label, overState(g, saved), g))
-            for (g in stopped) add(row(g.label, FriendStrip.of(g, now).status, g, menu = g.halt?.reason == HaltReason.GONE))
+            // A Game the Relay deleted, or an invite to a Contact whose Seat was lost: its Menu, with Forget game.
+            for (g in stopped) {
+                val dead = g.halt?.reason == HaltReason.GONE || g.halt?.reason == HaltReason.SEAT_LOST && g.contactInvite != null && g.stage == Stage.WAITING
+                add(row(g.label, FriendStrip.of(g, now).status, g, menu = dead))
+            }
         }
     }
 
     /** Home's "Play online*" (PV62): some row of the page has Unseen News, Find an opponent's included (PV61). */
-    fun anyUnseen(games: List<CorrespondenceGame>, seats: List<PendingSeat>, ticket: OpenTicket?, now: Long, unseen: Set<String>): Boolean =
-        ticketUnseen(ticket, unseen) || unseen.isNotEmpty() && of(games, seats, now, unseen = unseen).any { it.unseen }
+    fun anyUnseen(games: List<CorrespondenceGame>, seats: List<PendingSeat>, ticket: OpenTicket?, now: Long, unseen: Set<String>, contacts: List<Contact> = emptyList()): Boolean =
+        ticketUnseen(ticket, unseen) || FaxNumbers.unseen(contacts, now) || unseen.isNotEmpty() && of(games, seats, now, unseen = unseen).any { it.unseen }
 
     /** V10: a Game that is over stays on the page while a rematch can still come. */
     fun inRematchWindow(game: CorrespondenceGame, now: Long): Boolean {
@@ -298,6 +305,7 @@ object FriendRows {
         val invite = game.invite
         val code = invite?.code
         return when {
+            game.contactInvite != null -> UiCopy.inviteTo(game.label) to if (invite?.cancelling == true) saved else UiCopy.expiresIn((invite?.expiresAt ?: now) - now)
             code == null -> game.label to UiCopy.REMATCH_SENT
             invite.cancelling -> InviteCodes.display(code) to saved
             else -> InviteCodes.display(code) to UiCopy.expiresIn(invite.expiresAt - now)

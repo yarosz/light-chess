@@ -10,6 +10,7 @@ import com.yarosz.chess.correspondence.Halt
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.LiveOwner
 import com.yarosz.chess.correspondence.Phone
+import com.yarosz.chess.correspondence.PlayAgain
 import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.relay.FakeRelay
@@ -113,6 +114,37 @@ class FriendOwnerTest {
         val live = LiveConnector { ticket, listener -> opens++; relay.live().open(ticket, listener) }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         return FriendOwner(correspondence, jobs, scope, Dispatchers.Unconfined, live = live, clock = { relay.now }, liveTickMs = null)
+    }
+
+    @Test
+    fun `the screens get each Game's Play again and the Contacts, and act on them (PV70)`() = runBlocking<Unit> {
+        val correspondence = Correspondence(RelayClient(transport), CorrespondenceStore(dir), faxNumbers = { true }) { relay.now }
+        val owner = FriendOwner(correspondence, jobs, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), Dispatchers.Unconfined)
+        val other = Phone(relay, 8, "other", contactOffers = true)
+        try {
+            var created: String? = null
+            owner.create(Side.WHITE, 3) { created = (it as? Delivery.Done)?.game?.gameId }
+            val id = assertNotNull(created)
+            other.c.redeemInvite(assertNotNull(owner.state.value.game(id)?.invite?.code))
+            owner.syncNow()
+            other.c.syncAll()
+            owner.syncNow()
+            assertEquals(PlayAgain.CONTACT_MADE, owner.state.value.playAgain[id])
+            val contact = owner.state.value.contacts.single()
+            assertEquals(owner.state.value.game(id)?.label, contact.name)
+            owner.renameContact(contact.id, "Ana")
+            assertEquals("Ana", owner.state.value.contacts.single().name)
+            var invited: Delivery? = null
+            owner.inviteContact(contact.id, Side.BLACK, 7) { invited = it }
+            val waiting = assertNotNull((invited as? Delivery.Done)?.game)
+            assertEquals(waiting.gameId, owner.state.value.invitation(contact.id)?.gameId)
+            owner.cancelContactInvite(contact.id)
+            assertNull(owner.state.value.invitation(contact.id))
+            owner.deleteContact(contact.id)
+            assertTrue(owner.state.value.contacts.isEmpty())
+        } finally {
+            other.clean()
+        }
     }
 
     @Test
