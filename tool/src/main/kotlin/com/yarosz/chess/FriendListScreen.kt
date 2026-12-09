@@ -22,7 +22,6 @@ import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.board.Wheel
-import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Stage
 import kotlinx.coroutines.delay
 
@@ -45,7 +44,7 @@ class FriendListViewModel(private val friends: FriendOwner) : WheelViewModel<Uni
 /**
  * The Play a friend list (W6, N7): a place one step from Home, with LightOS's top bar (the back arrow
  * to Home and the title) and no Menu. A row opens its Game's board or invite, or for a Game the Relay
- * deleted its Menu (W13); LightOS's bottom bar has New game and Join game, which opens Enter code (LD2).
+ * deleted its Menu (W13); the bottom bar's corners open the ways to start a Game (PV77).
  */
 class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, FriendListViewModel>(sealedActivity) {
 
@@ -85,8 +84,7 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                         unseen = notificationData?.unseenGames.orEmpty(),
                         onBack = { goBack() },
                         onRow = { row -> open(row, state) },
-                        onFind = { navigateTo({ FriendScreen(it, FriendPage.FIND) }, ::openNext) },
-                        onCode = { navigateTo({ FriendScreen(it, FriendPage.CODE) }, ::openNext) },
+                        onCorner = { corner -> navigateTo({ FriendScreen(it, corner.page) }, ::openNext) },
                     )
                 }
             }
@@ -119,10 +117,53 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
 }
 
 /**
- * Play online (owner, 2026-12-04, one path): the top bar, Find an opponent (with its Ticket's state)
- * and Share or enter a code, then the Games in E7's order. At the cap of five, Share or enter a code is
- * lightened with "Finish a game first"; Find an opponent stays open while its Ticket waits. The
- * Notifications page is under Settings (PV72). A Game in [unseen] has an
+ * Play online's ways to start a Game, one per bottom-bar corner from left to right, with the line the
+ * empty page gives each and its spoken label (PV77). Fax numbers will replace [CODE]'s entry with
+ * FAX #, spoken Fax numbers.
+ */
+enum class OnlineCorner(val label: String, val help: String, val page: FriendPage, val description: String = label) {
+    FIND_GAME(UiCopy.FIND_GAME, UiCopy.FIND_GAME_HELP, FriendPage.FIND),
+    CODE(UiCopy.CODE, UiCopy.CODE_HELP, FriendPage.CODE),
+}
+
+/**
+ * What Play online's list shows (PV77), top to bottom: [notes], Find an opponent's row while it has a
+ * Ticket, then the Games in E7's order; the title has the slots in use. With nothing on the page, [notes] say what each corner
+ * does; at the cap of five the bar empties and one lightened note says why ([lightNotes]).
+ */
+data class OnlineList(
+    val title: String,
+    val ticket: FriendRow?,
+    val rows: List<FriendRow>,
+    val notes: List<String>,
+    val lightNotes: Boolean,
+    val corners: List<OnlineCorner>,
+) {
+    companion object {
+        fun of(state: FriendState, now: Long, unseen: Set<String> = emptySet()): OnlineList {
+            val full = state.full
+            val ticket = findRow(state.ticket, state.reach, unseen)
+            val rows = FriendRows.of(state.games, state.seats, now, state.reach, unseen)
+            val notes = when {
+                full -> listOf(UiCopy.AT_FIVE)
+                ticket == null && rows.isEmpty() -> listOf(UiCopy.NO_ONLINE_GAMES) + OnlineCorner.entries.map { it.help }
+                else -> emptyList()
+            }
+            return OnlineList(
+                title = UiCopy.playOnlineTitle(state.slotsUsed),
+                ticket = ticket,
+                rows = rows,
+                notes = notes,
+                lightNotes = full,
+                corners = if (full) emptyList() else OnlineCorner.entries,
+            )
+        }
+    }
+}
+
+/**
+ * Play online (owner, 2026-12-04, one path; PV77): [OnlineList] under the top bar, and its corners in
+ * LightOS's bottom bar. The Notifications page is under Settings (PV72). A Game in [unseen] has an
  * asterisk after its code (PV62), and Find an opponent after its name (PV61).
  */
 @Composable
@@ -132,28 +173,26 @@ fun FriendList(
     unseen: Set<String> = emptySet(),
     onBack: () -> Unit,
     onRow: (FriendRow) -> Unit,
-    onFind: () -> Unit,
-    onCode: () -> Unit,
+    onCorner: (OnlineCorner) -> Unit,
 ) {
-    val rows = FriendRows.of(state.games, state.seats, now, state.reach, unseen)
+    val list = OnlineList.of(state, now, unseen)
     Column(Modifier.fillMaxSize()) {
-        OnlineTopBar(onBack)
+        OnlineTopBar(onBack, list.title)
         LightScrollView(Modifier.weight(1f).fillMaxWidth()) {
-            val find = findRow(state.ticket, state.reach, unseen)
-            MenuRow(find.text, lighten = state.full && state.ticket?.open != true, description = find.description, onClick = onFind)
-            MenuRow(UiCopy.SHARE_OR_ENTER_CODE, lighten = state.full, onClick = onCode)
-            if (state.full) MenuLine(UiCopy.refusal(Refusal.CAP_REACHED), lighten = true)
-            for (row in rows) MenuRow(row.text, description = row.description) { onRow(row) }
+            for (note in list.notes) MenuLine(note, lighten = list.lightNotes, vertical = Rows.ROW_PADDING)
+            list.ticket?.let { MenuRow(it.text, description = it.description) { onCorner(OnlineCorner.FIND_GAME) } }
+            for (row in list.rows) MenuRow(row.text, description = row.description) { onRow(row) }
         }
+        if (list.corners.isNotEmpty()) ActionBar(list.corners.map { corner -> StripButton(corner.label, corner.description) { onCorner(corner) } })
     }
 }
 
 /** Play online's top bar: LightOS's back arrow and the title. */
 @Composable
-private fun OnlineTopBar(onBack: () -> Unit) {
+private fun OnlineTopBar(onBack: () -> Unit, title: String = UiCopy.PLAY_ONLINE) {
     LightTopBar(
         leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = onBack, contentDescription = UiCopy.BACK_DESCRIPTION),
-        center = LightTopBarCenter.Text(UiCopy.PLAY_ONLINE),
+        center = LightTopBarCenter.Text(title),
     )
 }
 

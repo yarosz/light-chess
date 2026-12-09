@@ -118,12 +118,14 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
 }
 
 /**
- * Find an opponent's row on Play online: "Find an opponent", or with its Ticket's state while one
- * waits, and the asterisk while the Ticket has Unseen News ([unseen], PV61): "Find an opponent* · Waiting".
+ * Find an opponent's row on Play online while it has a Ticket, or null (PV77): its state ("No
+ * opponent found" once it expired, until Find an opponent shows it), and the asterisk while the
+ * Ticket has Unseen News ([unseen], PV61): "Find an opponent* · Waiting".
  */
-fun findRow(ticket: OpenTicket?, reach: Reach = Reach.ANSWERED, unseen: Set<String> = emptySet()): FriendRow {
+fun findRow(ticket: OpenTicket?, reach: Reach = Reach.ANSWERED, unseen: Set<String> = emptySet()): FriendRow? {
     val state = when {
-        ticket == null || !ticket.open -> return FriendRow(UiCopy.FIND_OPPONENT)
+        ticket == null -> return null
+        ticket.expired -> UiCopy.NO_OPPONENT
         ticket.unsent -> UiCopy.saved(reach)
         else -> UiCopy.WAITING
     }

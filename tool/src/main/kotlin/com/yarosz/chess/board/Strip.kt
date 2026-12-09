@@ -38,7 +38,7 @@ object StripLayout {
 /**
  * One text button in a board's action row or LightOS's bottom bar (`ActionBar`). [description] is its
  * accessibility label (F11). A button that can't act now ([enabled] false) shows lightened and ignores
- * taps (W6: at the cap of five). The back arrow and the Menu mark are described the same way, their
+ * taps (W6: while it is sent). The back arrow and the Menu mark are described the same way, their
  * [label] unused.
  */
 data class StripButton(val label: String, val description: String = label, val enabled: Boolean = true, val onClick: () -> Unit)

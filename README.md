@@ -47,10 +47,11 @@ _Home, a Puzzle with its Hint, and a live Game with a friend. Taken on a Light P
   in progress is kept when you leave, and History lists your last 50 finished ones to look back
   through.
 - **Play online.** The first time it opens, a notice says who receives your IP address and that online Games are published, with OK.
-  The page lists Find an opponent, Share or enter a code, then your Games. Find an opponent: choose
+  The page lists your Games under a title that counts them, "Play online · 3 of 5"; five is the most
+  at once. FIND GAME and CODE in the bottom bar start one. Find an opponent (FIND GAME): choose
   1, 3 or 7 days per Move, then FIND OPPONENT; you play whoever else asks for the same days per
   Move, and the page waits with CANCEL until someone does (a request expires after 7 days). Share or
-  enter a code: Create code lets you choose your Side and the days per Move, then makes an Invite
+  enter a code (CODE): Create code lets you choose your Side and the days per Move, then makes an Invite
   Code to tell a friend. It works once, for 48 hours. Join game takes a friend's code. Each Move
   waits for SEND, with UNDO until then. The Menu has Offer draw and Resign; a finished Game offers a
   rematch. When a player's time for a Move runs out, that player loses on time. Moves pass through

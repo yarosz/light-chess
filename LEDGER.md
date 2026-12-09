@@ -1,5 +1,15 @@
 # Ledger
 
+## Play online's cap of five and the bottom bar, 2026-12-08 (decision log PV77; draft PR, branch ui/limit-five)
+
+The owner's pick (Fable 1 plus the bar mocks): Play online's title counts the slots in use, "Play
+online · 3 of 5" (none at 0); its bottom bar has "FIND GAME" and "CODE" (`OnlineCorner`, one entry
+each, so fax numbers exchange CODE for "FAX #", spoken "Fax numbers"); with no rows the page says what
+each corner does; at five the bar empties and one grey line, set with a row's padding, comes first. The count and the cap are
+one function, `Correspondence.slotsUsed`. The inner pages lose "Finish a game first" and their
+disabled states; the cap's refusal now reads "Five is the most at once". `OnlineListTest`. Not in
+What's new yet: the release PR adds the line. Screenshots: before and after, in the PR.
+
 ## Settings and History on Home, 2026-12-08 (decision log PV72, PV73; draft PR 109, branch ui/settings)
 
 The owner's "ship the new home settings as mocked": Home's "About" row is now "Settings", a page with

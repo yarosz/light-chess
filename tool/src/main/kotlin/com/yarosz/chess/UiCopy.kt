@@ -1,6 +1,7 @@
 package com.yarosz.chess
 
 import com.yarosz.chess.board.PieceSet
+import com.yarosz.chess.correspondence.Correspondence
 import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.puzzles.AttemptState
 import com.yarosz.chess.puzzles.PuzzleDifficulty
@@ -219,11 +220,27 @@ object UiCopy {
     /** Home's row and the page it opens (owner, 2026-12-04: one Play online path, LEDGER "Who sees a Game"). */
     const val PLAY_ONLINE = "Play online"
 
-    /** Play online's first row: the Matchmaker pairs this phone with the next one asking for the same Time Control. */
+    /** Play online's title (PV77): "Play online · 3 of 5" counts the slots in use, and none shows at 0. */
+    fun playOnlineTitle(slotsUsed: Int) = if (slotsUsed == 0) PLAY_ONLINE else "$PLAY_ONLINE · $slotsUsed of ${Correspondence.MAX_GAMES}"
+
+    /** Play online with nothing on it (PV77): this line, then one per bar corner. */
+    const val NO_ONLINE_GAMES = "No games yet."
+
+    /** Play online's left corner (PV77) and the page it opens: the Matchmaker pairs this phone with the next one asking for the same Time Control. */
+    const val FIND_GAME = "Find game"
+    const val FIND_GAME_HELP = "FIND GAME plays whoever else is looking, at the days per move you choose."
     const val FIND_OPPONENT = "Find an opponent"
 
-    /** Play online's second row: an Invite Code made here for a friend, or a friend's typed here. */
+    /** Play online's right corner (PV77) and the page it opens: an Invite Code made here for a friend, or a friend's typed here. */
+    const val CODE = "Code"
+    const val CODE_HELP = "CODE plays someone you know: give them a code, or enter theirs."
     const val SHARE_OR_ENTER_CODE = "Share or enter a code"
+
+    /** What the cap's refusal says, on a page or in a board's top bar (PV77): [AT_FIVE]'s first sentence, which fits both. */
+    const val FIVE_AT_ONCE = "Five is the most at once"
+
+    /** Play online at the cap of five, in place of its bar's corners (PV77). */
+    const val AT_FIVE = "$FIVE_AT_ONCE. Finish a game or cancel a code to start another."
 
     /** Find an opponent's bar button (LD3). */
     const val FIND = "Find opponent"
@@ -518,7 +535,7 @@ object UiCopy {
      */
     fun refusal(reason: Refusal, reach: Reach = Reach.UNKNOWN): String = when (reason) {
         Refusal.NOT_ALLOWED -> "Not allowed now"
-        Refusal.CAP_REACHED -> "Finish a game first"
+        Refusal.CAP_REACHED -> FIVE_AT_ONCE
         Refusal.NO_SUCH_GAME -> GAME_DELETED
         Refusal.HALTED -> "This game stopped"
         Refusal.BAD_CODE -> "Not a code"

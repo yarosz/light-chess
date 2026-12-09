@@ -78,8 +78,11 @@ data class FriendState(
     /** The Menu's "Your move: N" (W10): the user's Move and not Stopped. */
     val yourMove: Int get() = games.count { it.yourMove }
 
-    /** The cap of five is reached (E7, F9, V13), an open Ticket included: Create code and Join game show lightened (LD2). */
-    val full: Boolean get() = games.count { it.takesASlot } + seats.size + (if (ticket?.open == true) 1 else 0) >= Correspondence.MAX_GAMES
+    /** The slots of the cap of five in use, as the cap counts them (PV77). */
+    val slotsUsed: Int get() = Correspondence.slotsUsed(games, seats, ticket)
+
+    /** The cap of five is reached (E7, F9, V13): Play online's bar empties (PV77). */
+    val full: Boolean get() = slotsUsed >= Correspondence.MAX_GAMES
 }
 
 /** What the last request to the Relay came to, as far as the phone can tell (PV41). */

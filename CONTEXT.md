@@ -203,7 +203,15 @@ _Avoid_: ticket (alone, for this), token, session
 **Seat**:
 One side's place in a Correspondence Game, held by one phone. Losing the phone, or removing the
 Tool, loses the Seat.
-_Avoid_: player, account, slot
+_Avoid_: player, account
+
+**Cap of five**:
+At most five things in play on one phone at once (decision log E7, F9, PV77), each using one slot: a
+Correspondence Game not over, an open invite (an unused Invite Code or the user's rematch offer), a
+Seat being taken, and a waiting Ticket. Play online's title counts the slots in use ("Play online ·
+3 of 5"); the Relay's rate limits and the batched sync are sized for five. A slot is the cap's unit,
+never a Seat.
+_Avoid_: limit, quota
 
 **Find an opponent**:
 Asking the Relay to pair this phone with another phone waiting for a Game on the same Time Control,

@@ -2996,3 +2996,43 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Code: `HomeRows.of(whatsNew)`, `SettingsMenu.of(whatsNew)`, `SettingsEntry.WHATS_NEW`,
     `UiCopy.settings`, `whatsNew`, `whatsNewRelease(version, new)`; `HomeEntry.WHATS_NEW` and
     `Place.WHATS_NEW` are gone. Tests: `HomeTest`, `SettingsTest`, `WhatsNewTest`.
+
+## Play online's cap of five and the bottom bar (owner, 2026-12-08)
+- PV77 RULING (owner, 2026-12-08, final: picked Fable 1, "Count in the title", then the bar's labels
+  and the empty page on the coordinator's mocks; AMENDS W6, LD2 (the bar's two ends come back), the
+  Play online page of 2026-12-04 and E7's copy). Contradiction: at the cap of five "Finish a game first"
+  showed in four places (Play online under its lightened rows, Share or enter a code with both rows
+  lightened, Find an opponent and New game each with a disabled button), and the lightened rows and the
+  grey line looked alike, so the line read as one more disabled button.
+  - Title: "Play online · 3 of 5", the slots in use; none at 0, just "Play online". The count is the
+    cap's own: `Correspondence.slotsUsed` (Games not over, open invites, an unused code or the user's
+    rematch offer included, Seats being taken, a waiting Ticket) is what the title shows,
+    `FriendState.full` and the cap's refusal both compare it with `MAX_GAMES`. A rematch the other
+    Seat offered takes no slot until it is accepted.
+  - The ways to start move into LightOS's bottom bar: left "FIND GAME" (opens Find an opponent), right
+    "CODE" (opens Share or enter a code), exactly these words (labels over about nine letters truncate
+    on the LP3). The rows "Find an opponent" and "Share or enter a code" are gone; a waiting Ticket is
+    a row like a Game's, "Find an opponent · Waiting", first. The corners are one table,
+    `OnlineCorner`, so fax numbers exchange the right one for "FAX #" (spoken "Fax numbers") in one
+    entry.
+  - No rows: "No games yet.", then "FIND GAME plays whoever else is looking, at the days per move you
+    choose." and "CODE plays someone you know: give them a code, or enter theirs." Once anything is
+    on the page (a finished Game in its rematch window included) the rows are the whole page.
+  - At five the bar is empty and one lightened line comes first: "Five is the most at once. Finish a
+    game or cancel a code to start another." It is set with a row's padding, so the rows keep their
+    rhythm: before, the line's 8 dp margins made it 16 px shorter than a row on the LP3 ("the spacing
+    is off", owner). Nothing lightened on the page is tappable. Unused codes, rematch offers and the
+    waiting Ticket stay rows that open their page with Cancel; a Seat being taken resends on a tap.
+  - The inner pages lose the cap: no "Finish a game first", no lightened rows, no button disabled at
+    five, since they open only from the corners. A request the cap refuses anyway, from a page opened
+    just before the fifth slot filled, shows the Refusal's copy, now "Five is the most at once" (it
+    fits a board's top bar, where a refused rematch shows it). The Relay's and `Correspondence`'s
+    refusals stay.
+  - A Ticket that expired stays a row, "Find an opponent · No opponent found", until Find an opponent
+    shows it and drops it; it takes no slot.
+  - At five the bar is gone, not an empty strip, so the five rows and the line fit the LP3 without
+    scrolling.
+  - Unchanged: the one-time privacy notice comes first, then the one-time Notifications page.
+  - Code: `OnlineList.of(state, now, unseen)`, `OnlineCorner`, `Correspondence.slotsUsed`,
+    `FriendState.slotsUsed`, `UiCopy.playOnlineTitle`, `AT_FIVE`, `FIVE_AT_ONCE`; `findRow` is null
+    without a waiting Ticket. Test: `OnlineListTest`.
