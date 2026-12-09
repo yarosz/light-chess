@@ -43,7 +43,8 @@ shift 2
 case "$*" in
   get-state) echo device ;;
   "shell getprop ro.product.model") echo TLP301 ;;
-  "shell dumpsys package com.yarosz.chess") printf '    versionCode=%s minSdk=34\n    pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]\n' "$(cat "$d/version")" ;;
+  "shell getprop ro.kernel.qemu") cat "$d/qemu" 2>/dev/null ;;
+  "shell dumpsys package com.yarosz.chess") printf '    versionCode=%s minSdk=34\n    pkgFlags=[ HAS_CODE %sALLOW_CLEAR_USER_DATA ]\n' "$(cat "$d/version")" "$(cat "$d/debuggable" 2>/dev/null)" ;;
   "shell cmd package resolve-activity --brief com.yarosz.chess") printf 'priority=0\ncom.yarosz.chess/com.thelightphone.sdk.LightActivity\n' ;;
   "shell dumpsys battery")
     if [ "$(cat "$d/power")" = on ]; then printf '  USB powered: true\n  status: 2\n'; else printf '  USB powered: false\n  status: 3\n'; fi
@@ -305,5 +306,29 @@ reset
 run 1 BATTERY_LEASE_HOLDER=someone-else
 grep -q 'take the LP3 lease' "$work/out" || fail "a run without the lease is not refused"
 ! grep -q off "$f/hub-calls" 2>/dev/null || fail "a refused run powers the phone off"
+
+# --rehearse: refused on a phone or a release build (it skips the lease; on Light's build the code would
+# be a production one), and on an emulator with a debuggable Chess it makes the code and cancels it.
+rehearse() { # <expected exit status>
+  set +e
+  env FAKE_DIR="$f" BATTERY_ADB="$work/adb" BATTERY_UI="$work/ui" BATTERY_POLL_S=0 \
+    scripts/battery-run.sh --rehearse fake-phone:5555 "$work/run" >"$work/out" 2>&1
+  status=$?
+  set -e
+  [ "$status" = "$1" ] || fail "--rehearse: exit $status, expected $1"
+}
+reset
+touch "$f/connected"
+echo 'DEBUGGABLE ' >"$f/debuggable"
+rehearse 1
+grep -q 'emulator only' "$work/out" || fail "--rehearse is not refused on a phone"
+echo 1 >"$f/qemu"; rm "$f/debuggable"
+rehearse 1
+grep -q 'needs a debuggable' "$work/out" || fail "--rehearse is not refused on a release build"
+[ ! -f "$f/made" ] || fail "a refused --rehearse makes a code"
+echo 'DEBUGGABLE ' >"$f/debuggable"
+rehearse 0
+{ [ "$(cat "$f/made")" = 1 ] && ! code_open; } || fail "--rehearse on an emulator does not make and cancel a code"
+[ ! -f "$f/violations" ] || fail "--rehearse tapped an owner's row: $(cat "$f/violations")"
 
 echo "battery-test: OK"

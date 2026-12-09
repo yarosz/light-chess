@@ -24,7 +24,8 @@
 # expires 48 h after it was made). The code and when it was made are in code.txt in the run folder.
 # Chess's data, its other Games and their boards are never touched: the only rows tapped are the code's.
 #
-# --rehearse makes a code on <adb serial> (an emulator with a debug build on staging) and cancels it
+# --rehearse makes a code on <adb serial> (an emulator with a debug build on staging; it refuses anything
+# else: ro.kernel.qemu must be 1 and Chess debuggable) and cancels it
 # through the same page-checked steps; with `hold` it waits after making it, so stopping it (Ctrl-C,
 # kill) shows the trap cancel the code. No power, lease or mDNS.
 #
@@ -426,6 +427,10 @@ if [ -n "$rehearse" ]; then
   # shellcheck disable=SC2329 # the trap calls it
   hub() { :; }
   [ "$(a get-state 2>/dev/null)" = device ] || die "$target is not attached"
+  # Never a phone: rehearsal skips the lease, and on Light's build it would make a production code.
+  [ "$(a shell getprop ro.kernel.qemu | tr -d '\r')" = 1 ] || die "--rehearse runs on an emulator only: $target is not one"
+  a shell dumpsys package $pkg | grep pkgFlags | grep -q DEBUGGABLE \
+    || die "--rehearse needs a debuggable (staging) Chess on $target, not a release build"
   create_code
   if [ "$rehearse" = hold ]; then
     log "holding the code; stop this to see the trap cancel it"

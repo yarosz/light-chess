@@ -237,8 +237,9 @@ at versionCode 19 and not debuggable, renew the lease, and on the first start on
      says so.
 
    Rehearsed on the Chess emulator against staging with a debug build (2026-12-09), with a code made
-   by hand standing in for the owner's: `scripts/battery-run.sh --rehearse <serial> <folder>` made a code
-   and cancelled it (Play online 1 of 5, 2 of 5, 1 of 5), leaving the other code listed. With `hold`,
+   by hand standing in for the owner's: `scripts/battery-run.sh --rehearse <serial> <folder>` (which refuses
+   anything but an emulator, `ro.kernel.qemu` = 1, with a debuggable Chess: it skips the lease, and on
+   the LP3 it would make a production code) made a code and cancelled it (Play online 1 of 5, 2 of 5, 1 of 5), leaving the other code listed. With `hold`,
    killing the script after the code was made ran the trap, which cancelled the code and left Chess on
    Home with no Game.
 2. Charge to level 100 (deadline 6 h). For ON, wait until the code is 6 h 30 min old. Then 30 min more
