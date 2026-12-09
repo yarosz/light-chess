@@ -60,7 +60,7 @@ class OnlineListTest {
     }
 
     @Test
-    fun `each corner's help line starts with its own label, so one entry swaps a corner`() {
+    fun `each corner's help line starts with its own label, so one entry exchanges a corner`() {
         for (corner in OnlineCorner.entries) assertTrue(corner.help.startsWith("${ActionBarLayout.label(corner.label)} "), corner.help)
     }
 

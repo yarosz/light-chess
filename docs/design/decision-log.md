@@ -3013,7 +3013,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     "CODE" (opens Share or enter a code), exactly these words (labels over about nine letters truncate
     on the LP3). The rows "Find an opponent" and "Share or enter a code" are gone; a waiting Ticket is
     a row like a Game's, "Find an opponent · Waiting", first. The corners are one table,
-    `OnlineCorner`, so fax numbers swap the right one for "FAX" in one entry.
+    `OnlineCorner`, so fax numbers exchange the right one for "FAX #" (spoken "Fax numbers") in one
+    entry.
   - No rows: "No games yet.", then "FIND GAME plays whoever else is looking, at the days per move you
     choose." and "CODE plays someone you know: give them a code, or enter theirs." Once anything is
     on the page (a finished Game in its rematch window included) the rows are the whole page.

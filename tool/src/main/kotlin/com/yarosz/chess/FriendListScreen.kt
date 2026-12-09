@@ -118,7 +118,8 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
 
 /**
  * Play online's ways to start a Game, one per bottom-bar corner from left to right, with the line the
- * empty page gives each and its spoken label (PV77). Fax numbers will swap [CODE]'s entry for their own.
+ * empty page gives each and its spoken label (PV77). Fax numbers will replace [CODE]'s entry with
+ * FAX #, spoken Fax numbers.
  */
 enum class OnlineCorner(val label: String, val help: String, val page: FriendPage, val description: String = label) {
     FIND_GAME(UiCopy.FIND_GAME, UiCopy.FIND_GAME_HELP, FriendPage.FIND),
