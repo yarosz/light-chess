@@ -531,6 +531,17 @@ class FriendOwnerTest {
     }
 
     @Test
+    fun `the wheel goes to LightOS on every Play online page (PV80)`() = runBlocking<Unit> {
+        val id = friendStarted()
+        val owner = owner()
+        owner.sync()
+        for (page in FriendPage.entries) {
+            for (key in WHEEL) assertFalse(FriendViewModel(owner, page, id).press(key), "$page leaves wheel key $key with LightOS")
+        }
+        for (key in WHEEL) assertFalse(FriendListViewModel(owner).press(key), "the list leaves wheel key $key with LightOS")
+    }
+
+    @Test
     fun `a waiting Move shows on the board, marked as not sent, and no second Move is taken (PV43)`() = runBlocking<Unit> {
         val id = friendStarted()
         val owner = reachOwner { true }

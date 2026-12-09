@@ -90,6 +90,35 @@ class GameOwnerTest {
         uci.fold(this) { r, text -> r + checkNotNull(r.game.position.moveFromUci(text)) { text } }
 
     @Test
+    fun `the wheel goes to LightOS on every page and only a board in view takes it (PV80)`() {
+        val game = owner()
+        val puzzles = puzzleOwner()
+        val modes = ModeOwner.of(dir)
+        waitFor("puzzles.json read") { puzzles.session.value != null }
+        val pages = MenuPage.entries.flatMap { page ->
+            listOf(false, true).map { over -> "$page${if (over) " over the board" else ""}" to MenuViewModel(puzzles, game, modes, page, over) }
+        }
+        val center = NotificationCenter(null, object : Notifier {
+            override fun granted() = true
+            override fun post(lines: NotificationText) {}
+            override fun cancel() {}
+        }, emptyList(), null)
+        for ((name, vm) in pages + listOf("Home" to HomeViewModel(puzzles, game) { null }, "Notifications" to NotificationsViewModel(center))) {
+            for (key in WHEEL) assertFalse(vm.press(key), "$name leaves wheel key $key with LightOS")
+        }
+
+        val puzzle = PuzzleViewModel(puzzles)
+        assertTrue(puzzles.session.value!!.seedScreen)
+        for (key in WHEEL) assertFalse(puzzle.press(key), "the seed screen draws no board: wheel key $key goes to LightOS")
+        puzzles.seed(1500.0)
+        waitFor("a Puzzle on the board") { puzzles.session.value?.attempt != null }
+        assertTrue(puzzle.press(317), "the Puzzle board takes the wheel")
+        assertTrue(game.start(GameChoices(level = 1, side = SideChoice.WHITE)))
+        assertTrue(GameViewModel(game).press(317), "the computer's board takes the wheel")
+        assertTrue(GameReviewViewModel(game, game.now().record!!).press(317), "a Game's Review takes the wheel")
+    }
+
+    @Test
     fun `a Game Hint being found when the board leaves is dropped, so the strip offers Hint on return (B6)`() {
         val game = owner()
         game.resume()
@@ -221,3 +250,12 @@ class GameOwnerTest {
         }
     }
 }
+
+/** The wheel's key codes (Wheel.of): back, forward, click. */
+internal val WHEEL = listOf(317, 318, 319)
+
+/** One wheel press as LightActivity asks the screen: true if the screen takes it from LightOS. */
+internal fun com.thelightphone.sdk.LightViewModel<*>.press(key: Int): Boolean =
+    onKeyDown(key, android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key)).also {
+        onKeyUp(key, android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key))
+    }
