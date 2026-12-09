@@ -297,15 +297,21 @@ def main(argv):
     elif cmd == "state":
         state()
     elif cmd == "about":
-        # This build's Home: back from the Puzzle to the Puzzles page (N16), then to Home, whose five
-        # rows fit (N11). Back stops at Home: once more would close the Tool.
+        # Back from the Puzzle to the Puzzles page (N16), then to Home. Back stops at Home: once more
+        # would close the Tool. Since PV72 About is a page under Home's Settings row ("Settings*" while
+        # What's new is unseen); an older build has About on Home itself.
+        def on_home():
+            return has_label("Chess") and any(t == "About" or t.startswith("Settings") for t in texts())
+
         for _ in range(3):
-            if has_label("Chess") and has_label("About"):
+            if on_home():
                 break
             focused()
             adb("shell", "input", "keyevent", "KEYCODE_BACK")
             time.sleep(0.8)
-        scroll_to("About")  # in view at once since N11
+        if not has_label("About"):
+            tap_label("Settings")
+            wait_for(r"^About$")
         tap_label("About")
         wait_for(r"^Chess \d")
         # About scrolls, and v3's privacy line pushes the Puzzles line below the fold: scroll by touch
