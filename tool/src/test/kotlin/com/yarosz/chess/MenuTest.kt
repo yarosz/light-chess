@@ -189,6 +189,8 @@ class MenuTest {
             val rows = FriendMenu.of(game, FriendState(games = listOf(game)), null, now = scenes.now)
             assertTrue(rows.none { it.entry == FriendMenuEntry.CANCEL_GAME || it.text.startsWith("You can cancel") }, "$game")
         }
+        val waiting = scenes.yourMove().copy(cancelling = true)
+        assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME), FriendMenu.of(waiting, FriendState(games = listOf(waiting)), null, now = scenes.now).mapNotNull { it.entry }, "no Resign or offer while the cancel waits to send")
         val v1 = scenes.started(createsOn = Major.V1).let { it.a.game(it.id) }
         assertTrue(FriendMenu.of(v1, FriendState(games = listOf(v1)), null, now = scenes.now).none { it.entry == FriendMenuEntry.CANCEL_GAME }, "a v1 Game has no cancel")
     }
