@@ -165,7 +165,7 @@ class OnlinePagesFitTest {
     @Test
     fun `the fax numbers rows hold one line`() {
         val rows = listOf(
-            UiCopy.EXCHANGE_FAX_NUMBERS, UiCopy.waitingToSayYes("6RSV"), UiCopy.faxNumbersRow(true),
+            UiCopy.EXCHANGE_FAX_NUMBERS, UiCopy.waitingToSayYes("6RSV"), UiCopy.FAX_NUMBERS,
             UiCopy.friendRow("6RSV", UiCopy.invitesYou(47 * 3_600_000L), unseen = true),
             UiCopy.friendRow(UiCopy.INVITE_SENT, UiCopy.expiresIn(47 * 3_600_000L)),
             UiCopy.friendRow("6RSV", UiCopy.expiresIn(47 * 3_600_000L), unseen = true),

@@ -296,7 +296,7 @@ object UiCopy {
     /** What the cap's refusal says, on a page or in a board's top bar (PV77): [AT_FIVE]'s first sentence, which fits both. */
     const val FIVE_AT_ONCE = "Five is the most at once"
 
-    /** Play online at the cap of five, in place of its bar's corners (PV77). */
+    /** Play online at the cap of five, in place of FIND GAME and CODE (PV77) or of FIND GAME beside FAX # (PV79). */
     const val AT_FIVE = "$FIVE_AT_ONCE. Finish a game or cancel a code to start another."
 
     /** Find an opponent's bar button (LD3). */
@@ -445,12 +445,10 @@ object UiCopy {
 
     fun whoIs(label: String) = "Who is $label? Only this phone keeps the name."
 
-    /** Play online's row once there is a Contact, and its page's title. */
+    /** Fax numbers' title, and FAX #'s spoken label (PV79). */
     const val FAX_NUMBERS = "Fax numbers"
 
-    fun faxNumbersRow(unseen: Boolean) = FAX_NUMBERS + asterisk(unseen)
 
-    fun faxNumbersDescription(unseen: Boolean) = FAX_NUMBERS + spokenNew(unseen)
 
     const val FAX_NOTE = "These names stay on this phone. ChessFax never sees your fax numbers."
 

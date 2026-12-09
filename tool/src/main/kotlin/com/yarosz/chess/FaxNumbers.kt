@@ -80,11 +80,8 @@ object FaxNumbers {
     /** [contact]'s invite to this phone while it can still be answered. */
     fun incoming(contact: Contact, now: Long) = contact.invitesYou?.takeIf { it.expiresAt > now }
 
-    /** Play online's "Fax numbers" row (PV79): an asterisk while a Contact is new or its invite lapsed unanswered, until its own page shows (PV62). */
-    fun listRow(contacts: List<Contact>): FaxRow {
-        val unseen = contacts.any { !it.listed || it.unanswered }
-        return FaxRow(UiCopy.faxNumbersRow(unseen), "", FaxTap.CONTACT, unseen, UiCopy.faxNumbersDescription(unseen))
-    }
+    /** Fax numbers has Unseen News, FAX #'s asterisk: a new Contact, or an invite of this phone's that lapsed unseen. */
+    fun listUnseen(contacts: List<Contact>): Boolean = contacts.any { !it.listed || it.unanswered }
 
     /** Play online's rows for the invites Contacts sent this phone: "Mira* · Invites you · 47h". */
     fun incomingRows(contacts: List<Contact>, now: Long): List<FaxRow> = contacts.mapNotNull { c ->
@@ -96,7 +93,7 @@ object FaxNumbers {
 
     /** Home's "Play online*" and Play online's asterisks: something new about Contacts. */
     fun unseen(contacts: List<Contact>, now: Long): Boolean =
-        listRow(contacts).unseen || incomingRows(contacts, now).any { it.unseen }
+        listUnseen(contacts) || incomingRows(contacts, now).any { it.unseen }
 
     /**
      * The Fax numbers page: one row per Contact by name, "Ben · Expires in 47h" while this phone's invite

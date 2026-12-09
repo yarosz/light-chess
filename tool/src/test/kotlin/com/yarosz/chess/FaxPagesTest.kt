@@ -121,7 +121,7 @@ class FaxPagesTest {
         assertFalse(owner.state.value.contact(contact)?.listed == true)
 
         FaxViewModel(owner, FaxPage.LIST, null, null).shown()
-        assertTrue(FaxNumbers.listRow(owner.state.value.contacts).unseen, "the list alone clears no asterisk")
+        assertTrue(FaxNumbers.listUnseen(owner.state.value.contacts), "the list alone clears no asterisk")
         assertFalse(owner.state.value.contact(contact)?.listed == true)
 
         val page = FaxViewModel(owner, FaxPage.CONTACT, null, contact)
@@ -129,7 +129,7 @@ class FaxPagesTest {
         val shown = assertNotNull(owner.state.value.contact(contact))
         assertFalse(shown.unanswered, "shown: no longer news")
         assertTrue(shown.listed)
-        assertEquals(false, FaxNumbers.listRow(owner.state.value.contacts).unseen)
+        assertEquals(false, FaxNumbers.listUnseen(owner.state.value.contacts))
         val lines = FaxNumbers.contactPage(shown, owner.state.value.games, relay.now, false, unanswered = page.unanswered)
         assertEquals(UiCopy.didntAnswer(shown.name), lines.first().text, "the page still says it while it shows")
         page.shown()

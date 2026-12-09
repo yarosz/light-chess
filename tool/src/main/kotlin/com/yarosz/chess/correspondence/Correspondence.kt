@@ -173,10 +173,15 @@ class Correspondence(
 
     private fun liftedHere(halt: Halt): Boolean = halt.reason == HaltReason.NEEDS_UPDATE && halt.toolVersion != toolVersion
 
-    val games: List<CorrespondenceGame> get() = data.games
+    /**
+     * The Games, and below the Seats being taken: with fax numbers off (PV79) a Contact Invite not yet
+     * started and a yes to one saved offline are hidden, shown nowhere and counted in no slot, as their
+     * Contacts are; they come back with fax numbers.
+     */
+    val games: List<CorrespondenceGame> get() = if (faxNumbers()) data.games else data.games.filterNot { it.contactInvite != null && it.stage == Stage.WAITING }
 
     /** Seats being taken that the Relay hasn't confirmed yet (W9). */
-    val seats: List<PendingSeat> get() = data.seats
+    val seats: List<PendingSeat> get() = if (faxNumbers()) data.seats else data.seats.filter { it.contactInvite == null }
 
     /** Find an opponent's Ticket, waiting, being cancelled, or expired; null when there is none. */
     val ticket: OpenTicket? get() = data.ticket
@@ -742,7 +747,7 @@ class Correspondence(
         data = data.copy(clockOffset = serverTime - clock())
     }
 
-    private fun slotsFull() = slotsUsed(data.games, data.seats, data.ticket, contacts) >= MAX_GAMES
+    private fun slotsFull() = slotsUsed(games, seats, data.ticket, contacts) >= MAX_GAMES
 
     /** This phone's open invite to [contact]: its waiting Game, at the Contact's id(n). */
     private fun ownInvite(contact: Contact): CorrespondenceGame? =

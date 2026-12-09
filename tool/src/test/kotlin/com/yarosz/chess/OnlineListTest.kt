@@ -3,6 +3,7 @@ package com.yarosz.chess
 import com.yarosz.chess.correspondence.Contact
 import com.yarosz.chess.correspondence.ContactOpening
 import com.yarosz.chess.correspondence.CorrespondenceGame
+import com.yarosz.chess.correspondence.IncomingInvite
 import com.yarosz.chess.correspondence.OpenTicket
 import com.yarosz.chess.correspondence.PendingSeat
 import com.yarosz.chess.correspondence.Refusal
@@ -59,10 +60,9 @@ class OnlineListTest {
     }
 
     @Test
-    fun `the corners read FIND GAME and CODE and open Find an opponent and Share or enter a code`() {
+    fun `the corners read FIND GAME and CODE`() {
         val corners = OnlineCorner.of(faxNumbers = false, full = false)
         assertEquals(listOf("FIND GAME", "CODE"), corners.map { ActionBarLayout.label(it.label) })
-        assertEquals(listOf(FriendPage.FIND, FriendPage.CODE), corners.map { it.page })
     }
 
     @Test
@@ -139,18 +139,22 @@ class OnlineListTest {
         assertEquals(2, FriendState(games = listOf(scenes.yourMove()), seats = listOf(seat), ticket = ticket.copy(expired = true)).slotsUsed)
     }
 
-    private fun contact(name: String, opening: Boolean = false) = Contact(
-        id = name, name = name, secret = "0".repeat(64),
+    private fun contact(name: String, opening: Boolean = false, listed: Boolean = true, invitesYou: Boolean = false) = Contact(
+        id = name, name = name, secret = name.lowercase().padEnd(64, '0').map { if (it in "0123456789abcdef") it else '1' }.joinToString(""),
         opening = ContactOpening(1, "seat-secret-$name", Side.WHITE, 3).takeIf { opening },
+        incoming = IncomingInvite(1, Side.WHITE, 3, Long.MAX_VALUE).takeIf { invitesYou },
+        listed = listed,
     )
 
+    /** This phone's invite to [contact], waiting at its id(n). */
+    private fun invitation(contact: Contact) = scenes.waiting().copy(contactId = contact.id, contactInvite = contact.inviteId, invite = null)
+
     @Test
-    fun `with fax numbers on the right corner reads FAX #, is spoken Fax numbers and opens Fax numbers`() {
+    fun `with fax numbers on the right corner reads FAX # and is spoken Fax numbers`() {
         val list = OnlineList.of(FriendState(faxNumbers = true), now)
         assertEquals(listOf(OnlineCorner.FIND_GAME, OnlineCorner.FAX), list.corners)
         assertEquals("FAX #", ActionBarLayout.label(OnlineCorner.FAX.label))
         assertEquals("Fax numbers", OnlineCorner.FAX.description)
-        assertNull(OnlineCorner.FAX.page)
         assertEquals(
             listOf(
                 "No games yet.",
@@ -183,5 +187,43 @@ class OnlineListTest {
         assertEquals("Fax #*", UiCopy.corner(OnlineCorner.FAX.label, unseen = true))
         assertEquals("Fax #", UiCopy.corner(OnlineCorner.FAX.label, unseen = false))
         assertTrue(UiCopy.cornerDescription(OnlineCorner.FAX.description, unseen = true).startsWith("Fax numbers"))
+    }
+
+    @Test
+    fun `at five the note names the Contact whose waiting invite holds a slot`() {
+        val ana = contact("Ana")
+        val state = FriendState(games = listOf(scenes.yourMove(), scenes.waiting(), invitation(ana)), seats = listOf(seat), ticket = ticket, contacts = listOf(ana), faxNumbers = true)
+        assertEquals(5, state.slotsUsed)
+        assertEquals(listOf(UiCopy.capWithInvite("Ana")), OnlineList.of(state, now).notes)
+    }
+
+    @Test
+    fun `an invite to a Contact alone holds a slot, so the page drops No games yet but keeps the corners' lines`() {
+        val ana = contact("Ana")
+        val list = OnlineList.of(FriendState(games = listOf(invitation(ana)), contacts = listOf(ana), faxNumbers = true), now)
+        assertEquals("Play online · 1 of 5", list.title)
+        assertTrue(list.rows.isEmpty())
+        assertEquals(listOf(OnlineCorner.FIND_GAME, OnlineCorner.FAX).map { it.help }, list.notes)
+    }
+
+    @Test
+    fun `FAX # has its asterisk for a Contact not yet shown, and none with fax numbers off`() {
+        val fresh = listOf(contact("Ana", listed = false))
+        assertTrue(OnlineList.of(FriendState(contacts = fresh, faxNumbers = true), now).faxUnseen)
+        assertFalse(OnlineList.of(FriendState(contacts = listOf(contact("Ana")), faxNumbers = true), now).faxUnseen)
+        assertFalse(OnlineList.of(FriendState(contacts = fresh, faxNumbers = false), now).faxUnseen)
+    }
+
+    @Test
+    fun `a Contact's invite to this phone is a row, and once said yes to it shows only as the Seat being taken`() {
+        val mira = contact("Mira", invitesYou = true)
+        val list = OnlineList.of(FriendState(contacts = listOf(mira), faxNumbers = true), now)
+        assertEquals(listOf("Mira"), list.invites.map { it.contactId })
+        assertTrue(list.notes.isEmpty())
+        val yes = PendingSeat("seat-secret-mira", "Mira", contactInvite = mira.inviteId, contactId = mira.id)
+        val accepting = OnlineList.of(FriendState(seats = listOf(yes), contacts = listOf(mira), faxNumbers = true), now)
+        assertTrue(accepting.invites.isEmpty())
+        assertEquals(1, accepting.rows.size)
+        assertTrue(OnlineList.of(FriendState(contacts = listOf(mira), faxNumbers = false), now).invites.isEmpty())
     }
 }

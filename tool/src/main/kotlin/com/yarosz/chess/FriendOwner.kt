@@ -45,7 +45,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -89,7 +88,7 @@ data class FriendState(
     val playAgain: Map<String, PlayAgain> = emptyMap(),
     /** Each Game's chain's "Exchange fax numbers?" question already put to the player (PV70). */
     val exchangeAsked: Map<String, ExchangeAsk> = emptyMap(),
-    /** Fax numbers are on (PV79, the beta switch): Play online shows "Fax numbers", and the code page is Add someone. */
+    /** Fax numbers are on (PV79, the beta switch): Play online's right corner is FAX #, and the code page is Add someone. */
     val faxNumbers: Boolean = false,
 ) {
     fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
@@ -246,7 +245,7 @@ class FriendOwner(
             shownRefusals[game.gameId] = game.refused
         }
         schedule(afterUserAction = true)
-        beta?.let { flow -> scope.launch { flow.drop(1).collect { publish(afterUserAction = true) } } }
+        beta?.let { flow -> scope.launch { flow.collect { on -> if (on != states.value.faxNumbers) publish(afterUserAction = true) } } }
     }
 
     /** The phone's estimate of the Relay's clock, for Time Left (V14). */

@@ -98,7 +98,7 @@ class FaxViewModel(
     /** The invite received as the page last showed it, kept while YES is sent so the page doesn't empty before the board opens. */
     var shownInvite: IncomingInvite? = null
 
-    /** The user touched the page or turned the wheel: the screen counts as awake for 5 minutes (contradiction 4). */
+    /** The user touched the page: the screen counts as awake for 5 minutes (contradiction 4). */
     fun touched() {
         touchedAt = clock()
     }

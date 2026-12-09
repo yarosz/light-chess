@@ -3317,7 +3317,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   2. Turning beta off after Contacts exist hides them and stops their reads; the file keeps them, so
      turning it on again shows them and reads resume (`FaxNumbersTest`). A Game already started with a
      Contact goes on as any Game.
-  3. On: Play online is "Find an opponent", "Fax numbers", each Contact's invite, then the Games. Fax
+  3. On: Play online's right corner is FAX # (below); its rows are each Contact's invite, then the Games. Fax
      numbers starts with "Add someone" (Share or enter a code's page, retitled, with "Give them a code",
      "Enter their code" and "A code works once, for 48 hours. When they join, you exchange fax numbers
      and play your first game."), then the Contacts and the note, or "Nobody yet. Add someone you know, or
@@ -3336,7 +3336,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   once, then invite them anytime."; at five FAX # stays while FIND GAME goes. The cap counts a
   Contact Invite still being opened (`Correspondence.slotsUsed`), and at five Play online's note names
   the Contact whose invite from this phone holds a slot ("Your invite to $name counts as one"), since
-  Play online doesn't list it. Code: `OnlineCorner.FAX`, `OnlineCorner.of`, `UiCopy.FAX_CORNER`.
+  Play online doesn't list it. With fax numbers off, such an invite and a yes to one saved offline are
+  hidden with their Contacts and take no slot (`Correspondence.games`, `.seats`). Code: `OnlineCorner.FAX`, `OnlineCorner.of`, `UiCopy.FAX_CORNER`.
   Test: `OnlineListTest`.
   Owner, 2026-12-08, later: players "exchange" fax numbers, never "swap", in every user-visible string
   (menus, the back arrow's question, notifications, help, empty states, CONTEXT.md, DESIGN.md);

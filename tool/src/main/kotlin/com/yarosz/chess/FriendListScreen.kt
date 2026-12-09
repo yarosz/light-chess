@@ -84,9 +84,11 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                         onBack = { goBack() },
                         onRow = { row -> open(row, state) },
                         onCorner = { corner ->
-                            val page = corner.page
-                            if (page != null) navigateTo({ FriendScreen(it, page) }, ::openNext)
-                            else navigateTo({ FaxScreen(it, FaxPage.LIST) }, ::openNext)
+                            when (corner) {
+                                OnlineCorner.FIND_GAME -> navigateTo({ FriendScreen(it, FriendPage.FIND) }, ::openNext)
+                                OnlineCorner.CODE -> navigateTo({ FriendScreen(it, FriendPage.CODE) }, ::openNext)
+                                OnlineCorner.FAX -> navigateTo({ FaxScreen(it, FaxPage.LIST) }, ::openNext)
+                            }
                         },
                         onFax = { row -> navigateTo({ FaxScreen(it, FaxPage.INCOMING, contactId = row.contactId) }, ::openNext) },
                     )
@@ -123,12 +125,12 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
 /**
  * Play online's ways to start a Game, one per bottom-bar corner from left to right, with the line the
  * empty page gives each and its spoken label (PV77). With fax numbers on (PV79) [FAX] takes [CODE]'s
- * corner and opens Fax numbers ([page] null), where codes live as Add someone; at five it stays alone.
+ * corner and opens Fax numbers, where codes live as Add someone; at five it stays alone.
  */
-enum class OnlineCorner(val label: String, val help: String, val page: FriendPage?, val description: String = label) {
-    FIND_GAME(UiCopy.FIND_GAME, UiCopy.FIND_GAME_HELP, FriendPage.FIND),
-    CODE(UiCopy.CODE, UiCopy.CODE_HELP, FriendPage.CODE),
-    FAX(UiCopy.FAX_CORNER, UiCopy.FAX_CORNER_HELP, null, UiCopy.FAX_NUMBERS),
+enum class OnlineCorner(val label: String, val help: String, val description: String = label) {
+    FIND_GAME(UiCopy.FIND_GAME, UiCopy.FIND_GAME_HELP),
+    CODE(UiCopy.CODE, UiCopy.CODE_HELP),
+    FAX(UiCopy.FAX_CORNER, UiCopy.FAX_CORNER_HELP, UiCopy.FAX_NUMBERS),
     ;
 
     companion object {
@@ -147,7 +149,10 @@ enum class OnlineCorner(val label: String, val help: String, val page: FriendPag
  * slots in use. With nothing on the page, [notes] say what each corner does; at the cap of five the
  * bar keeps only FAX # or empties, and one lightened note says why ([lightNotes]), naming the Contact
  * whose invite from this phone holds a slot, since that invite is listed only on Fax numbers.
- * [faxUnseen] puts the asterisk on FAX # while Fax numbers has Unseen News.
+ * An invite this phone said yes to shows once, as its Seat being taken. "No games yet." goes while
+ * an invite to a Contact, listed only on Fax numbers, holds a slot. [faxUnseen] puts the asterisk on
+ * FAX # for a new Contact or an invite of this phone's that lapsed unseen; an invite to this phone
+ * carries its own asterisk on its row.
  */
 data class OnlineList(
     val title: String,
@@ -164,12 +169,14 @@ data class OnlineList(
             val full = state.full
             val fax = state.faxNumbers
             val ticket = findRow(state.ticket, state.reach, unseen)
-            val invites = if (fax) FaxNumbers.incomingRows(state.contacts, now) else emptyList()
+            val accepting = state.seats.mapNotNull { it.contactId }.toSet()
+            val invites = if (fax) FaxNumbers.incomingRows(state.contacts, now).filter { it.contactId !in accepting } else emptyList()
             val rows = FriendRows.of(state.games, state.seats, now, state.reach, unseen)
             val corners = OnlineCorner.of(fax, full)
             val notes = when {
                 full -> listOf(if (fax) FaxNumbers.capLine(state.contacts, state.games, UiCopy.AT_FIVE) else UiCopy.AT_FIVE)
-                ticket == null && invites.isEmpty() && rows.isEmpty() -> listOf(UiCopy.NO_ONLINE_GAMES) + corners.map { it.help }
+                ticket == null && invites.isEmpty() && rows.isEmpty() ->
+                    listOfNotNull(UiCopy.NO_ONLINE_GAMES.takeIf { state.slotsUsed == 0 }) + corners.map { it.help }
                 else -> emptyList()
             }
             return OnlineList(
@@ -180,7 +187,7 @@ data class OnlineList(
                 notes = notes,
                 lightNotes = full,
                 corners = corners,
-                faxUnseen = fax && FaxNumbers.listRow(state.contacts).unseen,
+                faxUnseen = fax && FaxNumbers.listUnseen(state.contacts),
             )
         }
     }

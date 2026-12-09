@@ -147,17 +147,17 @@ class FaxNumbersTest {
     }
 
     @Test
-    fun `the Fax numbers row, the list, an invite sent and received, a no, a lapse and Forget`() = runBlocking<Unit> {
+    fun `FAX #'s asterisk, the list, an invite sent and received, a no, a lapse and Forget`() = runBlocking<Unit> {
         val id = finishedMatch()
-        assertEquals(UiCopy.FAX_NUMBERS, FaxNumbers.listRow(a.c.contacts).text, "the row shows before the first Contact")
+        assertFalse(FaxNumbers.listUnseen(a.c.contacts), "no asterisk before the first Contact")
         done(a.c.offerContact(id))
         syncBoth()
         done(b.c.offerContact(id))
         syncBoth()
         val ca = a.c.contacts.single()
-        assertEquals(UiCopy.faxNumbersRow(true), FaxNumbers.listRow(a.c.contacts).text)
+        assertTrue(FaxNumbers.listUnseen(a.c.contacts))
         a.c.contactShown(ca.id)
-        assertEquals(UiCopy.FAX_NUMBERS, FaxNumbers.listRow(a.c.contacts).text)
+        assertFalse(FaxNumbers.listUnseen(a.c.contacts))
         assertEquals(listOf(ca.name), FaxNumbers.list(a.c.contacts, a.c.games, relay.now).map { it.text })
 
         val page = FaxNumbers.contactPage(ca, a.c.games, relay.now, confirmingForget = false, zone = ZoneOffset.UTC)
@@ -194,7 +194,7 @@ class FaxNumbersTest {
         assertTrue(lapsed.unanswered)
         assertEquals(listOf(UiCopy.didntAnswer(ca.name)), FaxNumbers.sent(lapsed, a.c.games, relay.now).lines)
         assertEquals(UiCopy.didntAnswer(ca.name), FaxNumbers.contactPage(lapsed, a.c.games, relay.now, false).first().text)
-        assertEquals(UiCopy.faxNumbersRow(true), FaxNumbers.listRow(a.c.contacts).text)
+        assertTrue(FaxNumbers.listUnseen(a.c.contacts))
         a.c.contactShown(ca.id)
         assertFalse(a.c.contacts.single().unanswered)
         assertEquals(UiCopy.INVITE_TO_GAME, FaxNumbers.contactPage(a.c.contacts.single(), a.c.games, relay.now, false).first().text)
@@ -264,13 +264,29 @@ class FaxNumbersTest {
         refused(a.c.acceptContactInvite(contact), Refusal.OFFLINE)
         a.weather = Weather()
         a.faxNumbers = false
+        assertTrue(a.c.seats.isEmpty(), "the yes is hidden with its Contact")
         val before = relay.requests.size
         a.c.syncAll()
         assertEquals(emptyList(), contactRequestsSince(before))
         a.faxNumbers = true
+        assertEquals(1, a.c.seats.size)
         a.c.syncAll()
         assertTrue("POST /v3/contact-invites/redeem" in contactRequestsSince(before))
         assertTrue(a.c.games.any { it.contactId == contact && it.startedAt != null })
+    }
+
+    @Test
+    fun `beta off hides this phone's invite to a Contact and frees its slot, and on again shows it (PV79)`() = runBlocking<Unit> {
+        exchanged()
+        val invite = assertNotNull(done(a.c.inviteContact(a.c.contacts.single().id, Side.WHITE, 3)))
+        fun slots() = Correspondence.slotsUsed(a.c.games, a.c.seats, a.c.ticket, a.c.contacts)
+        val on = slots()
+        a.faxNumbers = false
+        assertNull(a.c.games.firstOrNull { it.gameId == invite.gameId })
+        assertEquals(on - 1, slots())
+        a.faxNumbers = true
+        assertNotNull(a.c.games.firstOrNull { it.gameId == invite.gameId })
+        assertEquals(on, slots())
     }
 
     @Test
