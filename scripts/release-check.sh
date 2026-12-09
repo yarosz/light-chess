@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The release checks of RELEASING.md that a script can run (decision log D9 item 5).
 #
-#   scripts/release-check.sh apk            unsigned minified release, as Light builds it: size, badging
+#   scripts/release-check.sh apk [APK]      unsigned minified release, as Light builds it: size, badging,
+#                                           no staging Access token (PV83); APK checks that file unbuilt
 #   scripts/release-check.sh relay          a release that declares INTERNET must have a Relay URL (W8)
 #   scripts/release-check.sh run            minified release on the Chess emulator: open, solve a Puzzle, About
 #   scripts/release-check.sh upgrade REF    REF's build with two solved Puzzles, then this release over it
@@ -31,9 +32,13 @@ gradle=(./gradlew -q --console=plain)
 emulator_apk=tool/build/outputs/apk/release/tool-release.apk
 
 check_apk() {
-  "${gradle[@]}" :tool:assembleRelease -DlightSdk.unsigned=true
-  local apk=tool/build/outputs/apk/release/tool-release-unsigned.apk badging
+  local apk=${1:-} badging
+  if [ -z "$apk" ]; then
+    "${gradle[@]}" :tool:assembleRelease -DlightSdk.unsigned=true
+    apk=tool/build/outputs/apk/release/tool-release-unsigned.apk
+  fi
   [ -f "$apk" ] || die "no unsigned release APK"
+  check_no_access_token "$apk"
   badging=$("$aapt" dump badging "$apk")
   grep -q "^package: name='$pkg' versionCode='[0-9]*' versionName='[0-9.]*'" <<<"$badging" \
     || die "badging: $(head -1 <<<"$badging")"
@@ -61,6 +66,29 @@ android.permission.POST_NOTIFICATIONS"
   ! grep -qE "$left_out" <<<"$files" || die "the APK holds ML Kit's files (T1)"
   echo "release-check: apk OK $(head -1 <<<"$badging" | grep -oE "versionCode='[0-9]+' versionName='[^']+'")," \
     "$(stat -f%z "$apk" 2>/dev/null || stat -c%s "$apk") bytes, declared: $declared, all: $(echo $found)"
+}
+
+# PV83: staging's Cloudflare Access token goes into debug and benchmark builds only. A release APK must
+# carry none of it: no BuildConfig.RELAY_ACCESS_ID or RELAY_ACCESS_SECRET with a value, no string shaped
+# like an Access client id, and, since R8 drops the token's code from a release whose fields are empty,
+# not even the header names. Run under the token's environment (op run), it also fails if either value
+# is anywhere in the APK, read through grep -f so the values never reach the command line or the output.
+check_no_access_token() {
+  local apk=$1 dexdump strings fields
+  dexdump=$(ls -d "$android"/build-tools/*/ | sort -V | tail -1)dexdump
+  strings=$(unzip -p "$apk" 'classes*.dex' | LC_ALL=C strings -a)
+  ! grep -q 'CF-Access-Client' <<<"$strings" || die "the APK names the Access headers: a release must carry no staging Access token (PV83)"
+  ! grep -qE '[0-9a-f]{32}\.access' <<<"$strings" || die "the APK holds a string shaped like an Access client id (PV83)"
+  fields=$("$dexdump" "$apk" 2>/dev/null | grep -A4 -E "name +: 'RELAY_ACCESS_(ID|SECRET)'" || true)
+  ! grep -qE 'value +: "[^"]' <<<"$fields" || die "BuildConfig.RELAY_ACCESS_ID or RELAY_ACCESS_SECRET has a value (PV83)"
+  if [ -n "${CF_ACCESS_CLIENT_ID:-}${CF_ACCESS_CLIENT_SECRET:-}" ]; then
+    # No -q: grep reads all of unzip's output, so pipefail can't turn an early match into a SIGPIPE pass.
+    ! unzip -p "$apk" | LC_ALL=C grep -aF -f <(printf '%s\n' ${CF_ACCESS_CLIENT_ID:+"$CF_ACCESS_CLIENT_ID"} ${CF_ACCESS_CLIENT_SECRET:+"$CF_ACCESS_CLIENT_SECRET"}) >/dev/null \
+      || die "the APK holds the staging Access token from this environment (PV83)"
+    echo "release-check: apk no Access token (checked against this environment's token too)"
+  else
+    echo "release-check: apk no Access token (no token in this environment to match against)"
+  fi
 }
 
 # The permissions tool/lighttool.toml declares, one per line: Chess's own, not the SDK's merged ones.
@@ -212,7 +240,7 @@ $hits"
 }
 
 case "${1:-}" in
-  apk) check_apk ;;
+  apk) check_apk "${2:-}" ;;
   relay) check_relay ;;
   run) check_run ;;
   upgrade) [ -n "${2:-}" ] || die "usage: scripts/release-check.sh upgrade REF"; check_upgrade "$2" ;;

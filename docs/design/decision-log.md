@@ -2717,6 +2717,15 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     live socket's upgrade.
   - The scripts that talk to staging (`play-games.mjs`, `relay-smoke.mjs`) live in chessfax/relay
     since it left this repository, and get the same headers there.
+  - The token never enters the repo, a commit, a PR, CI logs or a release APK (coordinator, 2026-12-09).
+    It is read at build time from the local environment only, for debug and benchmark only; agents
+    run builds under `op run --env-file` with 1Password references and never print the values.
+    `scripts/release-check.sh apk` proves a release carries none: it fails on a
+    `BuildConfig.RELAY_ACCESS_ID` or `RELAY_ACCESS_SECRET` with a value (dexdump), on a dex string
+    shaped like an Access client id (`<32 hex>.access`), and on the header names, which R8 drops from a
+    release with empty fields; under the token's environment it also fails if either value is in any
+    file of the APK. Checked failing on a debug APK and a deliberately tokened release made locally,
+    and passing on a release built with the token in its environment.
 
 ## The Public Log page: who makes this, in the panel (2026-12-06)
 - PV50 RULING (owner, 2026-12-06): the footer's two lines (ChessFax is independent of Light; the
