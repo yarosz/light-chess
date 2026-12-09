@@ -1,5 +1,13 @@
 # Ledger
 
+## How to play (onboarding), beta only, 2026-12-09 (decision log PV82; PR 121, on main for 0.7.7)
+
+Settings has "How to play" while beta is on. It plays the last Move of Morphy's Opera Game, then
+steps the wheel back through the Game and forward, then Latest and the arrow. Nobody gets it at
+launch (`Onboarding.offeredAtLaunch()` is false). Code: `Onboarding.kt`, `OnboardingScreen.kt`. The
+emulator sends no wheel keys, so the wheel steps are unit-tested only (`OnboardingTest`). System back
+pops to Settings, not Home: light-sdk pops without asking the screen. Next: the LP3 checks under Next.
+
 ## Staging behind Cloudflare Access, 2026-12-08 (decision log PV83; draft PR)
 
 staging.chessfax.com goes behind Cloudflare Access (the coordinator does the account and the Relay).
@@ -860,6 +868,10 @@ After 0.5.0: the follow-ups in STATUS. Also open, unscheduled:
    reads the Game again and sends its Pending Entry (`UpdateChessTest`). Checked on the emulator
    against a local Relay: stopped, still stopped after a relaunch of the same version with no request,
    and resumed with the Move stored after an install with another version.
+6. On the LP3, before How to play opens at launch (PV82): which way the wheel's rim moves for
+   KEYCODE_WHEEL_CCW (317, back on the board), so the tab's arrow points the way to turn
+   (`WHEEL_BACK_TURNS_DOWN` in `OnboardingScreen.kt` says down; inferred, not seen); and whether the
+   tab's height and place sit beside the wheel. Then the launch gate and how to tell a new player.
 
 ## Open outside questions (none blocks development)
 - Light: will they sign a GPLv3 Tool; is production push live for Tools; is an alert or badge method
