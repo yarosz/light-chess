@@ -40,7 +40,7 @@ import com.yarosz.chess.games.Phase
  * [GameOwner], which runs the computer. The computer thinks while the board or its Menu shows, and
  * stops when the board leaves for Home (N2, R4.11) or the Tool pauses (B6).
  */
-class GameViewModel(private val game: GameOwner) : WheelViewModel<Unit>() {
+class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
     private var input by mutableStateOf<MoveInput?>(null)
     private var review by mutableStateOf(Review())
 

@@ -46,7 +46,7 @@ import com.yarosz.chess.puzzles.PuzzleState
  * The Puzzle board's touches in progress ([MoveInput]) and Review, over the process's [PuzzleOwner];
  * everything that outlives a touch lives in the owner.
  */
-class PuzzleViewModel(private val owner: PuzzleOwner) : WheelViewModel<Unit>() {
+class PuzzleViewModel(private val owner: PuzzleOwner) : BoardViewModel<Unit>() {
     private var input by mutableStateOf<MoveInput?>(null)
     private var review by mutableStateOf(Review())
 
@@ -91,7 +91,7 @@ class PuzzleViewModel(private val owner: PuzzleOwner) : WheelViewModel<Unit>() {
 
     override fun onWheel(key: Wheel): Boolean {
         val session = owner.session.value ?: return false
-        // The seed screen and the end of the Pack draw no board: the wheel stays with LightOS (F3).
+        // The seed screen and the end of the Pack draw no board: the wheel stays with LightOS (PV80).
         if (session.seedScreen) return false
         // A board takes every turn, even one that moves nothing, the held start included (N20).
         val attempt = session.attempt ?: return false

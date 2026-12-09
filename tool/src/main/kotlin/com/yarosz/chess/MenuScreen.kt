@@ -2,7 +2,6 @@ package com.yarosz.chess
 
 import android.view.View
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,10 +14,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.thelightphone.sdk.LightScreen
+import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightBarButton
@@ -31,57 +30,52 @@ import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.board.StripButton
-import com.yarosz.chess.board.Wheel
 import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.engine.ThinkTime
 import com.yarosz.chess.games.GameChoices
 import com.yarosz.chess.games.GameState
 import com.yarosz.chess.games.Phase
 import com.yarosz.chess.games.SideChoice
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
 
 /**
  * The pages opened from Home (N1, N11), from the Puzzles page (N12) and from a board's Menu mark (N5,
  * N17). Each page is its own [MenuScreen] on the SDK's back stack: system Back never reaches a screen
  * (LightActivity pops the stack itself), so a sub-page that were only state inside one screen would
  * skip a level (S3, N6). Whether a page sits over the computer's board depends on who opened it, not
- * on the page: New game opens from Home and from the board (see [MenuScreen]'s overGame). [scrolls]:
- * the page can be longer than the screen, so it takes the wheel (F3); one that always fits leaves it
- * with LightOS (N20).
+ * on the page: New game opens from Home and from the board (see [MenuScreen]'s overGame). No page
+ * takes the wheel, a board's Menu included: the board isn't in view, so LightOS keeps it (PV80).
  */
-enum class MenuPage(val title: String, val scrolls: Boolean) {
+enum class MenuPage(val title: String) {
     /** The computer's Menu: this board's actions, then Pieces (N5, N17). */
-    MENU(UiCopy.MENU_TITLE, true),
+    MENU(UiCopy.MENU_TITLE),
 
     /** The Puzzle board's Menu: Difficulty, Pieces and the Puzzle's id (PD2, N17, N18). */
-    PUZZLE_MENU(UiCopy.MENU_TITLE, false),
+    PUZZLE_MENU(UiCopy.MENU_TITLE),
 
     /** Games Review's Menu: Pieces (N17). */
-    GAME_REVIEW_MENU(UiCopy.MENU_TITLE, false),
+    GAME_REVIEW_MENU(UiCopy.MENU_TITLE),
 
     /** The Puzzles page (N12): a place under Home. */
-    PUZZLES(UiCopy.PUZZLES, false),
-    PLAYER_RATING(UiCopy.PLAYER_RATING, false),
-    MISSED(UiCopy.MISSED, true),
-    PAST_PUZZLES(UiCopy.PAST_PUZZLES, true),
+    PUZZLES(UiCopy.PUZZLES),
+    PLAYER_RATING(UiCopy.PLAYER_RATING),
+    MISSED(UiCopy.MISSED),
+    PAST_PUZZLES(UiCopy.PAST_PUZZLES),
 
     /** Settings (PV72): a place under Home, with Pieces, Notifications and About. */
-    SETTINGS(UiCopy.SETTINGS, false),
+    SETTINGS(UiCopy.SETTINGS),
 
     /** About, a page under Settings (PV72). */
-    ABOUT(UiCopy.ABOUT, true),
+    ABOUT(UiCopy.ABOUT),
 
     /** The whole changelog, newest first (PV69, PV75): a page under Settings that passes one screen. */
-    WHATS_NEW(UiCopy.WHATS_NEW_TITLE, true),
-    NEW_GAME(UiCopy.NEW_GAME, true),
-    GAMES(UiCopy.HISTORY, true),
-    MOVES(UiCopy.MOVES, true),
+    WHATS_NEW(UiCopy.WHATS_NEW_TITLE),
+    NEW_GAME(UiCopy.NEW_GAME),
+    GAMES(UiCopy.HISTORY),
+    MOVES(UiCopy.MOVES),
 }
 
 /**
- * The second taps, the new-game page's choices, and the wheel's scroll steps (F3) on one page.
+ * The second taps and the new-game page's choices on one page.
  * [overGame]: the page sits over the computer's board, which keeps thinking behind it (contradiction
  * 3); a page opened from Home sits over none, so it never starts a search (N2).
  */
@@ -91,7 +85,7 @@ class MenuViewModel(
     private val modes: ModeOwner,
     private val page: MenuPage,
     private val overGame: Boolean,
-) : WheelViewModel<Unit>() {
+) : LightViewModel<Unit>() {
     /** "Reset rating" was tapped once; the next tap resets (F5). */
     var confirmingReset by mutableStateOf(false)
         private set
@@ -100,10 +94,6 @@ class MenuViewModel(
     var choices by mutableStateOf(game.state.value?.data?.choices ?: GameChoices())
         private set
 
-    private val steps = MutableSharedFlow<Int>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-
-    /** One row per wheel detent: -1 up, +1 down. */
-    val scroll: SharedFlow<Int> = steps
 
     init {
         // The Missed Puzzles are read ahead, so a tap on a row reads no file on the main thread, and the
@@ -191,18 +181,6 @@ class MenuViewModel(
         game.setThinkTime(all[(all.indexOf(current) + 1).mod(all.size)])
     }
 
-    /** F3: on a page that scrolls, the wheel moves one row per detent and takes every event, even at the ends. */
-    override fun onWheel(key: Wheel): Boolean {
-        if (!page.scrolls) return false
-        owner.touched()
-        game.touched()
-        when (key) {
-            Wheel.BACK -> steps.tryEmit(-1)
-            Wheel.FORWARD -> steps.tryEmit(1)
-            Wheel.CLICK -> {}
-        }
-        return true
-    }
 
     /** The computer keeps thinking while a page over its board shows (contradiction 3: the Game goes on). */
     override fun onScreenShow(screen: SimpleLightScreen<Unit>) = shown()
@@ -285,12 +263,7 @@ class MenuScreen(
                     leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = { goBack() }, contentDescription = UiCopy.BACK_DESCRIPTION),
                     center = LightTopBarCenter.Text(page.title),
                 )
-                val scrollState = rememberScrollState()
-                val rowPx = with(LocalDensity.current) { Rows.HEIGHT.toPx() }
-                LaunchedEffect(Unit) {
-                    vm.scroll.collect { scrollState.animateScrollBy(it * rowPx) }
-                }
-                LightScrollView(Modifier.weight(1f).fillMaxWidth(), scrollState = scrollState) {
+                LightScrollView(Modifier.weight(1f).fillMaxWidth(), scrollState = rememberScrollState()) {
                     when (page) {
                         MenuPage.MENU -> gameState?.takeIf { it.record != null }?.let { GameMenuRows(it, pieceSet) }
                         // The Puzzle on screen, a Missed replay's own (N18).

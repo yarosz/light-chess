@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import com.thelightphone.sdk.LightScreen
+import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightBarButton
@@ -21,13 +22,11 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.yarosz.chess.board.StripButton
-import com.yarosz.chess.board.Wheel
 import com.yarosz.chess.correspondence.Stage
 import kotlinx.coroutines.delay
 
 /** The Play a friend list's view model: it syncs when it shows (W7) and leaves the wheel with LightOS. */
-class FriendListViewModel(private val friends: FriendOwner) : WheelViewModel<Unit>() {
-    override fun onWheel(key: Wheel): Boolean = false
+class FriendListViewModel(private val friends: FriendOwner) : LightViewModel<Unit>() {
 
     /** On screen, the notification goes (PV52); each row keeps its asterisk until its board shows (PV62). */
     override fun onScreenShow(screen: SimpleLightScreen<Unit>) {

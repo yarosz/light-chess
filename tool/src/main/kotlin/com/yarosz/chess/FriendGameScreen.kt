@@ -48,7 +48,7 @@ data class FriendExit(val open: String? = null)
  * board takes a Move only on the user's Move with nothing chosen, waiting to send or in flight.
  * There is no Game Hint and no Takeback: the engine never touches a Correspondence Game (W10).
  */
-class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) : WheelViewModel<FriendExit?>() {
+class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) : BoardViewModel<FriendExit?>() {
     var review by mutableStateOf(Review())
         private set
 

@@ -40,7 +40,7 @@ import com.yarosz.chess.rules.san
 
 /** The Menu pages' building blocks, shared by the Menu and the Play a friend pages. */
 object Rows {
-    /** One wheel detent scrolls one row (F3). */
+    /** A row's least height. */
     val HEIGHT = 48.dp
 
     /** A page row's padding above and below: a line set with it keeps the rows' rhythm (PV77). */

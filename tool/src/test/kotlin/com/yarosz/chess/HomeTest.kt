@@ -40,13 +40,12 @@ class HomeTest {
     }
 
     /**
-     * N11 with N10's rule, at LD1's size: five rows ("Settings*" included, PV75) under the top bar fit the LP3's app area, so Home
-     * leaves the wheel with LightOS. A `Heading` row is 38 design px at a line height of 1.35 (33.3 dp
+     * N11 with N10's rule, at LD1's size: five rows ("Settings*" included, PV75) under the top bar fit the LP3's app area. A `Heading` row is 38 design px at a line height of 1.35 (33.3 dp
      * on the LP3) and [Rows.HOME_ROW_PADDING] above and below, each on one line; the bar is
      * 40 dp and [Rows.HOME_TOP] sits above the first row.
      */
     @Test
-    fun `Home fits one screen on the LP3, so the wheel stays with LightOS (N11, N10, LD1)`() {
+    fun `Home fits one screen on the LP3 (N11, N10, LD1)`() {
         val line = AkkuratProxy.size(38f) * 1.35f
         val room = 360f - 2 * 24f
         val total = 40f + Rows.HOME_TOP.value + HomeRows.of(true, whatsNew = true).sumOf { row ->
