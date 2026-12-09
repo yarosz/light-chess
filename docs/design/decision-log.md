@@ -3145,3 +3145,41 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Too long (owner, 2026-12-09): the review page counts what to cut, "1 character too long. Go back
     to shorten it." or "N characters too long. Go back to shorten it.", N being the length less
     `Feedback.MAX_CHARS`. `UiCopy.feedbackTooLong`, tested in `BetaFeedbackTest`.
+
+## How to play: onboarding on Morphy's Opera Game, beta only (owner, 2026-12-09)
+- PV82 RULING (owner, 2026-12-09: the onboarding mock approved, "ship it inside tonight's work onto the
+  current beta"; then "beta only in 0.7.7"; AMENDS PV72's Settings rows and PV76's registry): Chess
+  gets a guided first Game, How to play. Contradiction: a new player meets a board, a wheel that steps
+  through Moves only on a board (PV80) and a back arrow, and nothing says so; but the wheel's
+  direction and the tab's place beside it can only be checked on the LP3, which has not happened.
+  - The Game: Morphy's Opera Game (Paris, 1858), 33 Plies, replayed through the rules core
+    (`OperaGame`). The board opens at Ply 32, White to move, titled "Your move", with the lightened
+    caption "Paul Morphy, Paris, 1858" under the board for the whole run. Titles and the caption are
+    roman; every instruction is italic. No copy has a colon (owner).
+  - The steps (`OnboardingStep`): MATE, "Tap a piece, then a square", a marker bobbing over the rook on
+    d1. The real board's tap-select, but only Rd8 is accepted: any other target keeps the rook
+    selected and pulses d8. Rd8# turns the title to "Checkmate"; 1.8 s later the wheel tab slides in
+    at the left edge beside the wheel, "Turn the wheel back to see the game". The board's own Review
+    (`Review.wheel`, one notch one Ply, "Review · N of 33"). Three Plies back: "Now turn it forward".
+    One forward notch: Latest pulses, with no words. Latest tapped (or the wheel's click, which is
+    Latest in Review): the back arrow pulses, with no words. The arrow, or system back, at any step
+    skips the rest and goes Home. At the end before Latest, "Turn the wheel back" until in Review
+    again. Hints never return once Latest has pulsed.
+  - No brightness step: since PV80 Chess no longer sees the wheel off a board.
+  - The wheel keeps the board's mapping: back is KEYCODE_WHEEL_CCW (317), forward CW (318); the owner
+    ruled the direction is not to change. The tab's arrow points down to step back, inferred from the
+    keycode's name (counter-clockwise, seen from the screen, moves the rim of a wheel on the left edge
+    down), one constant in `OnboardingScreen.kt`. LP3 check pending.
+  - Beta only in 0.7.7: Settings shows "How to play", before About, while beta is on
+    (`BetaFeature.ONBOARDING`, wire "onboarding", shown as "How to play" in Beta feedback). Done or
+    skipped, it returns Home. Chess does not open on it at launch for anyone
+    (`Onboarding.offeredAtLaunch()` is false): a later release turns it on for new players, with
+    what it needs to tell who is new, after the LP3 check. OPEN: whether that later release offers it
+    to everyone new or keeps it behind beta.
+  - No What's new line and no release note for it in 0.7.7.
+  - Code: `Onboarding.kt` (`OperaGame`, `OnboardingStep`, `OnboardingPulse`, `Onboarding`, the two
+    gates `Onboarding.offeredAtLaunch` and `offeredInSettings`), `OnboardingScreen.kt`
+    (`OnboardingViewModel`, a `BoardViewModel`), `SettingsEntry.HOW_TO_PLAY`. Tests: `OnboardingTest`,
+    `SettingsTest`, `BetaTest`.
+  Why: the owner's mock, kept to a board and a wheel the player already has; the wheel's direction
+  waits for the phone before anyone is shown it unasked.

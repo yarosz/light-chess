@@ -586,3 +586,16 @@ ${unreachable(result.reach)}. It may not have arrived.
 # Staging behind Cloudflare Access (decision log PV83): the service token a test build sends to
 # staging.chessfax.com. Test infrastructure, not domain language.
 StagingAccess
+
+# How to play (decision log PV82): implementation names and UI copy. The domain term, Onboarding, is in
+# CONTEXT.md. The Opera Game is one Game, named. "Turn" in the hints is the wheel turning, not a Move.
+OperaGame
+OnboardingStep
+OnboardingPulse
+OnboardingScreen
+OnboardingViewModel
+How to play
+Paul Morphy, Paris, 1858
+Turn the wheel back to see the game
+Now turn it forward
+Turn the wheel back
