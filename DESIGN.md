@@ -722,9 +722,12 @@ With it off, Play online is as before ("Share or enter a code", no Fax numbers, 
 sends nothing for fax numbers; Contacts already made stay on the phone, hidden, and show again when
 beta is turned back on.
 
-- Play online, with beta on: "Find an opponent", then "Fax numbers" (always, with its asterisk), then
-  each Contact's invite to this phone, then the Games. "Share or enter a code" moves inside Fax
-  numbers as "Add someone".
+- Play online, with beta on: the bar's right corner is "FAX #" (`OnlineCorner.FAX`, spoken "Fax
+  numbers", so TalkBack never says "number sign"), which opens Fax numbers; "FAX #*" while Fax
+  numbers has Unseen News. The rows are each Contact's invite to this phone, then the Games. With
+  nothing on the page the corner's line is "FAX # plays someone you know: add them once, then invite
+  them anytime." "Share or enter a code" moves inside Fax numbers as "Add someone". At the cap of five
+  FIND GAME goes and FAX # stays, so the Contacts can still be opened.
 - "Fax numbers" starts with "Add someone", then a row per Contact, then the note. With nobody yet,
   the note is "Nobody yet. Add someone you know, or exchange with an opponent after a game." At the cap of
   five, Add someone is lightened with the cap's line under it; the Contacts stay as rows that open.
@@ -758,12 +761,13 @@ beta is turned back on.
   keeps the name."`, lightened, a LightOS text field (a tap opens LightOS's editor) and "SAVE". Back
   keeps the Opponent Label. The name goes on the Game and, once the exchange is made, on the Contact.
 - When both said yes, the phone that asked first hears "Fax numbers" over `"$label said yes"`, with
-  the asterisk on the Game's row; the phone that answered just did it. Play online's "Fax numbers" has
+  the asterisk on the Game's row; the phone that answered just did it. Play online's "FAX #" has
   an asterisk while a Contact is new or its invite lapsed unseen; only that Contact's own page clears
-  it (PV62), never the list. At the cap of five, "Finish a game first" follows the Fax numbers rows,
-  and says `"Finish a game first. Your invite to $name counts as
-  one."` while this phone's invite to a Contact, listed only on Fax numbers, holds one of the five
-  (so do Add someone, Find an opponent and New game at the cap); Invite to a game is refused with it.
+  it (PV62), never the list. At the cap of five, Play online's note is `"Finish a game first. Your
+  invite to $name counts as one."` while this phone's invite to a Contact, listed only on Fax numbers,
+  holds one of the five (an invite still being opened counts too); Fax numbers' line under Add someone
+  says the same, and Invite to a game is refused with it. Add someone's inner pages lose the cap, as
+  PV77 has it for Share or enter a code.
 - The Contacts' rows on "Fax numbers": the name; "Ben · Expires in 47h" while this phone's invite
   waits, "Mira · Invites you · 47h" while theirs does; then "These names stay on this phone. ChessFax
   never sees your fax numbers.", lightened. This phone's invite shows here, not among Play online's Games.

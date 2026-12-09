@@ -661,3 +661,6 @@ Give them a code
 Enter their code
 A code works once, for 48 hours. When they join, you exchange fax numbers and play your first game.
 Nobody yet. Add someone you know, or exchange with an opponent after a game.
+# Play online's right corner with fax numbers on (PV79) and its empty-state line.
+Fax #
+FAX # plays someone you know: add them once, then invite them anytime.

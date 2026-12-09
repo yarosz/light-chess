@@ -73,9 +73,9 @@ Contacts: `BetaOffWireTest` against `beta-off-wire.txt`, recorded from feat/beta
 off hides Contacts and holds every fax-number request (a saved offer, redeem or cancel waits); on
 again shows and sends them (`FaxNumbersTest`). With it on: Play online is Find an opponent, Fax
 numbers, the Contacts' invites, the Games; Fax numbers starts with Add someone (Share or enter a
-code's page, retitled); a code's first Game exchanges fax numbers by itself (PV70.3 ruled). Still to do: rebase on
-U1's bottom bar (PV77) and make the corner "FAX #" (spoken "Fax numbers", with a test), plus its
-empty-state line; then rebase on main after #110.
+code's page, retitled); a code's first Game exchanges fax numbers by itself (PV70.3 ruled). On main after
+#110, #111 and #112: the bar's right corner is "FAX #" (spoken "Fax numbers"), at five it stays while
+FIND GAME goes, and the cap counts a Contact Invite being opened (`OnlineListTest`).
 
 ## Settings and History on Home, 2026-12-08 (decision log PV72, PV73; draft PR 109, branch ui/settings)
 

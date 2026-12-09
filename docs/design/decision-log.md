@@ -3330,10 +3330,14 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
      stay unrated). At the cap of five, Contacts stay rows that open; Invite to a game is refused with
      "Finish a game first. Your invite to $name counts as one." when this phone's invite holds a slot.
   6. Fax numbers get no What's new line while they are a beta feature.
-  Interim until Play online's bottom bar (PV77) lands: "Fax numbers" is a row. With the bar (owner,
-  2026-12-08, later) the right corner reads "FAX #", in the beta and after, spoken "Fax numbers" so
-  TalkBack never says "number sign"; the empty state's line is "FAX # plays someone you know: add them
-  once, then invite them anytime."; at five FAX # stays while FIND GAME goes.
+  With Play online's bottom bar (PV77; owner, 2026-12-08, later) the right corner reads "FAX #", in
+  the beta and after, spoken "Fax numbers" so TalkBack never says "number sign", and opens Fax
+  numbers (no "Fax numbers" row); the empty state's line is "FAX # plays someone you know: add them
+  once, then invite them anytime."; at five FAX # stays while FIND GAME goes. The cap counts a
+  Contact Invite still being opened (`Correspondence.slotsUsed`), and at five Play online's note names
+  the Contact whose invite from this phone holds a slot ("Your invite to $name counts as one"), since
+  Play online doesn't list it. Code: `OnlineCorner.FAX`, `OnlineCorner.of`, `UiCopy.FAX_CORNER`.
+  Test: `OnlineListTest`.
   Owner, 2026-12-08, later: players "exchange" fax numbers, never "swap", in every user-visible string
   (menus, the back arrow's question, notifications, help, empty states, CONTEXT.md, DESIGN.md);
   `FaxCopyTest` holds UiCopy to it. PV70's text above PV79 keeps its words as history. The rematch's

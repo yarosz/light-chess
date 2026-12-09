@@ -1,10 +1,13 @@
 package com.yarosz.chess
 
+import com.yarosz.chess.correspondence.Contact
+import com.yarosz.chess.correspondence.ContactOpening
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.OpenTicket
 import com.yarosz.chess.correspondence.PendingSeat
 import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Stage
+import com.yarosz.chess.rules.Side
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,7 +17,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
-/** Play online's title, notes, rows and bar corners as the slots of the cap of five fill (PV77). */
+/** Play online's title, notes, rows and bar corners as the slots of the cap of five fill (PV77), with fax numbers on and off (PV79). */
 class OnlineListTest {
     private val scenes = FriendScenes()
 
@@ -31,6 +34,8 @@ class OnlineListTest {
         p.a.c.offerRematch(p.id)
         p.a.c.games.single { it.stage == Stage.WAITING }
     }
+
+    private val both = listOf(OnlineCorner.FIND_GAME, OnlineCorner.CODE)
 
     private val seat = PendingSeat("seat-secret", "WXYZ", code = "WXYZBCDF")
     private val ticket = OpenTicket("ticket-secret", 3, expiresAt = Long.MAX_VALUE)
@@ -55,8 +60,9 @@ class OnlineListTest {
 
     @Test
     fun `the corners read FIND GAME and CODE and open Find an opponent and Share or enter a code`() {
-        assertEquals(listOf("FIND GAME", "CODE"), OnlineCorner.entries.map { ActionBarLayout.label(it.label) })
-        assertEquals(listOf(FriendPage.FIND, FriendPage.CODE), OnlineCorner.entries.map { it.page })
+        val corners = OnlineCorner.of(faxNumbers = false, full = false)
+        assertEquals(listOf("FIND GAME", "CODE"), corners.map { ActionBarLayout.label(it.label) })
+        assertEquals(listOf(FriendPage.FIND, FriendPage.CODE), corners.map { it.page })
     }
 
     @Test
@@ -70,7 +76,7 @@ class OnlineListTest {
         assertEquals("Play online · 1 of 5", list.title)
         assertEquals(UiCopy.friendRow(UiCopy.FIND_OPPONENT, UiCopy.WAITING), list.ticket?.text)
         assertTrue(list.notes.isEmpty())
-        assertEquals(OnlineCorner.entries, list.corners)
+        assertEquals(both, list.corners)
     }
 
     @Test
@@ -93,7 +99,7 @@ class OnlineListTest {
         assertEquals("Play online", list.title)
         assertEquals(1, list.rows.size)
         assertTrue(list.notes.isEmpty())
-        assertEquals(OnlineCorner.entries, list.corners)
+        assertEquals(both, list.corners)
     }
 
     @Test
@@ -103,7 +109,7 @@ class OnlineListTest {
         val list = OnlineList.of(state, now)
         assertEquals("Play online · 3 of 5", list.title)
         assertTrue(list.notes.isEmpty())
-        assertEquals(OnlineCorner.entries, list.corners)
+        assertEquals(both, list.corners)
         assertEquals(4, list.rows.size)
     }
 
@@ -129,7 +135,53 @@ class OnlineListTest {
         val state = FriendState(games = listOf(scenes.yourMove(), scenes.waiting()), seats = listOf(seat), ticket = ticket)
         assertEquals(4, state.slotsUsed)
         assertFalse(state.full)
-        assertEquals(OnlineCorner.entries, OnlineList.of(state, now).corners)
+        assertEquals(both, OnlineList.of(state, now).corners)
         assertEquals(2, FriendState(games = listOf(scenes.yourMove()), seats = listOf(seat), ticket = ticket.copy(expired = true)).slotsUsed)
+    }
+
+    private fun contact(name: String, opening: Boolean = false) = Contact(
+        id = name, name = name, secret = "0".repeat(64),
+        opening = ContactOpening(1, "seat-secret-$name", Side.WHITE, 3).takeIf { opening },
+    )
+
+    @Test
+    fun `with fax numbers on the right corner reads FAX #, is spoken Fax numbers and opens Fax numbers`() {
+        val list = OnlineList.of(FriendState(faxNumbers = true), now)
+        assertEquals(listOf(OnlineCorner.FIND_GAME, OnlineCorner.FAX), list.corners)
+        assertEquals("FAX #", ActionBarLayout.label(OnlineCorner.FAX.label))
+        assertEquals("Fax numbers", OnlineCorner.FAX.description)
+        assertNull(OnlineCorner.FAX.page)
+        assertEquals(
+            listOf(
+                "No games yet.",
+                "FIND GAME plays whoever else is looking, at the days per move you choose.",
+                "FAX # plays someone you know: add them once, then invite them anytime.",
+            ),
+            list.notes,
+        )
+    }
+
+    @Test
+    fun `at five with fax numbers on FAX # stays while FIND GAME goes`() {
+        val state = FriendState(games = listOf(scenes.yourMove(), scenes.waiting(), rematchOffer()), seats = listOf(seat), ticket = ticket, faxNumbers = true)
+        assertTrue(state.full)
+        val list = OnlineList.of(state, now)
+        assertEquals(listOf(OnlineCorner.FAX), list.corners)
+        assertEquals(listOf(UiCopy.AT_FIVE), list.notes)
+    }
+
+    @Test
+    fun `an invite to a Contact being opened takes a slot, and at five the note names who it is for`() {
+        val held = contact("Ana", opening = true)
+        val state = FriendState(games = listOf(scenes.yourMove(), scenes.waiting()), seats = listOf(seat), ticket = ticket, contacts = listOf(contact("Bo"), held), faxNumbers = true)
+        assertEquals(5, state.slotsUsed)
+        assertEquals(listOf("Finish a game first. Your invite to Ana counts as one."), OnlineList.of(state, now).notes)
+    }
+
+    @Test
+    fun `FAX # has an asterisk while Fax numbers has Unseen News, and says so aloud`() {
+        assertEquals("Fax #*", UiCopy.corner(OnlineCorner.FAX.label, unseen = true))
+        assertEquals("Fax #", UiCopy.corner(OnlineCorner.FAX.label, unseen = false))
+        assertTrue(UiCopy.cornerDescription(OnlineCorner.FAX.description, unseen = true).startsWith("Fax numbers"))
     }
 }
