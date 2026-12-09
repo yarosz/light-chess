@@ -176,8 +176,12 @@ data class CorrespondenceGame(
             Stage.OVER -> log?.rematch?.let { it.offeredBy == seat.side && it.accepted == null } == true
         }
 
-    /** Counts toward the cap of five (E7, F9): an open invite (a rematch offer's included) or a Game being played. */
-    val takesASlot: Boolean get() = stage != Stage.OVER && halt?.reason != HaltReason.GONE
+    /**
+     * Counts toward the cap of five (E7, F9): an open invite (a rematch offer's included) or a Game being
+     * played. A Contact Invite whose Seat was lost holds none: nothing more can come of it (PV79).
+     */
+    val takesASlot: Boolean
+        get() = stage != Stage.OVER && halt?.reason != HaltReason.GONE && !(halt?.reason == HaltReason.SEAT_LOST && contactInvite != null && stage == Stage.WAITING)
 
     /**
      * Stopped (CONTEXT.md): nothing more is sent or accepted for this Game, for [halt]'s reason (Out of

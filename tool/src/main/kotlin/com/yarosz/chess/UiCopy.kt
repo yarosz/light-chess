@@ -71,6 +71,18 @@ object UiCopy {
 
     fun betaQuestion(offer: BetaOffer) = if (offer == BetaOffer.TURN_ON) BETA_ON_QUESTION else BETA_OFF_QUESTION
 
+    /**
+     * Under "Turn off beta features?" while this phone's invites to Contacts wait, since turning beta
+     * off cancels them (PV79; coordinator 2026-12-09): "Your invite to ABCD will be cancelled.", "Your
+     * invites to ABCD and EFGH will be cancelled.", "Your 3 invites will be cancelled."; null with none.
+     */
+    fun betaOffCancels(names: List<String>): String? = when (names.size) {
+        0 -> null
+        1 -> "Your invite to ${names[0]} will be cancelled."
+        2 -> "Your invites to ${names[0]} and ${names[1]} will be cancelled."
+        else -> "Your ${names.size} invites will be cancelled."
+    }
+
     /** Home's row while beta is on, the page's title and the editor's. */
     const val BETA_FEEDBACK = "Beta feedback"
 

@@ -10,6 +10,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -23,13 +24,14 @@ class BetaOffWireTest {
     private val sent = mutableListOf<String>()
     private val dirs = mutableListOf<File>()
 
-    private fun phone(name: String): Correspondence {
+    private fun phone(name: String, fax: () -> Boolean = { false }, offline: () -> Boolean = { false }): Correspondence {
         val dir = Files.createTempDirectory("wire-$name").toFile().also { dirs += it }
         val transport = RelayTransport { request ->
+            if (offline()) throw java.io.IOException("offline")
             sent += listOf(name, request.method, request.path, request.bearer.orEmpty(), request.body.orEmpty()).joinToString(" | ")
             relay.handle(request)
         }
-        return Correspondence(RelayClient(transport), CorrespondenceStore(dir)) { relay.now }
+        return Correspondence(RelayClient(transport), CorrespondenceStore(dir), faxNumbers = fax) { relay.now }
     }
 
     private val a = phone("a")
@@ -93,6 +95,44 @@ class BetaOffWireTest {
         File("build/beta-off-wire.txt").writeText(actual)
         val golden = checkNotNull(javaClass.getResource("/beta-off-wire.txt")) { "no golden: see build/beta-off-wire.txt" }.readText()
         assertEquals(golden, actual)
+    }
+
+    @Test
+    fun `a phone turned off after fax numbers sends only the cancels that withdraw them, then what Chess sent before`() = runBlocking<Unit> {
+        var cOn = true
+        var cOffline = false
+        val c = phone("c", fax = { cOn }, offline = { cOffline })
+        val d = phone("d", fax = { true })
+        val e = phone("e", fax = { true })
+        suspend fun exchange(other: Correspondence) {
+            val invite = assertNotNull(done(c.createInvite(Side.WHITE)))
+            done(other.redeemInvite(assertNotNull(invite.invite?.code)))
+            repeat(2) { c.syncAll(); other.syncAll() }
+            done(c.resign(invite.gameId))
+            repeat(2) { c.syncAll(); other.syncAll() }
+        }
+        exchange(d)
+        exchange(e)
+        assertEquals(2, c.contacts.size)
+        val toD = c.contacts.first { d.contacts.single().secret == it.secret }
+        val toE = c.contacts.first { it.id != toD.id }
+        assertNotNull(done(c.inviteContact(toD.id, Side.WHITE, 3)), "an open invite")
+        done(e.inviteContact(e.contacts.single().id, Side.WHITE, 3))
+        c.syncAll()
+        cOffline = true
+        assertEquals(Refusal.OFFLINE, (c.acceptContactInvite(toE.id) as Delivery.Refused).reason, "a deferred yes")
+        cOffline = false
+
+        val before = sent.size
+        cOn = false
+        c.syncAll()
+        val code = assertNotNull(done(c.createInvite(Side.BLACK)))
+        done(b.redeemInvite(assertNotNull(code.invite?.code)))
+        repeat(3) { c.syncAll(); b.syncAll() }
+        val fromC = sent.drop(before).filter { it.startsWith("c | ") }
+        assertEquals(listOf("POST /v3/contact-invites/cancel"), fromC.filter { "contact" in it }.map { it.split(" | ").let { p -> "${p[1]} ${p[2]}" } })
+        assertTrue(fromC.none { "contactKey" in it || "contactOffer" in it }, fromC.joinToString("\n"))
+        assertTrue(c.contacts.isEmpty() && c.seats.isEmpty())
     }
 
     /** Every secret, token and code replaced by its order of first use, since each run draws fresh ones. */

@@ -652,6 +652,10 @@ Your phones keep the numbers. ChessFax never sees them.
 $name didn't answer
 $name's invite ends in 
 Invite to $name
+# The turn-off prompt's line while this phone's invites to Contacts wait (PV79, coordinator 2026-12-09).
+Your invite to ${names[0]} will be cancelled.
+Your invites to ${names[0]} and ${names[1]} will be cancelled.
+Your ${names.size} invites will be cancelled.
 First played $date
 A draw, a rematch, fax numbers or a game is offered, or someone waits at other days.
 # Fax numbers behind the beta switch (decision log PV79): Add someone, Share or enter a code's page

@@ -161,6 +161,8 @@ data class ContactOpening(
     val secret: String,
     @Serializable(with = com.yarosz.chess.relay.WireSide::class) val side: Side,
     val daysPerMove: Int,
+    /** The Relay opened it at a version this Chess doesn't know: it stays, not sent again. */
+    val needsUpdate: Boolean = false,
 ) {
     override fun toString() = "ContactOpening($n, $side, $daysPerMove)"
 }

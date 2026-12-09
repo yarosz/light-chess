@@ -245,7 +245,15 @@ class FriendOwner(
             shownRefusals[game.gameId] = game.refused
         }
         schedule(afterUserAction = true)
-        beta?.let { flow -> scope.launch { flow.collect { on -> if (on != states.value.faxNumbers) publish(afterUserAction = true) } } }
+        beta?.let { flow ->
+            scope.launch {
+                flow.collect { on ->
+                    if (on == states.value.faxNumbers) return@collect
+                    publish(afterUserAction = true)
+                    if (!on) sync() // withdraws what fax numbers have pending (PV79)
+                }
+            }
+        }
     }
 
     /** The phone's estimate of the Relay's clock, for Time Left (V14). */

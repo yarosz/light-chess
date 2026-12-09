@@ -4,9 +4,9 @@ import com.yarosz.chess.correspondence.Contact
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.Origin
 import com.yarosz.chess.correspondence.PlayAgain
-import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.correspondence.ExchangeAsk
+import com.yarosz.chess.correspondence.HaltReason
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -77,6 +77,11 @@ enum class ContactEntry { INVITE, SENT, INCOMING, RENAME, FORGET }
 object FaxNumbers {
     private val DATE = DateTimeFormatter.ofPattern("yyyy.MM.dd")
 
+    /** The Contacts this phone's waiting or unsent invites are to: what turning beta off cancels (PV79). */
+    fun withdrawnBy(contacts: List<Contact>, games: List<CorrespondenceGame>): List<String> =
+        contacts.filter { c -> c.opening != null || games.any { it.contactId == c.id && it.contactInvite != null && it.stage == Stage.WAITING && it.invite?.cancelling != true && it.halt?.reason != HaltReason.SEAT_LOST } }
+            .map { it.name }
+
     /** [contact]'s invite to this phone while it can still be answered. */
     fun incoming(contact: Contact, now: Long) = contact.invitesYou?.takeIf { it.expiresAt > now }
 
@@ -89,7 +94,7 @@ object FaxNumbers {
      */
     fun openingRows(contacts: List<Contact>, reach: Reach): List<FaxRow> = contacts.filter { it.opening != null }.map { c ->
         val label = UiCopy.inviteTo(c.name)
-        val state = UiCopy.saved(reach)
+        val state = if (c.opening?.needsUpdate == true) UiCopy.UPDATE_CHESS else UiCopy.saved(reach)
         FaxRow(UiCopy.friendRow(label, state), c.id, FaxTap.SENT, description = UiCopy.friendRowDescription(label, state))
     }
 

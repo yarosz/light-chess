@@ -426,11 +426,11 @@ class NotificationCenter(
             listOfNotNull(NotificationData.TICKET.takeIf { ticket?.newOffer != null }) +
             contacts.filter { it.news }.map { NotificationData.contactKey(it.id) }
         unseen.keys.retainAll(live)
-        val faxNews = data.unseen.filterValues { it.kind in FAX_KINDS }.keys
+        val faxNews = unseen.filterValues { it.kind in FAX_KINDS }.keys.toSet()
         unseen.keys.removeAll { it in lapsedAsks && unseen[it]?.kind == NotificationKind.EXCHANGE_ASKED }
         if (!faxNumbers) {
             unseen.keys.removeAll(faxNews)
-            unseenGames.removeAll(faxNews)
+            unseenGames.removeAll(faxNews - allNews.keys)
         }
         unseenGames.retainAll(live)
         unseenGames.removeAll(lapsedAsks)

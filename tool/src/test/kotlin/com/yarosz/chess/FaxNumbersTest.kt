@@ -11,6 +11,10 @@ import com.yarosz.chess.correspondence.OwnOffer
 import com.yarosz.chess.correspondence.Phone
 import com.yarosz.chess.correspondence.PlayAgain
 import com.yarosz.chess.correspondence.ExchangeAsk
+import com.yarosz.chess.correspondence.Halt
+import com.yarosz.chess.correspondence.HaltReason
+import com.yarosz.chess.correspondence.OpenInvite
+import com.yarosz.chess.correspondence.Seat
 import com.yarosz.chess.correspondence.done
 import com.yarosz.chess.correspondence.queued
 import com.yarosz.chess.correspondence.refused
@@ -256,7 +260,7 @@ class FaxNumbersTest {
     private fun contactRequestsSince(before: Int) = relay.requests.drop(before).filter { "contact-invites" in it }
 
     @Test
-    fun `a yes to an invite saved offline is not redeemed while beta is off, and is once it is on (PV79)`() = runBlocking<Unit> {
+    fun `a yes to an invite saved offline is dropped when beta goes off, and on again the invite can be answered (PV79)`() = runBlocking<Unit> {
         exchanged()
         done(b.c.inviteContact(b.c.contacts.single().id, Side.WHITE, 3))
         a.c.syncAll()
@@ -265,33 +269,139 @@ class FaxNumbersTest {
         refused(a.c.acceptContactInvite(contact), Refusal.OFFLINE)
         a.weather = Weather()
         a.faxNumbers = false
-        assertTrue(a.c.seats.isEmpty(), "the yes is hidden with its Contact")
         val before = relay.requests.size
         a.c.syncAll()
-        assertEquals(emptyList(), contactRequestsSince(before))
+        assertEquals(emptyList(), contactRequestsSince(before), "a yes never goes with beta off")
         a.faxNumbers = true
-        assertEquals(1, a.c.seats.size)
+        assertTrue(a.c.seats.isEmpty(), "the yes was withdrawn, not kept for later")
         a.c.syncAll()
-        assertTrue("POST /v3/contact-invites/redeem" in contactRequestsSince(before))
-        assertTrue(a.c.games.any { it.contactId == contact && it.startedAt != null })
+        assertNotNull(a.c.contacts.single().invitesYou, "their invite is read again, to answer afresh")
     }
 
     @Test
-    fun `beta off hides this phone's invite to a Contact and frees its slot, and on again shows it (PV79)`() = runBlocking<Unit> {
+    fun `beta off cancels this phone's waiting invite to a Contact, its one request, and the slot goes (PV79)`() = runBlocking<Unit> {
         exchanged()
         val invite = assertNotNull(done(a.c.inviteContact(a.c.contacts.single().id, Side.WHITE, 3)))
         fun slots() = Correspondence.slotsUsed(a.c.games, a.c.seats, a.c.ticket, a.c.contacts)
         val on = slots()
         a.faxNumbers = false
-        assertNull(a.c.games.firstOrNull { it.gameId == invite.gameId })
+        assertTrue(a.c.hasWork, "the switch alone gives the sync its withdrawal")
+        val before = relay.requests.size
+        a.c.syncAll()
+        assertEquals(listOf("POST /v3/contact-invites/cancel"), contactRequestsSince(before))
+        assertNull(a.c.game(invite.gameId), "cancelled on the Relay and gone from the phone")
         assertEquals(on - 1, slots())
         a.faxNumbers = true
-        assertNotNull(a.c.games.firstOrNull { it.gameId == invite.gameId })
-        assertEquals(on, slots())
+        a.c.syncAll()
+        assertNull(a.c.game(invite.gameId), "nothing comes back on")
+        b.c.syncAll()
+        assertNull(b.c.contacts.single().invitesYou, "the other phone no longer sees it")
     }
 
     @Test
-    fun `a cancel saved offline is not sent while beta is off, nor can the Game be cancelled, until it is on (PV79)`() = runBlocking<Unit> {
+    fun `beta turned off offline keeps the cancel, and sends it with beta still off once online (PV79)`() = runBlocking<Unit> {
+        exchanged()
+        val invite = assertNotNull(done(a.c.inviteContact(a.c.contacts.single().id, Side.WHITE, 3)))
+        a.weather = Weather(offline = 1.0)
+        a.faxNumbers = false
+        a.c.syncAll()
+        assertEquals(true, a.c.game(invite.gameId)?.invite?.cancelling)
+        a.weather = Weather()
+        assertTrue(a.c.hasWork)
+        val before = relay.requests.size
+        a.c.syncAll()
+        assertEquals(listOf("POST /v3/contact-invites/cancel"), contactRequestsSince(before))
+        assertNull(a.c.game(invite.gameId))
+    }
+
+    @Test
+    fun `an open not yet sent is dropped when beta goes off, and never sent (PV79)`() = runBlocking<Unit> {
+        exchanged()
+        val contact = a.c.contacts.single().id
+        a.weather = Weather(offline = 1.0)
+        refused(a.c.inviteContact(contact, Side.WHITE, 3), Refusal.OFFLINE)
+        a.weather = Weather()
+        a.faxNumbers = false
+        val before = relay.requests.size
+        a.c.syncAll()
+        a.faxNumbers = true
+        assertNull(a.c.contacts.single().opening)
+        a.c.syncAll()
+        assertTrue(contactRequestsSince(before).none { it.endsWith("/open") }, "${contactRequestsSince(before)}")
+    }
+
+    @Test
+    fun `past the cap an open saved offline is dropped before it is sent`() = runBlocking<Unit> {
+        exchanged()
+        repeat(4) { done(a.c.createInvite(Side.WHITE)) }
+        a.weather = Weather(offline = 1.0)
+        refused(a.c.inviteContact(a.c.contacts.single().id, Side.WHITE, 3), Refusal.OFFLINE)
+        a.weather = Weather()
+        val file = assertNotNull(a.store.load())
+        val extra = file.games.first { it.invite?.code != null }.let { it.copy(gameId = it.gameId.reversed()) }
+        a.store.save(file.copy(games = file.games + extra))
+        a.restart()
+        val before = relay.requests.size
+        a.c.syncAll()
+        assertNull(a.c.contacts.single().opening)
+        assertTrue(contactRequestsSince(before).none { it.endsWith("/open") })
+    }
+
+    @Test
+    fun `an open the Relay answers at an unknown version stays this phone's, never read back as theirs`() = runBlocking<Unit> {
+        exchanged()
+        val odd = Phone(relay, 13, "odd", wrap = { inner ->
+            RelayTransport { request ->
+                inner.exchange(request).let { if (request.path.endsWith("/contact-invites/open")) it.copy(body = it.body.replace(Regex("\"v\":\"[^\"]*\""), "\"v\":\"99.0\"")) else it }
+            }
+        })
+        try {
+            odd.store.save(assertNotNull(a.store.load()))
+            odd.restart()
+            val contact = odd.c.contacts.single().id
+            refused(odd.c.inviteContact(contact, Side.WHITE, 3), Refusal.NEEDS_UPDATE)
+            val opening = assertNotNull(odd.c.contacts.single().opening)
+            assertTrue(opening.needsUpdate)
+            val before = relay.requests.size
+            odd.c.syncAll()
+            assertNull(odd.c.contacts.single().invitesYou, "its own invite is not shown as theirs")
+            assertTrue(contactRequestsSince(before).none { it.endsWith("/open") }, "not sent again")
+            assertEquals(UiCopy.friendRow(UiCopy.inviteTo(odd.c.contacts.single().name), UiCopy.UPDATE_CHESS), FaxNumbers.openingRows(odd.c.contacts, Reach.ANSWERED).single().text)
+        } finally {
+            odd.clean()
+        }
+    }
+
+    @Test
+    fun `an invite to a Contact whose Seat was lost holds no slot`() {
+        val lost = CorrespondenceGame("g".repeat(64), Seat(Side.WHITE, "s".repeat(64)), "2.0", 3, label = "Ana", invite = OpenInvite(expiresAt = 1), contactInvite = "i".repeat(64), contactId = "c", halt = Halt(HaltReason.SEAT_LOST))
+        assertFalse(lost.takesASlot)
+        assertTrue(lost.copy(contactInvite = null).takesASlot, "a code's keeps PV77's count")
+    }
+
+    @Test
+    fun `with beta off, a fax-number ask's asterisk goes but news for the same Game keeps its own`() = runBlocking<Unit> {
+        val id = finishedMatch()
+        val center = NotificationCenter(null, object : Notifier {
+            override fun granted() = false
+            override fun post(lines: NotificationText) = Unit
+            override fun cancel() = Unit
+        }, b.c.games, null)
+        done(a.c.offerContact(id))
+        b.c.syncAll()
+        center.record(b.c.games, null, relay.now, faxNumbers = true)
+        assertTrue(id in center.data.value.unseenGames)
+        center.record(b.c.games, null, relay.now, faxNumbers = false)
+        assertFalse(id in center.data.value.unseenGames, "the ask alone: its asterisk goes with beta off")
+        center.record(b.c.games, null, relay.now, faxNumbers = true)
+        done(a.c.offerRematch(id))
+        b.c.syncAll()
+        center.record(b.c.games, null, relay.now, faxNumbers = false)
+        assertTrue(id in center.data.value.unseenGames, "the rematch offer's asterisk stays")
+    }
+
+    @Test
+    fun `a cancel saved offline is sent with beta off, as the withdrawal it is (PV79)`() = runBlocking<Unit> {
         exchanged()
         val contact = a.c.contacts.single().id
         val invite = assertNotNull(done(a.c.inviteContact(contact, Side.WHITE, 3)))
@@ -301,11 +411,7 @@ class FaxNumbersTest {
         a.faxNumbers = false
         val before = relay.requests.size
         a.c.syncAll()
-        refused(a.c.cancelInvite(invite.gameId), Refusal.NOT_ALLOWED)
-        assertTrue(relay.requests.drop(before).none { "contact-invites" in it || invite.gameId in it }, "${relay.requests.drop(before)}")
-        a.faxNumbers = true
-        a.c.syncAll()
-        assertTrue("POST /v3/contact-invites/cancel" in contactRequestsSince(before))
+        assertEquals(listOf("POST /v3/contact-invites/cancel"), contactRequestsSince(before))
         assertNull(a.c.game(invite.gameId))
     }
 

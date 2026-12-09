@@ -719,8 +719,11 @@ sees the fax numbers (protocol.md "What the Relay can and cannot learn (v3.2)").
 
 Fax numbers are a beta feature (PV79): all of this shows only while the beta switch is on (PV76).
 With it off, Play online is as before ("Share or enter a code", no Fax numbers, no ask), and the phone
-sends nothing for fax numbers; Contacts already made stay on the phone, hidden, and show again when
-beta is turned back on.
+sends nothing for fax numbers but the cancels of this phone's waiting invites to Contacts, which
+turning beta off withdraws (an open or a yes not yet sent is dropped); Contacts already made stay on
+the phone, hidden, and show again when beta is turned back on. While an own invite waits, "Turn off
+beta features?" adds a lightened line: "Your invite to ABCD will be cancelled." ("Your invites to ABCD
+and EFGH will be cancelled.", "Your 3 invites will be cancelled.").
 
 - Play online, with beta on: the bar's right corner is "FAX #" (`OnlineCorner.FAX`, spoken "Fax
   numbers", so TalkBack never says "number sign"), which opens Fax numbers; "FAX #*" while Fax

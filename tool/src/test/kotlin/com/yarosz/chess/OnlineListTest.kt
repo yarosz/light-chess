@@ -243,4 +243,16 @@ class OnlineListTest {
         assertEquals("Ana*", row.text)
         assertEquals("Ana, new", row.description)
     }
+
+    @Test
+    fun `turning beta off says which invites it cancels, one, two or more, and nothing with none waiting`() {
+        assertNull(UiCopy.betaOffCancels(emptyList()))
+        assertEquals("Your invite to ABCD will be cancelled.", UiCopy.betaOffCancels(listOf("ABCD")))
+        assertEquals("Your invites to ABCD and EFGH will be cancelled.", UiCopy.betaOffCancels(listOf("ABCD", "EFGH")))
+        assertEquals("Your 3 invites will be cancelled.", UiCopy.betaOffCancels(listOf("A", "B", "C")))
+        val ana = contact("Ana")
+        val bo = contact("Bo", opening = true)
+        assertEquals(listOf("Ana", "Bo"), FaxNumbers.withdrawnBy(listOf(ana, bo, contact("Cy")), listOf(invitation(ana))))
+        assertEquals(emptyList(), FaxNumbers.withdrawnBy(listOf(ana), emptyList()))
+    }
 }

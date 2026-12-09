@@ -336,7 +336,11 @@ class MenuScreen(
                                 val about = UiCopy.about(owner.packDate, owner.notices, friends = friendState != null)
                                 for ((i, paragraph) in about.withIndex()) MenuLine(paragraph, lighten = i > 0, onClick = if (i == 0) vm::tapVersion else null)
                             }
-                            else -> MenuLine(UiCopy.betaQuestion(offer))
+                            else -> {
+                                MenuLine(UiCopy.betaQuestion(offer))
+                                val cancels = friendState?.takeIf { offer == BetaOffer.TURN_OFF }?.let { FaxNumbers.withdrawnBy(it.contacts, it.games) }.orEmpty()
+                                UiCopy.betaOffCancels(cancels)?.let { MenuLine(it, lighten = true) }
+                            }
                         }
                         MenuPage.WHATS_NEW -> for (release in whatsNew.releases) {
                             val new = release.version in fresh
