@@ -373,6 +373,9 @@ class FriendOwner(
 
     fun cancelInvite(gameId: String) = run(gameId) { correspondence.cancelInvite(gameId) }
 
+    /** Cancels the Game before White's first Move (PV81); [done] gets [Delivery.Done] once it is gone. */
+    fun cancelGame(gameId: String, done: (Delivery) -> Unit = {}) = run(gameId, done = done) { correspondence.cancelGame(gameId) }
+
     fun forget(gameId: String, done: (Delivery) -> Unit = {}) = run(gameId, notify = false, done = done) { correspondence.forget(gameId) }
 
     fun rename(gameId: String, label: String) = run(gameId, notify = false) { correspondence.rename(gameId, label) }
@@ -499,6 +502,9 @@ class FriendOwner(
             Refusal.HALTED, Refusal.NEEDS_UPDATE, Refusal.ROLLED_BACK -> {}
             // Also shown by publish when a sync finds it; a request shows it even for the same entry again.
             Refusal.REFEREE -> correspondence.game(gameId)?.refused?.let { notice(gameId, refusedCopy(it)) }
+            Refusal.CANCEL_TOO_EARLY -> correspondence.game(gameId)?.cancelOpensAt
+                ?.let { notice(gameId, UiCopy.cancelOpensIn(it - correspondence.serverNow())) }
+                ?: notice(gameId, UiCopy.refusal(reason))
             else -> notice(gameId, UiCopy.refusal(reason, reach()))
         }
     }

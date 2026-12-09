@@ -61,6 +61,20 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     /** Outage Grace added to every v2 Deadline (the heartbeat's gaps, protocol/protocol.md "Losing on time"). */
     var extension = 0L
 
+    /** `POST /v3/games/cancel` is served (3.5, PV81). Off, a Relay before 3.5 answers it `404 not_found`. */
+    var cancels = true
+
+    /** Each cancelled Game's tombstone: when it was cancelled. A request naming it within [RETENTION] gets `cancelled: true`. */
+    private val tombstones = HashMap<String, Long>()
+
+    /** [gameId] reads with `rating` (3.4): both Tickets had a note, so the cancel's rated rules apply (PV81). */
+    fun rate(gameId: String) {
+        games.getValue(gameId).rated = true
+    }
+
+    /** Whether [gameId] was cancelled (3.5). */
+    fun cancelled(gameId: String) = gameId in tombstones
+
     /** How many times each error code was answered. */
     val refusals = mutableMapOf<String, Int>()
 
@@ -245,7 +259,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
     /** `POST /v3/live/ticket`: the Game and the Seat checked as v2's `/live` did, then a ticket good for one open within 60 seconds. */
     private fun liveTicket(gameId: String, secret: String): RelayResponse {
         if (!Protocol.isGameId(gameId)) fail("game_not_found")
-        val game = live(gameId) ?: fail("game_not_found")
+        val game = live(gameId) ?: gone(gameId)
         val side = game.seatOf(secret) ?: fail("bad_seat_secret")
         if (game.invite != null) fail("game_not_started")
         val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
@@ -364,6 +378,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         val path = request.path.substringBefore('?')
         val methods = V3_ROUTES[path] ?: fail("not_found")
         if (path == "/v3/match/switch" && !switches) fail("not_found")
+        if (path == "/v3/games/cancel" && !cancels) fail("not_found")
         if (request.method !in methods) fail("method_not_allowed")
         if ('?' in request.path) fail("bad_request")
         if (path == "/v3/live") fail("upgrade_required")
@@ -389,6 +404,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             }
             "/v3/games/join" -> redeemToken(o.string("gameId") ?: fail("bad_request"), o, null)
             "/v3/invites/cancel" -> cancel(bearer(request), o.gameId())
+            "/v3/games/cancel" -> cancelGame(bearer(request), o.gameId())
             "/v3/sync" -> sync(o, 3)
             "/v3/live/ticket" -> o.gameId().let { liveTicket(it, bearer(request)) }
             "/v3/match" -> match(o)
@@ -546,6 +562,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         var ended: JsonObject? = null,
         /** Each Seat's highest read `since` (v3.2 forgets a Contact key once both are at or past it). */
         val readSince: MutableMap<Side, Long> = mutableMapOf(),
+        var rated: Boolean = false,
     ) {
         fun seatOf(secret: String): Side? = seats.entries.firstOrNull { it.value == secret }?.key
         val major: Int get() = v.substringBefore('.').toInt()
@@ -619,7 +636,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     /** game.ts redeem: the Seat for [seat]'s secret; the same invite and secret again answer the same Seat (W9). */
     private fun redeem(gameId: String, v: String?, secret: String, seat: String): RelayResponse {
-        val game = live(gameId) ?: fail("invite_not_found")
+        val game = live(gameId) ?: gone(gameId, "invite_not_found")
         val side = game.creatorSide.opponent
         fun seated() = ok(buildJsonObject {
             put("v", game.v); put("gameId", game.gameId); put("side", WireSide.name(side)); timeControl(game.major, game.daysPerMove)
@@ -643,17 +660,49 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     private fun cancel(secret: String, gameId: String): RelayResponse {
         if (!Protocol.isGameId(gameId)) fail("game_not_found")
-        val game = live(gameId) ?: fail("game_not_found")
+        val game = live(gameId) ?: gone(gameId)
         if (game.seats[game.creatorSide] != secret) fail("bad_seat_secret")
         if (game.invite == null) fail("invite_redeemed")
         games.remove(gameId)
         return ok(buildJsonObject { put("cancelled", true); put("gameId", gameId) })
     }
 
+    /** No such Game: `cancelled: true` while a cancel's tombstone stands (3.5). */
+    private fun gone(gameId: String, code: String = "game_not_found"): Nothing {
+        val at = tombstones[gameId]
+        fail(code, extra = if (at != null && now < at + RETENTION) mapOf("cancelled" to JsonPrimitive(true)) else emptyMap())
+    }
+
+    /**
+     * `POST /v3/games/cancel` (3.5, PV81), its checks in protocol.md's order. The tombstone is written
+     * first; then both sockets close with 4004 and the Game's entries and secrets go.
+     */
+    private fun cancelGame(secret: String, gameId: String): RelayResponse {
+        if (!Protocol.isGameId(gameId)) fail("game_not_found")
+        val game = live(gameId) ?: gone(gameId)
+        val side = game.seatOf(secret) ?: fail("bad_seat_secret")
+        if (game.invite != null) fail("game_not_started")
+        if (game.major == 1) fail("version_mismatch", extra = mapOf("gameV" to JsonPrimitive(game.v)))
+        if (game.closed && game.ended?.string("reason") != "time") fail("game_closed")
+        closeIfTimeUp(game)
+        if (game.ended?.string("reason") == "time") fail("time_up", extra = mapOf("deadline" to JsonPrimitive(game.deadline), "side" to game.ended!!["side"]!!))
+        if (game.entries.any { it.kind == "move" }) fail("move_played")
+        if (game.rated && side == Side.WHITE) fail("cancel_not_allowed")
+        val opensAt = game.startedAt!! + minOf(Protocol.DAY_MS, game.daysPerMove * Protocol.DAY_MS / 2)
+        if (game.rated && now < opensAt) fail("cancel_too_early", extra = mapOf("opensAt" to JsonPrimitive(opensAt)))
+        tombstones[gameId] = now
+        games.remove(gameId)
+        for (socket in sockets.remove(gameId).orEmpty()) {
+            socket.open = false
+            later { socket.listener.onClosed(4004) }
+        }
+        return ok(buildJsonObject { put("cancelled", true); put("gameId", gameId) })
+    }
+
     /** The Game as [secret]'s Seat sees it, on request major [major]: `/v3/` (3) reads a Game of any pin. */
     private fun view(gameId: String, secret: String, since: Long, major: Int): JsonObject {
         if (!Protocol.isGameId(gameId)) fail("game_not_found")
-        val game = live(gameId) ?: fail("game_not_found")
+        val game = live(gameId) ?: gone(gameId)
         val side = game.seatOf(secret) ?: fail("bad_seat_secret")
         if (major != 3 && game.major != major) fail("version_mismatch", extra = mapOf("gameV" to JsonPrimitive(game.v)))
         closeIfTimeUp(game)
@@ -674,6 +723,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
                     put("answer", r.answer?.let(::JsonPrimitive) ?: JsonNull)
                 }
             } ?: JsonNull)
+            if (game.rated) put("rating", buildJsonObject { put("white", 1500); put("black", 1500) })
             put("serverTime", now)
             put("entries", JsonArray(game.entries.filter { it.seq > since }.map { Protocol.json.encodeToJsonElement(LogEntry.serializer(), it) }))
         }
@@ -693,7 +743,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
 
     private fun append(gameId: String, secret: String, e: Pending): RelayResponse {
         if (!Protocol.isGameId(gameId)) fail("game_not_found")
-        val game = live(gameId) ?: fail("game_not_found")
+        val game = live(gameId) ?: gone(gameId)
         val side = game.seatOf(secret) ?: fail("bad_seat_secret")
         if (game.invite != null) fail("game_not_started")
         if (e.v.substringBefore('.') != game.v.substringBefore('.')) fail("version_mismatch", extra = mapOf("gameV" to JsonPrimitive(game.v)))
@@ -1005,7 +1055,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
         /** Every `/v3/` path and its methods (protocol.md "Request shapes (v3)"), the Public Log aside. */
         private val V3_ROUTES = mapOf(
             "/v3/games" to setOf("POST"), "/v3/invites/redeem" to setOf("POST"), "/v3/games/join" to setOf("POST"),
-            "/v3/invites/cancel" to setOf("POST"), "/v3/sync" to setOf("POST"), "/v3/events" to setOf("POST"),
+            "/v3/invites/cancel" to setOf("POST"), "/v3/games/cancel" to setOf("POST"), "/v3/sync" to setOf("POST"), "/v3/events" to setOf("POST"),
             "/v3/live/ticket" to setOf("POST"), "/v3/live" to setOf("GET"), "/v3/match" to setOf("POST", "GET"),
             "/v3/match/cancel" to setOf("POST"), "/v3/match/switch" to setOf("POST"),
             "/v3/contact-invites/open" to setOf("POST"), "/v3/contact-invites/read" to setOf("POST"),
@@ -1026,6 +1076,7 @@ class FakeRelay(var now: Long = START, seed: Int = 1) : RelayTransport {
             "unsupported_time_control" to 400, "ticket_not_found" to 404, "time_up" to 409, "ticket_matched" to 409,
             "contact_already_offered" to 409, "matchmaker_full" to 429, "no_ticket_waiting" to 409,
             "illegal_move" to 422, "wrong_result" to 422, "wrong_hash" to 422,
+            "move_played" to 409, "cancel_too_early" to 409, "cancel_not_allowed" to 403,
         )
     }
 }

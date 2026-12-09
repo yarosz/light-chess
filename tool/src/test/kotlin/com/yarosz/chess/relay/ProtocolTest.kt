@@ -144,7 +144,9 @@ class ProtocolTest {
         // A code only v3 answers (its row starts "v3:") is not one this phone, on v1 and v2, can get.
         val rows = pinned.filter { it.groupValues[3].isEmpty() }.map { it.groupValues[2] to it.groupValues[1].toInt() }
         assertEquals(listOf("bad_live_ticket"), pinned.map { it.groupValues[2] } - rows.map { it.first }.toSet())
-        assertEquals(ErrorCode.entries.filter { it != ErrorCode.UNKNOWN }.map { it.wire }.toSet(), rows.map { it.first }.toSet())
+        assertEquals(ErrorCode.entries.filter { it != ErrorCode.UNKNOWN }.map { it.wire }.toSet(), rows.map { it.first }.toSet() + RequestsV3.awaitingCodes.keys)
+        assertEquals(emptySet(), RequestsV3.awaitingCodes.keys.filter { it in rows.map { r -> r.first } }.toSet(), "a code the doc has is no longer awaiting it")
+        for ((code, status) in RequestsV3.awaitingCodes) assertEquals(status, FakeRelay.STATUS[code], code)
         for ((code, status) in rows) assertEquals(status, FakeRelay.STATUS[code], code)
         // The version codes and an unknown Time Control, and only they, mean "Update Chess to continue this game" (R6).
         for ((code, status) in rows) {

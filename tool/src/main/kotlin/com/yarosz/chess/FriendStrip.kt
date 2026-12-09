@@ -64,11 +64,12 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
                     HaltReason.NEEDS_UPDATE -> UiCopy.UPDATE_CHESS
                     HaltReason.GONE -> UiCopy.GAME_DELETED
                     HaltReason.SEAT_LOST -> UiCopy.SEAT_LOST
+                    HaltReason.CANCELLED -> UiCopy.GAME_CANCELLED
                 }
                 return FriendStrip(status, emptyList())
             }
             if (sending) return FriendStrip(UiCopy.SENDING, emptyList())
-            if (game.unsent) return FriendStrip(UiCopy.savedOnBoard(reach), listOf(FriendButton.RETRY))
+            if (game.unsent || game.cancelling) return FriendStrip(UiCopy.savedOnBoard(reach), listOf(FriendButton.RETRY))
             if (notice != null) return FriendStrip(notice, emptyList())
             if (log == null) return invite(game, now)
             val position = log.game.position
@@ -261,9 +262,9 @@ object FriendRows {
                 add(FriendRow(UiCopy.friendRow(label, state), seat = s, description = UiCopy.friendRowDescription(label, state)))
             }
             for (g in over) add(row(g.label, overState(g, saved), g))
-            // A Game the Relay deleted, or an invite to a Contact whose Seat was lost: its Menu, with Forget game.
+            // A Game the Relay deleted or the Opponent cancelled, or an invite to a Contact whose Seat was lost: its Menu, with Forget game.
             for (g in stopped) {
-                val dead = g.halt?.reason == HaltReason.GONE || g.halt?.reason == HaltReason.SEAT_LOST && g.contactInvite != null && g.stage == Stage.WAITING
+                val dead = g.halt?.reason == HaltReason.GONE || g.halt?.reason == HaltReason.CANCELLED || g.halt?.reason == HaltReason.SEAT_LOST && g.contactInvite != null && g.stage == Stage.WAITING
                 add(row(g.label, FriendStrip.of(g, now).status, g, menu = dead))
             }
         }

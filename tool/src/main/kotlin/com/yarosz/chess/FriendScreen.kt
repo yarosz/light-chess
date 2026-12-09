@@ -76,8 +76,8 @@ sealed interface JoinStep {
     data class Done(val exit: FriendExit?) : JoinStep
 }
 
-/** A second tap a page waits for (G2, W6, B5): cancel the invite, forget the Game, resign. */
-enum class FriendConfirm { CANCEL, FORGET, RESIGN }
+/** A second tap a page waits for (G2, W6, B5, PV81): cancel the invite, forget the Game, resign, cancel the Game. */
+enum class FriendConfirm { CANCEL, FORGET, RESIGN, CANCEL_GAME }
 
 class FriendViewModel(
     private val friends: FriendOwner,
@@ -637,7 +637,7 @@ class FriendScreen(
     private fun GameMenu(game: CorrespondenceGame, state: FriendState, pieceSet: PieceSet?) {
         val vm = viewModel
         val id = game.gameId
-        MenuItems(FriendMenu.of(game, state, vm.confirming, pieceSet, logCodes)) { entry ->
+        MenuItems(FriendMenu.of(game, state, vm.confirming, pieceSet, logCodes, now = friends.serverNow())) { entry ->
             when (entry) {
                 FriendMenuEntry.EXCHANGE -> {
                     vm.leaving()
@@ -650,6 +650,10 @@ class FriendScreen(
                 FriendMenuEntry.OFFER_DRAW -> {
                     friends.offerDraw(id)
                     goBack()
+                }
+                // Cancelled, the Game is gone for both Seats: back to Play online, as Forget game goes (PV81).
+                FriendMenuEntry.CANCEL_GAME -> if (vm.confirm(FriendConfirm.CANCEL_GAME)) {
+                    friends.cancelGame(id) { if (it is Delivery.Done) goBack(FriendExit()) else goBack() }
                 }
                 FriendMenuEntry.RESIGN -> if (vm.confirm(FriendConfirm.RESIGN)) {
                     friends.resign(id)

@@ -117,7 +117,7 @@ class UpdateChessTest {
         val id = stopped("1.0.0")
         // correspondence.json as a Tool before Halt.toolVersion wrote it.
         val file = File(a.dir, CorrespondenceStore.FILE)
-        val old = file.readText().replace(""","toolVersion":"1.0.0"""", "")
+        val old = file.readText().replace(""","toolVersion":"1.0.0"""", "").replace(""","pendingDropped":false""", "")
         assertTrue("toolVersion" !in old)
         assertTrue(""""halt":{"reason":"NEEDS_UPDATE","detail":"a later protocol"}""" in old, old)
         file.writeText(old)

@@ -465,6 +465,8 @@ data class GameView(
     val entries: List<LogEntry> = emptyList(),
     /** v2: how the log closed, once it has. */
     val ended: Ended? = null,
+    /** 3.4: present when both Tickets had a note, so the Game is rated; only its presence is read (PV81). */
+    val rating: JsonElement? = null,
 ) {
     val waiting: Boolean get() = status == "waiting"
 
@@ -549,6 +551,10 @@ data class ErrorDetail(
     val majors: List<Int>? = null,
     /** `time_up`: the side that ran out. */
     @Serializable(with = WireSide::class) val side: Side? = null,
+    /** 3.5, `game_not_found`: the Game was cancelled before White's first Move (PV81). */
+    val cancelled: Boolean? = null,
+    /** 3.5, `cancel_too_early`: when Black's cancel of a rated Game opens, in the Relay's time. */
+    val opensAt: Long? = null,
 )
 
 @Serializable
@@ -599,6 +605,15 @@ enum class ErrorCode(val wire: String) {
 
     /** 3.1, the Referee: an entry whose `hash` is not the Position's digest. */
     WRONG_HASH("wrong_hash"),
+
+    /** 3.5: a cancel came after White's first Move was stored; the Game goes on (PV81). */
+    MOVE_PLAYED("move_played"),
+
+    /** 3.5: Black's cancel of a rated Game before it opens (`opensAt`). */
+    CANCEL_TOO_EARLY("cancel_too_early"),
+
+    /** 3.5: White's cancel of a rated Game, which White can never cancel. */
+    CANCEL_NOT_ALLOWED("cancel_not_allowed"),
     UNKNOWN(""),
     ;
 

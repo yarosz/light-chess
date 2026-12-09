@@ -24,13 +24,23 @@ object RequestsV3 {
     /** Every request the vectors list, as "METHOD path". */
     val listed: Set<String> = auth.keys
 
-    /** The Tool's own requests: [Route]'s, a subset of [listed]. */
+    /**
+     * The Tool's requests that protocol/vectors/requests-v3.json doesn't list yet, with their `auth`:
+     * the 3.5 cancel (PV81), until the copy in protocol/ moves to the v3.5 tag. Then this goes, and
+     * every check holds it to the vectors as any other request.
+     */
+    val awaitingVectors: Map<String, String> = mapOf("POST /v3/games/cancel" to BEARER)
+
+    /** The 3.5 error codes of the cancel (PV81), which the doc in protocol/ lacks until the copy moves to the v3.5 tag, with their statuses. */
+    val awaitingCodes: Map<String, Int> = mapOf("move_played" to 409, "cancel_too_early" to 409, "cancel_not_allowed" to 403)
+
+    /** The Tool's own requests: [Route]'s, a subset of [listed] and [awaitingVectors]. */
     private val tool: Set<String> = Route.entries.map { "${it.method} ${it.path}" }.toSet()
 
     /** Why [method] [path], sent with a bearer or without, is no request of this Tool, or null when it is one. */
     fun why(method: String, path: String, bearer: Boolean): String? {
         val request = "$method $path"
-        val auth = auth[request]
+        val auth = auth[request] ?: awaitingVectors[request]
         return when {
             '?' in path -> "a query string; a v3 request has none"
             auth == null -> "no method and path of protocol/vectors/requests-v3.json"

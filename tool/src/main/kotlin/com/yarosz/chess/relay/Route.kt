@@ -14,6 +14,9 @@ enum class Route(val method: String, val path: String, val v: String? = Protocol
     INVITE_REDEEM("POST", "/v3/invites/redeem"),
     GAME_JOIN("POST", "/v3/games/join"),
     INVITE_CANCEL("POST", "/v3/invites/cancel"),
+
+    /** 3.5 (PV81): cancels a started Game before White's first Move, with either Seat's bearer. */
+    GAME_CANCEL("POST", "/v3/games/cancel", "3.5"),
     SYNC("POST", "/v3/sync"),
     EVENTS_APPEND("POST", "/v3/events", null),
     LIVE_TICKET("POST", "/v3/live/ticket"),

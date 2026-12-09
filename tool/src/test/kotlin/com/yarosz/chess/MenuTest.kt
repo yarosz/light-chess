@@ -1,6 +1,7 @@
 package com.yarosz.chess
 
 import com.yarosz.chess.board.PieceSet
+import com.yarosz.chess.correspondence.Halt
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.games.Confirm
@@ -20,6 +21,7 @@ import com.yarosz.chess.rules.Game
 import com.yarosz.chess.rules.Resignation
 import com.yarosz.chess.rules.Side
 import com.yarosz.chess.relay.Major
+import com.yarosz.chess.relay.Protocol
 import java.io.File
 import kotlin.random.Random
 import kotlin.test.AfterTest
@@ -119,30 +121,30 @@ class MenuTest {
     @Test
     fun `a Correspondence Game's Menu holds its actions, Moves and Rename, and no place (N5)`() {
         val yours = scenes.yourMove()
-        val menu = FriendMenu.of(yours, FriendState(games = listOf(yours)), confirming = null)
-        assertEquals(listOf(FriendMenuEntry.RESIGN, FriendMenuEntry.MOVES, FriendMenuEntry.RENAME), menu.mapNotNull { it.entry })
+        val menu = FriendMenu.of(yours, FriendState(games = listOf(yours)), confirming = null, now = scenes.now)
+        assertEquals(listOf(FriendMenuEntry.CANCEL_GAME, FriendMenuEntry.RESIGN, FriendMenuEntry.MOVES, FriendMenuEntry.RENAME), menu.mapNotNull { it.entry })
         assertEquals(UiCopy.OFFER_DRAW_AFTER_MOVE, menu.first().text, "no draw offer before the user's Move (W2)")
         noPlaces(menu.map { it.text })
 
         val theirs = scenes.theirMove()
         assertEquals(
             listOf(FriendMenuEntry.OFFER_DRAW, FriendMenuEntry.RESIGN, FriendMenuEntry.MOVES, FriendMenuEntry.RENAME),
-            FriendMenu.of(theirs, FriendState(games = listOf(theirs)), null).mapNotNull { it.entry },
+            FriendMenu.of(theirs, FriendState(games = listOf(theirs)), null, now = scenes.now).mapNotNull { it.entry },
         )
         val chosen = FriendState(games = listOf(yours), chosen = mapOf(yours.gameId to yours.log!!.game.position.moveFromUci("e2e4")!!))
-        assertEquals(FriendMenuEntry.SEND_AND_OFFER_DRAW, FriendMenu.of(yours, chosen, null).first().entry)
-        assertEquals(UiCopy.RESIGN_CONFIRM, FriendMenu.of(yours, FriendState(games = listOf(yours)), FriendConfirm.RESIGN).first { it.entry == FriendMenuEntry.RESIGN }.text)
+        assertEquals(FriendMenuEntry.SEND_AND_OFFER_DRAW, FriendMenu.of(yours, chosen, null, now = scenes.now).first().entry)
+        assertEquals(UiCopy.RESIGN_CONFIRM, FriendMenu.of(yours, FriendState(games = listOf(yours)), FriendConfirm.RESIGN, now = scenes.now).first { it.entry == FriendMenuEntry.RESIGN }.text)
 
         // N17: over the Game's board, Pieces last and set apart.
-        val withPieces = FriendMenu.of(yours, FriendState(games = listOf(yours)), null, PieceSet.ROUNDED)
+        val withPieces = FriendMenu.of(yours, FriendState(games = listOf(yours)), null, PieceSet.ROUNDED, now = scenes.now)
         assertEquals(menu, withPieces.dropLast(1))
         piecesLast(withPieces, FriendMenuEntry.PIECES, PieceSet.ROUNDED)
         for (reason in HaltReason.entries) {
             val stopped = scenes.stopped(reason)
-            piecesLast(FriendMenu.of(stopped, FriendState(games = listOf(stopped)), null, PieceSet.GEOMETRIC), FriendMenuEntry.PIECES, PieceSet.GEOMETRIC)
+            piecesLast(FriendMenu.of(stopped, FriendState(games = listOf(stopped)), null, PieceSet.GEOMETRIC, now = scenes.now), FriendMenuEntry.PIECES, PieceSet.GEOMETRIC)
         }
         val over = scenes.over()
-        val forgetting = FriendMenu.of(over, FriendState(games = listOf(over)), FriendConfirm.FORGET, PieceSet.GEOMETRIC)
+        val forgetting = FriendMenu.of(over, FriendState(games = listOf(over)), FriendConfirm.FORGET, PieceSet.GEOMETRIC, now = scenes.now)
         assertEquals(UiCopy.FORGET_CONFIRM, forgetting[forgetting.lastIndex - 1].text, "Forget game stays the last action, above Pieces")
     }
 
@@ -150,14 +152,14 @@ class MenuTest {
     fun `a stopped or finished Game's Menu opens with why, and offers Forget game (W13)`() {
         for (reason in HaltReason.entries) {
             val stopped = scenes.stopped(reason)
-            val menu = FriendMenu.of(stopped, FriendState(games = listOf(stopped)), null)
+            val menu = FriendMenu.of(stopped, FriendState(games = listOf(stopped)), null, now = scenes.now)
             assertEquals(null, menu.first().entry, "the halt line first")
             assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME, FriendMenuEntry.FORGET), menu.mapNotNull { it.entry })
             noPlaces(menu.map { it.text })
         }
         val over = scenes.over()
-        assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME, FriendMenuEntry.FORGET), FriendMenu.of(over, FriendState(games = listOf(over)), null).mapNotNull { it.entry })
-        val forgetting = FriendMenu.of(over, FriendState(games = listOf(over)), FriendConfirm.FORGET)
+        assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME, FriendMenuEntry.FORGET), FriendMenu.of(over, FriendState(games = listOf(over)), null, now = scenes.now).mapNotNull { it.entry })
+        val forgetting = FriendMenu.of(over, FriendState(games = listOf(over)), FriendConfirm.FORGET, now = scenes.now)
         assertEquals(UiCopy.FORGET_CONFIRM, forgetting.last().text)
     }
 
@@ -165,15 +167,68 @@ class MenuTest {
     fun `a Correspondence Game's Menu draws its notes lightened and its tappable rows white, whatever stopped it`() {
         val games = HaltReason.entries.map(scenes::stopped) + listOf(scenes.over(), scenes.yourMove(), scenes.theirMove())
         for (game in games) {
-            val menu = FriendMenu.of(game, FriendState(games = listOf(game)), null, PieceSet.GEOMETRIC, codes)
+            val menu = FriendMenu.of(game, FriendState(games = listOf(game)), null, PieceSet.GEOMETRIC, codes, now = scenes.now)
             for (item in menu) assertEquals(item.entry == null, item.lighten, "\"${item.text}\" (${game.halt?.reason ?: game.stage})")
         }
     }
 
     @Test
+    fun `Cancel game shows before Resign while the log holds no Move, asks for a second tap, and goes with the first Move (PV81)`() {
+        val yours = scenes.yourMove()
+        val state = FriendState(games = listOf(yours))
+        val menu = FriendMenu.of(yours, state, null, now = scenes.now)
+        val cancel = menu.indexOfFirst { it.entry == FriendMenuEntry.CANCEL_GAME }
+        assertEquals(UiCopy.CANCEL_GAME, menu[cancel].text)
+        assertEquals(FriendMenuEntry.RESIGN, menu[cancel + 1].entry)
+        assertEquals(UiCopy.CANCEL_GAME_CONFIRM, FriendMenu.of(yours, state, FriendConfirm.CANCEL_GAME, now = scenes.now)[cancel].text)
+        assertEquals(UiCopy.CANCEL_GAME, FriendMenu.of(yours, state, FriendConfirm.RESIGN, now = scenes.now)[cancel].text)
+        val past = checkNotNull(yours.deadline)
+        assertTrue(FriendMenu.of(yours, state, null, now = past).none { it.entry == FriendMenuEntry.CANCEL_GAME }, "not once the Deadline shown has passed")
+        assertTrue(FriendMenu.of(yours, state.copy(sending = setOf(yours.gameId)), null, now = scenes.now).none { it.entry == FriendMenuEntry.CANCEL_GAME })
+        for (game in listOf(scenes.theirMove(), scenes.notSent(), scenes.over(), scenes.yourMove().copy(cancelling = true))) {
+            val rows = FriendMenu.of(game, FriendState(games = listOf(game)), null, now = scenes.now)
+            assertTrue(rows.none { it.entry == FriendMenuEntry.CANCEL_GAME || it.text.startsWith("You can cancel") }, "$game")
+        }
+        val v1 = scenes.started(createsOn = Major.V1).let { it.a.game(it.id) }
+        assertTrue(FriendMenu.of(v1, FriendState(games = listOf(v1)), null, now = scenes.now).none { it.entry == FriendMenuEntry.CANCEL_GAME }, "a v1 Game has no cancel")
+    }
+
+    @Test
+    fun `in a rated Game White's Menu has no cancel, and Black's says when it opens, then offers it (PV81)`() {
+        val pair = scenes.started(daysPerMove = 1)
+        val white = pair.a.game(pair.id).copy(rated = true)
+        val black = pair.b.game(pair.id).copy(rated = true)
+        val start = checkNotNull(black.startedAt)
+        for (now in listOf(start, start + Protocol.DAY_MS / 2)) {
+            assertTrue(FriendMenu.of(white, FriendState(games = listOf(white)), null, now = now).none { it.entry == FriendMenuEntry.CANCEL_GAME || it.text.startsWith("You can cancel") })
+        }
+        val before = FriendMenu.of(black, FriendState(games = listOf(black)), null, now = start + 3 * 3_600_000L)
+        assertEquals(MenuItem<FriendMenuEntry>(UiCopy.cancelOpensIn(9 * 3_600_000L), lighten = true), before.first { it.text.startsWith("You can cancel") })
+        assertEquals("You can cancel in 9h", UiCopy.cancelOpensIn(9 * 3_600_000L))
+        assertTrue(before.none { it.entry == FriendMenuEntry.CANCEL_GAME })
+        val open = FriendMenu.of(black, FriendState(games = listOf(black)), null, now = start + Protocol.DAY_MS / 2)
+        assertTrue(open.any { it.entry == FriendMenuEntry.CANCEL_GAME } && open.none { it.text.startsWith("You can cancel") })
+    }
+
+    @Test
+    fun `a Game the Opponent cancelled says so first, never deleted, and says when the user's first Move was dropped (PV81)`() {
+        val cancelled = scenes.stopped(HaltReason.CANCELLED)
+        val menu = FriendMenu.of(cancelled, FriendState(games = listOf(cancelled)), null, now = scenes.now)
+        assertEquals(UiCopy.GAME_CANCELLED_ROW, menu.first().text)
+        assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME, FriendMenuEntry.FORGET), menu.mapNotNull { it.entry })
+        assertTrue(menu.none { "deleted" in it.text })
+        val dropped = cancelled.copy(halt = Halt(HaltReason.CANCELLED, pendingDropped = true))
+        assertEquals(UiCopy.GAME_CANCELLED_MOVE_DROPPED_ROW, FriendMenu.of(dropped, FriendState(games = listOf(dropped)), null, now = scenes.now).first().text)
+        assertEquals(UiCopy.GAME_CANCELLED, FriendStrip.of(cancelled, scenes.now).status)
+        val row = FriendRows.of(listOf(cancelled), emptyList(), scenes.now).single()
+        assertTrue(UiCopy.GAME_CANCELLED in row.text && "deleted" !in row.text, row.text)
+        assertTrue(row.menu, "the row opens its Menu, as a deleted Game's does")
+    }
+
+    @Test
     fun `an invite's Menu has Rename and nothing that is a place, and no Pieces, the invite draws no board (N5, N17)`() {
         val invite = scenes.waiting()
-        val menu = FriendMenu.of(invite, FriendState(games = listOf(invite)), null)
+        val menu = FriendMenu.of(invite, FriendState(games = listOf(invite)), null, now = scenes.now)
         assertEquals(listOf(FriendMenuEntry.RENAME), menu.mapNotNull { it.entry })
         noPlaces(menu.map { it.text })
         assertTrue(menu.none { it.pieces != null || it.text.startsWith(UiCopy.PIECES) })
@@ -223,14 +278,14 @@ class MenuTest {
         val line = MenuItem<FriendMenuEntry>(UiCopy.logCode(codes.of(finished.gameId)), lighten = true)
         assertTrue(Regex("""Log code: [a-z-]+\u00A0[a-z-]+\u00A0[a-z-]+""").matches(line.text), line.text)
         val state = FriendState(games = listOf(finished))
-        val overBoard = FriendMenu.of(finished, state, null, PieceSet.GEOMETRIC, codes)
+        val overBoard = FriendMenu.of(finished, state, null, PieceSet.GEOMETRIC, codes, now = scenes.now)
         assertEquals(line, overBoard.last())
         piecesLast(overBoard.dropLast(1), FriendMenuEntry.PIECES, PieceSet.GEOMETRIC)
-        assertEquals(line, FriendMenu.of(finished, state, null, null, codes).last(), "without the board too")
-        assertEquals(FriendMenu.of(finished, state, null, PieceSet.GEOMETRIC), overBoard.dropLast(1), "no word list, no line")
+        assertEquals(line, FriendMenu.of(finished, state, null, null, codes, now = scenes.now).last(), "without the board too")
+        assertEquals(FriendMenu.of(finished, state, null, PieceSet.GEOMETRIC, now = scenes.now), overBoard.dropLast(1), "no word list, no line")
 
         for (game in listOf(scenes.finished(Major.V1), scenes.over(), scenes.yourMove(), scenes.theirMove(), scenes.waiting())) {
-            val menu = FriendMenu.of(game, FriendState(games = listOf(game)), null, PieceSet.GEOMETRIC, codes)
+            val menu = FriendMenu.of(game, FriendState(games = listOf(game)), null, PieceSet.GEOMETRIC, codes, now = scenes.now)
             assertTrue(menu.none { it.text.startsWith("Log code") }, "$game")
         }
     }

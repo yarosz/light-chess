@@ -340,12 +340,13 @@ object GameMenu {
 }
 
 /** A Correspondence Game's Menu rows (N5, N17). */
-enum class FriendMenuEntry { EXCHANGE, SEND_AND_OFFER_DRAW, OFFER_DRAW, RESIGN, MOVES, RENAME, FORGET, PIECES }
+enum class FriendMenuEntry { EXCHANGE, SEND_AND_OFFER_DRAW, OFFER_DRAW, CANCEL_GAME, RESIGN, MOVES, RENAME, FORGET, PIECES }
 
 /**
  * A Correspondence Game's Menu, or an invite's (W2, W4, W6, W13, N5, N17): a finished Game's "Exchange fax
  * numbers" first ([Exchange.menuItem], PV70), why it stopped (a lightened note, whatever the reason), then the
- * Game's actions (Send and offer draw, or Offer draw, Resign), Moves, Rename, and Forget game once it
+ * Game's actions (Send and offer draw, or Offer draw, Cancel game before White's first Move at the
+ * Relay time [now] (PV81), Resign), Moves, Rename, and Forget game once it
  * is over or stopped, then Pieces last and set apart, only over the Game's board ([pieceSet] non-null:
  * the invite page and the Play a friend list draw no board). No Game Hint, no Takeback, no flip (W10,
  * G3), and no place (N5). [confirming] is the second tap the page waits for. A finished v2 Game with a
@@ -358,6 +359,7 @@ object FriendMenu {
         confirming: FriendConfirm?,
         pieceSet: PieceSet? = null,
         codes: LogCodes? = null,
+        now: Long,
     ): List<MenuItem<FriendMenuEntry>> = buildList {
         val id = game.gameId
         val log = game.log
@@ -368,6 +370,7 @@ object FriendMenu {
                 HaltReason.NEEDS_UPDATE -> UiCopy.UPDATE_CHESS_ROW
                 HaltReason.GONE -> UiCopy.GAME_DELETED_ROW
                 HaltReason.SEAT_LOST -> UiCopy.SEAT_LOST
+                HaltReason.CANCELLED -> if (halt.pendingDropped) UiCopy.GAME_CANCELLED_MOVE_DROPPED_ROW else UiCopy.GAME_CANCELLED_ROW
             }
             add(MenuItem(note, lighten = true))
         }
@@ -377,6 +380,11 @@ object FriendMenu {
                 id in state.chosen -> add(MenuItem(UiCopy.SEND_AND_OFFER_DRAW, FriendMenuEntry.SEND_AND_OFFER_DRAW))
                 log.draft(game.seat.side, EntryKind.DRAW_OFFER) != null -> add(MenuItem(UiCopy.OFFER_DRAW, FriendMenuEntry.OFFER_DRAW))
                 game.yourMove -> add(MenuItem(UiCopy.OFFER_DRAW_AFTER_MOVE, lighten = true))
+            }
+            val opensAt = game.cancelOpensAt
+            when {
+                game.canCancel(now) -> add(MenuItem(if (confirming == FriendConfirm.CANCEL_GAME) UiCopy.CANCEL_GAME_CONFIRM else UiCopy.CANCEL_GAME, FriendMenuEntry.CANCEL_GAME))
+                opensAt != null && now < opensAt && now < (game.deadline ?: 0) -> add(MenuItem(UiCopy.cancelOpensIn(opensAt - now), lighten = true))
             }
             add(MenuItem(if (confirming == FriendConfirm.RESIGN) UiCopy.RESIGN_CONFIRM else UiCopy.RESIGN, FriendMenuEntry.RESIGN))
         }

@@ -80,6 +80,15 @@ enum class Refusal {
     /** v2: the Deadline had passed when the entry arrived (`time_up`); the Game is lost on time, as its state shows. */
     TIME_UP,
 
+    /** A cancel came after White's first Move was stored: the Game goes on (PV81). */
+    MOVE_PLAYED,
+
+    /** Black's cancel of a rated Game before it opens ([CorrespondenceGame.cancelOpensAt]). */
+    CANCEL_TOO_EARLY,
+
+    /** The Relay is older than 3.5 and can't cancel a Game; the Game is kept. */
+    CANCEL_UNAVAILABLE,
+
     /** Find an opponent: the Ticket expired with no opponent (7 days). */
     TICKET_EXPIRED,
 
@@ -261,6 +270,19 @@ class Correspondence(
         if (invite == null || game.stage != Stage.WAITING || game.contactInvite != null && !faxNumbers()) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, game)
         save(data.with(game.copy(invite = invite.copy(cancelling = true))))
         sendCancel(gameId)
+    }
+
+    /**
+     * Cancels a started Game before White's first Move (PV81), for both Seats: no Result, no History,
+     * and its slot goes once the Relay confirms. Saved before it is sent (W9); offline, it is queued
+     * and [syncAll] sends it again. If White's Move was stored first, the Game goes on
+     * ([Refusal.MOVE_PLAYED]).
+     */
+    suspend fun cancelGame(gameId: String): Delivery = locked {
+        val game = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
+        if (!game.canCancel(serverNow())) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, game)
+        save(data.with(game.copy(cancelling = true)))
+        sendGameCancel(gameId)
     }
 
     /** Drops a Game that is over or stopped from this phone. The Relay deletes it on its own (C6). */
@@ -630,9 +652,10 @@ class Correspondence(
 
     // ---- Syncing -----------------------------------------------------------------------------
 
-    /** Sends [gameId]'s pending entry, then reads what is new: what the Game's screen calls. */
+    /** Sends [gameId]'s pending entry, or its saved cancel, then reads what is new: what the Game's screen calls. */
     suspend fun sync(gameId: String): Delivery = locked {
-        if (data.game(gameId) == null) return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
+        val held = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
+        if (held.cancelling && held.halt == null) return@locked sendGameCancel(gameId)
         val sent = flush(gameId)
         if (sent is Delivery.Queued) return@locked sent
         val read = refresh(gameId)
@@ -687,6 +710,9 @@ class Correspondence(
             for (game in data.games.filter(::cancels)) {
                 if (sendCancel(game.gameId) is Delivery.Queued) retry = true
             }
+            for (game in data.games.filter { it.halt == null && it.cancelling }) {
+                if (sendGameCancel(game.gameId) is Delivery.Queued) retry = true
+            }
             for (game in data.games.filter { it.halt == null && it.pending != null }) {
                 if (flush(game.gameId) is Delivery.Queued) retry = true
             }
@@ -714,7 +740,7 @@ class Correspondence(
             for (game in data.games.filter { it.halt == null && it.pending != null }) {
                 if (flush(game.gameId) is Delivery.Queued) retry = true
             }
-            if (data.games.any(::cancels)) retry = true
+            if (data.games.any { cancels(it) || it.halt == null && it.cancelling }) retry = true
             if (data.contacts.any { it.opening?.withdrawing == true }) retry = true
             if (data.seats.any { !it.needsUpdate && (fax || it.contactInvite == null || it.withdrawing) } || data.ticket?.let { it.open && it.expiresAt == null } == true) retry = true
         } catch (e: IOException) {
@@ -735,13 +761,13 @@ class Correspondence(
             faxNumbers() && data.contacts.isNotEmpty() || data.contacts.any { it.opening?.withdrawing == true } ||
             !faxNumbers() && !data.faxWithdrawn && (data.seats.any { it.contactInvite != null } || data.contacts.any { it.opening != null } ||
                 data.games.any { it.isOwnContactInvite && it.invite?.cancelling == false }) ||
-            data.games.any { it.halt == null && it.pending != null || cancels(it) || needsRead(it) }
+            data.games.any { it.halt == null && (it.pending != null || it.cancelling) || cancels(it) || needsRead(it) }
 
     /** Whether something saved still waits to be sent: a Seat, an open, a Ticket, an entry or a cancel. */
     val unsent: Boolean
         get() = data.seats.any { faxNumbers() || it.contactInvite == null || it.withdrawing && !it.needsUpdate } || data.ticket?.unsent == true ||
             data.contacts.any { it.opening != null && (faxNumbers() || it.opening.withdrawing) } ||
-            data.games.any { it.halt == null && it.pending != null || cancels(it) }
+            data.games.any { it.halt == null && (it.pending != null || it.cancelling) || cancels(it) }
 
     /**
      * Turning fax numbers off withdraws what they have pending, once, at the switch (PV79, coordinator
@@ -1022,7 +1048,7 @@ class Correspondence(
         val game = data.game(gameId)?.yielded ?: return Delivery.Refused(Refusal.NO_SUCH_GAME)
         if (game.halt != null) return Delivery.Refused(if (game.halt.reason == HaltReason.NEEDS_UPDATE) Refusal.NEEDS_UPDATE else Refusal.HALTED, game)
         val log = game.log
-        if (game.pending != null || log == null) return Delivery.Refused(Refusal.NOT_ALLOWED, game)
+        if (game.pending != null || game.cancelling || log == null) return Delivery.Refused(Refusal.NOT_ALLOWED, game)
         val append = log.draft(game.seat.side, kind, move, serverNow = serverNow())
         if (append == null) {
             val early = kind == EntryKind.CLAIM && log.draft(game.seat.side, kind) != null
@@ -1158,6 +1184,48 @@ class Correspondence(
                 }
             }
             is RelayReply.Unreachable -> Delivery.Queued(game)
+        }
+    }
+
+    /**
+     * Sends [gameId]'s saved cancel (PV81). A `404 game_not_found`, with `cancelled` or without, is the
+     * answer to it as much as a `200`: the Game is gone for both Seats. Every refusal rolls the cancel
+     * back with no resend, and a refusal that a read explains (a Move stored first, a closed log) reads
+     * the Game.
+     */
+    private suspend fun sendGameCancel(gameId: String): Delivery {
+        val game = data.game(gameId) ?: return Delivery.Done(null)
+        val reply = relay.cancelGame(gameId, game.seat.secret)
+        if (reply is RelayReply.Unreachable) return Delivery.Queued(game)
+        if (reply is RelayReply.Ok || (reply as RelayReply.Refused).error.code == ErrorCode.GAME_NOT_FOUND) {
+            save(data.without(gameId))
+            return Delivery.Done(null)
+        }
+        val error = reply.error
+        val kept = game.copy(cancelling = false)
+        save(data.with(kept))
+        return when {
+            error.needsUpdate || error.code == ErrorCode.BAD_SEAT_SECRET -> {
+                save(afterRefusedRead(kept, error))
+                Delivery.Refused(refusal(error), data.game(gameId))
+            }
+            error.code == ErrorCode.MOVE_PLAYED || error.code == ErrorCode.GAME_CLOSED -> {
+                refresh(gameId)
+                Delivery.Refused(if (error.code == ErrorCode.MOVE_PLAYED) Refusal.MOVE_PLAYED else Refusal.NOT_ALLOWED, data.game(gameId))
+            }
+            error.code == ErrorCode.TIME_UP -> {
+                if (!refresh(gameId)) data.game(gameId)?.let { save(data.with(timedOut(it, error.detail.side))) }
+                sendTimeResult(gameId)
+                Delivery.Refused(Refusal.TIME_UP, data.game(gameId))
+            }
+            error.code == ErrorCode.CANCEL_TOO_EARLY || error.code == ErrorCode.CANCEL_NOT_ALLOWED -> {
+                // The Relay knows the Game is rated before this phone's next read does.
+                val rated = kept.copy(rated = true)
+                save(data.with(rated))
+                Delivery.Refused(if (error.code == ErrorCode.CANCEL_TOO_EARLY) Refusal.CANCEL_TOO_EARLY else Refusal.NOT_ALLOWED, rated)
+            }
+            error.code == ErrorCode.NOT_FOUND -> Delivery.Refused(Refusal.CANCEL_UNAVAILABLE, kept)
+            else -> Delivery.Refused(refusal(error), kept)
         }
     }
 
@@ -1336,7 +1404,7 @@ class Correspondence(
     }
 
     private fun needsRead(game: CorrespondenceGame): Boolean {
-        if (game.halt != null || game.invite?.cancelling == true) return false
+        if (game.halt != null || game.invite?.cancelling == true || game.cancelling) return false
         // An offer waiting for the other Seat's key, or one the Relay holds until this Seat reads past it (v3.2).
         val fax = faxNumbers()
         if (fax && Contacts.needsRead(data, game)) return true
@@ -1372,6 +1440,7 @@ class Correspondence(
             val startedAt = view.startedAt ?: return data.with(next.halted(HaltReason.OUT_OF_SYNC, "a started Game without a start"))
             next = next.copy(startedAt = startedAt, invite = null)
         }
+        if (view.rating != null) next = next.copy(rated = true)
         if (game.major != Major.V1) {
             next = next.copy(
                 ranOut = next.ranOut ?: view.ended?.ranOut,
@@ -1497,6 +1566,12 @@ class Correspondence(
     /** [game] after the Relay refused to read it (or to act on it) with [error]. */
     private fun afterRefusedRead(game: CorrespondenceGame, error: RelayError): CorrespondenceData = when {
         error.needsUpdate -> data.with(game.halted(HaltReason.NEEDS_UPDATE, error.detail.message))
+        // This phone's own cancel, answered (PV81).
+        error.code == ErrorCode.GAME_NOT_FOUND && game.cancelling -> data.without(game.gameId)
+        // The Opponent cancelled (PV81): a pending entry is dropped unsent, and an invite this phone still
+        // held as waiting was started and then cancelled.
+        error.code == ErrorCode.GAME_NOT_FOUND && error.detail.cancelled == true ->
+            data.with(game.copy(pending = null, drawOfferHeld = false, invite = null).halted(HaltReason.CANCELLED, pendingDropped = game.pending != null))
         error.code == ErrorCode.GAME_NOT_FOUND ->
             // An invite that expired or was cancelled drops its row (G2); a started Game was deleted (C6).
             // A Contact Invite of this phone's that wasn't being cancelled lapsed: its Contact's page says so.
@@ -1522,8 +1597,8 @@ class Correspondence(
     }
 
     /** This Game stopped for [reason]; an "Update Chess" stop records this Tool's version (V6). */
-    private fun CorrespondenceGame.halted(reason: HaltReason, detail: String = ""): CorrespondenceGame =
-        copy(halt = Halt(reason, detail, toolVersion.takeIf { reason == HaltReason.NEEDS_UPDATE }))
+    private fun CorrespondenceGame.halted(reason: HaltReason, detail: String = "", pendingDropped: Boolean = false): CorrespondenceGame =
+        copy(halt = Halt(reason, detail, toolVersion.takeIf { reason == HaltReason.NEEDS_UPDATE }, pendingDropped))
 
     companion object {
         /** The cap on Games at once (E7, F9). */
