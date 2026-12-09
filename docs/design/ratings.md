@@ -159,7 +159,7 @@ and adds no other library.
 |---|---|---|
 | Home | Nothing. Home stays quiet, as it does for the Player Rating (Q1). | 1 |
 | Find an opponent, before and while waiting | A row "Your rating · 1523" ("1500?" before any rated Game), under the page's own lines. It opens Your rating. | 2, 4 |
-| Your rating (a page) | The number in LightOS Title size; then lightened lines: "The ? goes after about 15 rated games." while Provisional; "No rated games yet." or "24 rated games"; "Conduct · 0" and its line "Games lost on time after leaving them or after a refused move."; "1 game not counted yet. It counts when Chess can reach ChessFax." while a token has ended; "Can't be updated for now." while stuck; "Only games from Find an opponent are rated." No reset row. | 3, 13 |
+| Your rating (a page) | The number in LightOS Title size; then lightened lines: "The ? goes after about 15 rated games." while Provisional; "No rated games yet." or "24 rated games"; "Conduct · 0" and its line "Conduct counts the games you lost on time after leaving them or after a refused move."; "1 game isn't counted yet. Chess counts it when it can reach ChessFax." while a token has ended; "Your rating can't be updated for now." while stuck; "Only games from Find an opponent are rated." No reset row. | 3, 13 |
 | The board of a Rated Game | The action row's two ends, on the buttons' line under the Captured Pieces (E13), lightened `Fine`: the Opponent's rating at the left, the user's at the right, the sides J1 gives the Captured Pieces. A Provisional rating carries "?". | 5 |
 | The Game's Menu | After the halt line when there is one, two lightened lines: "ABCD · 1610? · 3 rated games" and "You · 1523 · 24 rated games", with the Game's current label. The Opponent's line adds "· Conduct 1" when their Conduct Count is above 0. Once the Game is settled, the user's line shows the note's current rating. | 6 |
 | The end of a Rated Game | The right end reads "Not counted" until the Settle that takes it in, then the change, "+20", "−14" (a real minus sign) or "+0", or "Counted" when one Settle took in several Games. The new rating is on Your rating and in the Menu. | 7, 8 |
@@ -195,34 +195,34 @@ about it. It is never on the board, in History or on Play online. It changes no 
 
 A rated Game the phone stops reading (Out of sync, Update Chess) and then loses on time can count as
 left by the protocol's rule. The phone can't prevent that; keeping Chess updated does. Forget game on
-a rated Game that is not over says, in its second tap's line, "Tap again to forget. Losing on time
-counts in your rating's conduct."
+a rated Game that is not over says, in its second tap's line, "Tap again to forget. If you then lose
+on time, it counts in your conduct."
 
 ## An unrated Game
 
 - A Game that was never going to be rated (a code, fax numbers, a rematch, Play in person, the
   computer) shows nothing: no ends on the board, nothing in its Menu or in History.
 - A Find an opponent Game whose matched answer had no `rating` shows no ends. Its Menu's first line
-  (after the halt line) says "Unrated: this game started without a rating."
+  (after the halt line) says "Unrated. This game started without a rating."
 - A Find an opponent Game with `rating` that ends with no Move shows "Unrated" at the right end at
-  once, and its Menu says "Unrated: no move was played." (a cancelled Game included; Cancel game is
+  once, and its Menu says "Unrated. No move was played." (a cancelled Game included; Cancel game is
   pending as PV81).
 - A Game with `rating` and a Move that the Settle answers `unrated` shows "Unrated", and its Menu
-  says "Unrated: ChessFax couldn't check every move." That is the only reason left in protocol v3.4
+  says "Unrated. ChessFax couldn't check every move." That is the only reason left in protocol v3.4
   "Which Games are rated" once a Move and both notes are known.
 - After Start over, the open Games of the dropped note play on with their numbers, and end
-  "Unrated" with "Unrated: your rating started again."
+  "Unrated" with "Unrated. Your rating started again at 1500."
 - Chess never sends a note on an Invite Code, a fax-number invite, a rematch or a Game in person.
 
 ## Failures
 
 | What happens | What the player sees | Frame |
 |---|---|---|
-| No network | Requests wait, as every Play online request does (PV41). A finished Game reads "Not counted", and Your rating says "1 game not counted yet. It counts when Chess can reach ChessFax." | 13 |
+| No network | Requests wait, as every Play online request does (PV41). A finished Game reads "Not counted", and Your rating says "1 game isn't counted yet. Chess counts it when it can reach ChessFax." | 13 |
 | An overdue note | Nothing. The Open's `409 note_overdue` sends a Settle, then the Open again. | none |
-| The note holds five Games, one of them finished but not counted (the Relay hasn't written its result, or the phone stopped reading the Game) | FIND OPPONENT asks "Play this game unrated?" over "Your rating holds 5 games and one isn't counted yet.", with YES and NO. YES opens the Ticket with no note; NO sends nothing. The cap of five on Play online is unchanged (PV77): a Game leaves its slot when it is over, its token when it is settled. | 14 |
-| An answer's note failed its check twice (stuck) | FIND OPPONENT asks, once per tap, "Your rating can't be updated for now." over "Play this game unrated, or start again at 1500.", with UNRATED and RESET, before any Ticket is written. UNRATED opens a Ticket with no note. RESET asks "Start again at 1500?" over "Your rating of 1523 can't be brought back.", with YES and NO; YES drops the note, `pending` and `tokens`, then opens the Ticket with `"new"`. Back sends nothing and writes no row. If the stuck request was an Open, its Ticket stays a row like any other; its Game ends "Unrated" for this phone. | 15, 16 |
-| `409 note_spent`, `409 note_expired` or `401 bad_note` | Start over: the note and its tokens are dropped. If the refused request was an Open, it is sent again at once with `"new"`; otherwise the next Open uses `"new"`. Find an opponent says once, under the waiting Ticket, "Your rating starts again at 1500:" then "it was used on another phone." (spent), "it was not used for six months." (expired) or "ChessFax could no longer check it." (bad note). | 17 |
+| The note holds five Games, one of them finished but not counted (the Relay hasn't written its result, or the phone stopped reading the Game) | FIND OPPONENT asks "Play this game unrated?" over "One of the 5 games on your rating isn't counted yet.", with YES and NO. YES opens the Ticket with no note; NO sends nothing. The cap of five on Play online is unchanged (PV77): a Game leaves its slot when it is over, its token when it is settled. | 14 |
+| An answer's note failed its check twice (stuck) | FIND OPPONENT asks, once per tap, "Your rating can't be updated for now." over "Play this game unrated, or start again at 1500.", with UNRATED and RESET, before any Ticket is written. UNRATED opens a Ticket with no note. RESET asks "Start again at 1500?" over "You can't get your rating of 1523 back.", with YES and NO; YES drops the note, `pending` and `tokens`, then opens the Ticket with `"new"`. Back sends nothing and writes no row. If the stuck request was an Open, its Ticket stays a row like any other; its Game ends "Unrated" for this phone. | 15, 16 |
+| `409 note_spent`, `409 note_expired` or `401 bad_note` | Start over: the note and its tokens are dropped. If the refused request was an Open, it is sent again at once with `"new"`; otherwise the next Open uses `"new"`. Find an opponent says once, under the waiting Ticket, "Your rating was used on another phone, so it starts again at 1500." (spent), "Your rating wasn't used for six months, so it starts again at 1500." (expired) or "ChessFax can no longer check your rating, so it starts again at 1500." (bad note). | 17 |
 | The cap of five | Unchanged (PV77). A Ticket uses one slot whether or not it is rated. | none |
 
 ## What's new
