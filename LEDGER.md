@@ -5,7 +5,7 @@
 The owner's "cut 0.7.7 and submit it" (2026-12-09), after PR 112. 0.7.7 ships Settings and History on
 Home (PR 109, PV72, PV73, PV75), Play online's count of five and its bottom bar (PR 111, PV77), the
 wheel on every page but a board going to LightOS (PR 110, PV80), the beta switch and Beta feedback
-(PR 112, PV76), and the User-Agent `Chess/<versionName>` (PR 99, PV64), which gets no line.
+(PR 112, PV76), How to play for beta testers only (PR 121, PV82, no What's new line), and the User-Agent `Chess/<versionName>` (PR 99, PV64), which gets no line.
 `docs/release-notes/0.7.7.md` has three lines (235 characters): "Home's new Settings page has
 Pieces, Notifications, What's new and About." (PV75's four rows, reworded so one release fits one
 screen, `OnlinePagesFitTest`), the coordinator's wheel line word for word, and "Games is now History.
