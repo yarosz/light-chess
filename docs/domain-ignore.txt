@@ -570,9 +570,9 @@ FeedbackReviewScreen
 FeedbackReviewViewModel
 FeedbackStep
 Chess will send this
+With it, so we know what you were using:
 # A beta feature's display name on the review page; fax numbers themselves are PV79's.
 Fax numbers
-${feature.display} (beta)
 Sent. Thank you.
 ${unreachable(result.reach)}. Not sent.
 ChessFax couldn't take this message.

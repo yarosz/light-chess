@@ -29,7 +29,7 @@ class BetaFeedbackTest {
     }
 
     private val relay = Relay()
-    private val features = listOf(BetaFeature.FAX_NUMBERS)
+    private var features = listOf(BetaFeature.FAX_NUMBERS, BetaFeature.ONBOARDING)
     private fun flow() = FeedbackFlow({ features }, version = "0.7.7")
 
     private suspend fun FeedbackFlow.sendTo(relay: Relay, reach: Reach = Reach.ANSWERED) = send { FeedbackResult.of(relay.client.feedback(it), reach) }
@@ -37,7 +37,7 @@ class BetaFeedbackTest {
     private fun review(flow: FeedbackFlow) = assertIs<FeedbackStep.Review>(flow.step.value)
 
     @Test
-    fun `the review page's lines are the body SEND sends, field for field`() = runBlocking {
+    fun `the review page shows the message, then the version and the betas on as what goes with it`() = runBlocking {
         val flow = flow()
         flow.typed("  The Menu said \"Swap\" twice.\nThen nothing.  ")
         val shown = FeedbackReview.lines(review(flow).feedback)
@@ -47,10 +47,26 @@ class BetaFeedbackTest {
         assertEquals("/v3/feedback", request.path)
         assertNull(request.bearer, "no Seat, no key")
         val body = Protocol.json.decodeFromString(Feedback.serializer(), checkNotNull(request.body))
-        assertEquals(listOf(body.message, "Chess ${body.version}") + body.features.map { "${BetaFeature.ofWire(it)!!.display} (beta)" }, shown)
-        assertEquals(listOf("The Menu said \"Swap\" twice.\nThen nothing.", "Chess 0.7.7", "Fax numbers (beta)"), shown, "display names on screen, no identifiers, no colons")
-        assertEquals(Feedback("The Menu said \"Swap\" twice.\nThen nothing.", "0.7.7", listOf("fax-numbers")), body)
+        assertEquals(
+            listOf(
+                "The Menu said \"Swap\" twice.\nThen nothing.",
+                "With it, so we know what you were using:",
+                "Chess 0.7.7",
+                "Beta: Fax numbers, How to play",
+            ),
+            shown,
+            "display names on screen, no identifiers",
+        )
+        assertEquals(Feedback("The Menu said \"Swap\" twice.\nThen nothing.", "0.7.7", listOf("fax-numbers", "onboarding")), body)
         assertEquals(setOf("message", "version", "features"), Protocol.json.parseToJsonElement(request.body!!).jsonObject.keys, "nothing else is sent")
+    }
+
+    @Test
+    fun `with no beta on, the review page has no Beta line`() {
+        features = emptyList()
+        val flow = flow()
+        flow.typed("Hello")
+        assertEquals(listOf("Hello", "With it, so we know what you were using:", "Chess 0.7.7"), FeedbackReview.lines(review(flow).feedback))
     }
 
     @Test
