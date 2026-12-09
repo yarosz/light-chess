@@ -577,7 +577,8 @@ ${feature.display} (beta)
 Sent. Thank you.
 ${unreachable(result.reach)}. Not sent.
 ChessFax couldn't take this message.
-Too long, $length characters of ${Feedback.MAX_CHARS} at most. Go back to shorten it.
+$over characters
+too long. Go back to shorten it.
 Too many messages for now. Try again later.
 Turn off beta features?
 Turn on beta features? They may change or break, and you can send feedback from Home.
