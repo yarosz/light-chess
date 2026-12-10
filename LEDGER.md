@@ -388,9 +388,12 @@ ACCOUNT GUARDS (recorded from the coordinator, 2026-12-05)
   edge for every yarosz.com host; that zone setting is not in this repo. All of these rules live in the
   dashboard, not in this repo.
 - Request alerts on the whole account (custom_analytics on events.workersInvocations), email only:
-  "over 25K in 24h" (rolling 24 hours, checked hourly) and "over 5K per hour" (checked every 5
-  minutes). Plus Cloudflare's $10 budget alert. The account is on Workers Free. Re-tune the request
-  alerts now that the page's files are served without running the Worker (PR 61).
+  one over a rolling 24 hours (checked hourly) and one per hour (checked every 5 minutes). Plus
+  Cloudflare's $10 budget alert. The account is on Workers Free. The thresholds read from the
+  Cloudflare API on 2026-12-10 are 10,000 per 24 hours and 2,000 per hour. The 25K and 5K recorded
+  here on 2026-12-05 were out of date by then; nothing in this repo records when they changed. A
+  re-tune proposed from 7 days of traffic (account peak: 10,723 in a rolling 24 hours, 1,314 in an
+  hour) waits on the owner's choice of thresholds.
 - Cron Triggers: the account allows 5. On 2026-12-05 another Worker's cron was removed, and the
   Relay uses 4 (2 production, 2 staging); a renamed Worker's crons are added only after the old
   one's are removed.
