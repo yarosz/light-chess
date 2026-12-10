@@ -115,9 +115,12 @@ hours, not milliseconds. The noise floor below is what keeps n = 3 honest.
   (discharging). `-a on` gives `USB powered: true`, status 2 (charging). The script reaches it with
   `ssh <the second Mac> uhubctl ...`.
 - adb: wireless debugging, kept on by the ADB Keeper app ("Keep on"). Only this Mac reaches the phone
-  that way, so adb runs here and uhubctl runs there. The address, `<ip:port>`, comes from
-  `adb mdns services` (the phone's `_adb-tls-connect` service); the port can change, so the script finds
-  it again every time it connects.
+  that way, so adb runs here and uhubctl runs there. The port can change, so the script finds the
+  address, `<ip:port>`, again every time it connects, in this order: the wireless transport the adb
+  server already has attached whose `ro.serialno` is the phone's (exactly one); else
+  `adb mdns services` (the phone's `_adb-tls-connect` service), which on this Mac lists the phone only
+  some of the time (adb 36's Openscreen, 2026-12-09); else macOS's `dns-sd` (browse for exactly one
+  `adb-<serial>-` instance, resolve it, look up its IPv4), each call stopped after 3 s.
 - Each window starts with `adb disconnect <ip:port>`, so this Mac's adb holds no connection to the
   phone. But recent adb servers attach a paired device that advertises `_adb-tls-connect` again by
   themselves (mDNS auto-connect, on by default), and the server here is shared, so it is never
