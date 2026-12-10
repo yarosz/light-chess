@@ -79,8 +79,13 @@ EOF
 
 cat >"$work/ssh" <<'EOF'
 #!/usr/bin/env bash
-# Fake ssh to the second Mac: `<host> uhubctl -l <hub> -p <port> -a on|off`.
-[ "$*" = "second-mac uhubctl -l 9-9 -p 3 -a ${*: -1}" ] || { echo "unexpected ssh $*" >&2; exit 1; }
+# Fake ssh to the second Mac: `<host> <uhubctl> -l <hub>` (the check) and `... -p <port> -a on|off`.
+# $FAKE_DIR/nouhubctl: uhubctl is not on its PATH (exit 127, as zsh does).
+u=$(cat "$FAKE_DIR/uhubctl" 2>/dev/null || echo uhubctl)
+echo "$*" >>"$FAKE_DIR/ssh-calls"
+if [ -f "$FAKE_DIR/nouhubctl" ]; then echo "zsh:1: command not found: $2" >&2; exit 127; fi
+[ "$*" = "second-mac $u -l 9-9" ] && exit 0
+[ "$*" = "second-mac $u -l 9-9 -p 3 -a ${*: -1}" ] || { echo "unexpected ssh $*" >&2; exit 1; }
 echo "${*: -1}" >"$FAKE_DIR/power"
 echo "${*: -1}" >>"$FAKE_DIR/hub-calls"
 [ "${*: -1}" = off ] && [ -f "$FAKE_DIR/breakreconnect" ] && touch "$FAKE_DIR/nomdns"
@@ -323,6 +328,35 @@ touch "$f/fax"
 run 1
 grep -q 'FAX #' "$work/out" || fail "fax numbers on is not reported"
 [ ! -f "$f/made" ] && [ ! -f "$f/violations" ] || fail "fax numbers on still makes a code or taps an owner's row"
+
+# uhubctl not found over ssh: stops before the phone, the lease or Chess, with a stop line in log.txt.
+reset; touch "$f/nouhubctl"
+run 1
+grep -q 'stop: uhubctl -l 9-9 fails over ssh' "$work/run/log.txt" || fail "no stop line for a missing uhubctl in log.txt"
+grep -q 'stopped: status 1' "$work/run/log.txt" || fail "no 'stopped: status' line in log.txt"
+[ ! -f "$f/lease-calls" ] || fail "a missing uhubctl still renews the lease"
+[ ! -f "$f/made" ] || fail "a missing uhubctl still makes a code"
+grep -q '^tap' "$f/ui-calls" 2>/dev/null && fail "a missing uhubctl still taps"
+grep -q 'shell' "$f/adb-calls" 2>/dev/null && fail "a missing uhubctl still talks to the phone"
+# BATTERY_UHUBCTL is the path used for every hub call.
+reset; echo /opt/x/uhubctl >"$f/uhubctl"
+run 1 BATTERY_LEASE_HOLDER=someone-else BATTERY_UHUBCTL=/opt/x/uhubctl
+grep -q 'take the LP3 lease' "$work/out" || fail "BATTERY_UHUBCTL: $(tail -1 "$work/out")"
+grep -qx 'second-mac /opt/x/uhubctl -l 9-9 -p 3 -a on' "$f/ssh-calls" || fail "BATTERY_UHUBCTL is not used by hub()"
+# Stopped in the middle of a window (power off): the trap powers the phone and logs the stop.
+reset
+env FAKE_DIR="$f" BATTERY_ADB="$work/adb" BATTERY_SSH_CMD="$work/ssh" BATTERY_UI="$work/ui" LP3_LEASE_SH="$work/lease" \
+  BATTERY_DNSSD="$work/dnssd" BATTERY_DNSSD_S=1 \
+  BATTERY_SSH=second-mac BATTERY_HUB=9-9 BATTERY_PORT=3 BATTERY_LEASE_HOLDER=tester \
+  BATTERY_WINDOW_S=600 BATTERY_TOPUP_S=0 BATTERY_POLL_S=0 BATTERY_RECONNECT_S=1 BATTERY_CHARGE_S=1 \
+  BATTERY_PROBE_S=1 BATTERY_ARM_WAIT_S=1 BATTERY_AGE_MIN_S=1 BATTERY_AGE_MAX_S=100000 \
+  scripts/battery-run.sh FAKE123 "$work/run" >"$work/out" 2>&1 &
+pid=$!
+for _ in $(seq 300); do [ "$(cat "$f/power")" = off ] && break; sleep 0.1; done
+[ "$(cat "$f/power")" = off ] || fail "mid-window stop: the window never started"
+kill -TERM "$pid"; wait "$pid" 2>/dev/null || true
+[ "$(cat "$f/power")" = on ] || fail "a stop in the middle of a window leaves the phone unpowered"
+grep -q 'stopped: status 130' "$work/run/log.txt" || fail "no 'stopped: status 130' line after a kill"
 
 # How connect() finds the phone, each path alone. A run without the lease stops right after the first
 # connect, so "take the LP3 lease" means it connected and "not found" that it did not.

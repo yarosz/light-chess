@@ -203,10 +203,15 @@ ssh <the second Mac> uhubctl -l <hub> -p <port> -a on;  a shell dumpsys battery 
 ### 1 to 3. The windows: `scripts/battery-run.sh`
 
 ```sh
-BATTERY_SSH=<the second Mac> BATTERY_HUB=<hub> BATTERY_PORT=<port> \
+BATTERY_SSH=<the second Mac> BATTERY_HUB=<hub> BATTERY_PORT=<port> BATTERY_UHUBCTL=<uhubctl's full path there> \
 BATTERY_LEASE_HOLDER="<holder>" LP3_LEASE_SH=<lp3 plugin>/skills/lp3-device/scripts/lp3-lease.sh \
   scripts/battery-run.sh <serial> "$RUN"
 ```
+
+ssh runs a non-interactive shell on the second Mac, whose PATH may not hold Homebrew's `uhubctl`; give
+its full path rather than changing that Mac's shell setup, which other sessions share. The script checks
+`uhubctl -l <hub>` once before anything else. Every stop is logged in `log.txt` (`stop: <why>`, then
+`stopped: status <n>`), and leaves the phone powered.
 
 Run it from a shell that outlives the session (a Rex tab or `nohup`): it takes 45 to 50 h.
 `scripts/battery-test.sh` checks it against a fake adb, ssh, `mise run ui` and lease (CI runs it).

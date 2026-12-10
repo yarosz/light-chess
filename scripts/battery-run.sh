@@ -29,6 +29,9 @@
 # through the same page-checked steps; with `hold` it waits after making it, so stopping it (Ctrl-C,
 # kill) shows the trap cancel the code. No power, lease or mDNS.
 #
+# BATTERY_UHUBCTL is uhubctl's path on the second Mac (default uhubctl, which ssh's non-interactive shell
+# may not find); the script checks it once (`uhubctl -l <hub>`) before anything else.
+#
 # BATTERY_WINDOW_S sets the window (default 14400, 4 h; 28800 when the phone has no Charge counter).
 #
 # connect() takes, in order: the transport the adb server already has attached for this serial (exactly
@@ -52,7 +55,12 @@ fi
 [ $# -eq 2 ] && [ -n "$1" ] && [ -d "$2" ] || { echo "$usage" >&2; exit 2; }
 serial=$1
 run=$(cd "$2" && pwd)
-die() { echo "battery: $1" >&2; exit 1; }
+# A stop goes to the terminal and to log.txt, since a detached run's terminal output may go unread.
+die() {
+  echo "battery: $1" >&2
+  echo "battery: $(date -u +%FT%TZ) stop: $1" >>"$run/log.txt"
+  exit 1
+}
 log() { echo "battery: $(date -u +%FT%TZ) $1" | tee -a "$run/log.txt"; }
 if [ -z "$rehearse" ]; then
   for v in BATTERY_SSH BATTERY_HUB BATTERY_PORT BATTERY_LEASE_HOLDER LP3_LEASE_SH; do
@@ -63,6 +71,7 @@ fi
 cd "$(git rev-parse --show-toplevel)"
 adb="${BATTERY_ADB:-${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb}"
 ssh_cmd="${BATTERY_SSH_CMD:-ssh}"
+uhubctl="${BATTERY_UHUBCTL:-uhubctl}"
 dnssd="${BATTERY_DNSSD-dns-sd}"
 dnssd_s=${BATTERY_DNSSD_S:-3}
 ui_cmd="${BATTERY_UI:-mise run ui}"
@@ -82,7 +91,7 @@ order=(on off off on on off)
 target=""
 
 a() { "$adb" -s "$target" "$@"; }
-hub() { $ssh_cmd "$BATTERY_SSH" uhubctl -l "$BATTERY_HUB" -p "$BATTERY_PORT" -a "$1" >/dev/null; }
+hub() { $ssh_cmd "$BATTERY_SSH" "$uhubctl" -l "$BATTERY_HUB" -p "$BATTERY_PORT" -a "$1" >/dev/null; }
 battery_field() { a shell dumpsys battery | sed -n "s/^ *$1: *//p" | tr -d '\r' | head -1; }
 
 # Runs dns-sd, which never exits by itself, for at most $dnssd_s seconds, then kills it.
@@ -324,14 +333,16 @@ cancel_code() {
 on_exit() {
   local status=$?
   trap - EXIT
+  # Any stop leaves the phone powered, also one in the middle of a window.
+  [ "$status" -eq 0 ] || hub on 2>/dev/null || true
   if [ "$status" -ne 0 ] && [ -f "$code_file" ]; then
-    hub on || true
     if { [ -n "$target" ] && [ "$("$adb" -s "$target" get-state 2>/dev/null)" = device ]; } || connect "$((reconnect_s < 120 ? reconnect_s : 120))"; then
       cancel_code || true
     fi
     [ -f "$code_file" ] && echo "battery: friend code $(cut -d' ' -f1 "$code_file") is still open: cancel it in" \
       "Chess (Play online, the code, CANCEL twice); it expires 48 h after it was made" >&2
   fi
+  [ "$status" -eq 0 ] || echo "battery: $(date -u +%FT%TZ) stopped: status $status" >>"$run/log.txt"
   exit "$status"
 }
 trap on_exit EXIT
@@ -492,6 +503,8 @@ if [ -n "$rehearse" ]; then
   exit 0
 fi
 
+"$ssh_cmd" "$BATTERY_SSH" "$uhubctl" -l "$BATTERY_HUB" >/dev/null 2>&1 \
+  || die "$uhubctl -l $BATTERY_HUB fails over ssh to $BATTERY_SSH: not on its PATH there? (BATTERY_UHUBCTL takes a full path)"
 hub on
 connect "$reconnect_s" || die "phone $serial not found by adb mdns services (_adb-tls-connect)"
 [ "$(a shell getprop ro.product.model | tr -d '\r')" = TLP301 ] || die "$target is not a Light Phone III"
