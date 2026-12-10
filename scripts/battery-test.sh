@@ -1,33 +1,35 @@
 #!/usr/bin/env bash
-# Checks scripts/battery-run.sh against a fake adb, ssh (uhubctl), `mise run ui` (a small model of Chess's
-# Play online pages) and lp3-lease.sh: no phone, no second Mac. It must run six windows in the order
-# ON OFF OFF ON ON OFF with the phone unpowered in each; make a friend code through the UI for each ON
-# block and cancel it for OFF; never adopt or cancel another code on Play online; replace a code too
-# old for the window; cancel the code on any stop; void a window whose reconnect missed its deadline and
-# stop with the phone powered, then resume; probe adb auto-connect once and record the minutes on adb;
-# renew the lease at each window's start and end; refuse a build that is not versionCode 19 or a run
-# without the lease; and wait, then stop, when the owner's Games keep OFF from going idle.
+# Checks scripts/battery-run.sh against a fake adb, ssh (uhubctl and the second Mac's lease file), dns-sd
+# and lp3-lease.sh: no phone, no second Mac. It must run six windows with the phone unpowered in each,
+# never open, tap or type in Chess; count Chess's job runs and the battery used per window; void a
+# window whose reconnect missed its deadline and stop with the phone powered and both leases released,
+# then resume; probe adb auto-connect once and record the minutes on adb; renew the lease and its mirror
+# at each window's start and end; refuse a run without the owner's Reminders confirmation, a build that
+# is not versionCode 19, a mirror held by someone else, or no lease; and fit runs against battery used.
 #
 #   scripts/battery-test.sh        prints "battery-test: OK" or the first failed check
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "${work:?}"' EXIT
 fail() { echo "battery-test: FAIL $1" >&2; [ -f "$work/out" ] && sed 's/^/  | /' "$work/out" >&2; exit 1; }
 f=$work/fake
 mkdir -p "$f" "$work/run"
 
 cat >"$work/adb" <<'EOF'
 #!/usr/bin/env bash
-# Fake adb over wireless debugging; the phone's state is in $FAKE_DIR.
+# Fake adb over wireless debugging; the phone's state is in $FAKE_DIR. On battery, each `dumpsys battery`
+# takes 1000 µAh off the Charge counter; $FAKE_DIR/runs holds Chess's job runs per window, in order.
 d=$FAKE_DIR
 addr=$(cat "$d/addr" 2>/dev/null || echo fake-phone:5555)
 echo "$*" >>"$d/adb-calls"
 case "$*" in
   "mdns services")
     echo "List of discovered mdns services"
-    [ -f "$d/nomdns" ] || printf 'adb-FAKE123-x1y2\t_adb-tls-connect._tcp\t%s\n' "$addr"
+    # $d/asleep: the phone does not answer while on battery.
+    [ -f "$d/nomdns" ] || { [ -f "$d/asleep" ] && [ "$(cat "$d/power")" = off ]; } ||
+      printf 'adb-FAKE123-x1y2\t_adb-tls-connect._tcp\t%s\n' "$addr"
     exit 0 ;;
   "connect $addr") touch "$d/connected"; exit 0 ;;
   "disconnect $addr") rm -f "$d/connected"; exit 0 ;;
@@ -47,157 +49,64 @@ if [ "$1" = -s ] && [ -f "$d/others" ] && grep -q "^$2 " "$d/others"; then
 fi
 [ "$1" = -s ] && [ "$2" = "$addr" ] && [ -f "$d/connected" ] || { echo "error: device not found" >&2; exit 1; }
 shift 2
+window=$(grep -c . "$d/resets" 2>/dev/null || true)
 case "$*" in
   get-state) echo device ;;
   "shell getprop ro.product.model") echo TLP301 ;;
   "shell getprop ro.serialno") echo FAKE123 ;;
-  "shell getprop ro.kernel.qemu") cat "$d/qemu" 2>/dev/null ;;
-  "shell dumpsys package com.yarosz.chess") printf '    versionCode=%s minSdk=34\n    pkgFlags=[ HAS_CODE %sALLOW_CLEAR_USER_DATA ]\n' "$(cat "$d/version")" "$(cat "$d/debuggable" 2>/dev/null)" ;;
-  "shell cmd package resolve-activity --brief com.yarosz.chess") printf 'priority=0\ncom.yarosz.chess/com.thelightphone.sdk.LightActivity\n' ;;
+  "shell dumpsys package com.yarosz.chess")
+    printf '    appId=10099\n    versionCode=%s minSdk=34\n    pkgFlags=[ HAS_CODE %sALLOW_CLEAR_USER_DATA ]\n' \
+      "$(cat "$d/version")" "$(cat "$d/debuggable" 2>/dev/null)" ;;
   "shell dumpsys battery")
-    if [ "$(cat "$d/power")" = on ]; then printf '  USB powered: true\n  status: 2\n'; else printf '  USB powered: false\n  status: 3\n'; fi
-    echo "  level: 100" ;;
-  "shell dumpsys jobscheduler")
-    # As the emulator printed it: WorkManager's periodic work is a one-off job with a minimum latency.
-    echo "  JOB androidx.work.systemjobscheduler:u0a50/0: 1a2b @androidx.work.systemjobscheduler@com.example.other/androidx.work.impl.background.systemjob.SystemJobService"
-    echo "      Minimum latency: +14m59s996ms"
-    latency=+2h59m59s996ms
-    [ -n "$(cat "$d/code" 2>/dev/null)" ] && latency=+59m59s996ms
-    [ -f "$d/ownerfast" ] && latency=+14m59s996ms
-    echo "  JOB androidx.work.systemjobscheduler:u0a99/0: 3c4d @androidx.work.systemjobscheduler@com.yarosz.chess/androidx.work.impl.background.systemjob.SystemJobService"
-    echo "    Source: uid=u0a99 user=0 pkg=com.yarosz.chess"
-    echo "      Minimum latency: $latency" ;;
+    c=$(cat "$d/counter" 2>/dev/null || echo 1764000)
+    if [ "$(cat "$d/power")" = on ]; then
+      printf '  USB powered: true\n  status: 2\n'; c=1764000
+    else
+      printf '  USB powered: false\n  status: 3\n'; c=$((c - 1000))
+    fi
+    echo "$c" >"$d/counter"
+    printf '  Charge counter: %s\n  level: 100\n' "$c" ;;
+  "shell dumpsys jobscheduler") echo "  JOB androidx.work.systemjobscheduler:u0a99/7: 3c4d @androidx.work.systemjobscheduler@com.yarosz.chess/x" ;;
   "shell dumpsys batterystats --reset") echo "$(cat "$d/power")" >>"$d/resets" ;;
+  "shell dumpsys batterystats --checkin")
+    # As the emulator printed it (2026-12-10): Chess's WorkManager job, then another app's.
+    n=$(awk -v w="$window" '{ print $w }' "$d/runs")
+    echo '9,10099,l,jb,"@androidx.work.systemjobscheduler@com.yarosz.chess/androidx.work.impl.background.systemjob.SystemJobService",18,'"$n,18,$n"
+    echo '9,10099,l,jbc,"@androidx.work.systemjobscheduler@com.yarosz.chess/androidx.work.impl.background.systemjob.SystemJobService",0,0,0,0,0,0,0,0,0,0,0,'"$n"',0,0'
+    echo '9,10050,l,jb,"@androidx.work.systemjobscheduler@com.example.other/x",40,9,40,9' ;;
+  "shell dumpsys batterystats")
+    printf '  Time on battery: 4h 0m 0s 0ms (100.0%%) realtime\n  Discharge: 7 mAh\n  Screen off discharge: 7 mAh\n'
+    printf '  Screen on: %s (0.0%%) 0x, Interactive: 0ms (0.0%%)\n' "$(cat "$d/screen" 2>/dev/null || echo 0ms)"
+    printf '    Capacity: 1764, Computed drain: 0, actual drain: 0\n' ;;
   "shell input keyevent "*) echo "${*: -1}" >>"$d/keys" ;;
-  "shell am start -n "*)
-    # Chess reopens on its last page.
-    [ "$(cat "$d/page")" = launcher ] && cp "$d/lastpage" "$d/page" 2>/dev/null
-    true ;;
 esac
 exit 0
 EOF
 
 cat >"$work/ssh" <<'EOF'
 #!/usr/bin/env bash
-# Fake ssh to the second Mac: `<host> <uhubctl> -l <hub>` (the check) and `... -p <port> -a on|off`.
-# $FAKE_DIR/nouhubctl: uhubctl is not on its PATH (exit 127, as zsh does).
-u=$(cat "$FAKE_DIR/uhubctl" 2>/dev/null || echo uhubctl)
-echo "$*" >>"$FAKE_DIR/ssh-calls"
-if [ -f "$FAKE_DIR/nouhubctl" ]; then echo "zsh:1: command not found: $2" >&2; exit 127; fi
+# Fake ssh to the second Mac: `<host> <uhubctl> -l <hub>` (the check), `... -p <port> -a on|off`, and
+# shell commands on the lease mirror, run with $FAKE_DIR/remote as HOME. $FAKE_DIR/nouhubctl: uhubctl
+# is not on its PATH (exit 127, as zsh does).
+d=$FAKE_DIR
+u=$(cat "$d/uhubctl" 2>/dev/null || echo uhubctl)
+echo "$*" >>"$d/ssh-calls"
+[ "$1" = second-mac ] || { echo "unexpected ssh $*" >&2; exit 1; }
+if [ "$#" -eq 2 ]; then
+  mkdir -p "$d/remote"
+  set +e
+  HOME="$d/remote" bash -c "$2"
+  s=$?
+  [ -f "$d/remote/.cache/lp3-lease" ] && cp "$d/remote/.cache/lp3-lease" "$d/mirror-seen"
+  exit "$s"
+fi
+if [ -f "$d/nouhubctl" ]; then echo "zsh:1: command not found: $2" >&2; exit 127; fi
 [ "$*" = "second-mac $u -l 9-9" ] && exit 0
 [ "$*" = "second-mac $u -l 9-9 -p 3 -a ${*: -1}" ] || { echo "unexpected ssh $*" >&2; exit 1; }
-echo "${*: -1}" >"$FAKE_DIR/power"
-echo "${*: -1}" >>"$FAKE_DIR/hub-calls"
-[ "${*: -1}" = off ] && [ -f "$FAKE_DIR/breakreconnect" ] && touch "$FAKE_DIR/nomdns"
+echo "${*: -1}" >"$d/power"
+echo "${*: -1}" >>"$d/hub-calls"
+[ "${*: -1}" = off ] && [ -f "$d/breakreconnect" ] && touch "$d/nomdns"
 exit 0
-EOF
-
-cat >"$work/ui" <<'EOF'
-#!/usr/bin/env python3
-"""Fake `mise run ui` on Chess 0.7.7, printing trees in the real format. Play online lists an owner's
-Game (Alex), an owner's cancelled Game (Bea) and an owner's code (OWNR-0000) before ours. `tap X Y`
-taps by coordinates; `tap <label>` matches like the real tool (substring, tappable first). Any tap on
-an owner's row, or any tap while an owner's board shows, is written to violations."""
-import os, sys
-d = os.environ["FAKE_DIR"]
-def rd(n, default=""):
-    try:
-        return open(os.path.join(d, n)).read().strip()
-    except FileNotFoundError:
-        return default
-def wr(n, v):
-    open(os.path.join(d, n), "w").write(v + "\n")
-with open(os.path.join(d, "ui-calls"), "a") as f:
-    f.write(" ".join(sys.argv[1:]) + "\n")
-page, code = rd("page", "home"), rd("code")
-fax = os.path.exists(os.path.join(d, "fax"))
-CHESS = "@ com.yarosz.chess/com.thelightphone.sdk.LightActivity"
-def nodes():
-    n = []  # (tappable, text, desc, x, y, action)
-    if page == "launcher":
-        return [(1, "Chess", "Chess", 540, 709, None)]
-    back = (1, "", "Back", 80, 60, None)
-    if page == "home":
-        n = [(0, "Chess", "", 540, 60, None), (1, "Puzzles", "Puzzles", 500, 240, None),
-             (1, "Play online", "Play online", 500, 528, "list"), (1, "Settings", "Settings", 500, 816, None)]
-    elif page == "list":
-        used = 3 + (1 if code else 0)
-        n = [(0, f"Play online · {used} of 5", "", 540, 60, None), back,
-             (1, "Alex · Your move", "Alex · Your move", 500, 192, "owner-game"),
-             (1, "Bea · Game cancelled", "Bea · Game cancelled", 500, 336, "owner-game"),
-             (1, "OWNR-0000 · Expires in 30h", "OWNR-0000 · Expires in 30 hours", 500, 480, "owner-code")]
-        if code:
-            n.append((1, f"{code} · Expires in 40h", f"{code} · Expires in 40 hours", 500, 624, "invite"))
-        n.append((0, "To cancel a code, open it.", "", 500, 900, None))
-        n.append((1, "FIND GAME", "Find game", 258, 1160, None))
-        n.append((1, "FAX #", "Fax numbers", 914, 1160, "fax") if fax else (1, "CODE", "Code", 914, 1160, "codepage"))
-    elif page == "codepage":
-        n = [(0, "Share or enter a code", "", 540, 60, None), back,
-             (1, "Create code", "Create code", 500, 192, "new"), (1, "Join game", "Join game", 500, 336, None)]
-    elif page == "new":
-        n = [(0, "New game", "", 540, 60, None), back, (1, "7", "7", 801, 560, None),
-             (1, "CREATE CODE", "Create code", 540, 1160, "create")]
-    elif page == "invite":
-        confirming = os.path.exists(os.path.join(d, "confirming"))
-        n = [(0, "Invite", "", 540, 60, None), back, (0, code, "", 540, 295, None),
-             (0, "Tell your friend this code. It works once, for 48 hours.", "", 540, 472, None),
-             (0, "Tap again to cancel" if confirming else "Expires in 48h", "", 540, 626, None),
-             (1, "CANCEL", "Cancel this invite", 540, 1160, "cancel")]
-    elif page == "board":
-        n = [(0, "Alex", "", 540, 60, None), back, (1, "Resign", "Resign", 500, 1160, None)]
-    return n
-def show():
-    print("@ com.thelightphone.sdk.emulator/.MainActivity" if page == "launcher" else CHESS)
-    for t, text, desc, x, y, _ in nodes():
-        parts = [f'"{text}"' if text else "", f"~{desc}" if desc else ""]
-        print(f"{'*' if t else '':>2} {' '.join(p for p in parts if p)}  ({x},{y})")
-    print("(* tappable  F focused  ✓ checked  E editable  ~label  #id)")
-def act(node):
-    global page
-    if page == "board":
-        open(os.path.join(d, "violations"), "a").write("tapped on an owner's board\n")
-    action = node[5]
-    if action in ("owner-game", "owner-code"):
-        open(os.path.join(d, "violations"), "a").write(f"tapped {node[1]}\n")
-        page = "board" if action == "owner-game" else "owner-invite"
-    elif action == "create":
-        made = int(rd("made", "0")) + 1
-        wr("made", str(made)); wr("code", f"TEST-{made:04d}"); page = "invite"
-    elif action == "cancel":
-        if os.path.exists(os.path.join(d, "confirming")):
-            os.remove(os.path.join(d, "confirming")); wr("code", ""); page = "list"
-        else:
-            open(os.path.join(d, "confirming"), "w").close()
-    elif action:
-        page = action
-    wr("page", page)
-args = sys.argv[1:]
-if not args:
-    show(); sys.exit(0)
-if args[0] == "key":
-    if args[1] == "home":
-        if page != "launcher":
-            wr("lastpage", page)
-        wr("page", "launcher")
-    elif args[1] == "back":
-        nxt = {"board": "list", "owner-invite": "list", "list": "home", "codepage": "list", "new": "codepage",
-               "invite": "codepage", "home": "launcher"}.get(page, page)
-        if nxt == "launcher":
-            wr("lastpage", "home")
-        if os.path.exists(os.path.join(d, "confirming")):
-            os.remove(os.path.join(d, "confirming"))
-        wr("page", nxt)
-    sys.exit(0)
-if args[0] == "tap":
-    rest = args[1:]
-    if len(rest) == 2 and all(a.isdigit() for a in rest):
-        hits = [n for n in nodes() if n[0] and (n[3], n[4]) == (int(rest[0]), int(rest[1]))]
-    else:
-        q = " ".join(rest).lower()
-        hits = sorted((n for n in nodes() if q in n[1].lower() or q in n[2].lower()), key=lambda n: not n[0])
-    if not hits:
-        sys.exit(f'no element matches "{" ".join(rest)}"')
-    act(hits[0])
 EOF
 
 cat >"$work/dnssd" <<'EOF'
@@ -225,138 +134,137 @@ n=$(grep -c . "$FAKE_DIR/lease-calls")
 [ -n "${FAKE_LEASE_FAIL_AT:-}" ] && [ "$n" -ge "$FAKE_LEASE_FAIL_AT" ] && exit 4
 [ "$2" = tester ]
 EOF
-chmod +x "$work/adb" "$work/ssh" "$work/ui" "$work/lease" "$work/dnssd"
+chmod +x "$work/adb" "$work/ssh" "$work/lease" "$work/dnssd"
 
+runenv() {
+  env FAKE_DIR="$f" BATTERY_ADB="$work/adb" BATTERY_SSH_CMD="$work/ssh" LP3_LEASE_SH="$work/lease" \
+    BATTERY_DNSSD="$work/dnssd" BATTERY_DNSSD_S=1 BATTERY_REMINDERS_OFF=owner-confirmed \
+    BATTERY_SSH=second-mac BATTERY_HUB=9-9 BATTERY_PORT=3 BATTERY_LEASE_HOLDER=tester \
+    BATTERY_WINDOW_S=1 BATTERY_TOPUP_S=0 BATTERY_POLL_S=0 BATTERY_RECONNECT_S=1 BATTERY_EARLY_S=1 \
+    BATTERY_CHARGE_S=1 BATTERY_PROBE_S=1 "$@"
+}
 run() { # <expected exit status> [env...]
   local want=$1
   shift
   set +e
-  env FAKE_DIR="$f" BATTERY_ADB="$work/adb" BATTERY_SSH_CMD="$work/ssh" BATTERY_UI="$work/ui" LP3_LEASE_SH="$work/lease" \
-    BATTERY_DNSSD="$work/dnssd" BATTERY_DNSSD_S=1 \
-    BATTERY_SSH=second-mac BATTERY_HUB=9-9 BATTERY_PORT=3 BATTERY_LEASE_HOLDER=tester \
-    BATTERY_WINDOW_S=1 BATTERY_TOPUP_S=0 BATTERY_POLL_S=0 BATTERY_RECONNECT_S=1 BATTERY_CHARGE_S=1 \
-    BATTERY_PROBE_S=1 BATTERY_ARM_WAIT_S=1 BATTERY_AGE_MIN_S=1 BATTERY_AGE_MAX_S=100000 "$@" \
-    scripts/battery-run.sh FAKE123 "$work/run" >"$work/out" 2>&1
+  runenv "$@" scripts/battery-run.sh FAKE123 "$work/run" >"$work/out" 2>&1
   status=$?
   set -e
   [ "$status" = "$want" ] || fail "exit $status, expected $want"
 }
 reset() {
-  rm -f "$f"/*
-  rm -rf "$work/run" && mkdir -p "$work/run"
-  echo on >"$f/power"; echo 19 >"$f/version"
-  # The owner left Chess on one of their Games' boards: the first open lands there.
-  echo launcher >"$f/page"; echo board >"$f/lastpage"
+  rm -rf "${f:?}" "${work:?}/run"
+  mkdir -p "$f" "$work/run"
+  echo on >"$f/power"; echo 19 >"$f/version"; echo "4 16 8 12 4 16" >"$f/runs"
 }
-code_open() { [ -n "$(cat "$f/code" 2>/dev/null)" ]; }
+released() { # both leases released
+  grep -q '^release tester$' "$f/lease-calls" || fail "$1: the lease is not released"
+  [ ! -f "$f/remote/.cache/lp3-lease" ] || fail "$1: the second Mac's mirror is not removed"
+}
+untouched() { # Chess never opened, tapped or typed in
+  ! grep -qE 'am start|input (tap|swipe|text)|monkey' "$f/adb-calls" || fail "$1: Chess was opened or tapped"
+  ! grep -qv '^KEYCODE_SLEEP$' "$f/keys" 2>/dev/null || fail "$1: a key other than SLEEP was sent"
+}
 
-# A reconnect that never comes in window 1 (ON): void, stop with the phone powered, the code reported
-# still open (the phone is off adb, so the trap cannot reach it).
+# The owner's Reminders not confirmed off: refused before anything.
+reset
+run 1 BATTERY_REMINDERS_OFF=
+grep -q 'Deadline Reminders off' "$work/out" || fail "a run without the owner's Reminders confirmation is not refused"
+[ ! -f "$f/ssh-calls" ] && [ ! -f "$f/adb-calls" ] || fail "an unconfirmed run still reaches the phone or the hub"
+
+# A reconnect that never comes in window 1: void, stop with the phone powered and both leases released.
 reset
 touch "$f/breakreconnect"
 run 1
 grep -q 'not back on adb' "$work/out" || fail "a missed reconnect is not reported"
-[ -f "$work/run/w1-on/void" ] || fail "a missed reconnect does not void the window"
+[ -f "$work/run/w1/void" ] || fail "a missed reconnect does not void the window"
 [ "$(cat "$f/power")" = on ] || fail "a stopped run leaves the phone unpowered"
-grep -q 'friend code TEST-0001 is still open' "$work/out" || fail "an uncancelled code is not reported"
+{ grep -q 'stop: w1: phone not back on adb' "$work/run/log.txt" && grep -q 'stopped: status 1' "$work/run/log.txt"; } \
+  || fail "the stop is not logged in log.txt"
+released "a stop"
+grep -qx 'holder: tester, mirror' "$f/mirror-seen" || fail "the mirror lease is not written on the second Mac"
 grep -qx 'no, in 1 s' "$work/run/adb-auto-connect.txt" || fail "the auto-connect probe is not recorded"
+untouched "a stop"
 
 # Resume with the phone back and an adb server that attaches it by itself: six windows.
-rm -f "$f/breakreconnect" "$f/nomdns"
+rm -f "$f/breakreconnect" "$f/nomdns" "$f/hub-calls" "$f/lease-calls" "$f/keys" "$f/resets" "$work/run/adb-auto-connect.txt"
 touch "$f/autoconnect"
-rm "$work/run/adb-auto-connect.txt"
-: >"$f/hub-calls"; : >"$f/lease-calls"; : >"$f/keys"; : >"$f/resets"
 run 0
 grep -q '^yes' "$work/run/adb-auto-connect.txt" || fail "an auto-connecting adb server is not recorded"
-for w in w1-on w2-off w3-off w4-on w5-on w6-off; do
-  [ -f "$work/run/$w/done" ] && [ ! -f "$work/run/$w/void" ] || fail "$w is not done"
-  [ -f "$work/run/$w/battery-end.txt" ] || fail "$w has no dumps"
+i=0
+for n in 4 16 8 12 4 16; do
+  i=$((i + 1)); w=$work/run/w$i
+  [ -f "$w/done" ] && [ ! -f "$w/void" ] || fail "w$i is not done"
+  grep -qx "job_ms=18" "$w/window.txt" || fail "w$i does not record Chess's job time: $(tr '\n' ' ' <"$w/window.txt")"
+  grep -qx "runs=$n" "$w/window.txt" || fail "w$i does not count Chess's $n job runs: $(tr '\n' ' ' <"$w/window.txt")"
+  grep -qE '^used_uah=[1-9][0-9]*$' "$w/window.txt" || fail "w$i has no Charge counter use: $(tr '\n' ' ' <"$w/window.txt")"
+  { grep -qx 'discharge_mah=7' "$w/window.txt" && grep -qx 'capacity_mah=1764' "$w/window.txt" && grep -qx 'screen_on_s=0' "$w/window.txt"; } \
+    || fail "w$i's batterystats fields are not read: $(tr '\n' ' ' <"$w/window.txt")"
 done
-[ -f "$work/run/w1-on.void-1/void" ] || fail "the missed-reconnect window is not kept aside"
-[ -s "$work/run/w3-off/adb-seen.txt" ] || fail "the minutes on adb are not recorded"
-for w in w1-on w4-on w5-on; do [ -f "$work/run/$w/code-age.txt" ] || fail "$w has no code age"; done
-[ "$(cat "$f/made")" = 2 ] || fail "not one code per ON block (TEST-0001 for w1, a new one for w4 and w5): $(cat "$f/made") made"
-! code_open || fail "the code is left open after the run"
-[ ! -f "$work/run/code.txt" ] || fail "code.txt is left after the run"
-[ ! -f "$f/violations" ] || fail "an owner's Game, board or code was tapped: $(cat "$f/violations")"
-grep -qE '^tap [^0-9]' "$f/ui-calls" && fail "a tap by label (substring match) was used: taps must be exact, by coordinates"
-[ "$(cat "$f/page")" = launcher ] && [ "$(cat "$f/lastpage")" = home ] || fail "Chess is not left on Home"
+[ -f "$work/run/w1.void-1/void" ] || fail "the missed-reconnect window is not kept aside"
+[ -s "$work/run/w3/adb-seen.txt" ] || fail "the minutes on adb are not recorded"
 [ "$(grep -c off "$f/hub-calls")" = 6 ] && [ "$(tail -1 "$f/hub-calls")" = on ] \
   || fail "power is not off once per window and on at the end: $(tr '\n' ' ' <"$f/hub-calls")"
 awk 'p == "off" && $0 == "off" { bad = 1 } { p = $0 } END { exit bad }' "$f/hub-calls" || fail "two windows without power on between them"
 ! grep -qv '^on$' "$f/resets" || fail "batterystats is reset off the charger"
 [ "$(grep -c SLEEP "$f/keys")" = 6 ] || fail "SLEEP is not sent once per window"
-grep -q POWER "$f/keys" && fail "POWER (a toggle) is used; SLEEP and WAKEUP are idempotent"
-grep -q ' then ' "$f/ui-calls" && fail "taps are chained: one missing label would skip the rest"
 [ "$(grep -c '^renew tester 600$' "$f/lease-calls")" -ge 13 ] || fail "the lease is not renewed at each window's start and end"
-grep -q '^release tester$' "$f/lease-calls" || fail "the lease is not released at the end"
+[ "$(grep -c 'cat >~/.cache/lp3-lease' "$f/ssh-calls")" -ge 13 ] || fail "the mirror is not renewed with the lease"
+released "the end"
+untouched "the run"
 grep -q 'six windows done' "$work/out" || fail "no end message"
 
-# Everything done: a rerun powers nothing off and makes no code.
+# Everything done: a rerun powers nothing off.
 : >"$f/hub-calls"
 run 0
 grep -q off "$f/hub-calls" && fail "a done run starts another window"
-[ "$(cat "$f/made")" = 2 ] || fail "a done run makes a code"
 
-# A code too old for the window (made 30 h ago, still open) is cancelled and replaced.
+# The phone silent on battery at the end: the window keeps batterystats' Discharge, no counter use.
 reset
-echo TEST-0009 >"$f/code"
-echo "TEST-0009 $(($(date +%s) - 108000))" >"$work/run/code.txt"
+touch "$f/asleep"
 run 0
-[ "$(cat "$f/made")" = 2 ] || fail "a code too old for the window is not replaced"
-grep -q 'TEST-0009' "$work/out" && fail "the old code is printed as still open"
-[ ! -f "$f/violations" ] || fail "an owner's Game, board or code was tapped: $(cat "$f/violations")"
+grep -q '^used_uah=' "$work/run/w1/window.txt" && fail "a window without the end-of-window counter claims one"
+[ ! -f "$work/run/w1/battery-end-unplugged.txt" ] || fail "a silent phone still has an on-battery end dump"
 
-# A stop with the code open (the lease lost after window 1): the trap cancels it through the UI.
+# The second Mac's lease held by another session: stop, its file left alone.
 reset
-run 1 FAKE_LEASE_FAIL_AT=3
+mkdir -p "$f/remote/.cache"; printf 'holder: someone-else\nuntil_epoch: 9999999999\n' >"$f/remote/.cache/lp3-lease"
+run 1
+grep -q "second Mac's lease is held by someone-else" "$work/out" || fail "another holder's mirror is not refused"
+grep -qx 'holder: someone-else' "$f/remote/.cache/lp3-lease" || fail "another holder's lease file was changed"
+! grep -q off "$f/hub-calls" 2>/dev/null || fail "a refused mirror still starts a window"
+
+# A lost lease after window 1: stop, phone powered, mirror removed.
+reset
+run 1 FAKE_LEASE_FAIL_AT=4
 grep -q 'lease renew failed' "$work/out" || fail "a lost lease is not reported"
-! code_open || fail "the trap leaves the code open"
-grep -q 'friend code cancelled' "$work/out" || fail "the trap does not say it cancelled the code"
-
-# OFF while the owner's Games ask for 15 min: wait, then stop; no code is made for OFF.
-reset
-touch "$f/ownerfast"
-mkdir -p "$work/run/w1-on" && touch "$work/run/w1-on/done"
-run 1
-grep -q 'OFF not reached: JobScheduler shows fast' "$work/out" || fail "OFF is not held to an idle JobScheduler"
-[ ! -f "$f/made" ] || fail "OFF makes a code"
-
-# Fax numbers on (FAX # in place of CODE): stop with a clear message, nothing tapped but Play online.
-reset
-touch "$f/fax"
-run 1
-grep -q 'FAX #' "$work/out" || fail "fax numbers on is not reported"
-[ ! -f "$f/made" ] && [ ! -f "$f/violations" ] || fail "fax numbers on still makes a code or taps an owner's row"
+[ "$(cat "$f/power")" = on ] || fail "a lost lease leaves the phone unpowered"
+[ ! -f "$f/remote/.cache/lp3-lease" ] || fail "a lost lease leaves the mirror"
 
 # uhubctl not found over ssh: stops before the phone, the lease or Chess, with a stop line in log.txt.
 reset; touch "$f/nouhubctl"
 run 1
 grep -q 'stop: uhubctl -l 9-9 fails over ssh' "$work/run/log.txt" || fail "no stop line for a missing uhubctl in log.txt"
 grep -q 'stopped: status 1' "$work/run/log.txt" || fail "no 'stopped: status' line in log.txt"
-[ ! -f "$f/lease-calls" ] || fail "a missing uhubctl still renews the lease"
-[ ! -f "$f/made" ] || fail "a missing uhubctl still makes a code"
-grep -q '^tap' "$f/ui-calls" 2>/dev/null && fail "a missing uhubctl still taps"
+[ ! -f "$f/lease-calls" ] || fail "a missing uhubctl still touches the lease"
 grep -q 'shell' "$f/adb-calls" 2>/dev/null && fail "a missing uhubctl still talks to the phone"
 # BATTERY_UHUBCTL is the path used for every hub call.
 reset; echo /opt/x/uhubctl >"$f/uhubctl"
 run 1 BATTERY_LEASE_HOLDER=someone-else BATTERY_UHUBCTL=/opt/x/uhubctl
 grep -q 'take the LP3 lease' "$work/out" || fail "BATTERY_UHUBCTL: $(tail -1 "$work/out")"
 grep -qx 'second-mac /opt/x/uhubctl -l 9-9 -p 3 -a on' "$f/ssh-calls" || fail "BATTERY_UHUBCTL is not used by hub()"
-# Stopped in the middle of a window (power off): the trap powers the phone and logs the stop.
+[ ! -f "$f/remote/.cache/lp3-lease" ] || fail "a run without the lease writes the mirror"
+
+# Stopped in the middle of a window (power off): the trap powers the phone, releases, logs the stop.
 reset
-env FAKE_DIR="$f" BATTERY_ADB="$work/adb" BATTERY_SSH_CMD="$work/ssh" BATTERY_UI="$work/ui" LP3_LEASE_SH="$work/lease" \
-  BATTERY_DNSSD="$work/dnssd" BATTERY_DNSSD_S=1 \
-  BATTERY_SSH=second-mac BATTERY_HUB=9-9 BATTERY_PORT=3 BATTERY_LEASE_HOLDER=tester \
-  BATTERY_WINDOW_S=600 BATTERY_TOPUP_S=0 BATTERY_POLL_S=0 BATTERY_RECONNECT_S=1 BATTERY_CHARGE_S=1 \
-  BATTERY_PROBE_S=1 BATTERY_ARM_WAIT_S=1 BATTERY_AGE_MIN_S=1 BATTERY_AGE_MAX_S=100000 \
-  scripts/battery-run.sh FAKE123 "$work/run" >"$work/out" 2>&1 &
+runenv BATTERY_WINDOW_S=600 scripts/battery-run.sh FAKE123 "$work/run" >"$work/out" 2>&1 &
 pid=$!
 for _ in $(seq 300); do [ "$(cat "$f/power")" = off ] && break; sleep 0.1; done
 [ "$(cat "$f/power")" = off ] || fail "mid-window stop: the window never started"
-kill -TERM "$pid"; wait "$pid" 2>/dev/null || true
+pkill -TERM -f "battery-run.sh FAKE123 $work/run"; wait "$pid" 2>/dev/null || true
 [ "$(cat "$f/power")" = on ] || fail "a stop in the middle of a window leaves the phone unpowered"
 grep -q 'stopped: status 130' "$work/run/log.txt" || fail "no 'stopped: status 130' line after a kill"
+released "a kill"
 
 # How connect() finds the phone, each path alone. A run without the lease stops right after the first
 # connect, so "take the LP3 lease" means it connected and "not found" that it did not.
@@ -396,38 +304,54 @@ grep -q 'more than one adb service' "$work/out" || fail "connect: two dns-sd ser
 reset; touch "$f/nomdns"
 finds none "nothing"
 
-# Not Light's signed 0.7.7, or no lease: refused before anything happens.
+# Not Light's signed 0.7.7, a debuggable build, or no lease: refused before anything happens.
 reset
 echo 18 >"$f/version"
 run 1
 grep -q "not Light's signed 0.7.7" "$work/out" || fail "another versionCode is not refused"
 reset
+echo 'DEBUGGABLE ' >"$f/debuggable"
+run 1
+grep -q 'is debuggable' "$work/out" || fail "a debuggable build is not refused"
+reset
 run 1 BATTERY_LEASE_HOLDER=someone-else
 grep -q 'take the LP3 lease' "$work/out" || fail "a run without the lease is not refused"
 ! grep -q off "$f/hub-calls" 2>/dev/null || fail "a refused run powers the phone off"
 
-# --rehearse: refused on a phone or a release build (it skips the lease; on Light's build the code would
-# be a production one), and on an emulator with a debuggable Chess it makes the code and cancels it.
-rehearse() { # <expected exit status>
+# The fit, on windows written by hand: "runs:used_uah[:screen_on_s]" per 4 h window.
+fitrun() {
+  rm -rf "${work:?}/run"
+  mkdir -p "$work/run"
+  local i=0 x n u s
+  for x in "$@"; do
+    i=$((i + 1)); mkdir -p "$work/run/w$i"; touch "$work/run/w$i/done"
+    IFS=: read -r n u s <<<"$x"
+    printf 'seconds=14400\nruns=%s\nused_uah=%s\ndischarge_mah=40\nscreen_on_s=%s\ncapacity_mah=1764\n' \
+      "$n" "$u" "${s:-0}" >"$work/run/w$i/window.txt"
+  done
   set +e
-  env FAKE_DIR="$f" BATTERY_ADB="$work/adb" BATTERY_UI="$work/ui" BATTERY_POLL_S=0 \
-    scripts/battery-run.sh --rehearse fake-phone:5555 "$work/run" >"$work/out" 2>&1
+  scripts/battery-run.sh --fit "$work/run" >"$work/out" 2>&1
   status=$?
   set -e
-  [ "$status" = "$1" ] || fail "--rehearse: exit $status, expected $1"
 }
-reset
-touch "$f/connected"
-echo 'DEBUGGABLE ' >"$f/debuggable"
-rehearse 1
-grep -q 'emulator only' "$work/out" || fail "--rehearse is not refused on a phone"
-echo 1 >"$f/qemu"; rm "$f/debuggable"
-rehearse 1
-grep -q 'needs a debuggable' "$work/out" || fail "--rehearse is not refused on a release build"
-[ ! -f "$f/made" ] || fail "a refused --rehearse makes a code"
-echo 'DEBUGGABLE ' >"$f/debuggable"
-rehearse 0
-{ [ "$(cat "$f/made")" = 1 ] && ! code_open; } || fail "--rehearse on an emulator does not make and cancel a code"
-[ ! -f "$f/violations" ] || fail "--rehearse tapped an owner's row: $(cat "$f/violations")"
+# 40 mAh + 0.5 mAh per run, with a little noise: 2.7 %/day at 15 min, a fail.
+fitrun 4:42010 16:47990 8:44000 12:46010 4:41990 16:48000
+[ "$status" = 0 ] || fail "--fit: exit $status"
+grep -qE '^fit over 6 windows: 0\.50[0-9] mAh per check' "$work/out" || fail "--fit does not find 0.5 mAh per check"
+grep -qE '^15-minute case: 2\.7[0-9] %/day .*\(INFERRED\)$' "$work/out" || fail "--fit: the 15-minute case is not 2.7 %/day INFERRED"
+grep -qx 'verdict: fail (INFERRED)' "$work/out" || fail "--fit: 2.7 %/day is not a fail"
+[ -f "$work/run/fit.txt" ] || fail "--fit does not write fit.txt"
+# 0.05 mAh per run: a pass; a window with the screen on two minutes is left out.
+fitrun 4:40200 16:40800 8:40400 12:40600 4:40200 16:40800:120
+grep -qE '^fit over 5 windows: 0\.050' "$work/out" || fail "--fit does not leave out a window with the screen on"
+grep -q 'left out: screen on 120 s' "$work/out" || fail "--fit does not say why a window is left out"
+grep -qx 'verdict: pass (INFERRED)' "$work/out" || fail "--fit: 0.05 mAh per check is not a pass"
+# Every window at the same runs: no slope, a bound.
+fitrun 4:40000 4:40100 4:39900 4:40000
+grep -q 'no slope' "$work/out" || fail "--fit with no spread of runs claims a slope"
+grep -q 'verdict: inconclusive' "$work/out" || fail "--fit: a bound over 2 %/day is not inconclusive"
+# Noise wider than the effect: below detection, with the spread it would have needed.
+fitrun 4:40000 16:40500 8:41000 12:39500 4:40800 16:39900
+grep -q 'below detection' "$work/out" || fail "--fit does not report below detection"
 
 echo "battery-test: OK"

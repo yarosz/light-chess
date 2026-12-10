@@ -79,20 +79,19 @@ emulator; `RelayEndToEndTest` (`-Drelay.e2e=https://staging.chessfax.com`) passe
 build on the emulator created an Invite Code on staging and synced the redemption. Not yet seen: a
 Move sent from the emulator reaching staging (another session reinstalled the app mid-Game).
 
-## Battery cost of the background sync, plan only, 2026-12-09 (#117, #125; option (e), branch docs/battery-arm-e)
+## Battery cost of the background sync, plan only, 2026-12-10 (#117, #125, #130 to #132; owner's option 2, branch docs/battery-fit)
 
-`docs/battery-plan.md`: what `friend-sync` costs on the LP3, on Light's signed 0.7.7 (production),
-six 4 h windows on battery in a balanced order, from batterystats' screen-off discharge, with the noise
-floor. ON is one pending Invite Code made through the UI and aged 6 h 30 min to 24 h (the hourly
-cadence); OFF is none (owner's option (e), 2026-12-09: no Ticket on production, nothing played). The
-per-check cost is measured; the 15-minute worst case is INFERRED from it (about four times the hourly
-effect, which may fall below detection). Pass mark: 2 % of capacity per day at 15 minutes (owner,
-2026-12-09), so the verdict is INFERRED. `scripts/battery-run.sh` runs it with no person: uhubctl on
-the second Mac for power, adb over wireless debugging, one code per ON block cancelled before OFF and on
-any stop (trap), the lease renewed with a real `until`; `scripts/battery-test.sh` checks it against
-fakes. Not run: it needs the LP3 lease for 45 to 50 h and the main coordinator's go after the merge.
-Every tap is page-checked and exact (never a substring), from Chess's Home; making, cancelling and the
-abort trap were rehearsed on the Chess emulator against staging, not yet on the LP3.
+`docs/battery-plan.md`: what one check of `friend-sync` costs on the LP3, on Light's signed 0.7.7
+(production), and from it the 15-minute worst case, INFERRED. No arms (owner, 2026-12-10): the first
+start of option (e) stopped before its first window when the owner's own Games held Chess on an hourly
+ask without any code of the run's. Six 4 h windows with Chess as the owner left it, never opened by
+the run; each counts Chess's job runs (batterystats checkin `jb`, proven on the emulator) and the
+Charge counter's drop; `scripts/battery-run.sh --fit` fits one against the other (slope = cost per
+check, with its 95 % interval; 15-minute case = slope x 96, INFERRED; the spread of runs it needed when
+it does not resolve). Deadline Reminders off by the owner, confirmed by the coordinator, never changed
+by the script. Pass mark: 2 % of capacity per day at 15 minutes (owner, 2026-12-09). The lease and its
+mirror on the second Mac are renewed and released by the script, also on any stop. Not run: it needs
+the main coordinator's go.
 
 ## Play online's cap of five and the bottom bar, 2026-12-08 (decision log PV77; draft PR, branch ui/limit-five)
 

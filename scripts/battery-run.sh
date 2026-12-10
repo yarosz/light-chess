@@ -1,72 +1,130 @@
 #!/usr/bin/env bash
 # The battery run of docs/battery-plan.md with no person: six 4 h windows on the Light Phone III, on
-# Light's signed Chess (versionCode 19, production), in the order ON OFF OFF ON ON OFF. ON is one pending
-# friend code, made through Chess's UI and aged 6 h 30 min to 24 h, so the background sync runs hourly
-# (NotificationRules.cadence); OFF is no code. The phone sits on a USB hub port
-# that uhubctl on the second Mac switches (over ssh); adb reaches the phone over wireless debugging from
-# this Mac only, found again by mDNS each time because its port can change.
+# Light's signed Chess (versionCode 19, production), with Chess as the owner left it. Nothing is made,
+# played or tapped in Chess, and Chess is never opened: each window counts the runs of Chess's
+# background job and the battery used, and `--fit` fits one against the other. The phone sits on a USB
+# hub port that uhubctl on the second Mac switches (over ssh); adb reaches the phone over wireless
+# debugging from this Mac only, found again each time because its port can change.
 #
 #   scripts/battery-run.sh <serial> <run folder>
+#   scripts/battery-run.sh --fit <run folder>
 #
 # Env (required): BATTERY_SSH, the second Mac's ssh target; BATTERY_HUB and BATTERY_PORT, uhubctl's
-# -l and -p for the phone's port; BATTERY_LEASE_HOLDER, the holder of the LP3 lease you took; LP3_LEASE_SH,
-# the lp3 plugin's lp3-lease.sh. Keep all of them, and the serial, out of the repo.
+# -l and -p for the phone's port; BATTERY_UHUBCTL, uhubctl's path there (default uhubctl, which ssh's
+# non-interactive shell may not find), checked once before anything else; BATTERY_LEASE_HOLDER, the
+# holder of the LP3 lease you took; LP3_LEASE_SH, the lp3 plugin's lp3-lease.sh;
+# BATTERY_REMINDERS_OFF=owner-confirmed: the owner turned Deadline Reminders off for the run. It is the
+# owner's setting: the script never changes it, and cannot read it (a release build's data is private,
+# and the Notifications page would mean opening Chess). Keep all of them, and the serial, out of the
+# repo.
 #
-# Each window: power on and connect; for ON, make a code if none is young enough, for OFF cancel it;
-# recharge to 100 %; for ON wait until the code is 6 h 30 min old; 30 min more on the charger; check the
-# arm in JobScheduler; renew the lease; reset batterystats, power off, SLEEP, adb disconnect, wait 4 h (every
-# minute the phone is back on adb is logged in adb-seen.txt), power on, reconnect within 30 min, dump,
-# renew the lease. Once per run, before the first window, a 5 min probe records whether the shared adb
-# server attaches the phone again by itself (adb-auto-connect.txt). A window is done when its folder holds `done` and no `void`; the script skips done windows, so
-# rerunning it resumes, and an unfinished or void window is moved aside and run again (at most 3 tries).
-# The run ends by releasing the lease. Exit 0 = six windows done; 1 = stopped (the phone is left powered).
-# On any stop, Ctrl-C included, a trap cancels the code through the UI, or says it is still open (it
-# expires 48 h after it was made). The code and when it was made are in code.txt in the run folder.
-# Chess's data, its other Games and their boards are never touched: the only rows tapped are the code's.
+# The lease: the one you took on this Mac, plus its mirror on the second Mac (~/.cache/lp3-lease there,
+# holder "<holder>, mirror"), which the script writes when absent or its own, renews with the lease
+# (600 min, every 30 min while it waits and at each window's start and end), and removes with it. The
+# script releases both at the end and on any stop.
 #
-# --rehearse makes a code on <adb serial> (an emulator with a debug build on staging; it refuses anything
-# else: ro.kernel.qemu must be 1 and Chess debuggable) and cancels it
-# through the same page-checked steps; with `hold` it waits after making it, so stopping it (Ctrl-C,
-# kill) shows the trap cancel the code. No power, lease or mDNS.
-#
-# BATTERY_UHUBCTL is uhubctl's path on the second Mac (default uhubctl, which ssh's non-interactive shell
-# may not find); the script checks it once (`uhubctl -l <hub>`) before anything else.
-#
-# BATTERY_WINDOW_S sets the window (default 14400, 4 h; 28800 when the phone has no Charge counter).
+# Each window: power on and connect; recharge to 100 %; 30 min more on the charger; renew the lease;
+# dumps; reset batterystats, power off, SLEEP, adb disconnect, wait 4 h (every minute the phone is back
+# on adb is logged in adb-seen.txt); reconnect on battery (5 min) to read the Charge counter, then power
+# on (or power on first, and the window has only batterystats' whole-mAh Discharge), dump, count Chess's
+# job runs, renew. Once per run, before the first window, a 5 min probe records whether the shared adb
+# server attaches the phone again by itself (adb-auto-connect.txt). A window is done when its folder
+# holds `done` and no `void`; the script skips done windows, so rerunning it resumes, and an unfinished
+# or void window is moved aside and run again (at most 3 tries). Exit 0 = six windows done; 1 = stopped.
+# Every stop is logged in log.txt and leaves the phone powered.
 #
 # connect() takes, in order: the transport the adb server already has attached for this serial (exactly
 # one), adb's own mDNS, then macOS's dns-sd (BATTERY_DNSSD; empty turns it off), each call bounded to
 # BATTERY_DNSSD_S (3 s) and refusing two services for one serial.
 #
-# For scripts/battery-test.sh only: BATTERY_ADB, BATTERY_SSH_CMD, BATTERY_UI replace adb, ssh and
-# `mise run ui`; BATTERY_TOPUP_S, BATTERY_POLL_S, BATTERY_RECONNECT_S, BATTERY_CHARGE_S, BATTERY_PROBE_S,
-# BATTERY_ARM_WAIT_S, BATTERY_AGE_MIN_S and BATTERY_AGE_MAX_S replace 30 min, the 60 s poll, the 30 min
-# reconnect and 6 h charge deadlines, the 5 min auto-connect probe, the 6 h wait for OFF, and the code's
-# 6 h 30 min and 24 h.
+# BATTERY_WINDOW_S sets the window (default 14400, 4 h; 28800 when the phone has no Charge counter).
+#
+# For scripts/battery-test.sh only: BATTERY_ADB and BATTERY_SSH_CMD replace adb and ssh;
+# BATTERY_TOPUP_S, BATTERY_POLL_S, BATTERY_RECONNECT_S, BATTERY_CHARGE_S, BATTERY_PROBE_S and
+# BATTERY_EARLY_S replace 30 min, the 60 s poll, the 30 min reconnect and 6 h charge deadlines, the
+# 5 min auto-connect probe and the 5 min reconnect on battery.
 set -euo pipefail
 
-usage="usage: scripts/battery-run.sh <serial> <run folder>
-       scripts/battery-run.sh --rehearse <adb serial> <run folder> [hold]"
-rehearse=""
-if [ "${1:-}" = --rehearse ]; then
-  rehearse=${4:-cycle}
-  set -- "$2" "$3"
+if [ "${1:-}" = --fit ]; then
+  [ $# -eq 2 ] && [ -d "$2" ] || { echo "usage: scripts/battery-run.sh --fit <run folder>" >&2; exit 2; }
+  fit=1
+  set -- "" "$2"
+else
+  fit=""
+  [ $# -eq 2 ] && [ -n "$1" ] && [ -d "$2" ] || {
+    echo "usage: scripts/battery-run.sh <serial> <run folder> | --fit <run folder>" >&2
+    exit 2
+  }
 fi
-[ $# -eq 2 ] && [ -n "$1" ] && [ -d "$2" ] || { echo "$usage" >&2; exit 2; }
 serial=$1
 run=$(cd "$2" && pwd)
-# A stop goes to the terminal and to log.txt, since a detached run's terminal output may go unread.
 die() {
   echo "battery: $1" >&2
   echo "battery: $(date -u +%FT%TZ) stop: $1" >>"$run/log.txt"
   exit 1
 }
 log() { echo "battery: $(date -u +%FT%TZ) $1" | tee -a "$run/log.txt"; }
-if [ -z "$rehearse" ]; then
-  for v in BATTERY_SSH BATTERY_HUB BATTERY_PORT BATTERY_LEASE_HOLDER LP3_LEASE_SH; do
-    [ -n "${!v:-}" ] || die "$v is not set"
-  done
+
+# The fit (docs/battery-plan.md, "How to compute the answer"): battery used per hour against Chess's job
+# runs per hour over the good windows, by least squares. The slope is the cost of one run (one check),
+# the intercept the phone's drain with no check. Prints the table, the slope with its 95 % interval, the
+# 15-minute case (INFERRED), the spread of runs the slope needed, and the verdict against 2 %/day.
+if [ -n "$fit" ]; then
+  for w in "$run"/w[1-6]; do
+    [ -f "$w/done" ] && [ ! -f "$w/void" ] && [ -f "$w/window.txt" ] || continue
+    echo "$(basename "$w") $(tr '\n' ' ' <"$w/window.txt") seen=$(grep -c . "$w/adb-seen.txt" 2>/dev/null || true)"
+  done | awk '
+    function v(k,   i, kv) { for (i = 2; i <= NF; i++) { split($i, kv, "="); if (kv[1] == k) return kv[2] } return "" }
+    { n++; name[n] = $1; secs[n] = v("seconds"); runs[n] = v("runs"); uah[n] = v("used_uah"); mah[n] = v("discharge_mah")
+      scr[n] = v("screen_on_s"); jms[n] = v("job_ms"); seen[n] = v("seen"); cap = v("capacity_mah"); if (uah[n] == "") nocounter = 1 }
+    END {
+      if (n == 0) { print "no done windows with window.txt"; exit 1 }
+      # A window is left out when its screen was on over a minute, or its minutes on adb differ from the
+      # median by more than 30 (the condition was not held the same).
+      m = 0; for (i = 1; i <= n; i++) s[++m] = seen[i] + 0
+      for (i = 1; i <= m; i++) for (j = i + 1; j <= m; j++) if (s[j] < s[i]) { t = s[i]; s[i] = s[j]; s[j] = t }
+      med = m % 2 ? s[(m + 1) / 2] : (s[m / 2] + s[m / 2 + 1]) / 2
+      src = nocounter ? "batterystats Discharge (whole mAh)" : "Charge counter"
+      printf "window  hours  runs  job s/run  runs/h  used mAh  mAh/h   (used from: %s)\n", src
+      k = 0
+      for (i = 1; i <= n; i++) {
+        h = secs[i] / 3600; used = nocounter ? mah[i] : uah[i] / 1000
+        why = scr[i] > 60 ? "left out: screen on " scr[i] " s" : (seen[i] - med > 30 || med - seen[i] > 30) ? "left out: " seen[i] " min on adb, median " med : ""
+        printf "%-6s  %5.2f  %4d  %9.2f  %6.2f  %8.1f  %6.2f  %s\n", name[i], h, runs[i], (runs[i] ? jms[i] / runs[i] / 1000 : 0), runs[i] / h, used, used / h, why
+        if (why == "") { k++; x[k] = runs[i] / h; y[k] = used / h }
+      }
+      if (k < 3) { print "fewer than 3 good windows: no fit"; exit 1 }
+      split("12.71 4.30 3.18 2.78 2.57 2.45 2.36 2.31 2.26 2.23", tt, " "); t = tt[k - 2 <= 10 ? k - 2 : 10]
+      for (i = 1; i <= k; i++) { mx += x[i] / k; my += y[i] / k }
+      for (i = 1; i <= k; i++) { sxx += (x[i] - mx) ^ 2; sxy += (x[i] - mx) * (y[i] - my) }
+      cmax = 0.02 * cap / 96
+      printf "capacity %d mAh; 2 %%/day at 96 checks a day is %.3f mAh per check\n", cap, cmax
+      if (sxx == 0) {
+        b = y[1] / x[1]; for (i = 2; i <= k; i++) if (y[i] / x[i] < b) b = y[i] / x[i]
+        printf "every good window ran at %.2f runs/h: no slope. Bound, every mAh charged to the checks: %.3f mAh per check\n", mx, b
+        printf "15-minute case below %.2f %%/day (INFERRED)\n", b * 96 / cap * 100
+        print (b * 96 / cap * 100 <= 2 ? "verdict: pass (INFERRED, bound)" : "verdict: inconclusive (the bound is over 2 %/day; the runs need a spread)")
+        exit 0
+      }
+      b = sxy / sxx; a = my - b * mx
+      for (i = 1; i <= k; i++) r += (y[i] - a - b * x[i]) ^ 2
+      sd = sqrt(r / (k - 2)); se = sd / sqrt(sxx); lo = b - t * se; hi = b + t * se
+      printf "fit over %d windows: %.3f mAh per check (95 %%: %.3f to %.3f), %.2f mAh/h with no check; residual %.3f mAh/h; Sxx %.3f (runs/h)^2\n", k, b, lo, hi, a, sd, sxx
+      if (lo > 0) printf "15-minute case: %.2f %%/day (95 %%: %.2f to %.2f) (INFERRED)\n", b * 96 / cap * 100, lo * 96 / cap * 100, hi * 96 / cap * 100
+      else printf "below detection: a check costs less than %.3f mAh; the 15-minute case less than %.2f %%/day (INFERRED)\n", hi, (hi > 0 ? hi : 0) * 96 / cap * 100
+      if (b > 0) printf "to resolve the slope the runs needed Sxx >= %.3f (runs/h)^2\n", (t * sd / b) ^ 2
+      if (b < cmax) printf "for a verdict the runs needed Sxx >= %.3f (runs/h)^2\n", (t * sd / (cmax - b)) ^ 2
+      print (hi * 96 / cap * 100 <= 2 ? "verdict: pass (INFERRED)" : lo * 96 / cap * 100 > 2 ? "verdict: fail (INFERRED)" : "verdict: inconclusive")
+    }' | tee "$run/fit.txt"
+  exit "${PIPESTATUS[1]}"
 fi
+
+for v in BATTERY_SSH BATTERY_HUB BATTERY_PORT BATTERY_LEASE_HOLDER LP3_LEASE_SH; do
+  [ -n "${!v:-}" ] || die "$v is not set"
+done
+[ "${BATTERY_REMINDERS_OFF:-}" = owner-confirmed ] \
+  || die "BATTERY_REMINDERS_OFF is not owner-confirmed: the owner turns Deadline Reminders off for the run (the script never changes it)"
+case $BATTERY_LEASE_HOLDER in *"'"*) die "BATTERY_LEASE_HOLDER has a quote" ;; esac
 
 cd "$(git rev-parse --show-toplevel)"
 adb="${BATTERY_ADB:-${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb}"
@@ -74,21 +132,17 @@ ssh_cmd="${BATTERY_SSH_CMD:-ssh}"
 uhubctl="${BATTERY_UHUBCTL:-uhubctl}"
 dnssd="${BATTERY_DNSSD-dns-sd}"
 dnssd_s=${BATTERY_DNSSD_S:-3}
-ui_cmd="${BATTERY_UI:-mise run ui}"
 window_s=${BATTERY_WINDOW_S:-14400}
 topup_s=${BATTERY_TOPUP_S:-1800}
 poll_s=${BATTERY_POLL_S:-60}
 reconnect_s=${BATTERY_RECONNECT_S:-1800}
+early_s=${BATTERY_EARLY_S:-300}
 charge_s=${BATTERY_CHARGE_S:-21600}
 probe_s=${BATTERY_PROBE_S:-300}
-arm_wait_s=${BATTERY_ARM_WAIT_S:-21600}
-age_min_s=${BATTERY_AGE_MIN_S:-23400}
-age_max_s=${BATTERY_AGE_MAX_S:-86400}
 version_code=19
 pkg=com.yarosz.chess
-code_file="$run/code.txt"
-order=(on off off on on off)
 target=""
+leased=""
 
 a() { "$adb" -s "$target" "$@"; }
 hub() { $ssh_cmd "$BATTERY_SSH" "$uhubctl" -l "$BATTERY_HUB" -p "$BATTERY_PORT" -a "$1" >/dev/null; }
@@ -167,224 +221,48 @@ wait_power() {
   done
 }
 
+
+iso() { date -u -r "$1" +%FT%TZ 2>/dev/null || date -u -d "@$1" +%FT%TZ; }
+mirror_holder="$BATTERY_LEASE_HOLDER, mirror"
+# The mirror on the second Mac, written for 600 min when absent or ours; another holder's stops the run.
+mirror_renew() {
+  local now until
+  now=$(date +%s)
+  until=$((now + 36000))
+  printf 'holder: %s\npurpose: battery run: 6 windows of 4 h, phone powered by script\nsince: %s\nuntil: %s\nuntil_epoch: %s\n' \
+    "$mirror_holder" "$(iso "$now")" "$(iso "$until")" "$until" |
+    $ssh_cmd "$BATTERY_SSH" "mkdir -p ~/.cache; h=\$(sed -n 's/^holder: //p' ~/.cache/lp3-lease 2>/dev/null); case \"\$h\" in '' | '$mirror_holder') cat >~/.cache/lp3-lease ;; *) cat >/dev/null; echo \"\$h\"; exit 3 ;; esac"
+}
+mirror_release() {
+  $ssh_cmd "$BATTERY_SSH" "[ \"\$(sed -n 's/^holder: //p' ~/.cache/lp3-lease 2>/dev/null)\" = '$mirror_holder' ] && rm -f ~/.cache/lp3-lease; true"
+}
+
 renewed=0
-# Renews the lease for 600 min, at most every 30 min unless $1 is "now".
+# Renews the lease and its mirror for 600 min, at most every 30 min unless $1 is "now".
 renew() {
+  local other
   if [ "${1:-}" = now ] || [ $((SECONDS - renewed)) -ge 1800 ]; then
     "$LP3_LEASE_SH" renew "$BATTERY_LEASE_HOLDER" 600 >/dev/null || die "lease renew failed: not your lease?"
+    other=$(mirror_renew) || die "the second Mac's lease is held by ${other:-someone else}"
     renewed=$SECONDS
   fi
 }
 
-# The arm in JobScheduler: the shortest Minimum latency of Chess's jobs. WorkManager registers
-# friend-sync as a one-off job it enqueues again each period: about 15 min is "fast"; up to 70 min is
-# "periodic" (the hourly band, or 30 min, or an hourly job updated mid-period); longer, or no Chess job,
-# is "idle" (the owner's Games waiting more than 24 h ask for 3 h).
-arm_now() {
-  a shell dumpsys jobscheduler | tr -d '\r' | awk -v p="$pkg/" '
-    /^ *JOB / { chess = index($0, p) > 0 }
-    chess && /Minimum latency: \+/ {
-      s = $0; sub(/.*Minimum latency: \+/, "", s); sub(/ .*/, "", s); t = 0
-      while (match(s, /^[0-9]+(ms|d|h|m|s)/)) {
-        u = substr(s, 1, RLENGTH); n = u + 0; unit = u; sub(/^[0-9]+/, "", unit)
-        t += unit == "d" ? n * 86400 : unit == "h" ? n * 3600 : unit == "m" ? n * 60 : unit == "s" ? n : 0
-        s = substr(s, RLENGTH + 1)
-      }
-      if (!found || t < min) { min = t; found = 1 }
-    }
-    END { print (!found ? "idle" : min <= 1200 ? "fast" : min <= 4200 ? "periodic" : "idle") }'
-}
-
-ui() { ANDROID_SERIAL=$target $ui_cmd "$@"; }
-settle() { sleep "$((poll_s < 1 ? poll_s : 1))"; }
-open_chess() {
-  a shell input keyevent KEYCODE_WAKEUP
-  a shell am start -n "$(a shell cmd package resolve-activity --brief $pkg | tr -d '\r' | tail -1)" >/dev/null 2>&1
-  settle
-}
-
-# Reads the screen into $activity and $nodes: one line per element, tab-separated: tappable (1/0),
-# text, spoken label, x, y, from the `mise run ui` tree.
-screen() {
-  local tree
-  tree=$(ui 2>/dev/null) || tree=""
-  activity=$(sed -n 's/^@ //p' <<<"$tree" | head -1)
-  nodes=$(awk '/^@ / || /^\(\* tappable/ { next }
-    { t = ($0 ~ /^ *\*/) ? 1 : 0; text = ""; desc = ""; x = ""; y = ""
-      if (match($0, /"[^"]*"/)) text = substr($0, RSTART + 1, RLENGTH - 2)
-      if (match($0, / ~[^#(]*/)) { desc = substr($0, RSTART + 2, RLENGTH - 2); sub(/ +$/, "", desc) }
-      if (match($0, /\([0-9]+,[0-9]+\)$/)) { split(substr($0, RSTART + 1, RLENGTH - 2), xy, ","); x = xy[1]; y = xy[2] }
-      print t "\t" text "\t" desc "\t" x "\t" y }' <<<"$tree")
-}
-# The page title: the first plain text in the top bar.
-title() { awk -F'\t' '$1 == 0 && $2 != "" && $5 != "" && $5 <= 120 { print $2; exit }' <<<"$nodes"; }
-has_text() { awk -F'\t' -v t="$1" '$2 == t { f = 1 } END { exit !f }' <<<"$nodes"; }
-has_back() { awk -F'\t' '$1 == 1 && $3 == "Back" { f = 1 } END { exit !f }' <<<"$nodes"; }
-in_chess() { [[ $activity == "$pkg/"* ]]; }
-on_home() { in_chess && [ "$(title)" = Chess ] && ! has_back; }
-on_list() { in_chess && [[ $(title) == "Play online" || $(title) == "Play online · "* ]]; }
-on_page() { in_chess && [ "$(title)" = "$1" ]; }
-on_invite() { on_page Invite && has_text "$1" && has_text "Tell your friend this code. It works once, for 48 hours."; }
-
-# Taps the one tappable element whose text or spoken label is exactly $1 (any case), by its
-# coordinates; fails, tapping nothing, when there is none. Never a substring: a near miss could be
-# a row of the owner's Games.
-tap_exact() {
-  local xy
-  xy=$(awk -F'\t' -v l="$1" 'BEGIN { l = tolower(l) } $1 == 1 && (tolower($2) == l || tolower($3) == l) { print $4, $5; exit }' <<<"$nodes")
-  [ -n "$xy" ] || return 1
-  # shellcheck disable=SC2086
-  ui tap $xy >/dev/null 2>&1 || return 1
-  settle
-}
-# The code's own row on Play online: its text is the code, or the code then " · " and its state.
-tap_code_row() {
-  local xy
-  xy=$(awk -F'\t' -v c="$1" '$1 == 1 && ($2 == c || index($2, c " · ") == 1) { print $4, $5; exit }' <<<"$nodes")
-  [ -n "$xy" ] || return 1
-  # shellcheck disable=SC2086
-  ui tap $xy >/dev/null 2>&1 || return 1
-  settle
-}
-
-# Chess's Home (title "Chess", no back arrow), by system back, at most 8 steps. Chess reopens on its
-# last page; the run always leaves it on Home, so only the first open can land elsewhere (the plan asks
-# the owner to leave it on Home), and then nothing is tapped on that page: only back.
-reach_home() {
-  local i
-  for i in 1 2 3 4 5 6 7 8; do
-    screen
-    if ! in_chess; then
-      open_chess
-      continue
-    fi
-    on_home && return 0
-    log "Chess on \"$(title)\", not Home: back"
-    ui key back >/dev/null 2>&1 || true
-    settle
-  done
-  return 1
-}
-leave_on_home() { reach_home || true; ui key home >/dev/null 2>&1 || true; }
-open_list() {
-  reach_home || return 1
-  tap_exact "Play online" || tap_exact "Play online*" || return 1
-  screen
-  on_list
-}
-code_age() { echo $(($(date +%s) - $(cut -d' ' -f2 "$code_file"))); }
-
-# Home, Play online, CODE, Create code (the row), CREATE CODE (the bar), each on the page it belongs
-# to; the code is read from its own invite page only.
-create_code() {
-  local i code=""
-  open_list || die "Play online not reached from Home"
-  if awk -F'\t' '$1 == 1 && (tolower($2) == "fax #" || $3 == "Fax numbers") { f = 1 } END { exit !f }' <<<"$nodes"; then
-    leave_on_home
-    die "Play online shows FAX # (fax numbers on): this plan makes codes through CODE only; turn beta's fax numbers off or amend the plan"
-  fi
-  tap_exact Code || { leave_on_home; die "no CODE on Play online (at its cap of five?)"; }
-  screen
-  { on_page "Share or enter a code" && tap_exact "Create code"; } || { leave_on_home; die "not on Share or enter a code"; }
-  screen
-  { on_page "New game" && tap_exact "Create code"; } || { leave_on_home; die "not on New game"; }
-  for i in $(seq 30); do
-    screen
-    if on_page Invite && has_text "Tell your friend this code. It works once, for 48 hours."; then
-      code=$(awk -F'\t' '$2 ~ /^[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]-[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]$/ { print $2; exit }' <<<"$nodes")
-      [ -n "$code" ] && break
-    fi
-    sleep "$((poll_s < 2 ? poll_s : 2))"
-  done
-  [ -n "$code" ] || { leave_on_home; die "no invite page with a code after CREATE CODE"; }
-  echo "$code $(date +%s)" >"$code_file"
-  leave_on_home
-  log "friend code made; ON windows start once it is $age_min_s s old"
-}
-
-# Home, Play online, the code's own row, then CANCEL twice on the invite page showing this code (the
-# second confirms). Done when Play online no longer lists the code. Returns 1, tapping nothing more,
-# when a page is not the expected one.
-cancel_code() {
-  local code i
-  code=$(cut -d' ' -f1 "$code_file")
-  open_list || { leave_on_home; return 1; }
-  if tap_code_row "$code"; then
-    screen
-    { on_invite "$code" && tap_exact Cancel; } || { leave_on_home; return 1; }
-    screen
-    { on_invite "$code" && has_text "Tap again to cancel" && tap_exact Cancel; } || { leave_on_home; return 1; }
-  fi
-  for i in $(seq 12); do
-    open_list || { leave_on_home; return 1; }
-    if ! awk -F'\t' -v c="$code" '$2 == c || index($2, c " · ") == 1 { f = 1 } END { exit !f }' <<<"$nodes"; then
-      leave_on_home
-      rm -f "$code_file"
-      log "friend code cancelled"
-      return 0
-    fi
-    sleep "$((poll_s < 10 ? poll_s : 10))"
-  done
-  leave_on_home
-  return 1
-}
-
-# Any stop: cancel the code if there is one, or say it is still open.
+# Any stop: the phone powered, both leases released, the stop logged.
 on_exit() {
   local status=$?
   trap - EXIT
-  # Any stop leaves the phone powered, also one in the middle of a window.
   [ "$status" -eq 0 ] || hub on 2>/dev/null || true
-  if [ "$status" -ne 0 ] && [ -f "$code_file" ]; then
-    if { [ -n "$target" ] && [ "$("$adb" -s "$target" get-state 2>/dev/null)" = device ]; } || connect "$((reconnect_s < 120 ? reconnect_s : 120))"; then
-      cancel_code || true
-    fi
-    [ -f "$code_file" ] && echo "battery: friend code $(cut -d' ' -f1 "$code_file") is still open: cancel it in" \
-      "Chess (Play online, the code, CANCEL twice); it expires 48 h after it was made" >&2
+  if [ -n "$leased" ]; then
+    "$LP3_LEASE_SH" release "$BATTERY_LEASE_HOLDER" >/dev/null 2>&1 || true
+    mirror_release >/dev/null 2>&1 || true
+    [ "$status" -eq 0 ] || echo "battery: $(date -u +%FT%TZ) lease and its mirror released" >>"$run/log.txt"
   fi
   [ "$status" -eq 0 ] || echo "battery: $(date -u +%FT%TZ) stopped: status $status" >>"$run/log.txt"
   exit "$status"
 }
 trap on_exit EXIT
 trap 'exit 130' INT TERM
-
-# For ON: a code that will still be under 24 h old when the window ends, made now if needed. For OFF:
-# no code, and JobScheduler idle within $arm_wait_s (the owner's Games may ask faster for a while).
-prepare_arm() {
-  local until
-  if [ "$1" = on ]; then
-    # 4 h of margin for the recharge and the 30 min on the charger before the window starts.
-    if [ -f "$code_file" ] && [ "$(code_age)" -gt $((age_max_s - window_s - 14400)) ]; then
-      cancel_code || die "could not cancel the old friend code"
-    fi
-    [ -f "$code_file" ] || create_code
-  else
-    if [ -f "$code_file" ]; then cancel_code || die "could not cancel the friend code"; fi
-    until=$((SECONDS + arm_wait_s))
-    until [ "$(arm_now)" = idle ]; do
-      [ "$SECONDS" -lt "$until" ] || die "OFF not reached: JobScheduler shows $(arm_now) after ${arm_wait_s}s"
-      renew
-      sleep "$poll_s"
-    done
-  fi
-}
-
-# For ON, after the recharge: wait for the code's age, then JobScheduler must show the periodic job.
-check_arm() {
-  local i
-  if [ "$1" = on ]; then
-    until [ "$(code_age)" -ge "$age_min_s" ]; do
-      renew
-      sleep "$poll_s"
-    done
-    for i in $(seq 12); do
-      [ "$(arm_now)" = periodic ] && return 0
-      sleep "$((poll_s < 10 ? poll_s : 10))"
-    done
-    die "ON not reached: the code is $(code_age) s old, JobScheduler shows $(arm_now)"
-  fi
-  [ "$(arm_now)" = idle ] || die "OFF lost before the window: JobScheduler shows $(arm_now)"
-}
 
 power_on() {
   hub on
@@ -413,7 +291,7 @@ probe_auto_connect() {
     sleep "$poll_s"
     if attached; then
       echo "yes, after $((SECONDS - start)) s" >"$run/adb-auto-connect.txt"
-      log "the adb server attaches the phone again by itself: windows record it, the same in both arms"
+      log "the adb server attaches the phone again by itself: windows record it"
       return 0
     fi
   done
@@ -431,26 +309,31 @@ wait_window() {
   done
 }
 
-run_window() { # <folder> <arm>
-  local w=$1 arm=$2 k
+# Chess's job runs since the batterystats reset: the run counts of its uid's `jb` lines in
+# `dumpsys batterystats --checkin` (the same number as "Job ...: (N times)" in the text dump; proven on
+# the emulator, 2026-12-10). Every Chess job counts: WorkManager runs friend-sync under one tag.
+count_runs() { # <checkin file> <uid>
+  awk -F, -v u="$2" '$2 == u && $3 == "l" && $4 == "jb" { n += $7 } END { print n + 0 }' "$1"
+}
+# Their total time in ms (the 6th field): a sync takes seconds, a wake of WorkManager that does no sync
+# milliseconds, so runs with almost no time say the count holds empty wakes.
+job_ms() { # <checkin file> <uid>
+  awk -F, -v u="$2" '$2 == u && $3 == "l" && $4 == "jb" { n += $6 } END { print n + 0 }' "$1"
+}
+# A duration as batterystats prints it ("1h 2m 3s 45ms"), in whole seconds.
+dur_s() {
+  awk '{ t = 0; for (i = 1; i <= NF; i++) { u = $i; n = u + 0; sub(/^[0-9]+/, "", u)
+    t += u == "d" ? n * 86400 : u == "h" ? n * 3600 : u == "m" ? n * 60 : u == "s" ? n : 0 } print t }'
+}
+
+run_window() { # <folder>
+  local w=$1 k start end c0 c1
   mkdir -p "$w"
   power_on
-  prepare_arm "$arm"
   charge
-  if [ "$arm" = on ]; then check_arm on; fi
   log "at 100 %, $topup_s s more on the charger"
   sleep "$topup_s"
-  check_arm "$arm"
   renew now
-  if [ "$arm" = on ]; then
-    if [ $(($(code_age) + window_s)) -gt "$age_max_s" ]; then
-      echo "the code would pass $age_max_s s during the window" >"$w/void"
-      touch "$w/done"
-      log "$(basename "$w") not started: the code is too old; a new one is made"
-      return 0
-    fi
-    echo "code age at start: $(code_age) s" >"$w/code-age.txt"
-  fi
   a shell dumpsys battery >"$w/battery-start.txt"
   for k in system:screen_brightness system:screen_brightness_mode global:wifi_on global:bluetooth_on \
     global:airplane_mode_on global:mobile_data global:adb_wifi_enabled; do
@@ -461,16 +344,23 @@ run_window() { # <folder> <arm>
   a shell dumpsys batterystats --reset >/dev/null
   hub off
   wait_power false 60 || { hub on; die "uhubctl off, but the phone still reports USB powered"; }
-  date -u +%FT%TZ >"$w/start.txt"
+  start=$(date +%s)
+  iso "$start" >"$w/start.txt"
   a shell dumpsys battery >"$w/battery-unplugged.txt"
   a shell input keyevent KEYCODE_SLEEP
   "$adb" disconnect "$target" >/dev/null 2>&1 || true
-  log "$(basename "$w") started, $arm, ${window_s}s on battery"
+  log "$(basename "$w") started, ${window_s}s on battery"
 
   wait_window "$w"
 
+  # On battery still: the Charge counter at the end, if the phone answers within $early_s.
+  end=$(date +%s)
+  if connect "$early_s"; then
+    end=$(date +%s)
+    a shell dumpsys battery >"$w/battery-end-unplugged.txt"
+  fi
   hub on
-  date -u +%FT%TZ >"$w/end.txt"
+  iso "$end" >"$w/end.txt"
   if ! connect "$reconnect_s"; then
     echo "no adb within ${reconnect_s}s of power on" >"$w/void"
     die "$(basename "$w"): phone not back on adb within ${reconnect_s}s; window void, phone left powered"
@@ -480,28 +370,22 @@ run_window() { # <folder> <arm>
   a shell dumpsys battery >"$w/battery-end.txt"
   a shell dumpsys jobscheduler >"$w/jobs.txt"
   a shell am get-standby-bucket $pkg >"$w/bucket-end.txt"
+  c0=$(sed -n 's/^ *Charge counter: *//p' "$w/battery-unplugged.txt" | tr -d '\r')
+  c1=""
+  [ ! -f "$w/battery-end-unplugged.txt" ] || c1=$(sed -n 's/^ *Charge counter: *//p' "$w/battery-end-unplugged.txt" | tr -d '\r')
+  {
+    echo "seconds=$((end - start))"
+    echo "runs=$(count_runs "$w/checkin.txt" "$uid")"
+    echo "job_ms=$(job_ms "$w/checkin.txt" "$uid")"
+    if [ -n "$c0" ] && [ -n "$c1" ]; then echo "used_uah=$((c0 - c1))"; fi
+    echo "discharge_mah=$(sed -n 's/^  Discharge: \([0-9]*\) mAh.*/\1/p' "$w/batterystats.txt" | head -1)"
+    echo "screen_on_s=$(sed -n 's/^  Screen on: \([^(]*\).*/\1/p' "$w/batterystats.txt" | head -1 | dur_s)"
+    echo "capacity_mah=$(sed -n 's/.*Capacity: \([0-9]*\).*/\1/p' "$w/batterystats.txt" | head -1)"
+  } >"$w/window.txt"
   renew now
   touch "$w/done"
-  log "$(basename "$w") ended, on adb for $(cat "$w/adb-seen.txt" 2>/dev/null | wc -l | tr -d ' ') polls of ${poll_s}s"
+  log "$(basename "$w") ended: $(tr '\n' ' ' <"$w/window.txt")on adb $(grep -c . "$w/adb-seen.txt" 2>/dev/null || echo 0) polls"
 }
-
-if [ -n "$rehearse" ]; then
-  target=$serial
-  # shellcheck disable=SC2329 # the trap calls it
-  hub() { :; }
-  [ "$(a get-state 2>/dev/null)" = device ] || die "$target is not attached"
-  # Never a phone: rehearsal skips the lease, and on Light's build it would make a production code.
-  [ "$(a shell getprop ro.kernel.qemu | tr -d '\r')" = 1 ] || die "--rehearse runs on an emulator only: $target is not one"
-  a shell dumpsys package $pkg | grep pkgFlags | grep -q DEBUGGABLE \
-    || die "--rehearse needs a debuggable (staging) Chess on $target, not a release build"
-  create_code
-  if [ "$rehearse" = hold ]; then
-    log "holding the code; stop this to see the trap cancel it"
-    while :; do sleep 5; done
-  fi
-  cancel_code || die "could not cancel the friend code"
-  exit 0
-fi
 
 "$ssh_cmd" "$BATTERY_SSH" "$uhubctl" -l "$BATTERY_HUB" >/dev/null 2>&1 \
   || die "$uhubctl -l $BATTERY_HUB fails over ssh to $BATTERY_SSH: not on its PATH there? (BATTERY_UHUBCTL takes a full path)"
@@ -511,21 +395,20 @@ connect "$reconnect_s" || die "phone $serial not found by adb mdns services (_ad
 a shell dumpsys package $pkg | grep -qE "versionCode=$version_code([^0-9]|\$)" \
   || die "$pkg is not Light's signed 0.7.7 (versionCode $version_code)"
 a shell dumpsys package $pkg | grep pkgFlags | grep -q DEBUGGABLE && die "$pkg is debuggable: not Light's signed build"
+uid=$(a shell dumpsys package $pkg | tr -d '\r' | sed -nE 's/.*(appId|userId)=([0-9]+).*/\2/p' | head -1)
+[ -n "$uid" ] || die "no uid for $pkg in dumpsys package"
 "$LP3_LEASE_SH" renew "$BATTERY_LEASE_HOLDER" 600 >/dev/null || die "take the LP3 lease as $BATTERY_LEASE_HOLDER first"
-renewed=$SECONDS
+leased=1
+renew now
 [ -f "$run/adb-auto-connect.txt" ] || probe_auto_connect
 
-i=0
-while [ "$i" -lt 6 ]; do
-  arm=${order[$i]}
-  w="$run/w$((i + 1))-$arm"
-  if [ -f "$w/done" ] && [ ! -f "$w/void" ]; then i=$((i + 1)); continue; fi
-  tries=$(find "$run" -maxdepth 1 -name "$(basename "$w").void-*" | wc -l | tr -d ' ')
-  [ "$tries" -lt 3 ] || die "$(basename "$w") void 3 times: stop and look"
+for i in 1 2 3 4 5 6; do
+  w="$run/w$i"
+  if [ -f "$w/done" ] && [ ! -f "$w/void" ]; then continue; fi
+  tries=$(find "$run" -maxdepth 1 -name "w$i.void-*" | wc -l | tr -d ' ')
+  [ "$tries" -lt 3 ] || die "w$i void 3 times: stop and look"
   if [ -d "$w" ]; then mv "$w" "$w.void-$((tries + 1))"; fi
-  run_window "$w" "$arm"
+  run_window "$w"
 done
-if [ -f "$code_file" ]; then cancel_code || die "could not cancel the friend code at the end"; fi
 hub on
-"$LP3_LEASE_SH" release "$BATTERY_LEASE_HOLDER" >/dev/null || true
-log "six windows done; lease released"
+log "six windows done; lease and its mirror released"
