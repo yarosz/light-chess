@@ -22,7 +22,7 @@ cat >"$work/adb" <<'EOF'
 #!/usr/bin/env bash
 # Fake adb over wireless debugging; the phone's state is in $FAKE_DIR.
 d=$FAKE_DIR
-addr=fake-phone:5555
+addr=$(cat "$d/addr" 2>/dev/null || echo fake-phone:5555)
 echo "$*" >>"$d/adb-calls"
 case "$*" in
   "mdns services")
@@ -36,13 +36,21 @@ case "$*" in
     # The adb server's mDNS auto-connect, when $d/autoconnect exists.
     [ -f "$d/autoconnect" ] && [ ! -f "$d/nomdns" ] && touch "$d/connected"
     [ -f "$d/connected" ] && printf '%s\tdevice\n' "$addr"
+    # Other wireless transports, "<ip:port> <serial>" per line.
+    [ -f "$d/others" ] && awk '{ print $1 "\tdevice" }' "$d/others"
+    echo "emulator-5554\tdevice"
     exit 0 ;;
 esac
+if [ "$1" = -s ] && [ -f "$d/others" ] && grep -q "^$2 " "$d/others"; then
+  [ "$3 $4 $5" = "shell getprop ro.serialno" ] && awk -v t="$2" '$1 == t { print $2 }' "$d/others" && exit 0
+  echo "error: device offline" >&2; exit 1
+fi
 [ "$1" = -s ] && [ "$2" = "$addr" ] && [ -f "$d/connected" ] || { echo "error: device not found" >&2; exit 1; }
 shift 2
 case "$*" in
   get-state) echo device ;;
   "shell getprop ro.product.model") echo TLP301 ;;
+  "shell getprop ro.serialno") echo FAKE123 ;;
   "shell getprop ro.kernel.qemu") cat "$d/qemu" 2>/dev/null ;;
   "shell dumpsys package com.yarosz.chess") printf '    versionCode=%s minSdk=34\n    pkgFlags=[ HAS_CODE %sALLOW_CLEAR_USER_DATA ]\n' "$(cat "$d/version")" "$(cat "$d/debuggable" 2>/dev/null)" ;;
   "shell cmd package resolve-activity --brief com.yarosz.chess") printf 'priority=0\ncom.yarosz.chess/com.thelightphone.sdk.LightActivity\n' ;;
@@ -187,6 +195,24 @@ if args[0] == "tap":
     act(hits[0])
 EOF
 
+cat >"$work/dnssd" <<'EOF'
+#!/usr/bin/env bash
+# Fake macOS dns-sd: the instances in $FAKE_DIR/dnssd (one per line) resolve to fake-host.local.:5555,
+# and fake-host.local. to 192.0.2.10 (a documentation address). Like the real one, it never exits.
+d=$FAKE_DIR
+echo "dnssd $*" >>"$d/adb-calls"
+case "$1" in
+  -B) echo "Timestamp     A/R    Flags  if Domain               Service Type         Instance Name"
+      # Each instance twice, as on two interfaces.
+      [ -f "$d/dnssd" ] && while read -r i; do
+        for n in 14 15; do echo "18:00:00.000  Add        2  $n local.               _adb-tls-connect._tcp. $i"; done
+      done <"$d/dnssd" ;;
+  -L) echo "18:00:00.000  $2._adb-tls-connect._tcp.local. can be reached at fake-host.local.:5555 (interface 15)" ;;
+  -G) [ "$3" = fake-host.local. ] && echo "18:00:00.000  Add  40000002      15  fake-host.local.                       192.0.2.10                                 120" ;;
+esac
+exec sleep 60
+EOF
+
 cat >"$work/lease" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >>"$FAKE_DIR/lease-calls"
@@ -194,13 +220,14 @@ n=$(grep -c . "$FAKE_DIR/lease-calls")
 [ -n "${FAKE_LEASE_FAIL_AT:-}" ] && [ "$n" -ge "$FAKE_LEASE_FAIL_AT" ] && exit 4
 [ "$2" = tester ]
 EOF
-chmod +x "$work/adb" "$work/ssh" "$work/ui" "$work/lease"
+chmod +x "$work/adb" "$work/ssh" "$work/ui" "$work/lease" "$work/dnssd"
 
 run() { # <expected exit status> [env...]
   local want=$1
   shift
   set +e
   env FAKE_DIR="$f" BATTERY_ADB="$work/adb" BATTERY_SSH_CMD="$work/ssh" BATTERY_UI="$work/ui" LP3_LEASE_SH="$work/lease" \
+    BATTERY_DNSSD="$work/dnssd" BATTERY_DNSSD_S=1 \
     BATTERY_SSH=second-mac BATTERY_HUB=9-9 BATTERY_PORT=3 BATTERY_LEASE_HOLDER=tester \
     BATTERY_WINDOW_S=1 BATTERY_TOPUP_S=0 BATTERY_POLL_S=0 BATTERY_RECONNECT_S=1 BATTERY_CHARGE_S=1 \
     BATTERY_PROBE_S=1 BATTERY_ARM_WAIT_S=1 BATTERY_AGE_MIN_S=1 BATTERY_AGE_MAX_S=100000 "$@" \
@@ -296,6 +323,44 @@ touch "$f/fax"
 run 1
 grep -q 'FAX #' "$work/out" || fail "fax numbers on is not reported"
 [ ! -f "$f/made" ] && [ ! -f "$f/violations" ] || fail "fax numbers on still makes a code or taps an owner's row"
+
+# How connect() finds the phone, each path alone. A run without the lease stops right after the first
+# connect, so "take the LP3 lease" means it connected and "not found" that it did not.
+finds() { # <expected: found|none> <what>
+  run 1 BATTERY_LEASE_HOLDER=someone-else
+  case "$1" in
+    found) grep -q 'take the LP3 lease' "$work/out" || fail "connect: $2: not found" ;;
+    none) grep -q 'not found by adb mdns services' "$work/out" || fail "connect: $2: found something" ;;
+  esac
+  ! pgrep -f "$work/dnssd" >/dev/null || fail "connect: $2: a dns-sd is left running"
+}
+# 1. The server already has the phone attached: used, without asking mDNS.
+reset; touch "$f/connected" "$f/nomdns"
+finds found "already attached"
+grep -q 'mdns services' "$f/adb-calls" && fail "connect: already attached, but mDNS was asked"
+# Two attached transports with this serial: neither is used; adb's mDNS then is.
+reset; touch "$f/connected"; echo "other-phone:5555 FAKE123" >"$f/others"
+finds found "two attached, then mDNS"
+grep -q 'more than one transport' "$work/out" || fail "connect: two attached transports are not refused"
+grep -qx 'connect fake-phone:5555' "$f/adb-calls" || fail "connect: two attached, mDNS not used"
+# An attached transport of another phone is not ours.
+reset; touch "$f/nomdns"; echo "other-phone:5555 OTHER99" >"$f/others"
+finds none "another phone attached"
+# 2. adb's mDNS lists the phone.
+reset
+finds found "adb mDNS"
+grep -q '^dnssd' "$f/adb-calls" && fail "connect: adb mDNS found it, but dns-sd was asked"
+# 3. adb's mDNS lists nothing; dns-sd lists one service for this serial (and one of a longer serial).
+reset; touch "$f/nomdns"; echo 192.0.2.10:5555 >"$f/addr"; printf 'adb-FAKE123-x1y2\nadb-FAKE1234-zz99\n' >"$f/dnssd"
+finds found "dns-sd, one match"
+grep -qx 'connect 192.0.2.10:5555' "$f/adb-calls" || fail "connect: dns-sd's address is not connected"
+# Two services for this serial: refused.
+reset; touch "$f/nomdns"; echo 192.0.2.10:5555 >"$f/addr"; printf 'adb-FAKE123-aaaa\nadb-FAKE123-bbbb\n' >"$f/dnssd"
+finds none "dns-sd, two matches"
+grep -q 'more than one adb service' "$work/out" || fail "connect: two dns-sd services are not refused"
+# Nothing anywhere.
+reset; touch "$f/nomdns"
+finds none "nothing"
 
 # Not Light's signed 0.7.7, or no lease: refused before anything happens.
 reset

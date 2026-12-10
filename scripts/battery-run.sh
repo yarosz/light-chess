@@ -31,6 +31,10 @@
 #
 # BATTERY_WINDOW_S sets the window (default 14400, 4 h; 28800 when the phone has no Charge counter).
 #
+# connect() takes, in order: the transport the adb server already has attached for this serial (exactly
+# one), adb's own mDNS, then macOS's dns-sd (BATTERY_DNSSD; empty turns it off), each call bounded to
+# BATTERY_DNSSD_S (3 s) and refusing two services for one serial.
+#
 # For scripts/battery-test.sh only: BATTERY_ADB, BATTERY_SSH_CMD, BATTERY_UI replace adb, ssh and
 # `mise run ui`; BATTERY_TOPUP_S, BATTERY_POLL_S, BATTERY_RECONNECT_S, BATTERY_CHARGE_S, BATTERY_PROBE_S,
 # BATTERY_ARM_WAIT_S, BATTERY_AGE_MIN_S and BATTERY_AGE_MAX_S replace 30 min, the 60 s poll, the 30 min
@@ -59,6 +63,8 @@ fi
 cd "$(git rev-parse --show-toplevel)"
 adb="${BATTERY_ADB:-${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb}"
 ssh_cmd="${BATTERY_SSH_CMD:-ssh}"
+dnssd="${BATTERY_DNSSD-dns-sd}"
+dnssd_s=${BATTERY_DNSSD_S:-3}
 ui_cmd="${BATTERY_UI:-mise run ui}"
 window_s=${BATTERY_WINDOW_S:-14400}
 topup_s=${BATTERY_TOPUP_S:-1800}
@@ -79,12 +85,58 @@ a() { "$adb" -s "$target" "$@"; }
 hub() { $ssh_cmd "$BATTERY_SSH" uhubctl -l "$BATTERY_HUB" -p "$BATTERY_PORT" -a "$1" >/dev/null; }
 battery_field() { a shell dumpsys battery | sed -n "s/^ *$1: *//p" | tr -d '\r' | head -1; }
 
-# The phone's _adb-tls-connect address (ip:port) from mDNS, connected; within $1 seconds or fail.
+# Runs dns-sd, which never exits by itself, for at most $dnssd_s seconds, then kills it.
+dnssd_for() {
+  local p
+  "$dnssd" "$@" 2>/dev/null &
+  p=$!
+  sleep "$dnssd_s"
+  kill "$p" 2>/dev/null || true
+  wait "$p" 2>/dev/null || true
+}
+
+# The phone's _adb-tls-connect address as ip:port through macOS's mDNS (dns-sd), when adb's own mDNS
+# lists nothing (adb 36's Openscreen listed the phone only some of the time on this Mac, 2026-12-09).
+dnssd_address() {
+  local inst host port ip
+  [ -n "$dnssd" ] && command -v "$dnssd" >/dev/null || return 0
+  inst=$(dnssd_for -B _adb-tls-connect._tcp local. | awk -v s="adb-$serial-" '$2 == "Add" && index($NF, s) == 1 { print $NF }' | sort -u)
+  [ -n "$inst" ] || return 0
+  if [ "$(wc -l <<<"$inst")" -gt 1 ]; then
+    log "dns-sd lists more than one adb service for this serial: using none" >&2
+    return 0
+  fi
+  read -r host port < <(dnssd_for -L "$inst" _adb-tls-connect._tcp local. |
+    sed -n 's/.* can be reached at \(.*\)\.:\([0-9]*\) .*/\1 \2/p' | head -1)
+  [ -n "${host:-}" ] && [ -n "${port:-}" ] || return 0
+  ip=$(dnssd_for -G v4 "$host." | awk '$2 == "Add" && $NF ~ /^[0-9]+$/ && $(NF - 1) ~ /^[0-9.]+$/ { print $(NF - 1); exit }')
+  [ -n "$ip" ] && echo "$ip:$port"
+}
+
+# The wireless transport (ip:port) the adb server already has attached whose phone has this serial,
+# if exactly one does.
+attached_address() {
+  local t hits=()
+  for t in $("$adb" devices | awk '$2 == "device" && $1 ~ /:[0-9]+$/ { print $1 }'); do
+    [ "$("$adb" -s "$t" shell getprop ro.serialno 2>/dev/null | tr -d '\r')" = "$serial" ] && hits+=("$t")
+  done
+  if [ "${#hits[@]}" -gt 1 ]; then
+    log "adb has more than one transport for this serial: using none" >&2
+    return 0
+  fi
+  [ "${#hits[@]}" -eq 0 ] || echo "${hits[0]}"
+}
+
+# The phone's _adb-tls-connect address (ip:port), connected; within $1 seconds or fail. First the
+# transport the server already has attached (its mDNS auto-connect may have done it); else adb's mDNS,
+# which lists the phone only some of the time; else macOS's dns-sd.
 connect() {
   local until=$((SECONDS + $1)) found
   while :; do
-    found=$("$adb" mdns services 2>/dev/null | awk -v s="adb-$serial" \
+    found=$(attached_address)
+    [ -n "$found" ] || found=$("$adb" mdns services 2>/dev/null | awk -v s="adb-$serial" \
       'index($1, s) == 1 && $2 ~ /_adb-tls-connect/ { print $3; exit }')
+    [ -n "$found" ] || found=$(dnssd_address)
     if [ -n "$found" ]; then
       "$adb" connect "$found" >/dev/null 2>&1 || true
       if [ "$("$adb" -s "$found" get-state 2>/dev/null)" = device ]; then
