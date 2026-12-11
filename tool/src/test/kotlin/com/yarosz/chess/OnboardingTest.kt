@@ -102,7 +102,7 @@ class OnboardingTest {
         assertEquals(OnboardingStep.MATE, o.step)
         assertEquals(sq("d1"), o.selected)
         assertEquals(OnboardingPulse.MATE_SQUARE, o.pulse)
-        assertEquals(sq("d8"), o.swellTarget, "d8's target dot swells, no ring (PV84)")
+        assertEquals(sq("d8"), o.swellTarget, "d8's target dot swells, no ring (PV87)")
         o = o.tap("a2", "e8")
         assertEquals(sq("d1"), o.selected, "another piece, or a square no rook reaches, changes nothing")
         assertEquals(OperaGame.START_PLY, o.shownPly)

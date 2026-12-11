@@ -51,7 +51,7 @@ enum class OnboardingStep {
     DONE,
 }
 
-/** What swells on How to play's screen (PV84): one thing at most, the next thing to touch. */
+/** What swells on How to play's screen (PV87): one thing at most, the next thing to touch. */
 enum class OnboardingPulse {
     /** The marker over the rook on d1, before it is selected. */
     ROOK,
@@ -110,12 +110,12 @@ data class Onboarding(
             else -> null
         }
 
-    /** The target dot that swells on the board (PV84): d8, after a miss. */
+    /** The target dot that swells on the board (PV87): d8, after a miss. */
     val swellTarget: Square?
         get() = OperaGame.MATE_SQUARE.takeIf { pulse == OnboardingPulse.MATE_SQUARE }
 
     /**
-     * Whether the board draws its check ring (PV84, owner: one thing draws attention at a time): only
+     * Whether the board draws its check ring (PV87, owner: one thing draws attention at a time): only
      * while nothing else points, so for the moment of mate before the wheel tab comes, never beside the
      * tab, Latest or the arrow. Every other board keeps its ring.
      */
@@ -126,7 +126,7 @@ data class Onboarding(
 
     /**
      * The wheel tab beside the wheel, with the way its arrow asks to turn; null while it is away. It
-     * steps aside while Latest ripples (PV84: one thing at a time).
+     * steps aside while Latest ripples (PV87: one thing at a time).
      */
     val wheelTab: Wheel?
         get() = when (step) {

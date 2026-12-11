@@ -661,7 +661,7 @@ class StripFitTest {
     }
 
     /**
-     * PV84 (backlog 9): How to play's Latest never reaches its caption. On the LP3, 0.7.7's oval round
+     * PV87 (backlog 9): How to play's Latest never reaches its caption. On the LP3, 0.7.7's oval round
      * Latest crossed "Paul Morphy, Paris, 1858". Now the caption takes the row's top line (`Fine`, 18.64
      * dp in the stand-in) and Latest's label, plain as on every board, rides in the room below it: with
      * a letter fully lifted by the ripple its ink stays at least 0.5 dp clear of the caption's line, and

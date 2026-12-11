@@ -104,7 +104,7 @@ class OnboardingViewModel : BoardViewModel<Unit>() {
 }
 
 /**
- * How to play's row under the board (PV82, PV84): the caption's line, LightOS `Fine` (25 design px at
+ * How to play's row under the board (PV82, PV87): the caption's line, LightOS `Fine` (25 design px at
  * a line height of 1.15, as the top bar's title), then the room Latest's label rides in. Latest
  * ripples (owner): each letter lifts [RIPPLE_LIFT] and settles, [RIPPLE_STAGGER_MS] after the one
  * before, over [RIPPLE_RISE_MS], then all rest for [RIPPLE_REST_MS]. The label's whole travel, its
@@ -202,7 +202,7 @@ class OnboardingScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                         )
                         if (o.pulse == OnboardingPulse.ROOK) RookMarker()
                     }
-                    // The row under the board (PV84): the caption on its top line, where a Game's board has
+                    // The row under the board (PV87): the caption on its top line, where a Game's board has
                     // its Captured Pieces (E12), and the instruction or Latest centred in the room below.
                     Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         val captionLine = with(LocalDensity.current) { OnboardingLayout.CAPTION_LINE_DESIGN_PX.designVerticalPxToSp().toDp() }
@@ -263,7 +263,7 @@ private fun RookMarker() {
 }
 
 /**
- * Latest under the caption (PV84): the board's own button, LightOS `Button` in caps with no outline,
+ * Latest under the caption (PV87): the board's own button, LightOS `Button` in caps with no outline,
  * its target the room's full height. While it is asked for, its letters ripple ([OnboardingLayout]).
  */
 @Composable

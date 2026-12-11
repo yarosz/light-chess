@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.painter.Painter
 
 /**
- * PV84 (owner): How to play rings nothing to call attention. The thing itself swells and back, one
+ * PV87 (owner): How to play rings nothing to call attention. The thing itself swells and back, one
  * beat every [MS] each way, while it is asked for: the back arrow to [ARROW] (the owner's mock, about
  * 1.3), d8's target dot to [DOT] (a small mark, which at 1.15 hardly reads; 0.24 of the square across).
  */
@@ -37,7 +37,7 @@ fun rememberBeat(): State<Float> =
         0f, 1f, infiniteRepeatable(tween(Swell.MS), RepeatMode.Reverse), label = "beat",
     )
 
-/** [inner] tinted [tint], scaled about its centre to [Swell.ARROW] on [beat]: LightOS's back arrow, swelling (PV84). */
+/** [inner] tinted [tint], scaled about its centre to [Swell.ARROW] on [beat]: LightOS's back arrow, swelling (PV87). */
 class SwellPainter(private val inner: Painter, private val tint: Color, private val beat: State<Float>) : Painter() {
     override val intrinsicSize: Size get() = inner.intrinsicSize
 

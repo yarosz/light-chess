@@ -74,7 +74,7 @@ enum class LastMoveMark { PLAYED, UNSENT }
  * corner marks alone when [lastMoveMark] is [LastMoveMark.UNSENT] (PV43).
  * [hint] gets a ring on the piece to move (the Puzzle Hint, A6, or the Game Hint, B5), and [hintTarget]
  * a target mark on the Game Hint's destination; [motion] slides the piece that just moved.
- * How to play (PV84) passes [checkRing] false while something else points, and [swellTarget], a
+ * How to play (PV87) passes [checkRing] false while something else points, and [swellTarget], a
  * target whose dot swells instead of being ringed.
  */
 @Composable

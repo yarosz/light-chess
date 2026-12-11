@@ -1,6 +1,6 @@
 # Ledger
 
-## How to play: no rings, one thing at a time, 2026-12-11 (decision log PV84; backlog 9, draft PR, branch fix/howtoplay-latest-overlap)
+## How to play: no rings, one thing at a time, 2026-12-11 (decision log PV87; backlog 9, draft PR, branch fix/howtoplay-latest-overlap)
 
 On the owner's LP3 (0.7.7) Latest's oval crossed the caption in Review. Now Latest is a plain label
 that ripples under the caption, the back arrow swells (1.3), d8's dot after a miss swells (1.5), the

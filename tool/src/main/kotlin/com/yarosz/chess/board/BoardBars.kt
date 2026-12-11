@@ -128,7 +128,7 @@ object BarLayout {
  * what system back does) and the Menu mark at its right ([menu], where the board has a Menu), and the
  * status as its title: `Fine`, centred, at most 18 grid units wide as the SDK's title is, but on up to
  * [BarLayout.TITLE_MAX_LINES] lines (E3), which the SDK's one-line title can't. With [backSwell] the
- * arrow itself swells to the beat (How to play, PV84), in the SDK's place and target.
+ * arrow itself swells to the beat (How to play, PV87), in the SDK's place and target.
  */
 @Composable
 fun BoardTopBar(status: String, back: StripButton, menu: StripButton? = null, modifier: Modifier = Modifier, backSwell: State<Float>? = null) {
@@ -160,7 +160,7 @@ fun BoardTopBar(status: String, back: StripButton, menu: StripButton? = null, mo
 }
 
 /**
- * PV84: LightOS's back arrow as the SDK's own icon button, the same drawable, size and tint as
+ * PV87: LightOS's back arrow as the SDK's own icon button, the same drawable, size and tint as
  * `LightIcon` draws, scaled about its centre to [beat].
  */
 @Composable

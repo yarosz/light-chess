@@ -73,7 +73,7 @@ PieceVectors
 Shades
 Marks
 BoardViewModel
-# How to play's emphasis without rings (PV84): the swell of the arrow and d8's dot, and the row under its board
+# How to play's emphasis without rings (PV87): the swell of the arrow and d8's dot, and the row under its board
 Swell
 SwellPainter
 OnboardingLayout

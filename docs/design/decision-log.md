@@ -3188,7 +3188,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Why: the owner's mock, kept to a board and a wheel the player already has; the wheel's direction
   waits for the phone before anyone is shown it unasked.
 ## How to play: no rings, one thing at a time (owner, 2026-12-11)
-- PV84 RULING (owner, 2026-12-11, from the LP3 screenshots of 0.7.7; AMENDS PV82's pulses): "I would
+- PV87 RULING (owner, 2026-12-11, from the LP3 screenshots of 0.7.7; AMENDS PV82's pulses): "I would
   rather not draw any circles but instead have the text/icon/piece itself swell in size", and "having
   two things drawn attention to is gonna confuse the player about what to press". Contradiction: on
   the LP3, Light's signed 0.7.7, in Review ("Review · 17 of 33") the oval drawn round Latest crossed
