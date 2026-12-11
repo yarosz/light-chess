@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +22,7 @@ import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -125,10 +127,11 @@ object BarLayout {
  * E1: the board's top bar, light-sdk's `LightTopBar` itself for the back arrow ([back], which does
  * what system back does) and the Menu mark at its right ([menu], where the board has a Menu), and the
  * status as its title: `Fine`, centred, at most 18 grid units wide as the SDK's title is, but on up to
- * [BarLayout.TITLE_MAX_LINES] lines (E3), which the SDK's one-line title can't.
+ * [BarLayout.TITLE_MAX_LINES] lines (E3), which the SDK's one-line title can't. With [backSwell] the
+ * arrow itself swells to the beat (How to play, PV87), in the SDK's place and target.
  */
 @Composable
-fun BoardTopBar(status: String, back: StripButton, menu: StripButton? = null, modifier: Modifier = Modifier) {
+fun BoardTopBar(status: String, back: StripButton, menu: StripButton? = null, modifier: Modifier = Modifier, backSwell: State<Float>? = null) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     val unit = BarLayout.unit(screenWidth)
     Box(modifier.fillMaxWidth().height(BarLayout.topBarHeight(screenWidth))) {
@@ -146,10 +149,26 @@ fun BoardTopBar(status: String, back: StripButton, menu: StripButton? = null, mo
             )
         }
         LightTopBar(
-            leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = back.onClick, contentDescription = back.description),
+            leftButton = if (backSwell == null) {
+                LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = back.onClick, contentDescription = back.description)
+            } else {
+                swellingBack(back, backSwell)
+            },
             rightButton = menu?.let { menuMark(it) },
         )
     }
+}
+
+/**
+ * PV87: LightOS's back arrow as the SDK's own icon button, the same drawable, size and tint as
+ * `LightIcon` draws, scaled about its centre to [beat].
+ */
+@Composable
+private fun swellingBack(back: StripButton, beat: State<Float>): LightBarButton.Icon {
+    val arrow = painterResource(LightIcons.BACK.drawableResource)
+    val color = LightThemeTokens.colors.content
+    val painter = remember(arrow, color, beat) { SwellPainter(arrow, color, beat) }
+    return LightBarButton.Icon(painter = painter, onClick = back.onClick, contentDescription = back.description)
 }
 
 /** E1, LD3: the Menu mark as a LightOS top bar's right button, on the boards and the invite page. */

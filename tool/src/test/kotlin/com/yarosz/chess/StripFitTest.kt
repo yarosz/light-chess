@@ -6,6 +6,7 @@ import com.yarosz.chess.board.CapturedRowLayout
 import com.yarosz.chess.board.POSITION_VIEW_SIZE
 import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.board.StripLayout
+import com.yarosz.chess.board.Swell
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.correspondence.Refusal
@@ -657,6 +658,36 @@ class StripFitTest {
     private fun labelInk(captured: Boolean): Pair<Float, Float> {
         val baseline = labelBaseline(captured)
         return baseline - BarLayout.BUTTON_INK_ASCENT * buttonEm to baseline + BarLayout.BUTTON_INK_DESCENT * buttonEm
+    }
+
+    /**
+     * PV87 (backlog 9): How to play's Latest never reaches its caption. On the LP3, 0.7.7's oval round
+     * Latest crossed "Paul Morphy, Paris, 1858". Now the caption takes the row's top line (`Fine`, 18.64
+     * dp in the stand-in) and Latest's label, plain as on every board, rides in the room below it: with
+     * a letter fully lifted by the ripple its ink stays at least 0.5 dp clear of the caption's line, and
+     * at rest at least 0.5 dp clear of the app area's bottom. The back arrow, swollen, stays inside the
+     * top bar.
+     */
+    @Test
+    fun howToPlaysLatestNeverReachesTheCaption() {
+        val captionLine = AkkuratProxy.size(OnboardingLayout.CAPTION_LINE_DESIGN_PX)
+        assertEquals(18.64f, captionLine, 0.01f)
+        val (top, bottom) = OnboardingLayout.latestInk(actionRowHeight.dp, captionLine.dp, buttonEm.dp)
+        assertTrue(top.value >= captionLine + 0.5f, "Latest's lifted ink starts at ${top.value} dp; the caption's line ends at $captionLine dp")
+        assertTrue(bottom.value <= actionRowHeight - 0.5f, "Latest's ink ends at ${bottom.value} dp of the $actionRowHeight dp row")
+        assertTrue(OnboardingLayout.RIPPLE_LIFT.value * LP3_PX_PER_DP >= 10f, "the ripple still reads: ${OnboardingLayout.RIPPLE_LIFT}")
+        val unit = BarLayout.unit(LP3_WIDTH_DP.dp).value
+        assertTrue(unit * LightBarButtonDefaults.ICON_SIZE_UNITS * Swell.ARROW <= BarLayout.topBarHeight(LP3_WIDTH_DP.dp).value)
+    }
+
+    /** The owner's ripple: letters 90 ms apart, each up and down in 0.45 s, then 1 s at rest; one letter at a time at its peak. */
+    @Test
+    fun latestRipplesLeftToRightThenRests() {
+        assertEquals(5 * 90 + 450 + 1_000, OnboardingLayout.ripplePeriodMs("LATEST".length))
+        assertEquals(1f, OnboardingLayout.rippleLift(0, 225f), 1e-4f)
+        assertEquals(0f, OnboardingLayout.rippleLift(1, 80f))
+        assertEquals(1f, OnboardingLayout.rippleLift(5, 5 * 90 + 225f), 1e-4f)
+        for (i in 0 until 6) assertEquals(0f, OnboardingLayout.rippleLift(i, 1_000f), "all rest after the wave")
     }
 
     /** Fifteen pieces taken, every kind among them: the widest end (P3's `CapturedRowTest`). */

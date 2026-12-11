@@ -74,6 +74,8 @@ enum class LastMoveMark { PLAYED, UNSENT }
  * corner marks alone when [lastMoveMark] is [LastMoveMark.UNSENT] (PV43).
  * [hint] gets a ring on the piece to move (the Puzzle Hint, A6, or the Game Hint, B5), and [hintTarget]
  * a target mark on the Game Hint's destination; [motion] slides the piece that just moved.
+ * How to play (PV87) passes [checkRing] false while something else points, and [swellTarget], a
+ * target whose dot swells instead of being ringed.
  */
 @Composable
 fun PositionView(
@@ -89,7 +91,10 @@ fun PositionView(
     hintTarget: Square? = null,
     motion: Motion? = null,
     pieceSet: PieceSet = PieceSet.DEFAULT,
+    checkRing: Boolean = true,
+    swellTarget: Square? = null,
 ) {
+    val beat = if (swellTarget == null) null else rememberBeat()
     val slide = remember { Animatable(1f) }
     LaunchedEffect(motion) {
         if (motion == null) {
@@ -150,7 +155,7 @@ fun PositionView(
             }
     ) {
         val cell = size.width / 8f
-        val checked = checkedKing(position)
+        val checked = checkedKing(position)?.takeIf { checkRing }
         drawSquares(lastMove, lastMoveMark, bottom, cell, measurer, markedSquares(position, lastMove, input, checked, hint, hintTarget))
         checked?.let { king ->
             drawCircle(
@@ -204,7 +209,8 @@ fun PositionView(
                         style = Stroke(cell * Marks.CAPTURE_RING_STROKE),
                     )
                 } else {
-                    drawCircle(gray(Shades.MARKER), radius = cell * Marks.DOT_RADIUS, center = center)
+                    val dot = if (target == swellTarget && beat != null) Swell.scale(beat.value, Swell.DOT) else 1f
+                    drawCircle(gray(Shades.MARKER), radius = cell * Marks.DOT_RADIUS * dot, center = center)
                 }
             }
             input.dragOver?.takeIf { lifted != null }?.let { over ->

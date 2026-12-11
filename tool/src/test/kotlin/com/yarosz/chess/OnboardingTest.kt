@@ -49,6 +49,7 @@ class OnboardingTest {
         o = o.tap("d1")
         assertEquals(sq("d1"), o.selected)
         assertNull(o.pulse, "a selected rook asks for nothing more")
+        assertNull(o.swellTarget)
 
         o = o.tap("d8")
         assertEquals(OnboardingStep.INTRO, o.step)
@@ -79,7 +80,10 @@ class OnboardingTest {
         assertEquals("Review · 31 of 33", o.title)
         assertNull(o.hint, "the pulse is the instruction")
         assertEquals(OnboardingPulse.LATEST, o.pulse)
+        assertNull(o.swellTarget)
         assertTrue(o.latestShows)
+        assertNull(o.wheelTab, "the tab steps aside while Latest ripples")
+        assertFalse(o.checkRingShows, "Latest is the one thing pointing")
 
         o = o.latest()
         assertEquals(OnboardingStep.ARROW, o.step)
@@ -98,6 +102,7 @@ class OnboardingTest {
         assertEquals(OnboardingStep.MATE, o.step)
         assertEquals(sq("d1"), o.selected)
         assertEquals(OnboardingPulse.MATE_SQUARE, o.pulse)
+        assertEquals(sq("d8"), o.swellTarget, "d8's target dot swells, no ring (PV87)")
         o = o.tap("a2", "e8")
         assertEquals(sq("d1"), o.selected, "another piece, or a square no rook reaches, changes nothing")
         assertEquals(OperaGame.START_PLY, o.shownPly)

@@ -1,10 +1,24 @@
 package com.yarosz.chess
 
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import com.thelightphone.sdk.ui.lightClickable
+import com.yarosz.chess.board.StripLayout
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -16,13 +30,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,7 +42,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -38,12 +49,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
@@ -53,7 +62,6 @@ import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeController
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.designVerticalPxToSp
-import com.thelightphone.sdk.ui.lightClickable
 import com.yarosz.chess.board.BarLayout
 import com.yarosz.chess.board.BoardTopBar
 import com.yarosz.chess.board.MoveInput
@@ -62,6 +70,7 @@ import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.board.PositionView
 import com.yarosz.chess.board.Shades
 import com.yarosz.chess.board.StripButton
+import com.yarosz.chess.board.rememberBeat
 import com.yarosz.chess.board.Touch
 import com.yarosz.chess.board.Wheel
 import com.yarosz.chess.rules.Side
@@ -91,6 +100,49 @@ class OnboardingViewModel : BoardViewModel<Unit>() {
     override fun onWheel(key: Wheel): Boolean {
         onboarding = onboarding.wheel(key) ?: return false
         return true
+    }
+}
+
+/**
+ * How to play's row under the board (PV82, PV87): the caption's line, LightOS `Fine` (25 design px at
+ * a line height of 1.15, as the top bar's title), then the room Latest's label rides in. Latest
+ * ripples (owner): each letter lifts [RIPPLE_LIFT] and settles, [RIPPLE_STAGGER_MS] after the one
+ * before, over [RIPPLE_RISE_MS], then all rest for [RIPPLE_REST_MS]. The label's whole travel, its
+ * ink at rest plus the lift, is centred in the room, so a lifted letter never reaches the caption
+ * and a settled one never the app area's bottom. `StripFitTest` checks both on the LP3.
+ */
+object OnboardingLayout {
+    const val CAPTION_LINE_DESIGN_PX = BarLayout.TITLE_DESIGN_PX * BarLayout.TITLE_LINE_HEIGHT
+
+    /**
+     * The owner's mock lifts 14 px at 1080 wide; the LP3's row has 17.4 dp of room under the caption
+     * for 13.8 dp of ink, so 3.6 dp (about 11 px) is the most that keeps 0.5 dp clear either side.
+     */
+    val RIPPLE_LIFT: Dp = 3.6.dp
+    const val RIPPLE_STAGGER_MS = 90
+    const val RIPPLE_RISE_MS = 450
+    const val RIPPLE_REST_MS = 1_000
+
+    /** One ripple of a [letters]-letter label and its rest. */
+    fun ripplePeriodMs(letters: Int): Int = (letters - 1) * RIPPLE_STAGGER_MS + RIPPLE_RISE_MS + RIPPLE_REST_MS
+
+    /** How far letter [index] is lifted at [ms] into the period, 0 to 1: up and back down, as half a sine. */
+    fun rippleLift(index: Int, ms: Float): Float {
+        val t = (ms - index * RIPPLE_STAGGER_MS) / RIPPLE_RISE_MS
+        return if (t <= 0f || t >= 1f) 0f else sin(PI.toFloat() * t)
+    }
+
+    /** Latest's baseline from the row's top: the row [rowHeight] tall, the caption's line [captionLine], `Button` [em]. */
+    fun latestBaseline(rowHeight: Dp, captionLine: Dp, em: Dp): Dp {
+        val ink = em * (BarLayout.BUTTON_INK_ASCENT + BarLayout.BUTTON_INK_DESCENT)
+        val travel = ink + RIPPLE_LIFT
+        return captionLine + (rowHeight - captionLine - travel) / 2 + RIPPLE_LIFT + em * BarLayout.BUTTON_INK_ASCENT
+    }
+
+    /** Latest's ink from the row's top: its top with a letter fully lifted, and its bottom at rest. */
+    fun latestInk(rowHeight: Dp, captionLine: Dp, em: Dp): Pair<Dp, Dp> {
+        val baseline = latestBaseline(rowHeight, captionLine, em)
+        return baseline - em * BarLayout.BUTTON_INK_ASCENT - RIPPLE_LIFT to baseline + em * BarLayout.BUTTON_INK_DESCENT
     }
 }
 
@@ -131,10 +183,11 @@ class OnboardingScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Top,
                 ) {
-                    Box {
-                        BoardTopBar(o.title, StripButton(UiCopy.BACK_DESCRIPTION) { vm.arrow() })
-                        if (o.pulse == OnboardingPulse.ARROW) ArrowHalo()
-                    }
+                    BoardTopBar(
+                        o.title,
+                        StripButton(UiCopy.BACK_DESCRIPTION) { vm.arrow() },
+                        backSwell = if (o.pulse == OnboardingPulse.ARROW) rememberBeat() else null,
+                    )
                     Box(Modifier.size(POSITION_VIEW_SIZE)) {
                         PositionView(
                             position = o.position,
@@ -144,16 +197,23 @@ class OnboardingScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                             onTouch = vm::touch,
                             description = UiCopy.BOARD_DESCRIPTION,
                             pieceSet = pieceSet ?: PieceSet.DEFAULT,
+                            checkRing = o.checkRingShows,
+                            swellTarget = o.swellTarget,
                         )
-                        BoardPulse(o.pulse)
+                        if (o.pulse == OnboardingPulse.ROOK) RookMarker()
                     }
+                    // The row under the board (PV87): the caption on its top line, where a Game's board has
+                    // its Captured Pieces (E12), and the instruction or Latest centred in the room below.
                     Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        LightText(UiCopy.ONBOARDING_CAPTION, LightTextVariant.Fine, lighten = true, align = TextAlign.Center, maxLines = 1)
+                        val captionLine = with(LocalDensity.current) { OnboardingLayout.CAPTION_LINE_DESIGN_PX.designVerticalPxToSp().toDp() }
+                        Box(Modifier.fillMaxWidth().height(captionLine), contentAlignment = Alignment.TopCenter) {
+                            LightText(UiCopy.ONBOARDING_CAPTION, LightTextVariant.Fine, lighten = true, align = TextAlign.Center, maxLines = 1)
+                        }
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             val hint = o.hint
                             when {
                                 hint != null -> Instruction(hint)
-                                o.latestShows -> LatestButton(o.pulse == OnboardingPulse.LATEST) { vm.latest() }
+                                o.latestShows -> LatestButton(captionLine, rippling = o.pulse == OnboardingPulse.LATEST) { vm.latest() }
                             }
                         }
                     }
@@ -163,13 +223,6 @@ class OnboardingScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
         }
     }
 }
-
-/** A beat, 0 to 1 and back over [PULSE_MS]. Composed only while something pulses, so a still screen draws no frames. */
-@Composable
-private fun rememberPulse(): State<Float> =
-    rememberInfiniteTransition(label = "pulse").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(PULSE_MS), RepeatMode.Reverse), label = "beat",
-    )
 
 /** An instruction: italic, unlike every title and the caption (PV82). */
 @Composable
@@ -188,74 +241,75 @@ private fun Instruction(text: String) {
     )
 }
 
+/** The marker bobbing over the rook on d1, drawn over the board. */
 @Composable
-private fun LatestButton(pulsing: Boolean, onClick: () -> Unit) {
-    val pulse = if (pulsing) rememberPulse() else null
-    val color = LightThemeTokens.colors.content
+private fun RookMarker() {
+    val beat = rememberBeat()
+    val dark = Color(Shades.argb(Shades.MARKER))
+    Canvas(Modifier.size(POSITION_VIEW_SIZE)) {
+        val cell = size.width / 8
+        val x = OperaGame.ROOK.file * cell + cell / 2
+        val tip = 7 * cell - cell * 0.05f + cell * 0.12f * beat.value
+        val half = cell * 0.2f
+        val triangle = Path().apply {
+            moveTo(x - half, tip - cell * 0.3f)
+            lineTo(x + half, tip - cell * 0.3f)
+            lineTo(x, tip)
+            close()
+        }
+        drawPath(triangle, dark, style = Stroke(cell * 0.06f))
+        drawPath(triangle, Color.White)
+    }
+}
+
+/**
+ * Latest under the caption (PV87): the board's own button, LightOS `Button` in caps with no outline,
+ * its target the room's full height. While it is asked for, its letters ripple ([OnboardingLayout]).
+ */
+@Composable
+private fun LatestButton(captionLine: Dp, rippling: Boolean, onClick: () -> Unit) {
+    val label = ActionBarLayout.label(UiCopy.LATEST)
+    val em = with(LocalDensity.current) { LightThemeTokens.typography.button.fontSize.value.designVerticalPxToSp().toDp() }
+    val clock = if (rippling) {
+        val period = OnboardingLayout.ripplePeriodMs(label.length)
+        rememberInfiniteTransition(label = "ripple").animateFloat(
+            0f, period.toFloat(), infiniteRepeatable(tween(period, easing = LinearEasing), RepeatMode.Restart), label = "ms",
+        )
+    } else {
+        null
+    }
     Box(
         Modifier
             .fillMaxHeight()
             .lightClickable(onClickLabel = UiCopy.LATEST_DESCRIPTION, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = UiCopy.LATEST_DESCRIPTION }
-            .drawBehind {
-                val beat = pulse?.value ?: return@drawBehind
-                val grow = 2.dp.toPx() * beat
-                drawRoundRect(
-                    color.copy(alpha = 0.4f + 0.6f * beat),
-                    topLeft = Offset(-grow, -grow),
-                    size = Size(size.width + 2 * grow, size.height + 2 * grow),
-                    cornerRadius = CornerRadius(size.height / 2 + grow),
-                    style = Stroke(2.dp.toPx()),
+            .semantics(mergeDescendants = true) { contentDescription = UiCopy.LATEST_DESCRIPTION }
+            .padding(horizontal = StripLayout.BUTTON_PADDING),
+    ) {
+        Row(Modifier.latestLine(captionLine, em)) {
+            label.forEachIndexed { i, letter ->
+                LightText(
+                    letter.toString(),
+                    LightTextVariant.Button,
+                    maxLines = 1,
+                    modifier = Modifier.graphicsLayer {
+                        translationY = -OnboardingLayout.RIPPLE_LIFT.toPx() * (clock?.let { OnboardingLayout.rippleLift(i, it.value) } ?: 0f)
+                    },
                 )
             }
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        LightText(ActionBarLayout.label(UiCopy.LATEST), LightTextVariant.Button, maxLines = 1)
-    }
-}
-
-/** A ring pulsing around the top bar's back arrow, which LightOS's bar draws. */
-@Composable
-private fun ArrowHalo() {
-    val pulse = rememberPulse()
-    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-    val unit = BarLayout.unit(screenWidth)
-    val color = LightThemeTokens.colors.content
-    Canvas(Modifier.width(screenWidth).height(BarLayout.topBarHeight(screenWidth))) {
-        val center = Offset((unit * (BarLayout.TOP_BAR_PADDING_UNITS + BarLayout.MARK_TARGET_UNITS / 2)).toPx(), size.height / 2)
-        drawCircle(color, radius = (unit * 1.2f).toPx() * (1f + 0.12f * pulse.value), center = center, style = Stroke(2.dp.toPx()))
-    }
-}
-
-/** The marker bobbing over the rook on d1, or the ring pulsing on d8, drawn over the board. */
-@Composable
-private fun BoardPulse(pulse: OnboardingPulse?) {
-    if (pulse != OnboardingPulse.ROOK && pulse != OnboardingPulse.MATE_SQUARE) return
-    val beat = rememberPulse()
-    val dark = Color(Shades.argb(Shades.MARKER))
-    Canvas(Modifier.size(POSITION_VIEW_SIZE)) {
-        val cell = size.width / 8
-        val file = OperaGame.ROOK.file
-        val x = file * cell + cell / 2
-        if (pulse == OnboardingPulse.ROOK) {
-            val tip = 7 * cell - cell * 0.05f + cell * 0.12f * beat.value
-            val half = cell * 0.2f
-            val triangle = Path().apply {
-                moveTo(x - half, tip - cell * 0.3f)
-                lineTo(x + half, tip - cell * 0.3f)
-                lineTo(x, tip)
-                close()
-            }
-            drawPath(triangle, dark, style = Stroke(cell * 0.06f))
-            drawPath(triangle, Color.White)
-        } else {
-            val center = Offset(x, cell / 2)
-            val radius = cell * 0.4f * (1f + 0.12f * beat.value)
-            drawCircle(dark, radius, center, style = Stroke(cell * 0.12f))
-            drawCircle(Color.White, radius, center, style = Stroke(cell * 0.06f))
         }
     }
+}
+
+/**
+ * Places Latest's label so its baseline is [OnboardingLayout.latestBaseline] from the top of the row
+ * under the board, which begins [captionLine] above the room this label fills.
+ */
+private fun Modifier.latestLine(captionLine: Dp, em: Dp): Modifier = layout { measurable, constraints ->
+    val text = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    if (!constraints.hasBoundedHeight) return@layout layout(text.width, text.height) { text.place(0, 0) }
+    val room = constraints.maxHeight
+    val baseline = (OnboardingLayout.latestBaseline(room.toDp() + captionLine, captionLine, em) - captionLine).roundToPx()
+    layout(text.width, room) { text.place(0, baseline - text[FirstBaseline]) }
 }
 
 /**
@@ -268,7 +322,7 @@ private fun WheelTab(turn: Wheel?, shownPly: Int) {
     if (turn != null) last = turn
     val slide by animateDpAsState(if (turn != null) 0.dp else -TAB_REACH, tween(TAB_SLIDE_MS), label = "tab")
     if (turn == null && slide <= -TAB_REACH) return
-    val bob by rememberPulse()
+    val bob by rememberBeat()
     val color = LightThemeTokens.colors.content
     val background = LightThemeTokens.colors.background
     // The arrow points the way the wheel's rim moves under the thumb for this turn.
@@ -305,7 +359,6 @@ private fun WheelTab(turn: Wheel?, shownPly: Int) {
  */
 private const val WHEEL_BACK_TURNS_DOWN = true
 
-private const val PULSE_MS = 600
 private const val TAB_SLIDE_MS = 500
 private val TAB_TOP = 60.dp
 private val TAB_HEIGHT = 80.dp

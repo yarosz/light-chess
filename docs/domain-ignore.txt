@@ -73,6 +73,10 @@ PieceVectors
 Shades
 Marks
 BoardViewModel
+# How to play's emphasis without rings (PV87): the swell of the arrow and d8's dot, and the row under its board
+Swell
+SwellPainter
+OnboardingLayout
 # The slide of a Move into place (A5, F11, Z1)
 Motion
 MoveInput

@@ -51,12 +51,12 @@ enum class OnboardingStep {
     DONE,
 }
 
-/** What pulses on How to play's screen: one thing at most, the next thing to touch. */
+/** What swells on How to play's screen (PV87): one thing at most, the next thing to touch. */
 enum class OnboardingPulse {
     /** The marker over the rook on d1, before it is selected. */
     ROOK,
 
-    /** The ring on d8, after the selected rook was sent somewhere else. */
+    /** d8's target dot swelling, after the selected rook was sent somewhere else. */
     MATE_SQUARE,
     LATEST,
     ARROW,
@@ -110,13 +110,28 @@ data class Onboarding(
             else -> null
         }
 
+    /** The target dot that swells on the board (PV87): d8, after a miss. */
+    val swellTarget: Square?
+        get() = OperaGame.MATE_SQUARE.takeIf { pulse == OnboardingPulse.MATE_SQUARE }
+
+    /**
+     * Whether the board draws its check ring (PV87, owner: one thing draws attention at a time): only
+     * while nothing else points, so for the moment of mate before the wheel tab comes, never beside the
+     * tab, Latest or the arrow. Every other board keeps its ring.
+     */
+    val checkRingShows: Boolean get() = pulse == null && wheelTab == null
+
     /** Latest in the bar: in Review, while no hint takes its line. */
     val latestShows: Boolean get() = review.active && hint == null
 
-    /** The wheel tab beside the wheel, with the way its arrow asks to turn; null while it is away. */
+    /**
+     * The wheel tab beside the wheel, with the way its arrow asks to turn; null while it is away. It
+     * steps aside while Latest ripples (PV87: one thing at a time).
+     */
     val wheelTab: Wheel?
         get() = when (step) {
-            OnboardingStep.BACK, OnboardingStep.LATEST -> Wheel.BACK
+            OnboardingStep.BACK -> Wheel.BACK
+            OnboardingStep.LATEST -> if (review.active) null else Wheel.BACK
             OnboardingStep.FORWARD -> if (review.active) Wheel.FORWARD else Wheel.BACK
             else -> null
         }

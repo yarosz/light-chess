@@ -1,5 +1,18 @@
 # Ledger
 
+## How to play: no rings, one thing at a time, 2026-12-11 (decision log PV87; backlog 9, draft PR, branch fix/howtoplay-latest-overlap)
+
+On the owner's LP3 (0.7.7) Latest's oval crossed the caption in Review. Now Latest is a plain label
+that ripples under the caption, the back arrow swells (1.3), d8's dot after a miss swells (1.5), the
+wheel tab steps aside while Latest ripples, and How to play's board shows the check ring only while
+nothing else points. Every other board's marks are unchanged. Code: `OnboardingScreen.kt`
+(`OnboardingLayout`, `LatestButton`), `board/Swell.kt`, `BoardTopBar(backSwell)`,
+`PositionView(checkRing, swellTarget)`, `Onboarding.swellTarget`/`checkRingShows`. Tests:
+`StripFitTest` (Latest clear of the caption, the ripple's timing), `OnboardingTest`. The emulator
+sends no wheel keys: the Review shots used a local build that mapped F1/F2 to the wheel, never
+committed. For 0.7.8. Still open (owner): whether the board's own check ring changes (out of scope
+here); the LP3 look of the ripple's 3.6 dp lift, less than the mock's 14 px because the row is full.
+
 ## Back up and restore Chess's data on an emulator, 2026-12-09 (B2 unit D1; draft PR, branch tools/chess-data)
 
 `scripts/emulator/chess-data.sh backup|restore|diff <dir>` (`mise run chess-data`) saves all of
