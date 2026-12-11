@@ -3187,6 +3187,40 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     `SettingsTest`, `BetaTest`.
   Why: the owner's mock, kept to a board and a wheel the player already has; the wheel's direction
   waits for the phone before anyone is shown it unasked.
+## How to play: no rings, one thing at a time (owner, 2026-12-11)
+- PV84 RULING (owner, 2026-12-11, from the LP3 screenshots of 0.7.7; AMENDS PV82's pulses): "I would
+  rather not draw any circles but instead have the text/icon/piece itself swell in size", and "having
+  two things drawn attention to is gonna confuse the player about what to press". Contradiction: on
+  the LP3, Light's signed 0.7.7, in Review ("Review · 17 of 33") the oval drawn round Latest crossed
+  the caption "Paul Morphy, Paris, 1858" (backlog 9); the ring round the back arrow, off its centre
+  and nearly the bar's height, read as a fault; and the board's check ring on the mated king drew the
+  eye beside the wheel tab, Latest or the arrow.
+  - Latest has no outline. It is the board's plain LightOS `Button` label in caps (E14), its target
+    the room's full height, and it RIPPLES while it is asked for (the owner's pick, 2026-12-11): its
+    letters lift in turn, left to right, 90 ms apart, each up and down in 0.45 s, then all rest 1 s.
+  - The row under the board: the caption on its top line (`Fine`, as before), where a Game's board has
+    its Captured Pieces (E12); below it the instruction or Latest. Latest's whole travel, its ink at
+    rest plus the lift, is centred in the room under the caption. The owner's mock lifts 14 px at 1080
+    wide; the LP3's room holds 3.6 dp (about 11 px) with 0.5 dp clear of the caption above and of the
+    app area's bottom below, so the lift is 3.6 dp (`OnboardingLayout.RIPPLE_LIFT`).
+  - The back arrow on the ARROW step swells to 1.3 and back (the owner's mock), LightOS's own icon in
+    the SDK's own place and target, with no ring (`SwellPainter`). d8's target dot after a miss swells
+    to 1.5 (at 1.15 a dot that small hardly reads), with no ring. One beat is 0.6 s each way
+    (`Swell`). The marker over the rook is unchanged.
+  - Exactly one thing points at a time, the next thing to touch: the marker over the rook, d8's dot
+    after a miss, the wheel tab while it asks to turn, Latest's ripple (the tab steps aside while it
+    ripples), the arrow's swell. How to play's board draws the check ring only while nothing points:
+    for the moment of mate, before the tab slides in (`Onboarding.checkRingShows`).
+  - Unchanged, and out of this ruling: the check ring, the Hint ring, the capture rings and the
+    target dots on every other board (coordinator's scope correction, 2026-12-11: whether the board's
+    check ring changes is a separate owner call); the last-move corner marks, in How to play too; the
+    wheel's direction and the tab's arrow (a separate brief).
+  - Tests: `StripFitTest.howToPlaysLatestNeverReachesTheCaption` (the lifted ink 0.5 dp under the
+    caption's line, the ink at rest 0.5 dp over the row's bottom, a lift of at least 10 px, the
+    swollen arrow inside the top bar) and `latestRipplesLeftToRightThenRests`; `OnboardingTest` (d8's
+    dot, the tab stepping aside, no check ring beside Latest).
+  Why: the oval was the only outlined button in Chess and in LightOS, and it was what crossed the
+  caption; a thing that moves says "touch me" without a second shape beside it.
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
   phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an
