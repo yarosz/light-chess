@@ -230,18 +230,16 @@ class OnboardingTest {
     }
 
     @Test
-    fun `no one is offered How to play at launch in 0_7_7`() {
+    fun `no one is offered How to play at launch`() {
         assertFalse(Onboarding.offeredAtLaunch())
     }
 
     @Test
-    fun `Settings offers How to play only while beta is on`() {
+    fun `a phone that saved beta on lists How to play no longer among its beta features (PV88)`() {
         val dir = Files.createTempDirectory("onboarding").toFile().also { dirs += it }
-        val beta = BetaOwner.of(dir)
-        assertFalse(Onboarding.offeredInSettings(beta))
-        beta.set(true)
-        assertTrue(Onboarding.offeredInSettings(beta))
-        assertFalse(Onboarding.offeredInSettings(BetaOwner.of(Files.createTempDirectory("off").toFile().also { dirs += it }, available = false)))
+        dir.resolve(BetaOwner.FILE).writeText("on")
+        assertEquals(listOf(BetaFeature.FAX_NUMBERS), BetaOwner.of(dir).features())
+        assertNull(BetaFeature.ofWire("onboarding"))
     }
 
     private val dirs = mutableListOf<java.io.File>()

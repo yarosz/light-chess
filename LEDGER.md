@@ -1,5 +1,12 @@
 # Ledger
 
+## How to play leaves beta, 2026-12-12 (decision log PV88; backlog 11, draft PR, branch feat/howtoplay-out-of-beta)
+
+Owner: "graduate it out of beta with .78". Settings has How to play for everyone; `BetaFeature.ONBOARDING`
+and `Onboarding.offeredInSettings` are gone. Nobody is offered it at launch, new or updating. For 0.7.8;
+its release PR adds the What's new line (proposed in PV88). Tests: `SettingsTest`, `OnboardingTest`,
+`BetaTest`, `BetaFeedbackTest`.
+
 ## How to play: no rings, one thing at a time, 2026-12-11 (decision log PV87; backlog 9, draft PR, branch fix/howtoplay-latest-overlap)
 
 On the owner's LP3 (0.7.7) Latest's oval crossed the caption in Review. Now Latest is a plain label

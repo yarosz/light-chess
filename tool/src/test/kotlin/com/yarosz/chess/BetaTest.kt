@@ -63,7 +63,7 @@ class BetaTest {
         val beta = restart()
         beta.set(true)
         assertEquals(BetaFeature.entries, beta.features())
-        assertEquals(listOf("fax-numbers", "onboarding"), beta.features().map { it.wire })
+        assertEquals(listOf("fax-numbers"), beta.features().map { it.wire })
     }
 
     @Test

@@ -29,7 +29,7 @@ class BetaFeedbackTest {
     }
 
     private val relay = Relay()
-    private var features = listOf(BetaFeature.FAX_NUMBERS, BetaFeature.ONBOARDING)
+    private var features = listOf(BetaFeature.FAX_NUMBERS)
     private fun flow() = FeedbackFlow({ features }, version = "0.7.7")
 
     private suspend fun FeedbackFlow.sendTo(relay: Relay, reach: Reach = Reach.ANSWERED) = send { FeedbackResult.of(relay.client.feedback(it), reach) }
@@ -52,12 +52,12 @@ class BetaFeedbackTest {
                 "The Menu said \"Swap\" twice.\nThen nothing.",
                 "With it, so we know what you were using:",
                 "Chess 0.7.7",
-                "Beta: Fax numbers, How to play",
+                "Beta: Fax numbers",
             ),
             shown,
             "display names on screen, no identifiers",
         )
-        assertEquals(Feedback("The Menu said \"Swap\" twice.\nThen nothing.", "0.7.7", listOf("fax-numbers", "onboarding")), body)
+        assertEquals(Feedback("The Menu said \"Swap\" twice.\nThen nothing.", "0.7.7", listOf("fax-numbers")), body)
         assertEquals(setOf("message", "version", "features"), Protocol.json.parseToJsonElement(request.body!!).jsonObject.keys, "nothing else is sent")
     }
 
