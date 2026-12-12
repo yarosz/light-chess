@@ -211,8 +211,8 @@ sealed interface WaitingPage {
 
 /**
  * One row of the Play a friend page (W6), and what a tap on it opens: the Game's board, its invite, a
- * Seat sent again, or with [menu] the Game's Menu, straight to Hide game for a Game the Relay
- * deleted (W13).
+ * Seat sent again, or with [menu] the Game's Menu, straight to Remove game for a Game the Relay
+ * deleted (W13, PV101).
  */
 data class FriendRow(
     val text: String,
@@ -269,7 +269,7 @@ object FriendRows {
                 add(FriendRow(UiCopy.friendRow(label, state), seat = s, description = UiCopy.friendRowDescription(label, state)))
             }
             for (g in over) add(row(g.label, overState(g, saved), g))
-            // A Game the Relay deleted or the Opponent cancelled, or an invite to a Contact whose Seat was lost: its Menu, with Hide game.
+            // A Game the Relay deleted or the Opponent cancelled, or an invite to a Contact whose Seat was lost: its Menu, with Remove game (PV101).
             for (g in stopped) {
                 val dead = g.halt?.reason == HaltReason.GONE || g.halt?.reason == HaltReason.CANCELLED || g.halt?.reason == HaltReason.SEAT_LOST && g.contactInvite != null && g.stage == Stage.WAITING
                 add(row(g.label, FriendStrip.of(g, now).status, g, menu = dead))

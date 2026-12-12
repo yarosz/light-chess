@@ -79,7 +79,9 @@ class FriendScenes {
         p.a.game(p.id)
     }
 
-    fun stopped(reason: HaltReason): CorrespondenceGame = yourMove().copy(halt = Halt(reason))
+    /** The user's Move, stopped for [reason] [ago] ms before [now]; "Update Chess" records no time (PV101). */
+    fun stopped(reason: HaltReason, ago: Long = 0): CorrespondenceGame =
+        yourMove().copy(halt = Halt(reason, stoppedAt = (now - ago).takeIf { reason != HaltReason.NEEDS_UPDATE }))
 
     /** White resigned: the Result, before any rematch. */
     fun over(): CorrespondenceGame = runBlocking {

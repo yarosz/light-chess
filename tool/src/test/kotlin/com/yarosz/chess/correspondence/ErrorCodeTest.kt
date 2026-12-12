@@ -65,15 +65,25 @@ class ErrorCodeTest {
         return invite.gameId
     }
 
-    /** Frees [a]'s slots: resigns what it can, forgets everything. */
+    /**
+     * Frees [a]'s slots: resigns what it can, hides everything. A Game stopped as "Update Chess" can't be
+     * hidden and keeps its slot (PV96), so Chess is updated first: the stop lifted, the Game read again.
+     */
     private suspend fun clear() {
+        val stuck = a.c.games.filter { it.halt?.reason == HaltReason.NEEDS_UPDATE }
+        if (stuck.isNotEmpty()) {
+            val saved = assertNotNull(a.store.load())
+            a.store.save(stuck.fold(saved) { data, g -> data.with(g.copy(halt = g.halt?.copy(toolVersion = "an earlier Chess"))) })
+            a.restart()
+            a.c.syncAll()
+        }
         for (g in a.c.games.toList()) {
             when {
                 g.halt != null || g.stage == Stage.OVER -> {}
                 g.stage == Stage.WAITING -> a.c.cancelInvite(g.gameId)
                 else -> done(a.c.resign(g.gameId))
             }
-            a.c.hide(g.gameId)
+            if (a.c.game(g.gameId)?.removable == true) a.c.remove(g.gameId) else a.c.hide(g.gameId)
         }
         assertTrue(a.c.games.all { it.hidden }, "${a.c.games}")
     }
@@ -238,7 +248,7 @@ class ErrorCodeTest {
                 }
             }
             a.c.game(invite.gameId)?.let {
-                if (it.halt == null) done(a.c.cancelInvite(it.gameId)) else a.c.hide(it.gameId)
+                if (it.halt == null) done(a.c.cancelInvite(it.gameId)) else if (it.removable) a.c.remove(it.gameId) else a.c.hide(it.gameId)
             }
         }
     }

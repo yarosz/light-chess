@@ -391,9 +391,15 @@ offer is that Game's answer: it offers no other.
 _Avoid_: return game, revenge
 
 **Hide game**:
-Taking a finished or stopped Correspondence Game off Play online before it would leave by itself. The
-Game stays on the phone, so History keeps a finished one; it holds no slot and is read for no rematch.
+Taking a finished Correspondence Game off Play online before it would leave by itself. The Game stays
+on the phone, so History keeps it; it holds no slot and is read for no rematch.
 _Avoid_: forget (a Game), delete, remove (a Game from History)
+
+**Remove game**:
+Deleting a Stopped Game from the phone at once. One not removed is deleted by itself 48 h after it
+stopped. A Game stopped as "Update Chess" is never removed: an update brings it back. A Stopped Game
+was never in History, which lists finished Games only.
+_Avoid_: hide, forget (a Stopped Game)
 
 **Out of Sync**:
 The state of a Correspondence Game whose phone found a Game Event its rules core refuses, or whose

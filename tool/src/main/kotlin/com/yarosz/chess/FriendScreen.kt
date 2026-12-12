@@ -76,8 +76,8 @@ sealed interface JoinStep {
     data class Done(val exit: FriendExit?) : JoinStep
 }
 
-/** A second tap a page waits for (G2, W6, B5, PV81): cancel the invite, hide the Game, resign, cancel the Game. */
-enum class FriendConfirm { CANCEL, HIDE, RESIGN, CANCEL_GAME }
+/** A second tap a page waits for (G2, W6, B5, PV81, PV101): cancel the invite, hide or remove the Game, resign, cancel the Game. */
+enum class FriendConfirm { CANCEL, HIDE, REMOVE, RESIGN, CANCEL_GAME }
 
 class FriendViewModel(
     private val friends: FriendOwner,
@@ -662,6 +662,7 @@ class FriendScreen(
                 FriendMenuEntry.MOVES -> open(FriendPage.MOVES)
                 FriendMenuEntry.RENAME -> rename(game)
                 FriendMenuEntry.HIDE -> if (vm.confirm(FriendConfirm.HIDE)) friends.hide(id) { goBack(FriendExit()) }
+                FriendMenuEntry.REMOVE -> if (vm.confirm(FriendConfirm.REMOVE)) friends.remove(id) { goBack(FriendExit()) }
                 FriendMenuEntry.PIECES -> puzzles.nextPieceSet()
             }
         }

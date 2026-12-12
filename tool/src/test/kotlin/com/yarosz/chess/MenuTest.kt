@@ -28,6 +28,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** What each board's Menu holds (N5, N17, N18) and what each strip carries beside its status (N3, N4, N9). */
@@ -149,13 +150,25 @@ class MenuTest {
     }
 
     @Test
-    fun `a stopped or finished Game's Menu opens with why, and offers Hide game (W13)`() {
-        for (reason in HaltReason.entries) {
-            val stopped = scenes.stopped(reason)
+    fun `a stopped Game's Menu opens with why and when it is removed, and offers Remove game (W13, PV101)`() {
+        val lines = mapOf(
+            HaltReason.OUT_OF_SYNC to "This game stopped: the two phones disagree.",
+            HaltReason.GONE to "ChessFax stopped keeping this game: it went 30 days without a move.",
+            HaltReason.SEAT_LOST to "This phone lost its seat in this game. It can't be played here again.",
+            HaltReason.CANCELLED to UiCopy.GAME_CANCELLED_ROW,
+        )
+        assertEquals(HaltReason.entries - HaltReason.NEEDS_UPDATE, lines.keys.toList())
+        for ((reason, line) in lines) {
+            val stopped = scenes.stopped(reason, ago = 17 * 3_600_000L)
             val menu = FriendMenu.of(stopped, FriendState(games = listOf(stopped)), null, now = scenes.now)
-            assertEquals(null, menu.first().entry, "the halt line first")
-            assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME, FriendMenuEntry.HIDE), menu.mapNotNull { it.entry })
+            assertEquals(MenuItem<FriendMenuEntry>(line, lighten = true), menu[0], "$reason: the halt line first")
+            assertEquals(MenuItem<FriendMenuEntry>("Removed in 31h.", lighten = true), menu[1], "$reason: then when it is removed")
+            assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME, FriendMenuEntry.REMOVE), menu.mapNotNull { it.entry }, "$reason")
+            assertEquals(UiCopy.REMOVE_GAME, menu.single { it.entry == FriendMenuEntry.REMOVE }.text)
             noPlaces(menu.map { it.text })
+            val removing = FriendMenu.of(stopped, FriendState(games = listOf(stopped)), FriendConfirm.REMOVE, now = scenes.now)
+            assertEquals(listOf(UiCopy.REMOVE_CONFIRM, "Removes it from Chess now."), removing.takeLast(2).map { it.text }, "$reason")
+            assertTrue(removing.last().lighten)
         }
         val over = scenes.over()
         assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME, FriendMenuEntry.HIDE), FriendMenu.of(over, FriendState(games = listOf(over)), null, now = scenes.now).mapNotNull { it.entry })
@@ -164,16 +177,45 @@ class MenuTest {
     }
 
     @Test
+    fun `a Game stopped as Update Chess has no countdown, no Remove game and no Hide game, since an update brings it back (PV96, PV101)`() {
+        for (game in listOf(scenes.stopped(HaltReason.NEEDS_UPDATE), scenes.over().copy(halt = Halt(HaltReason.NEEDS_UPDATE)))) {
+            val menu = FriendMenu.of(game, FriendState(games = listOf(game)), null, PieceSet.GEOMETRIC, now = scenes.now)
+            assertEquals(UiCopy.UPDATE_CHESS_ROW, menu.first().text, "the halt line first")
+            assertTrue(menu.none { it.text.startsWith("Removed in") }, "${game.stage}: no countdown")
+            assertTrue(menu.none { it.entry == FriendMenuEntry.HIDE || it.entry == FriendMenuEntry.REMOVE }, "${game.stage}")
+        }
+    }
+
+    @Test
+    fun `a finished Game the Relay deleted keeps Hide game and History, with no countdown (PV96 over PV101)`() {
+        val over = scenes.over()
+        val gone = over.copy(halt = Halt(HaltReason.GONE, stoppedAt = scenes.now - 47 * 3_600_000L))
+        val menu = FriendMenu.of(gone, FriendState(games = listOf(gone)), null, now = scenes.now)
+        assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME, FriendMenuEntry.HIDE), menu.mapNotNull { it.entry })
+        assertTrue(menu.none { it.text.startsWith("Removed in") })
+        assertNull(gone.leavesAt, "never removed by itself")
+    }
+
+    @Test
+    fun `the countdown is Time Left's units (PV101, owner's copy)`() {
+        val h = 3_600_000L
+        for (ms in listOf(48 * h, 47 * h + 31 * 60_000L, 31 * h, 3 * h, 59 * 60_000L, 1L)) {
+            assertEquals("Removed in ${UiCopy.timeLeft(ms)}.", UiCopy.removedIn(ms))
+        }
+        assertEquals("Removed in 31h.", UiCopy.removedIn(31 * h))
+        assertEquals("Removed in 2d.", UiCopy.removedIn(48 * h), "Time Left counts days from 48 h")
+        assertEquals("Removed in 47h.", UiCopy.removedIn(47 * h))
+        assertEquals("Removed in 59m.", UiCopy.removedIn(59 * 60_000L))
+    }
+
+    @Test
     fun `Hide game says what it does before the second tap does it (PV96)`() {
         val over = scenes.over()
-        assertTrue(FriendMenu.of(over, FriendState(games = listOf(over)), null, now = scenes.now).none { it.text == UiCopy.hideGameNote(true) })
+        assertTrue(FriendMenu.of(over, FriendState(games = listOf(over)), null, now = scenes.now).none { it.text == UiCopy.HIDE_GAME_NOTE })
         val hiding = FriendMenu.of(over, FriendState(games = listOf(over)), FriendConfirm.HIDE, now = scenes.now)
         assertEquals("Takes it off Play online. History keeps it.", hiding.last().text)
         assertTrue(hiding.last().lighten)
         assertEquals(null, hiding.last().entry)
-        val stopped = scenes.stopped(HaltReason.GONE)
-        val stoppedNote = FriendMenu.of(stopped, FriendState(games = listOf(stopped)), FriendConfirm.HIDE, now = scenes.now).last()
-        assertEquals("Takes it off Play online.", stoppedNote.text, "a Game stopped before its end was never in History")
     }
 
     @Test
@@ -255,7 +297,7 @@ class MenuTest {
         val cancelled = scenes.stopped(HaltReason.CANCELLED)
         val menu = FriendMenu.of(cancelled, FriendState(games = listOf(cancelled)), null, now = scenes.now)
         assertEquals(MenuItem<FriendMenuEntry>(UiCopy.GAME_CANCELLED_ROW, lighten = true), menu.first(), "a note, lightened: only tappable rows are white")
-        assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME, FriendMenuEntry.HIDE), menu.mapNotNull { it.entry })
+        assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME, FriendMenuEntry.REMOVE), menu.mapNotNull { it.entry })
         assertTrue(menu.none { "deleted" in it.text })
         val dropped = cancelled.copy(halt = Halt(HaltReason.CANCELLED, pendingDropped = true))
         assertEquals(MenuItem<FriendMenuEntry>(UiCopy.GAME_CANCELLED_MOVE_DROPPED_ROW, lighten = true), FriendMenu.of(dropped, FriendState(games = listOf(dropped)), null, now = scenes.now).first())

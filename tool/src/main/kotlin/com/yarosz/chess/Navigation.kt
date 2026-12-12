@@ -4,6 +4,7 @@ import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.LogCodes
+import com.yarosz.chess.correspondence.STOPPED_KEPT_MS
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.games.Confirm
 import com.yarosz.chess.games.DrawResponse
@@ -340,14 +341,15 @@ object GameMenu {
 }
 
 /** A Correspondence Game's Menu rows (N5, N17). */
-enum class FriendMenuEntry { EXCHANGE, SEND_AND_OFFER_DRAW, OFFER_DRAW, CANCEL_GAME, RESIGN, MOVES, RENAME, HIDE, PIECES }
+enum class FriendMenuEntry { EXCHANGE, SEND_AND_OFFER_DRAW, OFFER_DRAW, CANCEL_GAME, RESIGN, MOVES, RENAME, HIDE, REMOVE, PIECES }
 
 /**
  * A Correspondence Game's Menu, or an invite's (W2, W4, W6, W13, N5, N17): a finished Game's "Exchange fax
- * numbers" first ([Exchange.menuItem], PV70), why it stopped (a lightened note, whatever the reason), then the
+ * numbers" first ([Exchange.menuItem], PV70), why it stopped (a lightened note, whatever the reason) and,
+ * for a Game stopped before its end but not as "Update Chess", when it is removed (PV101), then the
  * Game's actions (Send and offer draw, or Offer draw, Cancel game before White's first Move at the
- * Relay time [now] when the Relay serves it (PV81), Resign), Moves, Rename, and Hide game once it
- * is over or stopped, then Pieces last and set apart, only over the Game's board ([pieceSet] non-null:
+ * Relay time [now] when the Relay serves it (PV81), Resign), Moves, Rename, then Hide game for a
+ * finished Game (PV96) or Remove game for that stopped one (PV101), then Pieces last and set apart, only over the Game's board ([pieceSet] non-null:
  * the invite page and the Play a friend list draw no board). No Game Hint, no Takeback, no flip (W10,
  * G3), and no place (N5). [confirming] is the second tap the page waits for. A finished v2 Game with a
  * Move ends with its Log code ([codes], PV39), after Pieces.
@@ -369,10 +371,11 @@ object FriendMenu {
                 HaltReason.OUT_OF_SYNC -> UiCopy.OUT_OF_SYNC_ROW
                 HaltReason.NEEDS_UPDATE -> UiCopy.UPDATE_CHESS_ROW
                 HaltReason.GONE -> UiCopy.GAME_DELETED_ROW
-                HaltReason.SEAT_LOST -> UiCopy.SEAT_LOST
+                HaltReason.SEAT_LOST -> UiCopy.SEAT_LOST_ROW
                 HaltReason.CANCELLED -> if (halt.pendingDropped) UiCopy.GAME_CANCELLED_MOVE_DROPPED_ROW else UiCopy.GAME_CANCELLED_ROW
             }
             add(MenuItem(note, lighten = true))
+            if (game.removable) add(MenuItem(UiCopy.removedIn((game.leavesAt ?: (now + STOPPED_KEPT_MS)) - now), lighten = true))
         }
         val idle = game.halt == null && game.userPending == null && !game.cancelling && id !in state.sending
         if (log != null && game.stage == Stage.ACTIVE && idle) {
@@ -391,9 +394,13 @@ object FriendMenu {
         }
         if (log != null) add(MenuItem(UiCopy.MOVES, FriendMenuEntry.MOVES))
         add(MenuItem(UiCopy.RENAME, FriendMenuEntry.RENAME))
-        if (game.stage == Stage.OVER || game.halt != null) {
+        if (game.hideable) {
             add(MenuItem(if (confirming == FriendConfirm.HIDE) UiCopy.HIDE_CONFIRM else UiCopy.HIDE_GAME, FriendMenuEntry.HIDE))
-            if (confirming == FriendConfirm.HIDE) add(MenuItem(UiCopy.hideGameNote(game.stage == Stage.OVER), lighten = true))
+            if (confirming == FriendConfirm.HIDE) add(MenuItem(UiCopy.HIDE_GAME_NOTE, lighten = true))
+        }
+        if (game.removable) {
+            add(MenuItem(if (confirming == FriendConfirm.REMOVE) UiCopy.REMOVE_CONFIRM else UiCopy.REMOVE_GAME, FriendMenuEntry.REMOVE))
+            if (confirming == FriendConfirm.REMOVE) add(MenuItem(UiCopy.REMOVE_GAME_NOTE, lighten = true))
         }
         if (pieceSet != null) add(piecesItem(pieceSet, FriendMenuEntry.PIECES, gap = true))
         codes?.of(game)?.let { add(logCodeItem(it)) }

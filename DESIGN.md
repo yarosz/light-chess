@@ -587,8 +587,8 @@ set (`RelayConfig`, W8).
   like a row: "Five is the most at once. Finish a game or cancel a code to start another." Every row
   still opens: an unused code or a rematch offer opens its invite page with Cancel, the waiting
   Ticket opens Find an opponent with Cancel. A row opens the Game's board, or its invite; an "ABCD ·
-  Game deleted" row opens the Game's Menu, which starts "This game was deleted. Hide it to free its
-  place." and has "Hide game" (W13, PV96). The Notifications row moved to Settings (PV72).
+  Game deleted" row opens the Game's Menu, which starts "ChessFax stopped keeping this game: it went 30
+  days without a move.", then "Removed in 2d." (Time Left's units), and has "Remove game" (W13, PV101). The Notifications row moved to Settings (PV72).
 - Find an opponent (v2, `/v2/match`): "Days per move" (1, 3, 7), the note "You play whoever else
   asks for the same days per move.", and "FIND OPPONENT" alone in the bottom bar ("SENDING" while it
   is sent). While the Ticket waits: "Waiting for an opponent", then "Days per move · 3" and "Expires
@@ -638,7 +638,7 @@ set (`RelayConfig`, W8).
   invite replaces New game, so back from it goes to the list (N6). Its top bar has the back arrow
   and the Menu mark; "Expires in 48h" with "CANCEL" in the bottom bar; the first Cancel shows "Tap
   again to cancel", the mark gone; an unconfirmed cancel shows "Saved · will send" (PV41) with "RETRY" and the mark;
-  a notice shows no button. The invite's Menu: the halt line, "Rename", "Hide game" when stopped.
+  a notice shows no button. The invite's Menu: the halt line, "Removed in <Time Left>.", "Rename", "Remove game" when stopped (PV101).
 - Join game (opened from Share or enter a code, LD2): LightOS's text editor with the LP3 keyboard, "JOIN" in its
   bottom bar to submit (LD3); the title reads "Join game", then "Sending", then the answer: "Not a code", "No such code", "Code already used", "Try
   again in a minute", and an unanswered request's words (PV41).
@@ -670,12 +670,16 @@ set (`RelayConfig`, W8).
   "Update Chess", "No connection" (or, by PV41, "ChessFax can't be reached", "Couldn't reach
   ChessFax"), "The game moved on", "ChessFax refused it" (the Referee, protocol 3.1;
   "ChessFax refused that move" for a Move), "Not yet", "Couldn't save".
-- The game's Menu (`FriendMenu`, N5: this Game's actions only): "This game stopped: the two phones
-  disagree." or "Update Chess to continue this game" first when stopped, then "Send and offer draw"
+- The game's Menu (`FriendMenu`, N5: this Game's actions only): when stopped, its reason first ("This
+  game stopped: the two phones disagree.", "Update Chess to continue this game", "ChessFax stopped
+  keeping this game: it went 30 days without a move.", "This phone lost its seat in this game. It can't
+  be played here again.", or the cancelled lines), then, for every stop but "Update Chess", "Removed in
+  31h." in Time Left's units, counting down from when it stopped (PV101). Then "Send and offer draw"
   (a Move chosen), "Offer draw" (after one's own Move) or "Offer draw after your move", "Resign" /
-  "Tap again to resign", "Moves", "Rename", "Hide game" / "Tap again to hide" (over or stopped), with the lightened line
-  "Takes it off Play online. History keeps it." ("Takes it off Play online." for a Game stopped before
-  its end) under the second tap (PV96).
+  "Tap again to resign", "Moves", "Rename". A finished Game: "Hide game" / "Tap again to hide", with the
+  lightened line "Takes it off Play online. History keeps it." under the second tap (PV96). A Game
+  stopped before its end, but not as "Update Chess": "Remove game" / "Tap again to remove", with
+  "Removes it from Chess now." under the second tap (PV101).
   Moves and Rename are screens of their own over the Menu (N6), so system back returns to it.
   A finished v2 Game with at least one Move ends its Menu, after Pieces, with "Log code: ebay paper
   spout" in grey, text only, as the Puzzle board's id lines (PV39; never "key", "password" or
