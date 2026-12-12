@@ -3273,6 +3273,68 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     ridges' direction), `StripFitTest.howToPlaysHintsFitOneLine`.
   Why: a direction a tutorial gets wrong teaches the wrong hand; CW and CCW as Light reports them are
   the one naming that does not change with where the wheel is seen from.
+## How to play: the last nine Plies, every Move guided (owner, 2026-12-12)
+- PV90 RULING (owner, 2026-12-12; AMENDS PV82's opening Position and its first step, and PV87's d8
+  pulse): "open the how to play animation with 24 of 33 and guide the player through the final 9
+  moves from there", and, after trying the preview, "the preview needs to hold their hand through
+  each move. not make them guess". Contradiction: PV82 opened one Move before mate with "Tap a piece,
+  then a square" and a marker on the rook only, and PV87 swelled d8 only after a miss, so the player
+  had to guess the target.
+  - How to play opens on the Position after 12...Rd8 (Ply 24, White to move). The player plays
+    White's five Moves, 13.Rxd7 14.Rd1 15.Bxd7+ 16.Qb8+ 17.Rd8#; Chess plays Black's four, 13...Rxd7
+    14...Qe6 15...Nxd7 16...Nxb8, each after `Onboarding.REPLY_MS` (1 s), the title "Thinking" as
+    in a Game against the computer, and every Move slides in. Then the wheel steps as PV89 has them.
+  - Every one of the player's Moves: the marker points at the piece to tap; once it is selected the
+    marker goes and its one target is the only mark drawn, swelling (PV87): a dot, or for a capture
+    the piece to take, with no ring. The line under the caption says what to do in plain words, in
+    `UiCopy` ("Tap your rook", then "Tap the knight to take it"). A tap anywhere else changes nothing,
+    so the pointer stays on what to tap; tapping the selected piece lets it go and the marker returns.
+  - The lines name the piece, not the Move (builder's pick, for the owner to confirm): a new player
+    reads "Tap your bishop", not "Bxd7+"; the marker and the swell say which square.
+  - The reply rule lives in one place, `OperaGame.PLAYER` (White). Playing Black too adds Black to
+    it and four lines to `OperaGame`'s table.
+  - Tests: `OnboardingTest` (the nine Plies, each Move's two pointers and lines, wrong taps, drags,
+    Chess's replies), `StripFitTest.howToPlaysHintsFitOneLine`.
+  Why: a tutorial that makes the player guess teaches guessing; pointing at the exact square each
+  time teaches the gesture.
+
+## How to play: the click, then the back arrow, no Latest step (owner, 2026-12-12)
+- PV91 RULING (owner, 2026-12-12 ~17:05Z, after playing #139 on the LP3 preview; AMENDS PV87's
+  Latest step and ripple and PV89's order): "the sequencing still keeps another step + Latest. Can we
+  pick whether we choose latest or the clickwheel?" The owner picked the click. And: "we should
+  include an instruction line at the base to remind them to press the back arrow that's pulsing."
+  Contradiction: PV89 taught the click and then still asked for Latest, two ways to the same
+  Position, and PV87's arrow step had no line saying what the pulse wanted.
+  - The steps after mate: back, forward, CLICK, then ARROW. The LATEST step is gone. Latest still
+    shows in Review as on every board, in the line under the caption, when no instruction holds it.
+  - ARROW's line, under the caption where the others sit: "Tap the back arrow to finish" (`UiCopy`,
+    owner may adjust). In Review it gives way to Latest; the arrow keeps swelling either way.
+  - Latest no longer ripples, since nothing asks for it (builder's call, offered by the owner): the
+    ripple's code and test are removed rather than left unused, and Latest's ink is centred in the
+    room under the caption (`StripFitTest` still checks it clears the caption and the app area's
+    bottom).
+  - Tests: `OnboardingTest` (the whole run, CLICK straight to ARROW, ARROW's line and Latest in
+    Review), `StripFitTest.howToPlaysHintsFitOneLine`.
+  Why: one gesture taught once is clearer than two ways to the same place, and a pulse with no words
+  left the player wondering what it wanted.
+
+## How to play opens on the opponent's Move (owner, 2026-12-12)
+- PV93 RULING (owner, 2026-12-12 ~17:55Z; AMENDS PV90's opening Position): "for the how to play, it
+  should show the opening animation for the opponent moving that rd4". Read as 12...Rd8: the Opera
+  Game has no ...Rd4, and Rd8 is the opponent's Move just before the player's first (the owner may
+  correct the reading). Contradiction: PV90 opened after 12...Rd8, so the player never saw the
+  opponent move and the board was simply theirs to play.
+  - How to play opens on the Position after Ply 23, Black to move, titled "Thinking". After
+    `Onboarding.REPLY_MS` Chess plays 12...Rd8, the rook sliding a8 to d8 with the board's own Move
+    animation, as every reply of Chess's does. Only then is it "Your move", and the first pointer
+    shows, on Rxd7's rook. Nothing points and touches do nothing until Rd8 has played (PV87: one
+    thing at a time).
+  - The run is now ten Plies: Black's five (Chess) and White's five (the player). Review's count and
+    the wheel steps are unchanged.
+  - Tests: `OnboardingTest` (the opponent moves first, nothing points until it has played).
+  Why: seeing the opponent move first makes the board a game in progress, and makes the player's
+  first Move an answer.
+
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
   phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an
