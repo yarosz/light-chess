@@ -13,7 +13,8 @@ light-sdk moves from v0.4.2 to v0.4.4, Light's newest tag (toolmanager 0.0.25 an
 metadata; the dependency allowlist and LightToolMetadata are unchanged between the tags). Still to do
 after release, on Light's signed build on an LP3: Settings shows How to play to everyone; a fresh
 install opens How to play once, and an update from 0.7.7 lands where it did; What's new shows 0.7.8 New,
-gone once opened; How to play's wheel steps (turn back three, forward one, click for the latest).
+gone once opened; How to play's wheel steps (turn back three, forward one, click for the latest). `scripts/release-drive.py skip` now leaves How to play
+on a fresh install (PV92) and opens Puzzles' Start, where the seed screen is asked (D4).
 
 ## How to play opens on ...Nbd7 and castles, square names, no check ring, 2026-12-12 (decision log PV95; backlog 16, draft PR, branch howtoplay-castle-start)
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drive the Chess Tool on the Chess emulator for scripts/release-check.sh.
 
-  release-drive.py skip           answer the seed screen with Skip
+  release-drive.py skip           leave How to play if it opened, then answer the seed screen with Skip
   release-drive.py solve          play the user's Moves of the Puzzle on screen, from the Pack
   release-drive.py next           tap Next and wait for the next Puzzle
   release-drive.py state          print the rating ({"value", "provisional"}: "1855?" and "(1855)"
@@ -285,7 +285,15 @@ def back_to_puzzle():
 def main(argv):
     cmd = argv[0] if argv else "help"
     if cmd == "skip":
-        wait_for(r"^Skip$")
+        # Since PV92 a fresh install opens How to play, whose back arrow lands on Home, and the seed
+        # screen is behind Puzzles' Start (D4). An older build opens on the seed screen.
+        if wait_for(r"^Skip$|^Paul Morphy, Paris, 1858$") != "Skip":
+            tap_label("Back")
+            wait_for(r"^Puzzles$")
+            tap_label("Puzzles")
+            wait_for(r"^Start$")
+            tap_label("Start")
+            wait_for(r"^Skip$")
         tap_label("Skip")
     elif cmd == "solve":
         solve()
