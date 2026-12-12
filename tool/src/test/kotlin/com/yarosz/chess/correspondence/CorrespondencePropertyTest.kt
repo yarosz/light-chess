@@ -48,6 +48,7 @@ class CorrespondencePropertyTest {
         var rolledBack = 0
         var conflicts = 0
         var restarts = 0
+        var moved = 0
         var interleaved = 0
         val results = sortedMapOf<String, Int>()
     }
@@ -57,12 +58,13 @@ class CorrespondencePropertyTest {
         val stats = Stats()
         for (seed in 1..seeds) runBlocking { play(seed, stats) }
         println("correspondence property, $seeds seeds: ${stats.games} Games, ${stats.over} over, ${stats.rolledBack} roll-backs, " +
-            "${stats.conflicts} seq conflicts, ${stats.restarts} restarts, ${stats.interleaved} interleaved actions; ${stats.results}")
+            "${stats.conflicts} seq conflicts, ${stats.restarts} restarts, ${stats.interleaved} interleaved actions, ${stats.moved} moved to History; ${stats.results}")
         // The runs must reach the cases they are for.
         assertTrue(stats.over > seeds / 4, "Games that ended: ${stats.over}")
         assertTrue(stats.rolledBack > 0, "roll-backs: ${stats.rolledBack}")
         assertTrue(stats.conflicts > 0, "seq conflicts: ${stats.conflicts}")
         assertTrue(stats.interleaved > 0 && stats.restarts > 0)
+        assertTrue(stats.moved > 0, "some Games settle and move to History (PV97)")
         for (reason in listOf("RESIGNATION", "TIME", "AGREEMENT")) assertTrue((stats.results[reason] ?: 0) > 0, "no Game ended by $reason: ${stats.results}")
     }
 
@@ -223,21 +225,22 @@ class CorrespondencePropertyTest {
             repeat(4) { phones.forEach { it.c.syncAll() } }
             val entries = relay.entries(id)
             for (phone in phones) {
-                val game = phone.game(id)
+                // A Game moved to History (PV97) was checked against the Relay's at that step.
+                val game = phone.c.game(id) ?: continue
                 assertNull(game.halt, "seed $seed ${phone.name}: ${game.halt}")
                 assertNull(game.pending, "seed $seed ${phone.name}")
                 assertEquals(entries.map { it.kept }, game.entries, "seed $seed ${phone.name}")
             }
             // PV70: a code's Game makes one Contact on each phone, the same secret, whatever the weather and restarts.
             val secrets = phones.map { p -> p.c.contacts.map { it.secret } }
-            assertEquals(if (major == Major.V1) 0 else 1, secrets[0].size, "seed $seed: ${phones[0].game(id).exchange}")
+            assertEquals(if (major == Major.V1) 0 else 1, secrets[0].size, "seed $seed: ${phones[0].c.game(id)?.exchange}")
             assertEquals(secrets[0], secrets[1], "seed $seed: both phones hold the same Contact")
-            val (a, b) = phones.map { it.log(id) }
+            val (a, b) = phones.map { p -> kept(p, id) }
             assertEquals(a.game.position.digest, b.game.position.digest)
             assertEquals(a.game.result, b.game.result)
             val replayed = replay(entries)
-            val ranOut = phones[0].game(id).ranOut
-            assertEquals(ranOut, phones[1].game(id).ranOut)
+            val ranOut = a.ranOut
+            assertEquals(ranOut, b.ranOut)
             // v2 keeps every v1 invariant; the one difference is a Game the Relay really ended on time.
             val reports = entries.filter { it.entryKind == EntryKind.TIME_RESULT }
             if (ranOut == null) {
@@ -271,7 +274,8 @@ class CorrespondencePropertyTest {
                 is com.yarosz.chess.rules.Result.Draw -> result.by.name
             }
             stats.results.merge(name, 1, Int::plus)
-            stats.rolledBack += phones.count { it.game(id).rolledBack != null }
+            stats.rolledBack += phones.count { it.c.game(id)?.rolledBack != null }
+            stats.moved += phones.count { p -> p.c.finished.any { it.id == id } }
             stats.conflicts += relay.refusals["seq_conflict"] ?: 0
         } finally {
             phones.forEach { it.clean() }
@@ -317,9 +321,25 @@ class CorrespondencePropertyTest {
      * A finished Game, once on [phone], stays there and so in History, through any step and any restart
      * (PV96). A run holds far fewer than [CorrespondenceData.OVER_CAP], the only thing that drops one.
      */
+    /** [id] on [phone], live or moved to History (PV97): its Game, and the side that ran out of time if one did. */
+    private class Kept(val game: Game, val ranOut: Side?) {
+        val closed: Boolean get() = game.isOver
+    }
+
+    private fun kept(phone: Phone, id: String): Kept {
+        phone.c.game(id)?.let { return Kept(phone.log(id).game, it.ranOut) }
+        val game = checkNotNull(phone.c.finished.firstOrNull { it.id == id }) { "${phone.name} has no Game $id" }.game()
+        return Kept(game, (game.events.lastOrNull() as? LostOnTime)?.side)
+    }
+
+    /** The Relay's Game: its entries replayed, and its close by time (PV36), which is no entry. */
+    private fun relayGame(relay: FakeRelay, id: String): Game =
+        replay(relay.entries(id)).let { g -> relay.ranOut(id)?.takeIf { !g.isOver }?.let { g + LostOnTime(it) } ?: g }
+
     private fun keepsFinished(phone: Phone, history: Map<Phone, MutableSet<String>>) {
         val seen = history.getValue(phone)
-        val now = phone.c.games.filter { it.stage == Stage.OVER }.map { it.gameId }.toSet()
+        // In History: still in `correspondence.json`, or moved to `history.json` (PV97).
+        val now = phone.c.games.filter { it.stage == Stage.OVER }.map { it.gameId }.toSet() + phone.c.finished.map { it.id }
         assertTrue(seen.size < CorrespondenceData.OVER_CAP, "below the cap")
         assertTrue(now.containsAll(seen), "${phone.name} dropped finished Games ${seen - now}")
         seen += now
@@ -327,6 +347,14 @@ class CorrespondencePropertyTest {
 
     /** The invariants that hold at every step, in any weather. */
     private fun check(phone: Phone, id: String, relay: FakeRelay) {
+        // Moved to History once its chain settled (PV97): what it keeps is the Relay's Game, over.
+        phone.c.finished.firstOrNull { it.id == id }?.let { moved ->
+            assertNull(phone.c.game(id), "${phone.name}: in one file only")
+            val relayed = relayGame(relay, id)
+            assertEquals(relayed.events, moved.game().events, "${phone.name}: History keeps the Relay's Game")
+            assertNotNull(relayed.result)
+            return
+        }
         val game = phone.game(id)
         assertNull(game.halt, "${phone.name}: ${game.halt}")
         val relayed = relay.entries(id)

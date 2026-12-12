@@ -378,7 +378,7 @@ class MenuScreen(
                         MenuPage.NEW_GAME -> NewGame(gameState)
                         MenuPage.GAMES -> {
                             // W5: Games against the computer and finished Correspondence Games, newest first.
-                            val rows = FinishedGames.merge(history, friendState?.games.orEmpty(), codes = logCodes, inPerson = inPersonHistory)
+                            val rows = FinishedGames.merge(history, friendState?.games.orEmpty(), codes = logCodes, inPerson = inPersonHistory, moved = friendState?.finished.orEmpty())
                             if (rows.isEmpty()) MenuLine(UiCopy.NO_GAMES, lighten = true)
                             for (row in rows) {
                                 MenuRow(row.text) {

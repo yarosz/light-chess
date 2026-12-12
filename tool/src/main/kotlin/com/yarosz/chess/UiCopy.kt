@@ -736,6 +736,10 @@ object UiCopy {
     fun friendGamesRow(date: String, label: String, result: Result?, userSide: Side): String =
         listOf(date, label, resultWord(result, userSide)).joinToString(" · ")
 
+    /** The same row for a finished Game in History (PV97), from its winner (null: a draw), with no replay. */
+    fun friendGamesRow(date: String, label: String, winner: Side?, userSide: Side): String =
+        listOf(date, label, outcomeWord(winner, userSide)).joinToString(" · ")
+
     /**
      * What each [com.yarosz.chess.correspondence.Refusal] says (W10), in the strip for 5 s or on the page
      * that asked. Enter code's errors are W6's. [Refusal.OFFLINE] reads by [reach] ([unreachable]).
@@ -852,8 +856,15 @@ object UiCopy {
     /** Won, Lost, Draw or Unfinished, from the user's view. */
     fun resultWord(result: Result?, userSide: Side): String = when (result) {
         null -> UNFINISHED
-        is Result.Draw -> "Draw"
-        is Result.Win -> if (result.winner == userSide) "Won" else "Lost"
+        is Result.Draw -> outcomeWord(null, userSide)
+        is Result.Win -> outcomeWord(result.winner, userSide)
+    }
+
+    /** Won, Lost, or Draw when [winner] is null, from the user's view. */
+    private fun outcomeWord(winner: Side?, userSide: Side): String = when (winner) {
+        null -> "Draw"
+        userSide -> "Won"
+        else -> "Lost"
     }
 
     /** Level 8's Think Time: "3 s". */

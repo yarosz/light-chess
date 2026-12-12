@@ -1,6 +1,7 @@
 package com.yarosz.chess
 
 import com.yarosz.chess.correspondence.CorrespondenceGame
+import com.yarosz.chess.correspondence.HistoryRecord
 import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.games.GameRecord
@@ -10,15 +11,22 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** One row of the Games page (W5), the record its Review opens, and a finished v2 online Game's Log code (PV39). */
-data class FinishedRow(val text: String, val record: GameRecord, val logCode: String? = null, val inPerson: Boolean = false)
+/**
+ * One row of the Games page (W5), the record its Review opens, and a finished v2 online Game's Log code
+ * (PV39). The record is built when it is first read: a Game in History replays only when opened (PV97).
+ */
+class FinishedRow(val text: String, internal val date: String, val logCode: String? = null, val inPerson: Boolean = false, open: () -> GameRecord) {
+    val record: GameRecord by lazy(open)
+}
 
 /**
  * The Games page's list (W5): the finished Games against the computer (`games.json`, newest first),
- * the finished In-person Games (`in-person.json`, PV100) and the finished Correspondence Games
- * (`correspondence.json`), merged newest first. Each kind keeps its own cap of 50 in its own file. A
- * Correspondence Game's row has its Opponent Label where the Level goes: "2026.09.28 · ABCD · Won";
- * an In-person Game's has "In person": "2026.12.12 · In person · White won".
+ * the finished In-person Games (`in-person.json`, PV100) and the finished Correspondence Games, merged
+ * newest first: the newer ones still in `correspondence.json`, and those moved to `history.json`
+ * ([HistoryRecord], PV97), whose rows come from their stored fields with no replay. Each kind keeps
+ * its own cap of 50 until the gate in PV96's follow-up passes. A Correspondence Game's row has its
+ * Opponent Label where the Level goes: "2026.09.28 · ABCD · Won"; an In-person Game's has "In person":
+ * "2026.12.12 · In person · White won".
  *
  * Games against the computer and In-person Games have only a date, so the merge goes by date, and on
  * the same date the Games against the computer come first, then the In-person Games (their files
@@ -31,18 +39,25 @@ object FinishedGames {
         zone: ZoneId = ZoneId.systemDefault(),
         codes: LogCodes? = null,
         inPerson: List<InPersonGame> = emptyList(),
+        moved: List<HistoryRecord> = emptyList(),
     ): List<FinishedRow> {
-        val mine = computer.map { FinishedRow(UiCopy.gamesRow(it.date, it.level, it.game.result, it.userSide), it) }
+        val mine = computer.map { FinishedRow(UiCopy.gamesRow(it.date, it.level, it.game.result, it.userSide), it.date) { it } }
         val across = inPerson.map {
-            FinishedRow(UiCopy.inPersonGamesRow(it.date, it.game.result), GameRecord(it.game, Side.WHITE, takebacks = it.takebacks, date = it.date), inPerson = true)
+            val record = GameRecord(it.game, Side.WHITE, takebacks = it.takebacks, date = it.date)
+            FinishedRow(UiCopy.inPersonGamesRow(it.date, it.game.result), it.date, inPerson = true) { record }
         }
-        val theirs = friends.filter { it.stage == Stage.OVER && it.log != null }
-            .sortedByDescending { it.closedAt ?: 0 }
-            .map { game ->
-                val date = DATE.format(Instant.ofEpochMilli(game.closedAt ?: game.serverTime).atZone(zone))
+        val live = friends.filter { it.stage == Stage.OVER && it.log != null }
+        val liveIds = live.mapTo(HashSet()) { it.gameId }
+        val theirs = (
+            live.map { game ->
+                val date = day(game.closedAt ?: game.serverTime, zone)
                 val record = GameRecord(checkNotNull(game.log).game, game.seat.side, date = date)
-                FinishedRow(UiCopy.friendGamesRow(date, game.label, record.game.result, game.seat.side), record, codes?.of(game))
+                (game.closedAt ?: 0) to FinishedRow(UiCopy.friendGamesRow(date, game.label, record.game.result, game.seat.side), date, codes?.of(game)) { record }
+            } + moved.filter { it.id !in liveIds }.map { r ->
+                val date = day(r.endedAt, zone)
+                r.endedAt to FinishedRow(UiCopy.friendGamesRow(date, r.label, r.winner, r.side), date, codes?.of(r)) { GameRecord(r.game(), r.side, date = date) }
             }
+            ).sortedByDescending { it.first }.map { it.second }
         return byDate(byDate(mine, across), theirs)
     }
 
@@ -52,11 +67,13 @@ object FinishedGames {
         var i = 0
         var j = 0
         while (i < first.size || j < second.size) {
-            val takeFirst = j >= second.size || (i < first.size && first[i].record.date >= second[j].record.date)
+            val takeFirst = j >= second.size || (i < first.size && first[i].date >= second[j].date)
             rows += if (takeFirst) first[i++] else second[j++]
         }
         return rows
     }
+
+    private fun day(millis: Long, zone: ZoneId): String = DATE.format(Instant.ofEpochMilli(millis).atZone(zone))
 
     private val DATE = DateTimeFormatter.ofPattern("yyyy.MM.dd")
 }

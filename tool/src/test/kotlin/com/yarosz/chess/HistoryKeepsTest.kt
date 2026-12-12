@@ -42,7 +42,7 @@ class HistoryKeepsTest {
         return id
     }
 
-    private fun history(phone: Phone) = FinishedGames.merge(emptyList(), phone.c.games)
+    private fun history(phone: Phone) = FinishedGames.merge(emptyList(), phone.c.games, moved = phone.c.finished)
 
     private fun rows(phone: Phone) = FriendRows.of(phone.c.games, phone.c.seats, relay.now)
 

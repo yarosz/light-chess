@@ -13,6 +13,8 @@ import com.yarosz.chess.correspondence.Correspondence
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.CorrespondenceStore
 import com.yarosz.chess.correspondence.Delivery
+import com.yarosz.chess.correspondence.HistoryRecord
+import com.yarosz.chess.correspondence.HistoryStore
 import com.yarosz.chess.correspondence.LiveOwner
 import com.yarosz.chess.correspondence.OpenTicket
 import com.yarosz.chess.correspondence.PendingSeat
@@ -92,6 +94,8 @@ data class FriendState(
     val faxNumbers: Boolean = false,
     /** The Relay serves the cancel ([Correspondence.cancelServed], PV81): Cancel game shows only then. */
     val cancelServed: Boolean = false,
+    /** The finished online Games moved to History (PV97), newest first; [games] still holds the newer ones. */
+    val finished: List<HistoryRecord> = emptyList(),
 ) {
     fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
 
@@ -216,7 +220,7 @@ class FriendOwner(
         FriendState(
             correspondence.games, correspondence.seats, ticket = correspondence.ticket, noticeShown = correspondence.noticeShown,
             contacts = correspondence.contacts, playAgain = correspondence.playAgain(), exchangeAsked = correspondence.exchangeAsked(),
-            faxNumbers = correspondence.faxNumbersOn, cancelServed = correspondence.cancelServed,
+            faxNumbers = correspondence.faxNumbersOn, cancelServed = correspondence.cancelServed, finished = correspondence.finished,
         ),
     )
 
@@ -576,6 +580,7 @@ class FriendOwner(
                 exchangeAsked = correspondence.exchangeAsked(),
                 faxNumbers = correspondence.faxNumbersOn,
                 cancelServed = correspondence.cancelServed,
+                finished = correspondence.finished,
                 chosen = s.chosen.filterKeys { id -> games.any { it.gameId == id && it.yourMove } },
             )
         }
@@ -641,7 +646,7 @@ class FriendOwner(
                     val transport = ReachTransport(OkHttpTransport(url, http), online)
                     val client = RelayClient(transport)
                     val beta = BetaOwner.of(filesDir)
-                    val correspondence = Correspondence(client, store, faxNumbers = { beta.isOn(BetaFeature.FAX_NUMBERS) })
+                    val correspondence = Correspondence(client, store, faxNumbers = { beta.isOn(BetaFeature.FAX_NUMBERS) }, history = HistoryStore(dir))
                     val live = OkHttpLiveConnector(url, http)
                     FriendOwner(
                         correspondence, jobs(), CoroutineScope(SupervisorJob() + Dispatchers.IO), live = live, reach = { transport.reach },
