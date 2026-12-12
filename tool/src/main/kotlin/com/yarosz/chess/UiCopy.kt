@@ -153,6 +153,14 @@ object UiCopy {
      */
     val WHATS_NEW = listOf(
         ReleaseNotes(
+            "0.7.8",
+            listOf(
+                "Settings now has How to play: finish Morphy's Opera Game, one guided move at a time.",
+                "It shows the wheel too: turn it to step through the moves, click it for the latest.",
+                "New players start with it.",
+            ),
+        ),
+        ReleaseNotes(
             "0.7.7",
             listOf(
                 "Home's new Settings page has Pieces, Notifications, What's new and About.",
@@ -244,7 +252,7 @@ object UiCopy {
     const val REPLACE_NOTE = "Your current Game will be saved to History as unfinished."
 
     /** The Tool's version; `ToolMetadataTest` holds it equal to `versionName` in `tool/lighttool.toml`. */
-    const val VERSION = "0.7.7"
+    const val VERSION = "0.7.8"
     const val SOURCE = "github.com/yarosz/light-chess"
 
     /**

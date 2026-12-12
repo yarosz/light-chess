@@ -1,5 +1,20 @@
 # Ledger
 
+## Release 0.7.8, 2026-12-12 (versionCode 20; release PR)
+
+The owner's "yes cut it" (2026-12-12): 0.7.8 is main e35e943. It ships How to play in Settings for
+everyone (PR 136, PV88), the wheel tab's arrow and the click step (PR 137, PV89), the nine guided Plies
+with Chess playing Black, back, forward, click and the arrow (PR 139, PV90, PV91, PV93), How to play as a
+new player's first launch, once (PR 140, PV92), and the start at 11...Nbd7 with castling guided, the
+square-name lines and no check ring (PR 142, PV95). `scripts/preview-build.sh` (PR 138) changes no app
+code. `docs/release-notes/0.7.8.md` has three lines (195 characters), main's approved draft from PV88's
+proposed line, word for word. versionCode 20: Light's dashboard lists 19 (0.7.7) as its newest Version.
+light-sdk moves from v0.4.2 to v0.4.4, Light's newest tag (toolmanager 0.0.25 and audio stream
+metadata; the dependency allowlist and LightToolMetadata are unchanged between the tags). Still to do
+after release, on Light's signed build on an LP3: Settings shows How to play to everyone; a fresh
+install opens How to play once, and an update from 0.7.7 lands where it did; What's new shows 0.7.8 New,
+gone once opened; How to play's wheel steps (turn back three, forward one, click for the latest).
+
 ## How to play opens on ...Nbd7 and castles, square names, no check ring, 2026-12-12 (decision log PV95; backlog 16, draft PR, branch howtoplay-castle-start)
 
 Owner, on the 3d1732e preview: start at "kd7" with no Bxb5+ marks, name the square instead of "tap the
