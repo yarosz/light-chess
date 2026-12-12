@@ -277,8 +277,6 @@ class MenuScreen(
         val pieceSet by owner.pieceSet.collectAsState()
         val gone by owner.missedGone.collectAsState()
         val whatsNewShows by whatsNew.shows.collectAsState()
-        // Read so Settings redraws when About turns beta on or off.
-        val betaOn by beta.on.collectAsState()
         // Play a friend exists only once the Relay URL is set (W8).
         val friendState = friends?.state?.collectAsState()?.value
         val vm = viewModel
@@ -315,7 +313,7 @@ class MenuScreen(
                             MenuItems(PuzzlesPages.missed(data.missed, gone)) { id -> if (vm.replay(id)) done() }
                         }
                         MenuPage.PAST_PUZZLES -> if (data != null) MenuItems(PuzzlesPages.past(data.history)) {}
-                        MenuPage.SETTINGS -> MenuItems(SettingsMenu.of(pieceSet, friends?.notifications != null, whatsNewShows, betaOn && Onboarding.offeredInSettings(beta))) { entry ->
+                        MenuPage.SETTINGS -> MenuItems(SettingsMenu.of(pieceSet, friends?.notifications != null, whatsNewShows)) { entry ->
                             when (entry) {
                                 SettingsEntry.PIECES -> vm.nextPieceSet()
                                 SettingsEntry.NOTIFICATIONS -> {

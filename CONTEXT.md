@@ -55,7 +55,7 @@ _Avoid_: history mode, replay (a Missed Puzzle is replayed; a finished Game is r
 **Onboarding**:
 The guided run through the board for a new player (PV82): the last Move of Morphy's Opera Game
 (Paris, 1858) to play, then Review with the wheel, Latest and the back arrow, each asked for once.
-Settings' "How to play" plays it; a Beta feature in 0.7.7.
+Settings' "How to play" plays it, for everyone since 0.7.8 (PV88); a Beta feature in 0.7.7.
 _Avoid_: tutorial, walkthrough
 
 ## Puzzles

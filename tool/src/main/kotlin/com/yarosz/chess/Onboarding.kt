@@ -195,12 +195,9 @@ data class Onboarding(
         const val INTRO_MS = 1_800L
 
         /**
-         * Whether Chess opens on How to play at launch (PV82). Off in 0.7.7: a later release turns it
-         * on for new players after a check on the LP3, and adds what it needs to know who is new.
+         * Whether Chess opens on How to play at launch (PV82, PV88). Off: a later release turns it on
+         * for new players after a check on the LP3, and adds what it needs to know who is new.
          */
         fun offeredAtLaunch(): Boolean = false
-
-        /** Whether Settings has the How to play row (PV82): while beta is on. */
-        fun offeredInSettings(beta: BetaOwner): Boolean = beta.isOn(BetaFeature.ONBOARDING)
     }
 }

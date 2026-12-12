@@ -3221,6 +3221,23 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     dot, the tab stepping aside, no check ring beside Latest).
   Why: the oval was the only outlined button in Chess and in LightOS, and it was what crossed the
   caption; a thing that moves says "touch me" without a second shape beside it.
+## How to play leaves beta (owner, 2026-12-12)
+- PV88 RULING (owner, 2026-12-12; AMENDS PV82's "Beta only in 0.7.7" and answers its OPEN on who is
+  offered it): "that lift is enough for the how to play and we should graduate it out of beta with
+  .78". Contradiction: PV82 kept How to play behind the beta switch until an LP3 check; the owner's
+  word on PV87's lift closes that check for Settings' row.
+  - Settings shows "How to play", before About, to everyone, beta on or off (`SettingsMenu.of` has no
+    gate). `BetaFeature.ONBOARDING` is gone: Beta feedback no longer lists it, and nothing else read it.
+    `beta.txt` holds only on or off, so a phone that saved beta on still has Fax numbers, and Beta
+    feedback's Beta line reads "Fax numbers" alone.
+  - Still nobody is offered it at launch (`Onboarding.offeredAtLaunch()` stays false), new installs
+    and players updating alike: 0.7.7 had no first-run entry for anyone, beta testers included, and
+    telling a new player from an updating one needs state Chess does not keep yet. A first-run offer
+    stays a later owner call.
+  - What's new: the release PR for 0.7.8 writes the line (RELEASING.md); proposed "Settings now has How
+    to play, a short game that shows the board and the wheel."
+  Why: the owner judged the LP3 check done; a row in Settings surprises nobody, while opening on it
+  unasked after an update would.
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
   phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an
