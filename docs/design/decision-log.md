@@ -3340,6 +3340,12 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     player never meets "What's new*" for releases they never had.
   - The strength question (coordinator's default, for the owner to overturn): kept where it is, the
     first time Puzzles opens, since it seeds the Puzzle rating; dropping it starts everyone at 1500.
+  - At launch Light's splash covers the first frames (`LightActivity` cancels draws for 1 s at
+    least), so Chess's opening Move, 12...Rd8 (PV93), waits for How to play's first real draw:
+    without that, a fresh install met "Your move" with Rd8 already played. On the emulator a fresh
+    install now shows "Thinking", then the rook sliding to d8.
+  - After How to play, the next launch opens where Chess always opens first, Puzzles, so the
+    strength question comes on the second launch.
   - Tests: `OnboardingOfferTest` (never opened, opened once on 0.7.3 or later and on 0.7.2 or older,
     a Puzzle solved, a Game, an online Game, a kill midway, What's new on a fresh install).
   Why: the first thing a new player meets should be a game of chess, not a form.
