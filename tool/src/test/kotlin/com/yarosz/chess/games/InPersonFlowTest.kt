@@ -116,15 +116,15 @@ class InPersonFlowTest {
     }
 
     @Test
-    fun `Pass, handed over, puts the Side to move at the bottom, pieces upright`() {
-        assertEquals(FacingView(Side.WHITE), Facing.PASS.view(Side.WHITE, flipped = false, PassLayout.HANDED_OVER))
-        assertEquals(FacingView(Side.BLACK), Facing.PASS.view(Side.BLACK, flipped = false, PassLayout.HANDED_OVER))
+    fun `Pass puts the Side to move at the bottom, pieces upright`() {
+        assertEquals(FacingView(Side.WHITE), Facing.PASS.view(Side.WHITE, flipped = false))
+        assertEquals(FacingView(Side.BLACK), Facing.PASS.view(Side.BLACK, flipped = false))
     }
 
     @Test
-    fun `Pass, on the table, keeps White at the bottom and turns the drawing for Black`() {
-        assertEquals(FacingView(Side.WHITE, turned = false), Facing.PASS.view(Side.WHITE, flipped = false, PassLayout.ON_TABLE))
-        assertEquals(FacingView(Side.WHITE, turned = true), Facing.PASS.view(Side.BLACK, flipped = false, PassLayout.ON_TABLE))
+    fun `Across the table keeps White at the bottom and turns the whole drawing while Black is to move`() {
+        assertEquals(FacingView(Side.WHITE, turned = false), Facing.ACROSS.view(Side.WHITE, flipped = false))
+        assertEquals(FacingView(Side.WHITE, turned = true), Facing.ACROSS.view(Side.BLACK, flipped = false))
     }
 
     @Test
@@ -133,27 +133,36 @@ class InPersonFlowTest {
             assertEquals(FacingView(Side.WHITE), Facing.FIXED.view(toMove, flipped = false))
             assertEquals(FacingView(Side.BLACK), Facing.FIXED.view(toMove, flipped = true))
         }
-        val fixed = started(Facing.FIXED)
-        assertEquals(Side.BLACK, InPersonFlow.flip(fixed).view.bottom)
-        val pass = started(Facing.PASS)
-        assertSame(pass, InPersonFlow.flip(pass))
+        assertEquals(Side.BLACK, InPersonFlow.flip(started(Facing.FIXED)).view.bottom)
+        for (facing in listOf(Facing.PASS, Facing.ACROSS)) {
+            val state = started(facing)
+            assertSame(state, InPersonFlow.flip(state), "$facing has no Flip board")
+        }
     }
 
     @Test
-    fun `the board is drawn for the Side to move in the latest Position, through the one Facing rule`() {
-        val state = started().move("e2e4")
-        assertEquals(Facing.PASS.view(Side.BLACK, flipped = false), state.view)
-        assertEquals(PassLayout.HANDED_OVER, PASS_LAYOUT, "PV99: (a) is built first until the owner answers")
+    fun `Pass is the default, and the board is drawn from the latest Position`() {
+        assertEquals(Facing.PASS, InPersonData().facing)
+        assertEquals(FacingView(Side.BLACK), started().move("e2e4").view)
+        assertEquals(FacingView(Side.WHITE, turned = true), started(Facing.ACROSS).move("e2e4").view)
     }
 
     @Test
-    fun `switching to Fixed keeps the board as it is drawn now`() {
-        val state = started().move("e2e4")
-        val fixed = InPersonFlow.setFacing(state, Facing.FIXED)
-        assertEquals(Facing.FIXED, fixed.data.facing)
-        val before = state.view
-        val after = fixed.view
-        assertEquals((before.bottom == Side.BLACK) != before.turned, after.bottom == Side.BLACK)
+    fun `switching to Fixed keeps Black at the bottom, from Pass and from Across the table`() {
+        for (facing in listOf(Facing.PASS, Facing.ACROSS)) {
+            val fixed = InPersonFlow.setFacing(started(facing).move("e2e4"), Facing.FIXED)
+            assertEquals(Facing.FIXED, fixed.data.facing)
+            assertEquals(FacingView(Side.BLACK), fixed.view, "from $facing")
+        }
+    }
+
+    @Test
+    fun `a save file from before Across the table reads, and an unknown Facing reads as Pass`() {
+        val old = """{"schemaVersion":1,"current":null,"finished":[],"facing":"FIXED","flipped":true}"""
+        assertEquals(InPersonData(facing = Facing.FIXED, flipped = true), InPersonData.decode(old))
+        val later = """{"schemaVersion":2,"facing":"SPINNING","flipped":false}"""
+        assertEquals(Facing.PASS, assertNotNull(InPersonData.decode(later)).facing)
+        assertEquals(Facing.ACROSS, InPersonData.decode(InPersonData(facing = Facing.ACROSS).encode())!!.facing)
     }
 
     @Test

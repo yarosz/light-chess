@@ -81,7 +81,7 @@ object InPersonFlow {
 
     fun cancelConfirm(state: InPersonState): InPersonState = if (state.confirming == null) state else state.copy(confirming = null)
 
-    /** The Menu's Pass or Fixed (PV99). Going to Fixed keeps the board where it is drawn now. */
+    /** The Menu's Facing (PV99). Going to Fixed keeps the board where it is drawn now. */
     fun setFacing(state: InPersonState, facing: Facing): InPersonState {
         if (facing == state.data.facing) return state
         val flipped = if (facing == Facing.FIXED) state.view.let { (it.bottom == Side.BLACK) != it.turned } else state.data.flipped

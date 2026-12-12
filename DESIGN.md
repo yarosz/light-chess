@@ -545,6 +545,12 @@ An In-person Game's row has "In person" where the Level goes and names the Resul
 "2026.12.12 · In person · White won" ("White won", "Black won", "Draw" or "Unfinished"). Its Review opens
 with White at the bottom.
 
+An In-person Game's board has a Facing (PV99), a row on its new-game page and in its Menu: "Board ·
+Pass" (the default; the Side to move at the bottom, for a phone handed over), "Board · Across the
+table" (White at the bottom, the whole board drawing turned 180 degrees while Black is to move, for a
+phone on the table; Light's bars stay put) and "Board · Fixed" (Flip board in the Menu). Each row,
+for example "Across the table", fits one Menu line.
+
 ## Play a friend (v3 PR 2)
 
 Rulings: decision log "v3 PR 2 (expert rulings)" (W1-W10), "v3 PR 2 (implementation)" and W12-W13.

@@ -10,6 +10,7 @@ import com.yarosz.chess.board.Swell
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.correspondence.Refusal
+import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.GameChoices
 import com.yarosz.chess.games.GameData
 import com.yarosz.chess.games.GameFlow
@@ -495,6 +496,18 @@ class StripFitTest {
         assertEquals(PieceSet.ROUNDED, PieceSet.GEOMETRIC.next)
         assertEquals(PieceSet.GEOMETRIC, PieceSet.ROUNDED.next)
         assertEquals(PieceSet.GEOMETRIC, PieceSet.DEFAULT)
+    }
+
+    /** The In-person Game's Facing row (PV99): "Board · <Facing>" for every Facing, each on one Menu line. */
+    @Test
+    fun theFacingRowNamesEveryFacingOnOneLine() {
+        val room = MENU_WIDTH_DP - 2 * MENU_PADDING_DP
+        assertEquals("Board · Across the table", UiCopy.facingRow(Facing.ACROSS))
+        assertEquals(Facing.entries.size, Facing.entries.map(UiCopy::facingName).toSet().size, "every Facing has its own name")
+        for (facing in Facing.entries) {
+            val row = UiCopy.facingRow(facing)
+            assertTrue(AkkuratProxy.width(row) <= room, "\"$row\" (${AkkuratProxy.width(row)} dp) in $room dp")
+        }
     }
 
     /** The bug seen on the LP3: on one line, the first Puzzle's status lost its end next to Menu (the v1 layout). */

@@ -9,6 +9,7 @@ import com.yarosz.chess.relay.Feedback
 import com.yarosz.chess.rules.CapturedPieces
 import com.yarosz.chess.rules.DrawReason
 import com.yarosz.chess.rules.PieceType
+import com.yarosz.chess.games.Facing
 import com.yarosz.chess.rules.Result
 import com.yarosz.chess.rules.Side
 import com.yarosz.chess.rules.Square
@@ -825,6 +826,17 @@ object UiCopy {
     }
 
     const val IN_PERSON = "In person"
+
+    /** The In-person Game's Facing row, on the new-game page and in the Menu (PV99): "Board · Across the table". */
+    fun facingRow(facing: Facing) = "$FACING · ${facingName(facing)}"
+
+    fun facingName(facing: Facing) = when (facing) {
+        Facing.PASS -> "Pass"
+        Facing.ACROSS -> "Across the table"
+        Facing.FIXED -> "Fixed"
+    }
+
+    const val FACING = "Board"
 
     /** Won, Lost, Draw or Unfinished, from the user's view. */
     fun resultWord(result: Result?, userSide: Side): String = when (result) {
