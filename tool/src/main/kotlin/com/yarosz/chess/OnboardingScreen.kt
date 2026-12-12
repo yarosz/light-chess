@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -152,13 +153,16 @@ class OnboardingScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
         val pieceSet by owner.pieceSet.collectAsState()
         val vm = viewModel
         val o = vm.onboarding
-        LaunchedEffect(o.step, o.replying) {
+        // At launch Light's splash hides the first frames by cancelling draws (`LightActivity`, 1 s at least),
+        // so Chess's first Move waits for a real draw: the player sees the opponent move (PV92, PV93).
+        var drawn by remember { mutableStateOf(false) }
+        LaunchedEffect(o.step, o.replying, drawn) {
             when {
                 o.step == OnboardingStep.INTRO -> {
                     delay(Onboarding.INTRO_MS)
                     vm.introElapsed()
                 }
-                o.replying -> {
+                o.replying -> if (drawn) {
                     delay(Onboarding.REPLY_MS)
                     vm.reply()
                 }
@@ -168,7 +172,7 @@ class OnboardingScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
         // Each Move played slides in, the player's and Chess's.
         val motion = remember(o.ply) { OperaGame.game.moves[o.ply - 1].takeIf { o.ply > OperaGame.START_PLY }?.let { Motion(it, o.ply) } }
         LightTheme(colors = themeColors) {
-            Box(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
+            Box(Modifier.fillMaxSize().background(LightThemeTokens.colors.background).drawBehind { if (!drawn) drawn = true }) {
                 Column(
                     Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
