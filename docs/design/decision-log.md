@@ -3366,6 +3366,34 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Why: seeing the opponent move first makes the board a game in progress, and makes the player's
   first Move an answer.
 
+## How to play opens on ...Nbd7, names the square, and never rings the king (owner, 2026-12-12)
+- PV95 RULING (owner, 2026-12-12 ~18:30Z, after playing main 3d1732e on the LP3 preview; AMENDS PV90's
+  target lines and its five Moves, PV93's opening Position, and PV87's check ring at mate): "tap the
+  dot to move there isn't that great", "start with kd7 and dont show the bishops previous move
+  highlights", and "when you press back for a split second you see the circle around the king for
+  checkmate. should that be fixed?" (yes). The owner picked square names for the target lines and
+  confirmed the start. Contradictions: PV90's "Tap the dot" named a mark, not a place; PV93 opened
+  after 12.O-O-O, so the player never castled; PV87 drew the ring at mate, so it showed again for the
+  frames the screen took to leave after the back arrow.
+  - How to play opens on the Position after 11.Bxb5+ (Ply 21, Black to move) with no last-Move marks:
+    the player never saw Bxb5+ played. "Thinking", then Chess plays 11...Nbd7, sliding in, behind
+    PV92's first-draw gate. The player castles, 12.O-O-O: "Tap your king", then "Move it to c1"; the
+    king's two-square Move is the castling tap (or drag), and the rook comes with it. Then Chess plays
+    12...Rd8 and the player's five Moves follow as in PV90. Twelve Plies: Chess's six, the player's
+    six. Review and the wheel steps are unchanged; Review walks the whole Game, these Plies included.
+  - The target line names the square: "Move it to d1"; a capture names the piece taken, "Take the
+    knight on d7" (owner may adjust "take"); mate, "Move it to d8 for checkmate". The lines come from
+    each Move (`OperaGame`'s `targetLine`), so only the piece lines ("Tap your king", ...) are listed.
+    Every line fits one line (`StripFitTest.howToPlaysHintsFitOneLine`).
+  - How to play draws no check ring at any step (builder's call on "never once the player has
+    moved": before the player's first Move the only check is Bxb5+'s, which the start no longer
+    marks). The owner could ask for the ring back on the opening Position only.
+  - Tests: `OnboardingTest` (the start and its six guided Moves with their lines, no last Move on the
+    opening Position, castling by tap and by drag), `StripFitTest.howToPlaysHintsFitOneLine`; on the
+    emulator, frames recorded while the back arrow leaves show no ring.
+  Why: a square's name is something a new player can find on the board and will need in every Game
+  after this one; castling is a Move they cannot guess; and a mark nobody asked for is noise.
+
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
   phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an

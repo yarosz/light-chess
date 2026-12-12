@@ -11,6 +11,7 @@ import com.yarosz.chess.rules.DrawReason
 import com.yarosz.chess.rules.PieceType
 import com.yarosz.chess.rules.Result
 import com.yarosz.chess.rules.Side
+import com.yarosz.chess.rules.Square
 import com.yarosz.chess.rules.WinReason
 
 /** Every piece of UI copy, in one place (F11: English only). DESIGN.md quotes each string. */
@@ -90,14 +91,17 @@ object UiCopy {
     const val HOW_TO_PLAY = "How to play"
     const val CHECKMATE = "Checkmate"
     const val ONBOARDING_CAPTION = "Paul Morphy, Paris, 1858"
+    const val ONBOARDING_TAP_KING = "Tap your king"
     const val ONBOARDING_TAP_ROOK = "Tap your rook"
-    const val ONBOARDING_TAKE_KNIGHT = "Tap the knight to take it"
     const val ONBOARDING_TAP_OTHER_ROOK = "Tap your other rook"
-    const val ONBOARDING_TAP_DOT = "Tap the dot to move there"
     const val ONBOARDING_TAP_BISHOP = "Tap your bishop"
-    const val ONBOARDING_TAKE_ROOK = "Tap the rook to take it"
     const val ONBOARDING_TAP_QUEEN = "Tap your queen"
-    const val ONBOARDING_TAP_MATE = "Tap the dot for checkmate"
+
+    fun onboardingMoveTo(square: Square) = "Move it to ${square.name}"
+
+    fun onboardingTake(kind: PieceType, square: Square) = "Take the ${kind.name.lowercase()} on ${square.name}"
+
+    fun onboardingMate(square: Square) = "Move it to ${square.name} for checkmate"
     const val ONBOARDING_BACK = "Turn the wheel back to see the game"
     const val ONBOARDING_FORWARD = "Now turn it forward"
     const val ONBOARDING_BACK_AGAIN = "Turn the wheel back"

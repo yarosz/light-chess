@@ -186,13 +186,14 @@ class OnboardingScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                     Box(Modifier.size(POSITION_VIEW_SIZE)) {
                         PositionView(
                             position = o.position,
-                            lastMove = OperaGame.game.moves.getOrNull(o.shownPly - 1),
+                            lastMove = o.lastMove,
                             input = o.selected?.let { MoveInput(o.position, selected = it) },
                             bottom = Side.WHITE,
                             onTouch = vm::touch,
                             description = UiCopy.BOARD_DESCRIPTION,
                             pieceSet = pieceSet ?: PieceSet.DEFAULT,
-                            checkRing = o.checkRingShows,
+                            // No check ring, at any step (PV95): it flashed while the back arrow left.
+                            checkRing = false,
                             motion = motion.takeIf { o.step == OnboardingStep.PLAY || o.step == OnboardingStep.INTRO },
                             swellTarget = o.swellTarget,
                         )
