@@ -680,6 +680,22 @@ class StripFitTest {
         assertTrue(unit * LightBarButtonDefaults.ICON_SIZE_UNITS * Swell.ARROW <= BarLayout.topBarHeight(LP3_WIDTH_DP.dp).value)
     }
 
+    /**
+     * How to play's hints are one line of `Fine` across the screen, with no wrap (`maxLines = 1`): each
+     * fits the LP3's width with a 16 dp margin either side. The italic is measured as the upright.
+     */
+    @Test
+    fun howToPlaysHintsFitOneLine() {
+        val hints = listOf(
+            UiCopy.ONBOARDING_TAP, UiCopy.ONBOARDING_BACK, UiCopy.ONBOARDING_FORWARD, UiCopy.ONBOARDING_BACK_AGAIN,
+            UiCopy.ONBOARDING_CLICK,
+        )
+        for (hint in hints) {
+            val width = titleWidth(hint)
+            assertTrue(width <= LP3_WIDTH_DP - 32f, "\"$hint\" is $width dp")
+        }
+    }
+
     /** The owner's ripple: letters 90 ms apart, each up and down in 0.45 s, then 1 s at rest; one letter at a time at its peak. */
     @Test
     fun latestRipplesLeftToRightThenRests() {

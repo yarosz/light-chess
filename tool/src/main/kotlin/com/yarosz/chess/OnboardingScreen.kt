@@ -123,6 +123,16 @@ object OnboardingLayout {
     const val RIPPLE_RISE_MS = 450
     const val RIPPLE_REST_MS = 1_000
 
+    /**
+     * The wheel tab's ridges, as a fraction of their pitch below the first: they move a third of a pitch
+     * per Ply the way the rim moves, down (later in the Game) when a turn back moves it up. A third,
+     * not a half: two phases half a pitch apart look the same, whichever way they move.
+     */
+    fun ridgePhase(shownPly: Int, backTurnsDown: Boolean): Float =
+        Math.floorMod(if (backTurnsDown) -shownPly else shownPly, RIDGE_PHASES) / RIDGE_PHASES.toFloat()
+
+    private const val RIDGE_PHASES = 3
+
     /** One ripple of a [letters]-letter label and its rest. */
     fun ripplePeriodMs(letters: Int): Int = (letters - 1) * RIPPLE_STAGGER_MS + RIPPLE_RISE_MS + RIPPLE_REST_MS
 
@@ -314,7 +324,8 @@ private fun Modifier.latestLine(captionLine: Dp, em: Dp): Modifier = layout { me
 
 /**
  * The wheel tab (PV82): a small rounded tab at the left edge beside the LP3's wheel, its ridges rolling
- * a notch with each Ply, and an arrow bobbing the way to turn. It slides in while [turn] is set.
+ * a notch with each Ply, and an arrow bobbing the way to turn, or at the wheel for a click (PV89). It
+ * slides in while [turn] is set.
  */
 @Composable
 private fun WheelTab(turn: Wheel?, shownPly: Int) {
@@ -325,39 +336,44 @@ private fun WheelTab(turn: Wheel?, shownPly: Int) {
     val bob by rememberBeat()
     val color = LightThemeTokens.colors.content
     val background = LightThemeTokens.colors.background
-    // The arrow points the way the wheel's rim moves under the thumb for this turn.
-    val down = (last == Wheel.BACK) == WHEEL_BACK_TURNS_DOWN
+    // The arrow points the way the wheel's rim moves under the thumb for a turn, and at the wheel for a click.
+    val (dx, dy) = when (last) {
+        Wheel.CLICK -> -1f to 0f
+        else -> 0f to if ((last == Wheel.BACK) == WHEEL_BACK_TURNS_DOWN) 1f else -1f
+    }
     Canvas(Modifier.offset(x = slide, y = TAB_TOP).width(TAB_REACH).height(TAB_HEIGHT)) {
         val w = TAB_WIDTH.toPx()
         val stroke = 2.dp.toPx()
         drawRoundRect(background, topLeft = Offset(-w, 0f), size = Size(2 * w, size.height), cornerRadius = CornerRadius(w))
         drawRoundRect(color, topLeft = Offset(-w, 0f), size = Size(2 * w, size.height), cornerRadius = CornerRadius(w), style = Stroke(stroke))
         val pitch = 6.dp.toPx()
-        val roll = (shownPly % 2) * pitch / 2 * if (WHEEL_BACK_TURNS_DOWN) 1 else -1
-        var y = w / 2 + roll
+        var y = w / 2 + pitch * OnboardingLayout.ridgePhase(shownPly, WHEEL_BACK_TURNS_DOWN)
         while (y < size.height - w / 2) {
             drawLine(color, Offset(stroke * 2, y), Offset(w - stroke * 2, y), strokeWidth = stroke)
             y += pitch
         }
         val ax = w + (size.width - w) / 2
         val reach = 4.dp.toPx()
-        val ay = size.height / 2 + (if (down) 1 else -1) * reach * bob
-        val tip = if (down) reach else -reach
+        val cx = ax + dx * reach * bob
+        val cy = size.height / 2 + dy * reach * bob
+        // A chevron whose tip is [reach] along (dx, dy), its two ends [reach] behind and to either side.
         val path = Path().apply {
-            moveTo(ax - reach, ay - tip)
-            lineTo(ax, ay + tip)
-            lineTo(ax + reach, ay - tip)
+            moveTo(cx - dx * reach - dy * reach, cy - dy * reach - dx * reach)
+            lineTo(cx + dx * reach, cy + dy * reach)
+            lineTo(cx - dx * reach + dy * reach, cy - dy * reach + dx * reach)
         }
         drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round))
     }
 }
 
 /**
- * Which way the LP3's wheel turns to step back, as the thumb sees it: down. Review steps back on
- * KEYCODE_WHEEL_CCW (317); counter-clockwise, seen from the screen, moves the rim of a wheel on the left
- * edge downward. Inferred from the keycode's name, not yet checked by hand on the LP3; flip it here.
+ * Which way the rim of the LP3's wheel moves under the thumb on a turn back, as the screen draws it: up,
+ * so false. Review steps back on KEYCODE_WHEEL_CCW (317), counterclockwise as Light names it, seen from
+ * outside the phone (PV89). The owner checked it by hand on the LP3 (2026-12-12): "I can confirm the
+ * current behavior of CCW and CW matches both in game and in how to play. The arrow is wrong in how to
+ * play." The arrow had been inferred from the keycode's name and drawn down.
  */
-private const val WHEEL_BACK_TURNS_DOWN = true
+private const val WHEEL_BACK_TURNS_DOWN = false
 
 private const val TAB_SLIDE_MS = 500
 private val TAB_TOP = 60.dp

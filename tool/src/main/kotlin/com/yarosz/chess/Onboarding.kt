@@ -41,6 +41,9 @@ enum class OnboardingStep {
     /** Turn the wheel forward one Ply. */
     FORWARD,
 
+    /** Click the wheel, which goes to the latest Position (PV89). */
+    CLICK,
+
     /** Tap Latest, which pulses. */
     LATEST,
 
@@ -94,6 +97,7 @@ data class Onboarding(
             OnboardingStep.MATE -> UiCopy.ONBOARDING_TAP
             OnboardingStep.BACK -> UiCopy.ONBOARDING_BACK
             OnboardingStep.FORWARD -> if (review.active) UiCopy.ONBOARDING_FORWARD else UiCopy.ONBOARDING_BACK_AGAIN
+            OnboardingStep.CLICK -> if (review.active) UiCopy.ONBOARDING_CLICK else UiCopy.ONBOARDING_BACK_AGAIN
             OnboardingStep.LATEST -> if (review.active) null else UiCopy.ONBOARDING_BACK_AGAIN
             OnboardingStep.INTRO, OnboardingStep.ARROW, OnboardingStep.DONE -> null
         }
@@ -125,14 +129,15 @@ data class Onboarding(
     val latestShows: Boolean get() = review.active && hint == null
 
     /**
-     * The wheel tab beside the wheel, with the way its arrow asks to turn; null while it is away. It
-     * steps aside while Latest ripples (PV87: one thing at a time).
+     * The wheel tab beside the wheel, with what its arrow asks for (a turn back or forward, or a click);
+     * null while it is away. It steps aside while Latest ripples (PV87: one thing at a time).
      */
     val wheelTab: Wheel?
         get() = when (step) {
             OnboardingStep.BACK -> Wheel.BACK
             OnboardingStep.LATEST -> if (review.active) null else Wheel.BACK
             OnboardingStep.FORWARD -> if (review.active) Wheel.FORWARD else Wheel.BACK
+            OnboardingStep.CLICK -> if (review.active) Wheel.CLICK else Wheel.BACK
             else -> null
         }
 
@@ -167,20 +172,27 @@ data class Onboarding(
     fun wheel(key: Wheel): Onboarding? {
         if (step == OnboardingStep.MATE || step == OnboardingStep.INTRO) return if (key == Wheel.CLICK) null else this
         val next = review.wheel(key, LATEST_PLY) ?: return null
-        if (key == Wheel.CLICK) return latestFrom(next)
+        if (key == Wheel.CLICK) return latestFrom(next, clicked = true)
         val moved = copy(review = next)
         if (moved.shownPly == shownPly) return moved
         return when {
             step == OnboardingStep.BACK && moved.shownPly <= LATEST_PLY - BACK_PLIES -> moved.copy(step = OnboardingStep.FORWARD)
-            step == OnboardingStep.FORWARD && key == Wheel.FORWARD -> moved.copy(step = OnboardingStep.LATEST)
+            step == OnboardingStep.FORWARD && key == Wheel.FORWARD -> moved.copy(step = OnboardingStep.CLICK)
             else -> moved
         }
     }
 
-    fun latest(): Onboarding = if (review.active) latestFrom(Review()) else this
+    fun latest(): Onboarding = if (review.active) latestFrom(Review(), clicked = false) else this
 
-    private fun latestFrom(review: Review): Onboarding =
-        copy(review = review, step = if (step == OnboardingStep.LATEST) OnboardingStep.ARROW else step)
+    /** Only the wheel's click completes CLICK; the click or Latest completes LATEST. */
+    private fun latestFrom(review: Review, clicked: Boolean): Onboarding = copy(
+        review = review,
+        step = when {
+            step == OnboardingStep.CLICK && clicked -> OnboardingStep.LATEST
+            step == OnboardingStep.LATEST -> OnboardingStep.ARROW
+            else -> step
+        },
+    )
 
     /** The back arrow: at any step it skips the rest. */
     fun arrow(): Onboarding = copy(step = OnboardingStep.DONE)

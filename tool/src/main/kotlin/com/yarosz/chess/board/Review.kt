@@ -18,8 +18,9 @@ enum class Wheel {
  * Review with the wheel (R1.9, F2): which Ply is shown, stepping through the Moves already played
  * without changing them. [ply] is null outside Review, when the latest Position shows.
  *
- * - Back (counter-clockwise) enters Review one Ply before the latest, then steps back to the start.
- * - Forward (clockwise) steps toward the latest; reaching it leaves Review.
+ * - Back (CCW, as Light names it, seen from outside the phone: PV89) enters Review one Ply before the
+ *   latest, then steps back to the start.
+ * - Forward (CW) steps toward the latest; reaching it leaves Review.
  * - Click returns to the latest Position.
  *
  * A board takes every turn (N20): at either end, with nothing to review, or at the latest Position,
