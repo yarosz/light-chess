@@ -77,6 +77,8 @@ data class FriendStrip(val status: String, val buttons: List<FriendButton>, val 
                 val rematch = log.rematch
                 return when {
                     rematch == null -> FriendStrip(UiCopy.friendResult(log.game.result, game.seat.side), listOf(FriendButton.REMATCH), StripLayout.STATUS_MAX_LINES)
+                    // PV96: a decline is an answer, said where the offer was made; that Game offers no other.
+                    rematch.accepted == false && rematch.offeredBy == game.seat.side -> FriendStrip(UiCopy.REMATCH_DECLINED, emptyList())
                     rematch.accepted != null -> FriendStrip(UiCopy.friendResult(log.game.result, game.seat.side), emptyList(), StripLayout.STATUS_MAX_LINES)
                     rematch.offeredBy == game.seat.side -> FriendStrip(UiCopy.REMATCH_SENT, emptyList())
                     // N9: "Rematch? · Accept · Decline", and the Menu mark.
@@ -246,8 +248,12 @@ object FriendRows {
         val playing = live.filter { it.stage == Stage.ACTIVE }
         val yours = playing.filter { it.log?.game?.position?.sideToMove == it.seat.side }.sortedBy(::left)
         val theirs = (playing - yours.toSet()).sortedBy(::left)
-        val invites = live.filter { it.stage == Stage.WAITING }
-        val over = live.filter { it.stage == Stage.OVER && inRematchWindow(it, now) }.sortedByDescending { it.closedAt ?: 0 }
+        // PV96: a rematch of the user's is one row. Sent, it is its new Game's invite (CANCEL); saved
+        // and not yet sent, it is the finished Game's "Saved" (RETRY on its board).
+        val offers = live.mapNotNull { old -> ownRematch(old)?.let { it to old } }.toMap()
+        val invites = live.filter { it.stage == Stage.WAITING && offers[it.gameId]?.unsent != true }
+        val listed = invites.map { it.gameId }.toSet()
+        val over = live.filter { it.stage == Stage.OVER && inRematchWindow(it, now) && ownRematch(it) !in listed }.sortedByDescending { it.closedAt ?: 0 }
         return buildList {
             fun row(label: String, state: String, game: CorrespondenceGame, invite: Boolean = false, menu: Boolean = false) =
                 gameRow(label, state, game, game.gameId in unseen, invite, menu)
@@ -273,6 +279,13 @@ object FriendRows {
     /** Home's "Play online*" (PV62): some row of the page has Unseen News, Find an opponent's included (PV61). */
     fun anyUnseen(games: List<CorrespondenceGame>, seats: List<PendingSeat>, ticket: OpenTicket?, now: Long, unseen: Set<String>, contacts: List<Contact> = emptyList()): Boolean =
         ticketUnseen(ticket, unseen) || FaxNumbers.unseen(contacts, now) || unseen.isNotEmpty() && of(games, seats, now, unseen = unseen).any { it.unseen }
+
+    /** The new Game of [game]'s rematch offer of the user's that is unanswered or still to send, or null. */
+    private fun ownRematch(game: CorrespondenceGame): String? {
+        if (game.stage != Stage.OVER) return null
+        game.pending?.rematch?.let { return it.gameId }
+        return game.log?.rematch?.takeIf { it.offeredBy == game.seat.side && it.accepted == null }?.ref?.gameId
+    }
 
     /** V10: a Game that is over stays on the page while a rematch can still come. */
     fun inRematchWindow(game: CorrespondenceGame, now: Long): Boolean {

@@ -1,6 +1,7 @@
 package com.yarosz.chess
 
 import com.yarosz.chess.correspondence.HaltReason
+import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.games.GameRecord
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.rules.Game
@@ -12,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /** The Play a friend page's rows (W6), the Games page's merge (W5) and the copy that isn't a strip. */
 class FriendPagesTest {
@@ -35,6 +37,48 @@ class FriendPagesTest {
         assertTrue(rows[2].text.endsWith(" · Expires in 48h") && rows[2].invite, rows[2].text)
         assertEquals("${over.label} · Lost", rows[3].text)
         assertEquals("${stopped.label} · Out of sync", rows[4].text)
+    }
+
+    @Test
+    fun `a rematch offer of the user's is one row, its invite, and the finished Game's board says Rematch sent (PV96)`() = runBlocking<Unit> {
+        val p = scenes.started()
+        p.a.c.resign(p.id)
+        p.b.c.syncAll()
+        p.a.c.offerRematch(p.id)
+        val fresh = p.a.c.games.single { it.stage == Stage.WAITING }
+        val row = FriendRows.of(p.a.c.games, p.a.c.seats, scenes.now).single()
+        assertEquals(fresh.gameId, row.gameId, "the row opens the invite page, with CANCEL")
+        assertEquals("${fresh.label} · ${UiCopy.REMATCH_SENT}", row.text)
+        assertEquals(UiCopy.REMATCH_SENT, FriendStrip.of(p.a.game(p.id), scenes.now).status)
+    }
+
+    @Test
+    fun `a rematch offer saved but not sent is one row, the finished Game's Saved, until it sends (PV96)`() = runBlocking<Unit> {
+        val p = scenes.started()
+        p.a.c.resign(p.id)
+        p.b.c.syncAll()
+        p.a.transport.beforeDelivery = { request -> if (request.path.endsWith("/events") && request.method == "POST") throw java.io.IOException("offline") }
+        p.a.c.offerRematch(p.id)
+        val row = FriendRows.of(p.a.c.games, p.a.c.seats, scenes.now).single()
+        assertEquals(p.id, row.gameId, "RETRY is on the finished Game's board")
+        assertEquals("${p.a.game(p.id).label} · ${UiCopy.saved(Reach.ANSWERED)}", row.text)
+        p.a.transport.beforeDelivery = null
+        p.a.c.syncAll()
+        val fresh = p.a.c.games.single { it.stage == Stage.WAITING }
+        assertEquals(listOf(fresh.gameId), FriendRows.of(p.a.c.games, p.a.c.seats, scenes.now).map { it.gameId })
+    }
+
+    @Test
+    fun `a declined rematch says so on the offerer's board, offers no other, and clears Play online (PV96)`() = runBlocking<Unit> {
+        val (offerer, decliner) = scenes.declined()
+        val board = FriendStrip.of(offerer, scenes.now)
+        assertEquals(UiCopy.REMATCH_DECLINED, board.status)
+        assertTrue(board.buttons.isEmpty(), "no second rematch")
+        assertTrue(board.menu)
+        val theirs = FriendStrip.of(decliner, scenes.now)
+        assertEquals(UiCopy.friendResult(decliner.log!!.game.result, decliner.seat.side), theirs.status, "the Seat that declined sees the Result")
+        assertTrue(theirs.buttons.isEmpty())
+        assertTrue(FriendRows.of(listOf(offerer), emptyList(), scenes.now).isEmpty(), "nothing left to answer, so no row")
     }
 
     @Test

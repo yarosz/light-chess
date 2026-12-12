@@ -390,6 +390,29 @@ class CorrespondenceTest {
     }
 
     @Test
+    fun `an Accept whose join answer was lost leaves no Decline, and the rematch starts (PV96)`() = runBlocking<Unit> {
+        val id = over()
+        done(a.c.offerRematch(id))
+        val freshId = a.log(id).rematch!!.ref.gameId
+        b.c.syncAll()
+        b.transport.beforeDelivery = { request ->
+            if (request.path.endsWith("/join")) {
+                relay.handle(request)
+                throw java.io.IOException("the response was lost")
+            }
+        }
+        b.c.acceptRematch(id)
+        b.transport.beforeDelivery = null
+        refused(b.c.declineRematch(id), Refusal.NOT_ALLOWED)
+        b.c.syncAll()
+        a.c.syncAll()
+        assertEquals(true, a.log(id).rematch?.accepted)
+        assertEquals(Stage.ACTIVE, a.game(freshId).stage)
+        assertEquals(Stage.ACTIVE, b.game(freshId).stage)
+        same(id)
+    }
+
+    @Test
     fun `when both Seats offer a rematch at once, one offer wins and the other's Game is cancelled`() = runBlocking<Unit> {
         val id = over()
         b.c.syncAll()

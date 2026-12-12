@@ -377,7 +377,8 @@ _Avoid_: flag, timeout (alone), claim (alone)
 
 **Rematch**:
 A new Correspondence Game offered through the log of one that is over, with the Sides swapped and the
-same Time Control. Each Game gets one offer, which the other Seat accepts or declines.
+same Time Control. Each Game gets one offer, which the other Seat accepts or declines. A declined
+offer is that Game's answer: it offers no other.
 _Avoid_: return game, revenge
 
 **Out of Sync**:

@@ -3394,6 +3394,41 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Why: a square's name is something a new player can find on the board and will need in every Game
   after this one; castling is a Move they cannot guess; and a mark nobody asked for is noise.
 
+## A declined rematch says so, and a rematch is one row (backlog coordinator, 2026-12-12)
+- PV96 RULING (backlog coordinator, 2026-12-12, on the owner's report from two LP3s on 0.7.7; AMENDS
+  E8's rematch strip, V10's rows and W13's Forget game): after a declined rematch the offering board
+  went back to the Result with no word of the decline, and Play online listed one unanswered offer as
+  two "Rematch sent" rows, one of which could be removed only with Forget game. Contradictions: E8
+  showed a declined offer as if none had been answered; V10 kept the finished Game on the page beside
+  its rematch's invite, so one offer was two rows; Forget game said nothing of what it removes.
+  - A decline is an answer. The board of the finished Game whose offer was declined says "Rematch
+    declined" in its status line, with no buttons: that Game offers no other rematch. The Seat that
+    declined sees the Result. Find game and Code stay on Play online. The finished Game leaves Play
+    online once the answer is read, as before, and the declined rematch's Game is cancelled.
+  - One rematch is one row. Sent, it is its new Game's invite row ("Rematch sent", which opens the
+    invite page with CANCEL); the finished Game is not listed beside it. Saved and not yet sent, it is
+    the finished Game's "Saved" row (RETRY on its board), and the new Game is not listed. Expired or
+    cancelled, the row goes.
+  - Forget game says what it removes before the second tap does it: a lightened line under "Tap again
+    to forget", "Removes it from Play online and History." for a finished Game, and "Removes it from
+    Play online." for one stopped before its end. History lists the finished Games the phone holds, so
+    forgetting one removes it there too. Whether History should keep a forgotten Game is the owner's
+    call; this ruling only says what Forget game does today.
+  - Once Accept is tapped, the answer is accept: Decline is refused while the new Game's Seat is still
+    being taken. Before, a join whose answer was lost could be followed by a stored decline, and then
+    the join completed: a started rematch whose old log said declined.
+  - Code: `FriendStrip.of` (closed log), `FriendRows.of` and `ownRematch`, `FriendMenu.of`,
+    `UiCopy.REMATCH_DECLINED`, `UiCopy.forgetGameNote`, `Correspondence.declineRematch`. Tests:
+    `FriendPagesTest` (one row sent, one row saved, the declined board), `MenuTest` (Forget game's
+    line), `StripFitTest`, `CorrespondenceTest` (Accept then Decline), and the rematch property in
+    `CorrespondencePropertyTest` (either phone offers and the other answers through bad weather: the
+    Relay's one answer reaches both, a decline leaves no rematch Game anywhere, an unanswered offer is
+    one row, every answer tapped is stored).
+  - The Relay already allows one offer per Game and one answer (protocol.md "After the end"); the
+    report's second offer was the one unanswered offer drawn twice.
+  Why: an answer the player never sees reads as a lost message, and a second row for the same offer
+  reads as a second offer.
+
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
   phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an

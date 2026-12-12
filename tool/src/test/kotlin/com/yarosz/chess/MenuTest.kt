@@ -145,7 +145,7 @@ class MenuTest {
         }
         val over = scenes.over()
         val forgetting = FriendMenu.of(over, FriendState(games = listOf(over)), FriendConfirm.FORGET, PieceSet.GEOMETRIC, now = scenes.now)
-        assertEquals(UiCopy.FORGET_CONFIRM, forgetting[forgetting.lastIndex - 1].text, "Forget game stays the last action, above Pieces")
+        assertEquals(UiCopy.FORGET_CONFIRM, forgetting[forgetting.lastIndex - 2].text, "Forget game stays the last action, above its note and Pieces")
     }
 
     @Test
@@ -160,7 +160,20 @@ class MenuTest {
         val over = scenes.over()
         assertEquals(listOf(FriendMenuEntry.MOVES, FriendMenuEntry.RENAME, FriendMenuEntry.FORGET), FriendMenu.of(over, FriendState(games = listOf(over)), null, now = scenes.now).mapNotNull { it.entry })
         val forgetting = FriendMenu.of(over, FriendState(games = listOf(over)), FriendConfirm.FORGET, now = scenes.now)
-        assertEquals(UiCopy.FORGET_CONFIRM, forgetting.last().text)
+        assertEquals(UiCopy.FORGET_CONFIRM, forgetting[forgetting.lastIndex - 1].text)
+    }
+
+    @Test
+    fun `Forget game says what it removes before the second tap does it (PV96)`() {
+        val over = scenes.over()
+        assertTrue(FriendMenu.of(over, FriendState(games = listOf(over)), null, now = scenes.now).none { it.text == UiCopy.forgetGameNote(true) })
+        val forgetting = FriendMenu.of(over, FriendState(games = listOf(over)), FriendConfirm.FORGET, now = scenes.now)
+        assertEquals("Removes it from Play online and History.", forgetting.last().text)
+        assertTrue(forgetting.last().lighten)
+        assertEquals(null, forgetting.last().entry)
+        val stopped = scenes.stopped(HaltReason.GONE)
+        val stoppedNote = FriendMenu.of(stopped, FriendState(games = listOf(stopped)), FriendConfirm.FORGET, now = scenes.now).last()
+        assertEquals("Removes it from Play online.", stoppedNote.text, "a Game stopped before its end was never in History")
     }
 
     @Test

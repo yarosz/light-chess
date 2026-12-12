@@ -404,7 +404,16 @@ class Correspondence(
         }
     }
 
-    suspend fun declineRematch(gameId: String): Delivery = locked { appendOwn(gameId, EntryKind.REMATCH_DECLINE) }
+    /**
+     * Declines the other Seat's rematch offer. Not while an Accept is taking the new Game's Seat
+     * (PV96): that join may already be stored, and a decline after it would leave a started rematch
+     * whose old log says declined.
+     */
+    suspend fun declineRematch(gameId: String): Delivery = locked {
+        val offered = data.game(gameId)?.log?.rematch?.ref?.gameId
+        if (offered != null && data.seats.any { it.gameId == offered }) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, data.game(gameId))
+        appendOwn(gameId, EntryKind.REMATCH_DECLINE)
+    }
 
     // ---- Contacts (protocol v3.2, PV70) -------------------------------------------------------
 
