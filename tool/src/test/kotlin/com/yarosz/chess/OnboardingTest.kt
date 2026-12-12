@@ -336,11 +336,6 @@ class OnboardingTest {
     }
 
     @Test
-    fun `no one is offered How to play at launch`() {
-        assertFalse(Onboarding.offeredAtLaunch())
-    }
-
-    @Test
     fun `a phone that saved beta on lists How to play no longer among its beta features (PV88)`() {
         val dir = Files.createTempDirectory("onboarding").toFile().also { dirs += it }
         dir.resolve(BetaOwner.FILE).writeText("on")

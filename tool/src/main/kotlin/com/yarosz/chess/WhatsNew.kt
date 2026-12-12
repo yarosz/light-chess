@@ -51,8 +51,18 @@ class WhatsNewOwner private constructor(dir: File, private val version: String, 
         private set
     private val showsFlow: MutableStateFlow<Boolean>
 
+    /**
+     * This process found no record and no earlier version's file: Chess had never been opened on this
+     * phone before (PV92). Every version since 0.7.3 writes the record the first time it opens, so a
+     * player who opened any earlier release is never fresh.
+     */
+    val freshInstall: Boolean
+
     init {
-        val seen = file.load() ?: if (earlierFiles(dir).any(File::isFile)) null else version.also(::save)
+        val recorded = file.load()
+        // The record's file counts even when it doesn't decode: someone opened Chess before.
+        freshInstall = recorded == null && (earlierFiles(dir) + File(dir, FILE) + File(dir, "$FILE.bak")).none(File::isFile)
+        val seen = recorded ?: if (freshInstall) version.also(::save) else null
         unseen = releases.filter { seen == null || ReleaseVersions.compare(it.version, seen) > 0 }
         showsFlow = MutableStateFlow(unseen.isNotEmpty())
     }

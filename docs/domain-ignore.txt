@@ -696,3 +696,7 @@ Tap the rook to take it
 Tap your queen
 Tap the dot for checkmate
 Tap the back arrow to finish
+
+# How to play at a fresh install's first launch (PV92): OnboardingOffer is the store that records the
+# offer, implementation vocabulary like WhatsNewOwner.
+OnboardingOffer
