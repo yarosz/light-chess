@@ -21,6 +21,13 @@ A message the player writes and chooses to send to the Relay while beta features
 words, the Tool's version and the Beta features on, nothing else (PV76).
 _Avoid_: report, telemetry
 
+**Clockwise (CW), counterclockwise (CCW)**:
+The two ways the LP3's wheel turns, as Light names them in `KEYCODE_WHEEL_CW` (318) and
+`KEYCODE_WHEEL_CCW` (317): seen from outside the phone, as a clock's hands are seen. On a board CW
+steps forward, toward the latest Position, and CCW steps back (PV89). Words for code, tests and docs,
+not for the screen.
+_Avoid_: wheel up, wheel down (they depend on where the wheel is seen from)
+
 ## Play
 
 **Side**:
@@ -54,7 +61,8 @@ _Avoid_: history mode, replay (a Missed Puzzle is replayed; a finished Game is r
 
 **Onboarding**:
 The guided run through the board for a new player (PV82): the last Move of Morphy's Opera Game
-(Paris, 1858) to play, then Review with the wheel, Latest and the back arrow, each asked for once.
+(Paris, 1858) to play, then Review with the wheel, the wheel's click (PV89), Latest and the back
+arrow, each asked for once.
 Settings' "How to play" plays it, for everyone since 0.7.8 (PV88); a Beta feature in 0.7.7.
 _Avoid_: tutorial, walkthrough
 

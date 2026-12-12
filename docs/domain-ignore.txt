@@ -602,6 +602,7 @@ Paul Morphy, Paris, 1858
 Turn the wheel back to see the game
 Now turn it forward
 Turn the wheel back
+Click the wheel for the latest move
 # Contacts on protocol v3.2 (decision log PV70): the crypto module, one Game's exchange state and its
 # two sides' offers, the open and incoming invites a Contact holds, the request and answer bodies of
 # the Contact Invites, the screens' "Play again sometime" state, and a toString. The domain words are

@@ -3238,6 +3238,41 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     to play, a short game that shows the board and the wheel."
   Why: the owner judged the LP3 check done; a row in Settings surprises nobody, while opening on it
   unasked after an update would.
+## The wheel's direction: CW and CCW, and How to play's arrow and click (owner, 2026-12-11 and 2026-12-12)
+- PV89 RULING (owner, 2026-12-11 and 2026-12-12; AMENDS PV82's wheel tab and its steps): the wheel's
+  two turns are named as Light names them, and How to play's arrow follows the LP3, not the keycode's
+  name. Contradiction: PV82's tab drew its arrow down for a turn back, inferred from
+  `KEYCODE_WHEEL_CCW` and "not yet checked by hand"; on the LP3 the owner found it backwards, while
+  stepping itself was right.
+  - Vocabulary (owner, 2026-12-11 ~20:35Z): "We can internally use clockwise and counterclockwise as
+    Light reports, because it safely assumes you look at the wheel from the outside of the phone, not
+    from the inside of it." CW is `KEYCODE_WHEEL_CW` (318), CCW is `KEYCODE_WHEEL_CCW` (317), seen
+    from outside the phone, as a clock's hands are (CW is time going forward). Code, tests and docs
+    use CW and CCW for the hardware; the screen does not (its word stays open: Light's own copy may say
+    "brighten" and "dim", unconfirmed). CONTEXT.md has the entry.
+  - Settled (owner, 2026-12-12 ~16:10Z, on the LP3): "I can confirm the current behavior of CCW and CW
+    matches both in game and in how to play. The arrow is wrong in how to play." Stepping stays as
+    shipped: CCW steps back, CW forward, a click goes to the latest Position (`Wheel.of`, `Review`).
+    Only the tab flips: `WHEEL_BACK_TURNS_DOWN` is false, so the arrow points up for a turn back and
+    down for a turn forward. Its ridges roll with it, a third of a pitch per Ply
+    (`OnboardingLayout.ridgePhase`): the old roll was half a pitch, which looks the same whichever way
+    it moves, so it never showed a direction.
+  - The click (owner, 2026-12-12: "TIL about clicking the wheel, we should teach that in the how to
+    play"): a CLICK step after FORWARD, before LATEST. Its hint is "Click the wheel for the latest
+    move" and the tab's arrow points left, at the wheel, bobbing toward it. Only the wheel's click
+    completes it; turns move the board and ask again, and a turn to the end asks to turn back first,
+    as FORWARD does. The click lands on the latest Position, so LATEST then asks "Turn the wheel back"
+    with the tab before Latest ripples, the state LATEST already had for a player who reached the end.
+    One thing points at a time (PV87): the tab during CLICK, then Latest alone.
+  - Why before LATEST, not after or instead (builder's pick, for the owner to confirm): the wheel's
+    three gestures come together while the tab is out, and the screen's Latest follows them. After
+    LATEST, the player would be at the latest Position already and would turn back only to click their
+    way back to it, the same length with the tab leaving and returning. Instead of LATEST would drop
+    the button PV87 just tuned; Latest stays the way for a player who doesn't know the click.
+  - Tests: `OnboardingTest` (the whole run, the click step's order, only the click completes it, the
+    ridges' direction), `StripFitTest.howToPlaysHintsFitOneLine`.
+  Why: a direction a tutorial gets wrong teaches the wrong hand; CW and CCW as Light reports them are
+  the one naming that does not change with where the wheel is seen from.
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
   phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an
