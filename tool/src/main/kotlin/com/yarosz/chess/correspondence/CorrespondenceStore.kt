@@ -35,7 +35,14 @@ data class CorrespondenceData(
     /** The Relay's `/health` `protocol` at the last answer, or null before one: it gates Cancel game (PV81). */
     val relayProtocol: String? = null,
 ) {
-    fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
+    fun game(gameId: String): CorrespondenceGame? = byId[gameId]
+
+    /** [chain]'s Games, in file order (PV97: one lookup, so the Contact rules stay linear in the Games). */
+    fun chain(chain: String): List<CorrespondenceGame> = byChain[chain].orEmpty()
+
+    // Delegated, so not serialized; each copy builds its own on first use. The first Game with an id wins, as before.
+    private val byId: Map<String, CorrespondenceGame> by lazy { games.asReversed().associateBy { it.gameId } }
+    private val byChain: Map<String, List<CorrespondenceGame>> by lazy { games.groupBy(Contacts::chainOf) }
 
     /** [game] in place of the Game with its id, or added at the end. */
     fun with(game: CorrespondenceGame): CorrespondenceData {

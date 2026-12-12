@@ -191,7 +191,7 @@ object Contacts {
     /** Whether an offer was made in [game]'s chain, on this phone, by any Game, held or dropped. */
     fun chainOffered(data: CorrespondenceData, game: CorrespondenceGame): Boolean {
         val chain = chainOf(game)
-        return chain in data.offeredChains || data.games.any { chainOf(it) == chain && it.exchange?.own.let { o -> o == OwnOffer.SAVED || o == OwnOffer.SENT || o == OwnOffer.LOST } }
+        return chain in data.offeredChains || data.chain(chain).any { it.exchange?.own.let { o -> o == OwnOffer.SAVED || o == OwnOffer.SENT || o == OwnOffer.LOST } }
     }
 
     /** An offer of this Seat's still waiting for the other Seat's key lapses this long after its chain's [deadline]: time to read an answer sent just before it. */
@@ -204,7 +204,7 @@ object Contacts {
      */
     fun deadline(data: CorrespondenceData, chain: String): Long? {
         var deadline: Long? = null
-        for (game in data.games.filter { chainOf(it) == chain && it.startedAt != null }.sortedBy { it.startedAt }) {
+        for (game in data.chain(chain).filter { it.startedAt != null }.sortedBy { it.startedAt }) {
             if (deadline != null && checkNotNull(game.startedAt) >= deadline) break
             deadline = if (game.stage == Stage.OVER) (game.closedAt ?: 0) + Correspondence.REMATCH_WINDOW_MS else null
         }
@@ -228,7 +228,7 @@ object Contacts {
      */
     private fun graceOver(data: CorrespondenceData, chain: String): Boolean {
         val end = deadline(data, chain)?.plus(EXCHANGE_GRACE_MS) ?: return false
-        return data.games.filter { chainOf(it) == chain && it.halt == null && it.invite?.cancelling != true }.all { it.serverTime >= end }
+        return data.chain(chain).filter { it.halt == null && it.invite?.cancelling != true }.all { it.serverTime >= end }
     }
 
     /**
@@ -258,7 +258,7 @@ object Contacts {
             x.contactId != null -> PlayAgain.CONTACT_MADE
             x.own == OwnOffer.SAVED || x.own == OwnOffer.SENT && x.keys != null && waits -> PlayAgain.OFFERED
             !mayOffer(data, game, now) -> PlayAgain.NOT_AVAILABLE
-            data.games.any { chainOf(it) == chainOf(game) && it.exchange?.otherKey != null } -> PlayAgain.THEY_OFFERED
+            data.chain(chainOf(game)).any { it.exchange?.otherKey != null } -> PlayAgain.THEY_OFFERED
             readsForOffer(game, now) -> PlayAgain.CAN_OFFER
             else -> PlayAgain.NOT_AVAILABLE
         }
@@ -280,7 +280,7 @@ object Contacts {
         val lastOffer = game.entries.lastOrNull { it.entryKind == EntryKind.CONTACT_OFFER }?.seq ?: 0
         if (game.exchange.let { it != null && it.heldThrough < lastOffer }) return true
         val chain = chainOf(game)
-        return data.games.any { chainOf(it) == chain && it.exchange?.awaitingKey == true }
+        return data.chain(chain).any { it.exchange?.awaitingKey == true }
     }
 
     /**
@@ -365,7 +365,7 @@ object Contacts {
             if (game != original) put(game)
         }
         for (chain in next.games.map(::chainOf).distinct()) {
-            val games = next.games.filter { chainOf(it) == chain }
+            val games = next.chain(chain)
             val own = games.firstOrNull { it.exchange?.let { x -> x.own == OwnOffer.SENT && x.keys != null && x.contactId == null } == true }
             val other = games.firstOrNull { it.exchange?.otherKey != null }
             if (own != null && other != null) {
@@ -379,7 +379,7 @@ object Contacts {
                 continue
             }
             if (graceOver(next, chain)) for (game in games) game.exchange?.takeIf { it.keys != null }?.let { put(game.copy(exchange = it.lapsed())) }
-            val held = next.games.filter { chainOf(it) == chain }
+            val held = next.chain(chain)
             if (held.any { it.exchange?.contactId != null } || held.none { it.exchange?.keys != null || mayOffer(next, it, now) }) {
                 for (game in held) game.exchange?.takeIf { it.otherKey != null }?.let { put(game.copy(exchange = it.copy(otherKey = null))) }
             }
