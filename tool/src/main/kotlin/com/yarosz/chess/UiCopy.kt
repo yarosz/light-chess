@@ -454,6 +454,9 @@ object UiCopy {
     const val REMATCH_DESCRIPTION = "Offer a rematch, Sides swapped"
     const val REMATCH_SENT = "Rematch sent"
     const val REMATCH_OFFERED = "Rematch?"
+
+    /** The board of a finished Game whose rematch offer the other Seat declined (PV96). */
+    const val REMATCH_DECLINED = "Rematch declined"
     const val NOT_YET = "Not yet"
     const val OFFER_NOT_SENT = "Offer not sent"
 
@@ -464,6 +467,12 @@ object UiCopy {
     const val RENAME = "Rename"
     const val FORGET_GAME = "Forget game"
     const val FORGET_CONFIRM = "Tap again to forget"
+
+    /**
+     * Below "Tap again to forget" (PV96): what Forget game removes. A finished Game is also in History,
+     * which lists the finished Games this phone holds, so it leaves History too.
+     */
+    fun forgetGameNote(over: Boolean) = if (over) "Removes it from Play online and History." else "Removes it from Play online."
     const val INVITE = "Invite"
     const val SAVE = "Save"
 

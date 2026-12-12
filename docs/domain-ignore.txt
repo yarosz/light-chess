@@ -702,3 +702,9 @@ Tap the back arrow to finish
 # How to play at a fresh install's first launch (PV92): OnboardingOffer is the store that records the
 # offer, implementation vocabulary like WhatsNewOwner.
 OnboardingOffer
+
+# A declined rematch and Forget game's line (decision log PV96): UI copy. "History" is the page of
+# finished Games (PV73), not the Public Log that CONTEXT.md's _Avoid_ "history" is about.
+Rematch declined
+Removes it from Play online and History.
+Removes it from Play online.

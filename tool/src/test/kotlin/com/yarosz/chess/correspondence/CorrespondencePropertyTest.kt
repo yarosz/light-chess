@@ -1,5 +1,9 @@
 package com.yarosz.chess.correspondence
 
+import com.yarosz.chess.FriendButton
+import com.yarosz.chess.FriendRows
+import com.yarosz.chess.FriendStrip
+import com.yarosz.chess.UiCopy
 import com.yarosz.chess.relay.EntryKind
 import com.yarosz.chess.relay.FakeRelay
 import com.yarosz.chess.relay.LogEntry
@@ -65,6 +69,112 @@ class CorrespondencePropertyTest {
     @Test
     fun `a phone never accepts an entry its rules core refuses, whatever the Relay sends`() {
         for (seed in 1..seeds) runBlocking { tampered(seed) }
+    }
+
+    /**
+     * A finished Game's rematch through bad weather (PV96): either phone offers, the other accepts or
+     * declines, both sync, restart and act in the middle of each other's requests. Once the weather
+     * clears, the Relay's one answer is on both phones: a decline says so on the offerer's board and
+     * leaves no rematch Game anywhere, an unanswered offer is one row, and every answer a user tapped
+     * was stored.
+     */
+    @Test
+    fun `a rematch offer and its answer reach both phones through bad weather, as one row`() {
+        val stats = RematchStats()
+        for (seed in 1..seeds * 25) runBlocking { rematch(seed, stats) }
+        println("rematch property, ${seeds * 25} seeds: $stats")
+        assertTrue(stats.declined > seeds && stats.accepted > seeds && stats.unanswered > seeds && stats.unoffered > 0, "$stats")
+        assertTrue(stats.tapped > seeds, "$stats")
+    }
+
+    private data class RematchStats(var declined: Int = 0, var accepted: Int = 0, var unanswered: Int = 0, var unoffered: Int = 0, var tapped: Int = 0)
+
+    private suspend fun rematch(seed: Int, stats: RematchStats) {
+        val random = Random(seed + 20_000)
+        val relay = FakeRelay(seed = seed)
+        val phones = listOf(Phone(relay, seed * 2, "a$seed"), Phone(relay, seed * 2 + 1, "b$seed"))
+        try {
+            val id = start(phones, random)
+            val resigning = phones[random.nextInt(2)]
+            resigning.c.syncAll()
+            done(resigning.c.resign(id))
+            phones.forEach { it.c.syncAll() }
+            val weather = Weather(offline = 0.12, lostResponse = 0.12, duplicate = 0.08, restart = 0.05)
+            phones.forEach { it.weather = weather }
+            var answered = false
+            suspend fun act(phone: Phone) {
+                when (random.nextInt(10)) {
+                    0, 1 -> phone.c.offerRematch(id)
+                    2 -> phone.c.declineRematch(id).also { if (it is Delivery.Done || it is Delivery.Queued) answered = true }
+                    3 -> phone.c.acceptRematch(id).also { if (it is Delivery.Done || it is Delivery.Queued) answered = true }
+                    4 -> phone.restart()
+                    5 -> phone.c.sync(id)
+                    else -> phone.c.syncAll()
+                }
+            }
+            var nested = false
+            for ((i, phone) in phones.withIndex()) {
+                val other = phones[1 - i]
+                phone.transport.beforeDelivery = { _ ->
+                    if (!nested && random.nextInt(10) == 0) {
+                        nested = true
+                        act(other)
+                        nested = false
+                    }
+                }
+            }
+            repeat(16) {
+                act(phones[random.nextInt(2)])
+                relay.now += random.nextLong(60_000)
+                phones.forEach { check(it, id, relay) }
+            }
+            phones.forEach { it.weather = Weather(); it.transport.beforeDelivery = null }
+            repeat(3) { phones.forEach { it.c.syncAll() } }
+
+            val entries = relay.entries(id)
+            phones.forEach { assertEquals(entries.map { it.kept }, it.game(id).entries, "seed $seed ${it.name}") }
+            val offer = entries.filter { it.entryKind == EntryKind.REMATCH_OFFER }
+            val answer = entries.filter { it.entryKind == EntryKind.REMATCH_ACCEPT || it.entryKind == EntryKind.REMATCH_DECLINE }
+            assertTrue(offer.size <= 1 && answer.size <= offer.size, "seed $seed: one offer and one answer at most")
+            if (answered) stats.tapped++
+            if (answered) assertEquals(1, answer.size, "seed $seed: an answer the user tapped was stored")
+            phones.forEach { assertNull(it.game(id).pending, "seed $seed ${it.name}") }
+            val offerer = offer.singleOrNull()?.let { o -> phones.single { it.game(id).seat.side == o.side } }
+            val rematchId = offer.singleOrNull()?.rematch?.gameId
+            fun waiting(phone: Phone) = phone.c.games.filter { it.rematchOf == id && it.stage == Stage.WAITING }
+            when {
+                offerer == null -> {
+                    stats.unoffered++
+                    phones.forEach { phone ->
+                        assertTrue(waiting(phone).isEmpty(), "seed $seed ${phone.name}: no rematch Game without an offer")
+                        assertEquals(listOf(FriendButton.REMATCH), FriendStrip.of(phone.game(id), relay.now).buttons, "seed $seed ${phone.name}")
+                    }
+                }
+                answer.singleOrNull()?.entryKind == EntryKind.REMATCH_DECLINE -> {
+                    stats.declined++
+                    val board = FriendStrip.of(offerer.game(id), relay.now)
+                    assertEquals(UiCopy.REMATCH_DECLINED, board.status, "seed $seed")
+                    assertTrue(board.buttons.isEmpty(), "seed $seed: no second rematch")
+                    phones.forEach { assertTrue(waiting(it).isEmpty(), "seed $seed ${it.name}: the declined rematch's Game is cancelled") }
+                    assertFalse(relay.exists(rematchId!!), "seed $seed: and gone from the Relay")
+                    val rows = FriendRows.of(offerer.c.games, offerer.c.seats, relay.now)
+                    assertTrue(rows.none { it.gameId == id || it.gameId == rematchId }, "seed $seed: $rows")
+                }
+                answer.isNotEmpty() -> {
+                    stats.accepted++
+                    phones.forEach { assertEquals(Stage.ACTIVE, it.game(rematchId!!).stage, "seed $seed ${it.name}: the rematch started") }
+                }
+                else -> {
+                    stats.unanswered++
+                    assertEquals(UiCopy.REMATCH_SENT, FriendStrip.of(offerer.game(id), relay.now).status, "seed $seed")
+                    val rows = FriendRows.of(offerer.c.games, offerer.c.seats, relay.now).filter { it.gameId == id || it.gameId == rematchId }
+                    assertEquals(listOf(rematchId), rows.map { it.gameId }, "seed $seed: one row, the rematch's invite")
+                    assertEquals(listOf(rematchId), waiting(offerer).map { it.gameId }, "seed $seed")
+                }
+            }
+        } finally {
+            phones.forEach { it.clean() }
+        }
     }
 
     private suspend fun play(seed: Int, stats: Stats) {

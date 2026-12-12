@@ -156,6 +156,9 @@ class StripFitTest {
                 val (sent, offered) = scenes.rematch()
                 add(FriendStrip.of(sent, now))
                 add(FriendStrip.of(offered, now))
+                val (declined, decliner) = scenes.declined()
+                add(FriendStrip.of(declined, now))
+                add(FriendStrip.of(decliner, now))
                 // A chosen Move: its SAN with Send and Undo (F11), for the widest SANs.
                 val chosen = FriendStrip.of(yours, now, chosen = yours.log!!.game.position.moveFromUci("e2e4"))
                 add(chosen)
@@ -409,7 +412,7 @@ class StripFitTest {
             UiCopy.DRAW_AGREED, UiCopy.UNFINISHED, UiCopy.NEW_GAME,
             UiCopy.SEND, UiCopy.UNDO, UiCopy.SENDING, UiCopy.SAVED, UiCopy.SAVED_OFFLINE, UiCopy.RETRY, UiCopy.DRAW_QUESTION,
             UiCopy.ACCEPT, UiCopy.DECLINE, UiCopy.TIME_IS_UP, UiCopy.CLAIM_WIN, UiCopy.OUT_OF_SYNC, UiCopy.UPDATE_CHESS,
-            UiCopy.GAME_DELETED, UiCopy.SEAT_LOST, UiCopy.CANCEL, UiCopy.CANCEL_CONFIRM, UiCopy.REMATCH, UiCopy.REMATCH_SENT,
+            UiCopy.GAME_DELETED, UiCopy.SEAT_LOST, UiCopy.CANCEL, UiCopy.CANCEL_CONFIRM, UiCopy.REMATCH, UiCopy.REMATCH_SENT, UiCopy.REMATCH_DECLINED,
             UiCopy.REMATCH_OFFERED, UiCopy.NOT_YET, UiCopy.OFFER_NOT_SENT, UiCopy.LIVE_YOUR_MOVE, UiCopy.LIVE_THEIR_MOVE,
         )) assertTrue(copy in used, "\"$copy\" is not checked")
         for (text in refusals) assertTrue(text in used, "\"$text\" is not checked")
