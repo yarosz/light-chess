@@ -23,6 +23,9 @@ class OnboardingTest {
 
     private fun Onboarding.turn(key: Wheel, times: Int = 1): Onboarding = (1..times).fold(this) { o, _ -> o.wheel(key)!! }
 
+    /** Once Chess has played 12...Rd8: the first Move asked for. */
+    private val start = Onboarding().reply()
+
     /** The guided Move played by tap-tap, or Chess's reply. */
     private fun Onboarding.next(): Onboarding = guide?.let { tap(it.move.from.toString(), it.move.to.toString()) } ?: reply()
 
@@ -45,9 +48,9 @@ class OnboardingTest {
     }
 
     @Test
-    fun `How to play opens after 12 Rd8 and walks the player through White's five Moves (PV90)`() {
-        assertEquals(24, OperaGame.START_PLY)
-        assertEquals("a8d8", OperaGame.game.moves[OperaGame.START_PLY - 1].uci, "the board opens after 12...Rd8")
+    fun `How to play opens before 12 Rd8 and walks the player through White's five Moves (PV90, PV93)`() {
+        assertEquals(23, OperaGame.START_PLY)
+        assertEquals("a8d8", OperaGame.game.moves[OperaGame.START_PLY].uci, "Chess plays 12...Rd8 first")
         assertEquals(
             listOf(24 to "d1d7", 26 to "h1d1", 28 to "b5d7", 30 to "b3b8", 32 to "d1d8"),
             OperaGame.guides.entries.map { it.key to it.value.move.uci },
@@ -64,7 +67,7 @@ class OnboardingTest {
             "Tap your rook" to "Tap the dot for checkmate",
         )
         val replies = listOf("d8d7", "e7e6", "f6d7", "d7b8")
-        var o = Onboarding()
+        var o = start
         for ((i, line) in lines.withIndex()) {
             val move = o.guide!!.move
             assertEquals("Your move", o.title)
@@ -105,7 +108,7 @@ class OnboardingTest {
     fun `the whole run, step by step, as the mock`() {
         var o = Onboarding()
         assertEquals(OnboardingStep.PLAY, o.step)
-        assertEquals(24, o.shownPly)
+        assertEquals(23, o.shownPly)
         assertNull(o.wheelTab)
 
         o = generateSequence(o) { it.takeIf { x -> x.step == OnboardingStep.PLAY }?.next() }.last()
@@ -155,21 +158,21 @@ class OnboardingTest {
 
     @Test
     fun `a wrong tap leaves the pointer on what to tap`() {
-        var o = Onboarding().tap("d1", "d5")
+        var o = start.tap("d1", "d5")
         assertEquals(sq("d1"), o.selected, "a square that is not the target keeps the piece selected")
         assertEquals(sq("d7"), o.swellTarget)
         o = o.tap("a2", "h1", "e8")
         assertEquals(sq("d1"), o.selected, "another piece, or a square no rook reaches, changes nothing")
-        assertEquals(OperaGame.START_PLY, o.shownPly)
-        assertEquals(OperaGame.START_PLY + 1, o.tap("d7").shownPly)
+        assertEquals(24, o.shownPly)
+        assertEquals(25, o.tap("d7").shownPly)
     }
 
     @Test
     fun `only the guided piece can be selected, and tapping it again lets go`() {
-        assertNull(Onboarding().tap("h1").selected, "the other rook is not the one asked for")
-        assertNull(Onboarding().tap("b8").selected)
-        assertNull(Onboarding().tap("d7").selected, "the target means nothing before the piece")
-        val dropped = Onboarding().tap("d1", "d5", "d1")
+        assertNull(start.tap("h1").selected, "the other rook is not the one asked for")
+        assertNull(start.tap("b8").selected)
+        assertNull(start.tap("d7").selected, "the target means nothing before the piece")
+        val dropped = start.tap("d1", "d5", "d1")
         assertNull(dropped.selected)
         assertEquals(OnboardingPulse.PIECE, dropped.pulse)
         assertEquals(sq("d1"), dropped.markedPiece)
@@ -178,17 +181,17 @@ class OnboardingTest {
     @Test
     fun `the guided piece dragged to its target plays, dragged elsewhere stays selected`() {
         val d1 = sq("d1")
-        assertEquals(25, Onboarding().touch(Touch.Lift(d1)).touch(Touch.Release(d1, sq("d7"))).shownPly)
-        val elsewhere = Onboarding().touch(Touch.Release(d1, sq("d4")))
+        assertEquals(25, start.touch(Touch.Lift(d1)).touch(Touch.Release(d1, sq("d7"))).shownPly)
+        val elsewhere = start.touch(Touch.Release(d1, sq("d4")))
         assertEquals(d1, elsewhere.selected)
         assertEquals(OnboardingPulse.TARGET, elsewhere.pulse)
-        assertEquals(d1, Onboarding().touch(Touch.Release(d1, null)).selected)
-        assertNull(Onboarding().touch(Touch.Release(sq("h1"), sq("d7"))).selected, "another piece dragged is a tap where it started")
+        assertEquals(d1, start.touch(Touch.Release(d1, null)).selected)
+        assertNull(start.touch(Touch.Release(sq("h1"), sq("d7"))).selected, "another piece dragged is a tap where it started")
     }
 
     @Test
     fun `while playing the board takes turns and does nothing, and leaves the click to LightOS`() {
-        for (o in listOf(Onboarding(), Onboarding().tap("d1", "d7"))) {
+        for (o in listOf(start, start.tap("d1", "d7"))) {
             assertEquals(o, o.wheel(Wheel.BACK))
             assertEquals(o, o.wheel(Wheel.FORWARD))
             assertNull(o.wheel(Wheel.CLICK))
@@ -198,8 +201,28 @@ class OnboardingTest {
     }
 
     @Test
+    fun `the opponent moves first, 12 Rd8, and nothing points until it has played (PV93)`() {
+        val o = Onboarding()
+        assertTrue(o.replying)
+        assertEquals("Thinking", o.title)
+        assertNull(o.guide)
+        assertNull(o.hint)
+        assertNull(o.pulse)
+        assertNull(o.markedPiece)
+        assertNull(o.swellTarget)
+        assertNull(o.wheelTab)
+        assertEquals(o, o.tap("d1", "d7"), "touches wait for Chess's Move")
+        val played = o.reply()
+        assertEquals(24, played.shownPly)
+        assertEquals("a8d8", OperaGame.game.moves[played.shownPly - 1].uci)
+        assertEquals("Your move", played.title)
+        assertEquals(OnboardingPulse.PIECE, played.pulse)
+        assertEquals(sq("d1"), played.markedPiece, "then the first pointer, Rxd7's rook")
+    }
+
+    @Test
     fun `reply does nothing while the player is asked to move`() {
-        assertEquals(Onboarding(), Onboarding().reply())
+        assertEquals(start, start.reply())
         assertEquals(mated, mated.reply())
     }
 
@@ -266,8 +289,9 @@ class OnboardingTest {
     fun `the arrow skips the rest from every step`() {
         val steps = listOf(
             Onboarding(),
-            Onboarding().tap("d1", "d5"),
-            Onboarding().tap("d1", "d7"),
+            start,
+            start.tap("d1", "d5"),
+            start.tap("d1", "d7"),
             generateSequence(Onboarding()) { it.takeIf { o -> o.step == OnboardingStep.PLAY }?.next() }.last(),
             mated,
             mated.turn(Wheel.BACK, 3),

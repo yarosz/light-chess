@@ -10,8 +10,8 @@ import com.yarosz.chess.rules.Side
 import com.yarosz.chess.rules.Square
 
 /**
- * Morphy's Opera Game, Paris 1858 (PV82): the Game How to play opens on, nine Plies before its end
- * (PV90). Replayed through the rules core, so every Move is checked legal and the last one, Rd8, is mate.
+ * Morphy's Opera Game, Paris 1858 (PV82): the Game How to play opens on, ten Plies before its end,
+ * Black to play 12...Rd8 (PV93). Replayed through the rules core, so every Move is checked legal and the last one, Rd8, is mate.
  */
 object OperaGame {
     private val UCI = listOf(
@@ -22,8 +22,11 @@ object OperaGame {
 
     val game: Game = UCI.fold(Game.of()) { game, uci -> game + requireNotNull(game.position.moveFromUci(uci)) { uci } }
 
-    /** The Ply the player starts from (PV90): after 12...Rd8, White to move, nine Plies before mate. */
-    const val START_PLY: Int = 24
+    /**
+     * The Ply How to play opens on (PV93): before 12...Rd8, which Chess plays first, so the player sees
+     * the opponent move before their own first Move.
+     */
+    const val START_PLY: Int = 23
 
     /**
      * Who the player moves for (PV90); Chess plays every other Move after [Onboarding.REPLY_MS]. The one

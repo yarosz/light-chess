@@ -3318,6 +3318,23 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Why: one gesture taught once is clearer than two ways to the same place, and a pulse with no words
   left the player wondering what it wanted.
 
+## How to play opens on the opponent's Move (owner, 2026-12-12)
+- PV93 RULING (owner, 2026-12-12 ~17:55Z; AMENDS PV90's opening Position): "for the how to play, it
+  should show the opening animation for the opponent moving that rd4". Read as 12...Rd8: the Opera
+  Game has no ...Rd4, and Rd8 is the opponent's Move just before the player's first (the owner may
+  correct the reading). Contradiction: PV90 opened after 12...Rd8, so the player never saw the
+  opponent move and the board was simply theirs to play.
+  - How to play opens on the Position after Ply 23, Black to move, titled "Thinking". After
+    `Onboarding.REPLY_MS` Chess plays 12...Rd8, the rook sliding a8 to d8 with the board's own Move
+    animation, as every reply of Chess's does. Only then is it "Your move", and the first pointer
+    shows, on Rxd7's rook. Nothing points and touches do nothing until Rd8 has played (PV87: one
+    thing at a time).
+  - The run is now ten Plies: Black's five (Chess) and White's five (the player). Review's count and
+    the wheel steps are unchanged.
+  - Tests: `OnboardingTest` (the opponent moves first, nothing points until it has played).
+  Why: seeing the opponent move first makes the board a game in progress, and makes the player's
+  first Move an answer.
+
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
   phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an
