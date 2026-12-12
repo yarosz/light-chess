@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.VectorPainter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -74,8 +75,9 @@ enum class LastMoveMark { PLAYED, UNSENT }
  * corner marks alone when [lastMoveMark] is [LastMoveMark.UNSENT] (PV43).
  * [hint] gets a ring on the piece to move (the Puzzle Hint, A6, or the Game Hint, B5), and [hintTarget]
  * a target mark on the Game Hint's destination; [motion] slides the piece that just moved.
- * How to play (PV87) passes [checkRing] false while something else points, and [swellTarget], a
- * target whose dot swells instead of being ringed.
+ * How to play (PV87) passes [checkRing] false while something else points, and [swellTarget], the
+ * selected piece's one target drawn (PV90): its dot swells, or for a capture the piece to take swells,
+ * with no ring.
  */
 @Composable
 fun PositionView(
@@ -178,6 +180,10 @@ fun PositionView(
             if (sliding != null && square == sliding.to) {
                 val from = topLeftOf(sliding.from, bottom, cell)
                 drawPiece(painters[piece.ordinal], from + (at - from) * slide.value, cell)
+            } else if (square == swellTarget && beat != null) {
+                scale(Swell.scale(beat.value, Swell.PIECE), pivot = centerOf(square, bottom, cell)) {
+                    drawPiece(painters[piece.ordinal], at, cell)
+                }
             } else {
                 drawPiece(painters[piece.ordinal], at, cell)
             }
@@ -201,10 +207,11 @@ fun PositionView(
         }
         if (input != null) {
             val captures = input.captures
-            for (target in input.targets) {
+            for (target in swellTarget?.let { setOf(it) } ?: input.targets) {
                 val center = centerOf(target, bottom, cell)
                 if (target in captures) {
-                    drawCircle(
+                    // The guided capture has no ring: the piece to take swells itself (PV87, PV90).
+                    if (target != swellTarget) drawCircle(
                         gray(Shades.MARKER), radius = cell * Marks.CAPTURE_RING_RADIUS, center = center,
                         style = Stroke(cell * Marks.CAPTURE_RING_STROKE),
                     )

@@ -64,6 +64,7 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.designVerticalPxToSp
 import com.yarosz.chess.board.BarLayout
 import com.yarosz.chess.board.BoardTopBar
+import com.yarosz.chess.board.Motion
 import com.yarosz.chess.board.MoveInput
 import com.yarosz.chess.board.POSITION_VIEW_SIZE
 import com.yarosz.chess.board.PieceSet
@@ -74,6 +75,7 @@ import com.yarosz.chess.board.rememberBeat
 import com.yarosz.chess.board.Touch
 import com.yarosz.chess.board.Wheel
 import com.yarosz.chess.rules.Side
+import com.yarosz.chess.rules.Square
 import kotlinx.coroutines.delay
 
 /** How to play's board (PV82): a board in view, so it takes the wheel (PV80). */
@@ -87,6 +89,10 @@ class OnboardingViewModel : BoardViewModel<Unit>() {
 
     fun introElapsed() {
         onboarding = onboarding.introElapsed()
+    }
+
+    fun reply() {
+        onboarding = onboarding.reply()
     }
 
     fun latest() {
@@ -176,16 +182,21 @@ class OnboardingScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
         val pieceSet by owner.pieceSet.collectAsState()
         val vm = viewModel
         val o = vm.onboarding
-        LaunchedEffect(o.step) {
-            when (o.step) {
-                OnboardingStep.INTRO -> {
+        LaunchedEffect(o.step, o.replying) {
+            when {
+                o.step == OnboardingStep.INTRO -> {
                     delay(Onboarding.INTRO_MS)
                     vm.introElapsed()
                 }
-                OnboardingStep.DONE -> goBack(Unit)
-                else -> {}
+                o.replying -> {
+                    delay(Onboarding.REPLY_MS)
+                    vm.reply()
+                }
+                o.step == OnboardingStep.DONE -> goBack(Unit)
             }
         }
+        // Each Move played slides in, the player's and Chess's.
+        val motion = remember(o.ply) { OperaGame.game.moves[o.ply - 1].takeIf { o.ply > OperaGame.START_PLY }?.let { Motion(it, o.ply) } }
         LightTheme(colors = themeColors) {
             Box(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
                 Column(
@@ -208,9 +219,10 @@ class OnboardingScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                             description = UiCopy.BOARD_DESCRIPTION,
                             pieceSet = pieceSet ?: PieceSet.DEFAULT,
                             checkRing = o.checkRingShows,
+                            motion = motion.takeIf { o.step == OnboardingStep.PLAY || o.step == OnboardingStep.INTRO },
                             swellTarget = o.swellTarget,
                         )
-                        if (o.pulse == OnboardingPulse.ROOK) RookMarker()
+                        o.markedPiece?.let { PieceMarker(it) }
                     }
                     // The row under the board (PV87): the caption on its top line, where a Game's board has
                     // its Captured Pieces (E12), and the instruction or Latest centred in the room below.
@@ -251,15 +263,15 @@ private fun Instruction(text: String) {
     )
 }
 
-/** The marker bobbing over the rook on d1, drawn over the board. */
+/** The marker bobbing over the piece to move (PV90), White at the bottom, drawn over the board. */
 @Composable
-private fun RookMarker() {
+private fun PieceMarker(square: Square) {
     val beat = rememberBeat()
     val dark = Color(Shades.argb(Shades.MARKER))
     Canvas(Modifier.size(POSITION_VIEW_SIZE)) {
         val cell = size.width / 8
-        val x = OperaGame.ROOK.file * cell + cell / 2
-        val tip = 7 * cell - cell * 0.05f + cell * 0.12f * beat.value
+        val x = square.file * cell + cell / 2
+        val tip = (7 - square.rank) * cell - cell * 0.05f + cell * 0.12f * beat.value
         val half = cell * 0.2f
         val triangle = Path().apply {
             moveTo(x - half, tip - cell * 0.3f)

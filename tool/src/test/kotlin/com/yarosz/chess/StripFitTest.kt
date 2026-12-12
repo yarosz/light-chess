@@ -687,7 +687,9 @@ class StripFitTest {
     @Test
     fun howToPlaysHintsFitOneLine() {
         val hints = listOf(
-            UiCopy.ONBOARDING_TAP, UiCopy.ONBOARDING_BACK, UiCopy.ONBOARDING_FORWARD, UiCopy.ONBOARDING_BACK_AGAIN,
+            UiCopy.ONBOARDING_TAP_ROOK, UiCopy.ONBOARDING_TAKE_KNIGHT, UiCopy.ONBOARDING_TAP_OTHER_ROOK,
+            UiCopy.ONBOARDING_TAP_DOT, UiCopy.ONBOARDING_TAP_BISHOP, UiCopy.ONBOARDING_TAKE_ROOK,
+            UiCopy.ONBOARDING_TAP_QUEEN, UiCopy.ONBOARDING_TAP_MATE, UiCopy.ONBOARDING_BACK, UiCopy.ONBOARDING_FORWARD, UiCopy.ONBOARDING_BACK_AGAIN,
             UiCopy.ONBOARDING_CLICK,
         )
         for (hint in hints) {

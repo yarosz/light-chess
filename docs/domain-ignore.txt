@@ -683,3 +683,15 @@ Your opponent moved first
 ChessFax can't cancel yet
 Your opponent cancelled this game before the first move. No one won or lost.
 Your opponent cancelled this game before your move arrived. No one won or lost.
+
+# How to play's guided Moves (PV90): UI copy, and `Guide`, one scripted step of How to play's
+# tutorial (a Move with its two lines), UI vocabulary, not a domain concept.
+Guide
+Tap your rook
+Tap the knight to take it
+Tap your other rook
+Tap the dot to move there
+Tap your bishop
+Tap the rook to take it
+Tap your queen
+Tap the dot for checkmate

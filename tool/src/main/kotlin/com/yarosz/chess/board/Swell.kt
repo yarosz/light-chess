@@ -17,11 +17,13 @@ import androidx.compose.ui.graphics.painter.Painter
 /**
  * PV87 (owner): How to play rings nothing to call attention. The thing itself swells and back, one
  * beat every [MS] each way, while it is asked for: the back arrow to [ARROW] (the owner's mock, about
- * 1.3), d8's target dot to [DOT] (a small mark, which at 1.15 hardly reads; 0.24 of the square across).
+ * 1.3), a target dot to [DOT] (a small mark, which at 1.15 hardly reads; 0.24 of the square across), a
+ * piece to take to [PIECE] (PV90: a piece fills its square, so a little reads).
  */
 object Swell {
     const val ARROW = 1.3f
     const val DOT = 1.5f
+    const val PIECE = 1.2f
 
     /** One way of a beat. */
     const val MS = 600

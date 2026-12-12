@@ -3273,6 +3273,31 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     ridges' direction), `StripFitTest.howToPlaysHintsFitOneLine`.
   Why: a direction a tutorial gets wrong teaches the wrong hand; CW and CCW as Light reports them are
   the one naming that does not change with where the wheel is seen from.
+## How to play: the last nine Plies, every Move guided (owner, 2026-12-12)
+- PV90 RULING (owner, 2026-12-12; AMENDS PV82's opening Position and its first step, and PV87's d8
+  pulse): "open the how to play animation with 24 of 33 and guide the player through the final 9
+  moves from there", and, after trying the preview, "the preview needs to hold their hand through
+  each move. not make them guess". Contradiction: PV82 opened one Move before mate with "Tap a piece,
+  then a square" and a marker on the rook only, and PV87 swelled d8 only after a miss, so the player
+  had to guess the target.
+  - How to play opens on the Position after 12...Rd8 (Ply 24, White to move). The player plays
+    White's five Moves, 13.Rxd7 14.Rd1 15.Bxd7+ 16.Qb8+ 17.Rd8#; Chess plays Black's four, 13...Rxd7
+    14...Qe6 15...Nxd7 16...Nxb8, each after `Onboarding.REPLY_MS` (1 s), the title "Thinking" as
+    in a Game against the computer, and every Move slides in. Then the wheel steps as PV89 has them.
+  - Every one of the player's Moves: the marker points at the piece to tap; once it is selected the
+    marker goes and its one target is the only mark drawn, swelling (PV87): a dot, or for a capture
+    the piece to take, with no ring. The line under the caption says what to do in plain words, in
+    `UiCopy` ("Tap your rook", then "Tap the knight to take it"). A tap anywhere else changes nothing,
+    so the pointer stays on what to tap; tapping the selected piece lets it go and the marker returns.
+  - The lines name the piece, not the Move (builder's pick, for the owner to confirm): a new player
+    reads "Tap your bishop", not "Bxd7+"; the marker and the swell say which square.
+  - The reply rule lives in one place, `OperaGame.PLAYER` (White). Playing Black too adds Black to
+    it and four lines to `OperaGame`'s table.
+  - Tests: `OnboardingTest` (the nine Plies, each Move's two pointers and lines, wrong taps, drags,
+    Chess's replies), `StripFitTest.howToPlaysHintsFitOneLine`.
+  Why: a tutorial that makes the player guess teaches guessing; pointing at the exact square each
+  time teaches the gesture.
+
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
   phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an
