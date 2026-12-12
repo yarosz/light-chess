@@ -686,15 +686,17 @@ Your opponent cancelled this game before your move arrived. No one won or lost.
 
 # How to play's guided Moves (PV90): UI copy, and `Guide`, one scripted step of How to play's
 # tutorial (a Move with its two lines), UI vocabulary, not a domain concept.
+# The target lines name the square (PV95), built from the Move; "kind" there is the piece taken's
+# PieceType, not an Origin.
 Guide
+Tap your king
 Tap your rook
-Tap the knight to take it
 Tap your other rook
-Tap the dot to move there
 Tap your bishop
-Tap the rook to take it
 Tap your queen
-Tap the dot for checkmate
+Move it to ${square.name}
+Move it to ${square.name} for checkmate
+Take the ${kind.name.lowercase()} on ${square.name}
 Tap the back arrow to finish
 
 # How to play at a fresh install's first launch (PV92): OnboardingOffer is the store that records the

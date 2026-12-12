@@ -10,8 +10,8 @@ import com.yarosz.chess.rules.Side
 import com.yarosz.chess.rules.Square
 
 /**
- * Morphy's Opera Game, Paris 1858 (PV82): the Game How to play opens on, ten Plies before its end,
- * Black to play 12...Rd8 (PV93). Replayed through the rules core, so every Move is checked legal and the last one, Rd8, is mate.
+ * Morphy's Opera Game, Paris 1858 (PV82): the Game How to play opens on, twelve Plies before its end,
+ * Black to play 11...Nbd7 (PV95). Replayed through the rules core, so every Move is checked legal and the last one, Rd8, is mate.
  */
 object OperaGame {
     private val UCI = listOf(
@@ -23,32 +23,44 @@ object OperaGame {
     val game: Game = UCI.fold(Game.of()) { game, uci -> game + requireNotNull(game.position.moveFromUci(uci)) { uci } }
 
     /**
-     * The Ply How to play opens on (PV93): before 12...Rd8, which Chess plays first, so the player sees
-     * the opponent move before their own first Move.
+     * The Ply How to play opens on (PV95): after 11.Bxb5+, before 11...Nbd7, which Chess plays first, so
+     * the player sees the opponent move (PV93) and then castles.
      */
-    const val START_PLY: Int = 23
+    const val START_PLY: Int = 21
 
     /**
      * Who the player moves for (PV90); Chess plays every other Move after [Onboarding.REPLY_MS]. The one
-     * place the reply rule lives: playing Black too adds Black to this set and four lines to [LINES].
+     * place the reply rule lives: playing Black too adds Black to this set and Black's lines to [PIECE_LINES].
      */
     val PLAYER: Set<Side> = setOf(Side.WHITE)
 
-    /** What each of the player's Moves asks, in order: first the piece, then its target. */
-    private val LINES = listOf(
-        UiCopy.ONBOARDING_TAP_ROOK to UiCopy.ONBOARDING_TAKE_KNIGHT,
-        UiCopy.ONBOARDING_TAP_OTHER_ROOK to UiCopy.ONBOARDING_TAP_DOT,
-        UiCopy.ONBOARDING_TAP_BISHOP to UiCopy.ONBOARDING_TAKE_ROOK,
-        UiCopy.ONBOARDING_TAP_QUEEN to UiCopy.ONBOARDING_TAP_DOT,
-        UiCopy.ONBOARDING_TAP_ROOK to UiCopy.ONBOARDING_TAP_MATE,
+    /** Which piece each of the player's Moves asks for, in order; the target's line comes from the Move (PV95). */
+    private val PIECE_LINES = listOf(
+        UiCopy.ONBOARDING_TAP_KING,
+        UiCopy.ONBOARDING_TAP_ROOK,
+        UiCopy.ONBOARDING_TAP_OTHER_ROOK,
+        UiCopy.ONBOARDING_TAP_BISHOP,
+        UiCopy.ONBOARDING_TAP_QUEEN,
+        UiCopy.ONBOARDING_TAP_ROOK,
     )
 
     /** The player's Moves, by the Ply each is played from. */
     val guides: Map<Int, Guide> = (START_PLY until game.ply)
         .filter { game.positions[it].sideToMove in PLAYER }
-        .also { require(it.size == LINES.size) { "one pair of lines per Move the player plays" } }
-        .zip(LINES) { ply, (piece, target) -> ply to Guide(game.moves[ply], piece, target) }
+        .also { require(it.size == PIECE_LINES.size) { "one piece line per Move the player plays" } }
+        .zip(PIECE_LINES) { ply, piece -> ply to Guide(game.moves[ply], piece, targetLine(ply)) }
         .toMap()
+
+    /** The target's line names its square (PV95): a capture names the piece taken, mate says so. */
+    private fun targetLine(ply: Int): String {
+        val move = game.moves[ply]
+        val taken = game.positions[ply].pieceAt(move.to)
+        return when {
+            game.positions[ply + 1].isCheckmate -> UiCopy.onboardingMate(move.to)
+            taken != null -> UiCopy.onboardingTake(taken.type, move.to)
+            else -> UiCopy.onboardingMoveTo(move.to)
+        }
+    }
 }
 
 /** One Move the player is walked through (PV90): [pieceHint] while its piece waits, [targetHint] once it is selected. */
@@ -56,7 +68,7 @@ data class Guide(val move: Move, val pieceHint: String, val targetHint: String)
 
 /** How to play's steps (PV82), in order. Each one names what the player is asked to do next. */
 enum class OnboardingStep {
-    /** Play the last nine Plies, the player's Moves guided, Chess replying (PV90). */
+    /** Play the last twelve Plies, the player's Moves guided, Chess replying (PV90, PV95). */
     PLAY,
 
     /** Mate has been played; the wheel tab is about to slide in ([Onboarding.INTRO_MS]). */
@@ -145,11 +157,11 @@ data class Onboarding(
     val swellTarget: Square? get() = guide?.move?.to?.takeIf { pulse == OnboardingPulse.TARGET }
 
     /**
-     * Whether the board draws its check ring (PV87, owner: one thing draws attention at a time): only
-     * while nothing else points, so for the moment of mate before the wheel tab comes, never beside the
-     * tab or the arrow. Every other board keeps its ring.
+     * The last Move's marks: none on the opening Position (PV95), whose last Move, 11.Bxb5+, the player
+     * never saw played.
      */
-    val checkRingShows: Boolean get() = pulse == null && wheelTab == null
+    val lastMove: Move?
+        get() = if (shownPly == OperaGame.START_PLY) null else OperaGame.game.moves.getOrNull(shownPly - 1)
 
     /** Latest in the bar: in Review, while no hint takes its line. */
     val latestShows: Boolean get() = review.active && hint == null

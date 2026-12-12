@@ -1,5 +1,13 @@
 # Ledger
 
+## How to play opens on ...Nbd7 and castles, square names, no check ring, 2026-12-12 (decision log PV95; backlog 16, draft PR, branch howtoplay-castle-start)
+
+Owner, on the 3d1732e preview: start at "kd7" with no Bxb5+ marks, name the square instead of "tap the
+dot", and no ring flashing on the mated king as the back arrow leaves. How to play now opens at Ply 21,
+Chess plays 11...Nbd7, the player castles 12.O-O-O ("Tap your king", "Move it to c1"), then as PV90.
+Target lines come from each Move ("Take the knight on d7", "Move it to d8 for checkmate"). No check ring
+at any step. For 0.7.8. Tests: `OnboardingTest`, `StripFitTest.howToPlaysHintsFitOneLine`.
+
 ## How to play leaves beta, 2026-12-12 (decision log PV88; backlog 11, draft PR, branch feat/howtoplay-out-of-beta)
 
 Owner: "graduate it out of beta with .78". Settings has How to play for everyone; `BetaFeature.ONBOARDING`
