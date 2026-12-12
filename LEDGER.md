@@ -1,6 +1,6 @@
 # Ledger
 
-## Release 0.7.8, 2026-12-12 (versionCode 20; release PR)
+## Release 0.7.8, 2026-12-12 (versionCode 20; PR 143, tag v0.7.8 on 2433b95; Light build 0c6419d7, Version 20 pending approval)
 
 The owner's "yes cut it" (2026-12-12): 0.7.8 is main e35e943. It ships How to play in Settings for
 everyone (PR 136, PV88), the wheel tab's arrow and the click step (PR 137, PV89), the nine guided Plies
@@ -15,6 +15,13 @@ after release, on Light's signed build on an LP3: Settings shows How to play to 
 install opens How to play once, and an update from 0.7.7 lands where it did; What's new shows 0.7.8 New,
 gone once opened; How to play's wheel steps (turn back three, forward one, click for the latest). `scripts/release-drive.py skip` now leaves How to play
 on a fresh install (PV92) and opens Puzzles' Start, where the seed screen is asked (D4).
+
+Light's build of v0.7.8 (0c6419d7, 6 min 28 s) matches a local `light-build` of the tag entry for entry,
+every dex and resource byte-identical, except the manifest's SDK_VERSION: Light's says 0.4.2, ours 0.4.4,
+and Light's `META-INF/light-trust.json` names `sdkGitRef` f43c5f5 (v0.4.2) although the tag pins light-sdk
+at 24301e9 (v0.4.4). Light's builder builds with its own SDK, whatever the submodule pins. The app code is
+the same here; a feature that needs a newer SDK must be checked against the SDK Light builds with
+(`sdkGitRef` in a Light build's `light-trust.json`) before we rely on it (RELEASING.md).
 
 ## How to play opens on ...Nbd7 and castles, square names, no check ring, 2026-12-12 (decision log PV95; backlog 16, draft PR, branch howtoplay-castle-start)
 

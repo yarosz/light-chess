@@ -125,3 +125,8 @@ Light's AI policy, everything sent to Light comes from the maintainer personally
 - [ ] When Light's signed build is ready: download it, check the package id, `versionName` and
       `versionCode` with `aapt dump badging <apk>`, install it on a Light Phone III, solve a Puzzle,
       open About, and only then share it.
+- [ ] Read `sdkGitRef` in the signed APK's `META-INF/light-trust.json`: the SDK Light built with. Light's
+      builder uses its own SDK, not the `light-sdk` submodule: 0.7.8 pinned v0.4.4 and Light built it with
+      v0.4.2 (f43c5f5; the manifest's SDK_VERSION says 0.4.2). A feature that needs a newer SDK than that
+      is not in Light's build, whatever the submodule pins: check what Light builds with before relying
+      on it.
