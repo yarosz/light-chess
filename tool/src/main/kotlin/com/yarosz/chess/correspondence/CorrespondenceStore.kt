@@ -41,10 +41,11 @@ data class CorrespondenceData(
     fun with(game: CorrespondenceGame): CorrespondenceData {
         val i = games.indexOfFirst { it.gameId == game.gameId }
         val next = if (i < 0) games + game else games.toMutableList().also { it[i] = game }
-        return copy(games = pruned(next))
+        return copy(games = next)
     }
 
-    fun without(gameId: String): CorrespondenceData = copy(games = games.filterNot { it.gameId == gameId })
+    /** Drops [gameId] unless it is finished: History keeps every finished Game (PV96). */
+    fun without(gameId: String): CorrespondenceData = copy(games = games.filterNot { it.gameId == gameId && it.stage != Stage.OVER })
 
     fun contact(id: String): Contact? = contacts.firstOrNull { it.id == id }
 
@@ -60,9 +61,6 @@ data class CorrespondenceData(
     companion object {
         const val SCHEMA_VERSION = 1
 
-        /** Finished Games kept, newest first by when they closed; the Games being played are never dropped. */
-        const val OVER_CAP = 50
-
         private val json = Json {
             ignoreUnknownKeys = true
             coerceInputValues = true
@@ -70,13 +68,6 @@ data class CorrespondenceData(
         }
 
         fun decode(text: String): CorrespondenceData? = runCatching { json.decodeFromString(serializer(), text) }.getOrNull()
-
-        private fun pruned(games: List<CorrespondenceGame>): List<CorrespondenceGame> {
-            val over = games.filter { it.stage == Stage.OVER }
-            if (over.size <= OVER_CAP) return games
-            val keep = over.sortedByDescending { it.closedAt ?: 0 }.take(OVER_CAP).map { it.gameId }.toSet()
-            return games.filter { it.stage != Stage.OVER || it.gameId in keep }
-        }
     }
 }
 

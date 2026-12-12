@@ -340,13 +340,13 @@ object GameMenu {
 }
 
 /** A Correspondence Game's Menu rows (N5, N17). */
-enum class FriendMenuEntry { EXCHANGE, SEND_AND_OFFER_DRAW, OFFER_DRAW, CANCEL_GAME, RESIGN, MOVES, RENAME, FORGET, PIECES }
+enum class FriendMenuEntry { EXCHANGE, SEND_AND_OFFER_DRAW, OFFER_DRAW, CANCEL_GAME, RESIGN, MOVES, RENAME, HIDE, PIECES }
 
 /**
  * A Correspondence Game's Menu, or an invite's (W2, W4, W6, W13, N5, N17): a finished Game's "Exchange fax
  * numbers" first ([Exchange.menuItem], PV70), why it stopped (a lightened note, whatever the reason), then the
  * Game's actions (Send and offer draw, or Offer draw, Cancel game before White's first Move at the
- * Relay time [now] when the Relay serves it (PV81), Resign), Moves, Rename, and Forget game once it
+ * Relay time [now] when the Relay serves it (PV81), Resign), Moves, Rename, and Hide game once it
  * is over or stopped, then Pieces last and set apart, only over the Game's board ([pieceSet] non-null:
  * the invite page and the Play a friend list draw no board). No Game Hint, no Takeback, no flip (W10,
  * G3), and no place (N5). [confirming] is the second tap the page waits for. A finished v2 Game with a
@@ -392,8 +392,8 @@ object FriendMenu {
         if (log != null) add(MenuItem(UiCopy.MOVES, FriendMenuEntry.MOVES))
         add(MenuItem(UiCopy.RENAME, FriendMenuEntry.RENAME))
         if (game.stage == Stage.OVER || game.halt != null) {
-            add(MenuItem(if (confirming == FriendConfirm.FORGET) UiCopy.FORGET_CONFIRM else UiCopy.FORGET_GAME, FriendMenuEntry.FORGET))
-            if (confirming == FriendConfirm.FORGET) add(MenuItem(UiCopy.forgetGameNote(game.stage == Stage.OVER), lighten = true))
+            add(MenuItem(if (confirming == FriendConfirm.HIDE) UiCopy.HIDE_CONFIRM else UiCopy.HIDE_GAME, FriendMenuEntry.HIDE))
+            if (confirming == FriendConfirm.HIDE) add(MenuItem(UiCopy.hideGameNote(game.stage == Stage.OVER), lighten = true))
         }
         if (pieceSet != null) add(piecesItem(pieceSet, FriendMenuEntry.PIECES, gap = true))
         codes?.of(game)?.let { add(logCodeItem(it)) }

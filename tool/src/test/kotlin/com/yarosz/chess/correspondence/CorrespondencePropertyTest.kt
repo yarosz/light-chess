@@ -73,7 +73,7 @@ class CorrespondencePropertyTest {
 
     /**
      * A finished Game's rematch through bad weather (PV96): either phone offers, the other accepts or
-     * declines, both sync, restart and act in the middle of each other's requests. Once the weather
+     * declines, both sync, restart, hide the Game and act in the middle of each other's requests. Once the weather
      * clears, the Relay's one answer is on both phones: a decline says so on the offerer's board and
      * leaves no rematch Game anywhere, an unanswered offer is one row, and every answer a user tapped
      * was stored.
@@ -109,6 +109,7 @@ class CorrespondencePropertyTest {
                     3 -> phone.c.acceptRematch(id).also { if (it is Delivery.Done || it is Delivery.Queued) answered = true }
                     4 -> phone.restart()
                     5 -> phone.c.sync(id)
+                    6 -> if (random.nextInt(4) == 0) phone.c.hide(id) else phone.c.syncAll()
                     else -> phone.c.syncAll()
                 }
             }
@@ -123,16 +124,20 @@ class CorrespondencePropertyTest {
                     }
                 }
             }
+            val history = phones.associateWith { mutableSetOf<String>() }
             repeat(16) {
                 act(phones[random.nextInt(2)])
                 relay.now += random.nextLong(60_000)
                 phones.forEach { check(it, id, relay) }
+                phones.forEach { keepsFinished(it, history) }
             }
             phones.forEach { it.weather = Weather(); it.transport.beforeDelivery = null }
             repeat(3) { phones.forEach { it.c.syncAll() } }
+            phones.forEach { keepsFinished(it, history) }
 
             val entries = relay.entries(id)
-            phones.forEach { assertEquals(entries.map { it.kept }, it.game(id).entries, "seed $seed ${it.name}") }
+            // A phone that hid the Game reads it no more for a rematch (PV96): its log stays a prefix, as [check] holds.
+            phones.filterNot { it.game(id).hidden }.forEach { assertEquals(entries.map { it.kept }, it.game(id).entries, "seed $seed ${it.name}") }
             val offer = entries.filter { it.entryKind == EntryKind.REMATCH_OFFER }
             val answer = entries.filter { it.entryKind == EntryKind.REMATCH_ACCEPT || it.entryKind == EntryKind.REMATCH_DECLINE }
             assertTrue(offer.size <= 1 && answer.size <= offer.size, "seed $seed: one offer and one answer at most")
@@ -186,6 +191,7 @@ class CorrespondencePropertyTest {
         val phones = listOf(Phone(relay, seed * 2, "a$seed", createsOn = createsOn, contactOffers = true), Phone(relay, seed * 2 + 1, "b$seed", createsOn = createsOn, contactOffers = true))
         try {
             val id = start(phones, random)
+            val history = phones.associateWith { mutableSetOf<String>() }
             stats.games++
             val weather = Weather(offline = 0.12, lostResponse = 0.12, duplicate = 0.08, restart = 0.05)
             phones.forEach { it.weather = weather }
@@ -210,6 +216,7 @@ class CorrespondencePropertyTest {
                 }
                 relay.now += random.nextLong(60_000)
                 phones.forEach { check(it, id, relay) }
+                phones.forEach { keepsFinished(it, history) }
             }
             // The weather clears: both phones catch up.
             phones.forEach { it.weather = Weather(); it.transport.beforeDelivery = null }
@@ -304,6 +311,14 @@ class CorrespondencePropertyTest {
                 else -> phone.c.syncAll()
             }
         }
+    }
+
+    /** A finished Game, once on [phone], stays there and so in History, through any step and any restart (PV96). */
+    private fun keepsFinished(phone: Phone, history: Map<Phone, MutableSet<String>>) {
+        val seen = history.getValue(phone)
+        val now = phone.c.games.filter { it.stage == Stage.OVER }.map { it.gameId }.toSet()
+        assertTrue(now.containsAll(seen), "${phone.name} dropped finished Games ${seen - now}")
+        seen += now
     }
 
     /** The invariants that hold at every step, in any weather. */

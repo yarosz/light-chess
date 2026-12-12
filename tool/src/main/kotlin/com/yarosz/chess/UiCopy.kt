@@ -432,7 +432,7 @@ object UiCopy {
     const val UPDATE_CHESS = "Update Chess"
     const val UPDATE_CHESS_ROW = "Update Chess to continue this game"
     const val GAME_DELETED = "Game deleted"
-    const val GAME_DELETED_ROW = "This game was deleted. Forget it to free its place."
+    const val GAME_DELETED_ROW = "This game was deleted. Hide it to free its place."
     const val SEAT_LOST = "Seat lost"
 
     /** PV81: a Game cancelled before White's first Move. Never "deleted": it has no Result and is not in History. */
@@ -465,14 +465,11 @@ object UiCopy {
     const val SEND_AND_OFFER_DRAW = "Send and offer draw"
     const val OFFER_DRAW_AFTER_MOVE = "Offer draw after your move"
     const val RENAME = "Rename"
-    const val FORGET_GAME = "Forget game"
-    const val FORGET_CONFIRM = "Tap again to forget"
+    const val HIDE_GAME = "Hide game"
+    const val HIDE_CONFIRM = "Tap again to hide"
 
-    /**
-     * Below "Tap again to forget" (PV96): what Forget game removes. A finished Game is also in History,
-     * which lists the finished Games this phone holds, so it leaves History too.
-     */
-    fun forgetGameNote(over: Boolean) = if (over) "Removes it from Play online and History." else "Removes it from Play online."
+    /** Below "Tap again to hide" (PV96): a finished Game stays in History; one stopped before its end was never there. */
+    fun hideGameNote(over: Boolean) = if (over) "Takes it off Play online. History keeps it." else "Takes it off Play online."
     const val INVITE = "Invite"
     const val SAVE = "Save"
 
@@ -523,6 +520,8 @@ object UiCopy {
     fun invitesYou(left: Long) = "Invites you · " + oneUnit(left, days = false)
 
     fun forgetContact(name: String) = "Forget $name"
+
+    const val FORGET_CONFIRM = "Tap again to forget"
 
     fun forgetNote(name: String) = "$name isn't told. Their invites stop reaching you. Games you are playing go on."
 

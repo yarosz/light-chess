@@ -524,7 +524,7 @@ class CorrespondenceTest {
         relay.delete(id)
         a.c.syncAll()
         assertEquals(HaltReason.GONE, a.game(id).halt?.reason)
-        done(a.c.forget(id))
+        done(a.c.hide(id))
         relay.majors = listOf(2, 3)
         a.c.syncAll()
         assertNull(a.game(other).halt, "the same Seat and the same pin, through /v3/")

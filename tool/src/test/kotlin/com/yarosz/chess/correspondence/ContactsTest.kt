@@ -216,7 +216,7 @@ class ContactsTest {
     }
 
     @Test
-    fun `an offer lapses when the Relay deletes its Game or the phone drops it`() = runBlocking<Unit> {
+    fun `an offer lapses when the Relay deletes its Game, and hiding that Game keeps no key`() = runBlocking<Unit> {
         val id = matched()
         done(a.c.offerContact(id))
         assertTrue(a.game(id).exchange!!.awaitingKey)
@@ -224,8 +224,8 @@ class ContactsTest {
         a.c.syncAll()
         assertEquals(HaltReason.GONE, a.game(id).halt?.reason)
         assertNull(a.game(id).exchange?.keys, "the key pair goes with the Game")
-        done(a.c.forget(id))
-        assertNull(a.c.game(id))
+        done(a.c.hide(id))
+        assertEquals(true, a.game(id).hidden)
         assertFalse("privateKey" in file(a))
     }
 
@@ -244,7 +244,7 @@ class ContactsTest {
         assertEquals(PlayAgain.NOT_AVAILABLE, a.c.playAgain(rematch), "this phone offered in the chain")
         assertEquals(PlayAgain.THEY_OFFERED, b.c.playAgain(id), "the other phone can still answer in the first Game")
         assertEquals(PlayAgain.THEY_OFFERED, b.c.playAgain(rematch), "or in the rematch")
-        done(a.c.forget(id))
+        done(a.c.hide(id))
         assertEquals(PlayAgain.NOT_AVAILABLE, a.c.playAgain(rematch), "still, after the Game that offered is dropped")
     }
 
@@ -509,17 +509,16 @@ class ContactsTest {
     }
 
     @Test
-    fun `the other Seat's key is dropped when no Game of its chain can offer any more`() = runBlocking<Unit> {
+    fun `hiding the Game that offered keeps its offer, so the other Seat's offer in a rematch makes the Contact (PV96)`() = runBlocking<Unit> {
         val id = matched()
         done(a.c.offerContact(id))
         resigned(id)
         val rematch = rematched(id)
-        done(a.c.forget(id))
+        done(a.c.hide(id))
         done(b.c.offerContact(rematch))
-        a.c.syncAll()
-        assertNull(a.game(rematch).exchange?.otherKey, "the chain offered, from a Game since dropped: no Contact can come")
-        assertTrue(a.c.contacts.isEmpty())
-        assertEquals(PlayAgain.NOT_AVAILABLE, a.c.playAgain(rematch))
+        syncBoth()
+        assertEquals(1, a.c.contacts.size, "Hide game takes the Game off Play online and nothing else")
+        assertEquals(a.c.contacts.single().secret, b.c.contacts.single().secret)
     }
 
     @Test
@@ -582,7 +581,7 @@ class ContactsTest {
     }
 
     @Test
-    fun `a rematch whose old Game was forgotten before its Seat was taken keeps the chain`() = runBlocking<Unit> {
+    fun `a rematch whose old Game was hidden before its Seat was taken keeps the chain`() = runBlocking<Unit> {
         val id = matched()
         done(a.c.offerContact(id))
         done(b.c.resign(id))
@@ -592,9 +591,9 @@ class ContactsTest {
         a.weather = Weather(offline = 1.0)
         refused(a.c.acceptRematch(id), Refusal.OFFLINE)
         a.weather = Weather()
-        done(a.c.forget(id))
+        done(a.c.hide(id))
         a.c.syncAll()
-        val rematch = a.c.games.single()
+        val rematch = a.c.games.single { it.gameId != id }
         assertEquals(Origin.MATCHED, rematch.origin)
         assertEquals(id, rematch.chain)
         assertEquals(PlayAgain.NOT_AVAILABLE, a.c.playAgain(rematch.gameId), "this phone offered in the chain")

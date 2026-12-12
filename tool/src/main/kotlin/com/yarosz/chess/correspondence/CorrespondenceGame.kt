@@ -139,6 +139,11 @@ data class CorrespondenceGame(
      * Kept until their next entry, so a cancel resent by the background sync is still told once.
      */
     val cancelLost: Boolean = false,
+    /**
+     * Hide game (PV96): off Play online before it would leave by itself, holding no slot and read for
+     * no rematch. Its data stays, so History keeps a finished Game.
+     */
+    val hidden: Boolean = false,
 ) {
     /** The user's own entry waiting to send: the Pending Entry, unless it is the phone's Contact offer, which yields to any other. */
     val userPending: Append? get() = pending?.takeUnless { it.entryKind == EntryKind.CONTACT_OFFER }
@@ -204,7 +209,7 @@ data class CorrespondenceGame(
      * played. A Game the Opponent cancelled (PV81), or a Contact Invite whose Seat was lost, holds none: nothing more can come of it (PV79).
      */
     val takesASlot: Boolean
-        get() = stage != Stage.OVER && halt?.reason != HaltReason.GONE && halt?.reason != HaltReason.CANCELLED && !(halt?.reason == HaltReason.SEAT_LOST && contactInvite != null && stage == Stage.WAITING)
+        get() = !hidden && stage != Stage.OVER && halt?.reason != HaltReason.GONE && halt?.reason != HaltReason.CANCELLED && !(halt?.reason == HaltReason.SEAT_LOST && contactInvite != null && stage == Stage.WAITING)
 
     /** This phone's invite to a Contact, still at its id(n) on the Relay: waiting, its Seat not lost (PV79). */
     val isOwnContactInvite: Boolean

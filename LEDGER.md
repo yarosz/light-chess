@@ -1,14 +1,17 @@
 # Ledger
 
-## A declined rematch says so, one row per rematch, 2026-12-12 (decision log PV96; backlog 18, draft PR, branch fix/rematch-decline)
+## A declined rematch says so, one row per rematch, Hide game keeps History, 2026-12-12 (decision log PV96; backlog 18, draft PR #144, branch fix/rematch-decline)
 
-From the owner's report on two LP3s (0.7.7). The offering board now says "Rematch declined" and offers
-no other. An unanswered rematch is one row, its invite. Forget game's second tap is explained by a line
-("Removes it from Play online and History.": it does remove a finished Game from History). Decline is
-refused while an Accept's join is still being taken. The relay needs no change: it already refuses a
-second offer. Not in 0.7.8. Tests: `FriendPagesTest`, `MenuTest`, `StripFitTest`, `CorrespondenceTest`,
-`CorrespondencePropertyTest` (the rematch property). Still to run: two phones on staging, once the
-emulators are granted. Open (owner): whether History should keep a forgotten Game.
+From the owner's report on two LP3s (0.7.7). The offering board says "Rematch declined" and offers no
+other; an unanswered rematch is one row, its invite. Owner ruling the same day: History keeps all
+Games for now (until backup and restore), so "Hide game" replaces Forget game. It only marks the Game
+hidden (off Play online, no slot, no rematch reads); `CorrespondenceData.without` never drops a
+finished Game, and the caps of 50 (online and against the computer) are gone. Decline is refused while
+an Accept's join is still being taken. The relay needs no change. Not in 0.7.8. Tests:
+`HistoryKeepsTest`, `FriendPagesTest`, `MenuTest`, `StripFitTest`, `CorrespondenceTest`,
+`ContactsTest`, `GameStoreTest`, `CorrespondencePropertyTest` (finished Games never shrink; the rematch
+property). Still to run: two phones on staging, once the emulators are granted. Open: the save files'
+size with no cap, to measure with backup and restore.
 
 ## How to play opens on ...Nbd7 and castles, square names, no check ring, 2026-12-12 (decision log PV95; backlog 16, draft PR, branch howtoplay-castle-start)
 

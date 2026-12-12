@@ -73,9 +73,9 @@ class ErrorCodeTest {
                 g.stage == Stage.WAITING -> a.c.cancelInvite(g.gameId)
                 else -> done(a.c.resign(g.gameId))
             }
-            a.c.forget(g.gameId)
+            a.c.hide(g.gameId)
         }
-        assertTrue(a.c.games.isEmpty(), "${a.c.games}")
+        assertTrue(a.c.games.all { it.hidden }, "${a.c.games}")
     }
 
     private fun inject(code: String, extra: String = "", matching: (RelayRequest) -> Boolean) {
@@ -238,7 +238,7 @@ class ErrorCodeTest {
                 }
             }
             a.c.game(invite.gameId)?.let {
-                if (it.halt == null) done(a.c.cancelInvite(it.gameId)) else a.c.forget(it.gameId)
+                if (it.halt == null) done(a.c.cancelInvite(it.gameId)) else a.c.hide(it.gameId)
             }
         }
     }
