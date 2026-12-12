@@ -3509,7 +3509,9 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - It has its own save file, `in-person.json`, with one Game in progress and its own cap of 50
     finished Games (D6: one file per mode; W5: each kind keeps its own cap). So an In-person Game
     never replaces the Game against the computer, and both can be resumed. Starting a new one files
-    the Game in progress as unfinished with one tap, as LD4 does.
+    the Game in progress as unfinished with one tap, as LD4 does. #146 (PV97) lifts the cap of 50
+    with the others, because the owner's goal is that History keeps every Game, so `in-person.json`
+    falls under #146's compaction and size gate.
   - Its record has only the Game, its Takebacks and its date: no user Side, Level, seed or evals. PGN:
     Event "Game in person", White "White", Black "Black", the `Takebacks` tag, no `Level`.
   - No Gyroscope mode. Light's SDK has no sensor API, neither v0.4.2 (what Light's builder used for
