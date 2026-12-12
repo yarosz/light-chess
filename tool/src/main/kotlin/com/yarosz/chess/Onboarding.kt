@@ -68,10 +68,7 @@ enum class OnboardingStep {
     /** Click the wheel, which goes to the latest Position (PV89). */
     CLICK,
 
-    /** Tap Latest, which pulses. */
-    LATEST,
-
-    /** Tap the back arrow, which pulses. */
+    /** Tap the back arrow, which pulses (PV91: straight after the click). */
     ARROW,
 
     /** The arrow was tapped, at the end or to skip the rest: Chess goes Home. */
@@ -85,7 +82,6 @@ enum class OnboardingPulse {
 
     /** The selected piece's one target, swelling (PV90). */
     TARGET,
-    LATEST,
     ARROW,
 }
 
@@ -121,21 +117,20 @@ data class Onboarding(
             else -> UiCopy.CHECKMATE
         }
 
-    /** The italic line under the caption, or null. Once Latest pulses, no hint ever returns. */
+    /** The italic line under the caption, or null: in Review once the arrow is asked for, Latest takes its place. */
     val hint: String?
         get() = when (step) {
             OnboardingStep.PLAY -> guide?.let { if (selected == null) it.pieceHint else it.targetHint }
             OnboardingStep.BACK -> UiCopy.ONBOARDING_BACK
             OnboardingStep.FORWARD -> if (review.active) UiCopy.ONBOARDING_FORWARD else UiCopy.ONBOARDING_BACK_AGAIN
             OnboardingStep.CLICK -> if (review.active) UiCopy.ONBOARDING_CLICK else UiCopy.ONBOARDING_BACK_AGAIN
-            OnboardingStep.LATEST -> if (review.active) null else UiCopy.ONBOARDING_BACK_AGAIN
-            OnboardingStep.INTRO, OnboardingStep.ARROW, OnboardingStep.DONE -> null
+            OnboardingStep.ARROW -> if (review.active) null else UiCopy.ONBOARDING_ARROW
+            OnboardingStep.INTRO, OnboardingStep.DONE -> null
         }
 
     val pulse: OnboardingPulse?
         get() = when (step) {
             OnboardingStep.PLAY -> guide?.let { if (selected == null) OnboardingPulse.PIECE else OnboardingPulse.TARGET }
-            OnboardingStep.LATEST -> OnboardingPulse.LATEST.takeIf { review.active }
             OnboardingStep.ARROW -> OnboardingPulse.ARROW
             else -> null
         }
@@ -149,7 +144,7 @@ data class Onboarding(
     /**
      * Whether the board draws its check ring (PV87, owner: one thing draws attention at a time): only
      * while nothing else points, so for the moment of mate before the wheel tab comes, never beside the
-     * tab, Latest or the arrow. Every other board keeps its ring.
+     * tab or the arrow. Every other board keeps its ring.
      */
     val checkRingShows: Boolean get() = pulse == null && wheelTab == null
 
@@ -158,12 +153,11 @@ data class Onboarding(
 
     /**
      * The wheel tab beside the wheel, with what its arrow asks for (a turn back or forward, or a click);
-     * null while it is away. It steps aside while Latest ripples (PV87: one thing at a time).
+     * null while it is away.
      */
     val wheelTab: Wheel?
         get() = when (step) {
             OnboardingStep.BACK -> Wheel.BACK
-            OnboardingStep.LATEST -> if (review.active) null else Wheel.BACK
             OnboardingStep.FORWARD -> if (review.active) Wheel.FORWARD else Wheel.BACK
             OnboardingStep.CLICK -> if (review.active) Wheel.CLICK else Wheel.BACK
             else -> null
@@ -223,14 +217,10 @@ data class Onboarding(
 
     fun latest(): Onboarding = if (review.active) latestFrom(Review(), clicked = false) else this
 
-    /** Only the wheel's click completes CLICK; the click or Latest completes LATEST. */
+    /** Only the wheel's click completes CLICK, and the arrow is asked for next (PV91). */
     private fun latestFrom(review: Review, clicked: Boolean): Onboarding = copy(
         review = review,
-        step = when {
-            step == OnboardingStep.CLICK && clicked -> OnboardingStep.LATEST
-            step == OnboardingStep.LATEST -> OnboardingStep.ARROW
-            else -> step
-        },
+        step = if (step == OnboardingStep.CLICK && clicked) OnboardingStep.ARROW else step,
     )
 
     /** The back arrow: at any step it skips the rest. */

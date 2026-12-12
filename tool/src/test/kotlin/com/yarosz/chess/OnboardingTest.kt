@@ -32,8 +32,8 @@ class OnboardingTest {
     /** Back three, forward one: the click is asked for. */
     private val atClick = mated.turn(Wheel.BACK, 3).turn(Wheel.FORWARD)
 
-    /** Clicked, then back one: Latest ripples. */
-    private val atLatest = atClick.wheel(Wheel.CLICK)!!.turn(Wheel.BACK)
+    /** Clicked: the arrow is asked for. */
+    private val atArrow = atClick.wheel(Wheel.CLICK)!!
 
     @Test
     fun `the Opera Game is 33 Plies and ends in mate by Rd8`() {
@@ -141,28 +141,13 @@ class OnboardingTest {
         assertFalse(o.latestShows)
 
         o = o.wheel(Wheel.CLICK)!!
-        assertEquals(OnboardingStep.LATEST, o.step)
+        assertEquals(OnboardingStep.ARROW, o.step, "the click is the last wheel step (PV91)")
         assertEquals("Checkmate", o.title, "the click went to the latest Position")
-        assertEquals("Turn the wheel back", o.hint)
-        assertEquals(Wheel.BACK, o.wheelTab)
-        assertNull(o.pulse)
-
-        o = o.turn(Wheel.BACK)
-        assertEquals(OnboardingStep.LATEST, o.step)
-        assertEquals("Review · 32 of 33", o.title)
-        assertNull(o.hint, "the pulse is the instruction")
-        assertEquals(OnboardingPulse.LATEST, o.pulse)
-        assertNull(o.swellTarget)
-        assertTrue(o.latestShows)
-        assertNull(o.wheelTab, "the tab steps aside while Latest ripples")
-        assertFalse(o.checkRingShows, "Latest is the one thing pointing")
-
-        o = o.latest()
-        assertEquals(OnboardingStep.ARROW, o.step)
-        assertEquals("Checkmate", o.title)
-        assertNull(o.hint)
+        assertEquals("Tap the back arrow to finish", o.hint)
         assertEquals(OnboardingPulse.ARROW, o.pulse)
         assertNull(o.wheelTab)
+        assertFalse(o.latestShows)
+        assertFalse(o.checkRingShows, "the arrow is the one thing pointing")
 
         o = o.arrow()
         assertEquals(OnboardingStep.DONE, o.step)
@@ -219,24 +204,6 @@ class OnboardingTest {
     }
 
     @Test
-    fun `reaching the end before Latest asks to turn back, until in Review again`() {
-        var o = atLatest
-        assertEquals(OnboardingStep.LATEST, o.step)
-        o = o.turn(Wheel.FORWARD)
-        assertFalse(o.review.active)
-        assertEquals("Turn the wheel back", o.hint)
-        assertNull(o.pulse)
-        assertFalse(o.latestShows)
-        assertEquals(Wheel.BACK, o.wheelTab)
-        o = o.turn(Wheel.FORWARD)
-        assertEquals(OnboardingStep.LATEST, o.step, "a turn past the end is taken and changes nothing")
-        o = o.turn(Wheel.BACK)
-        assertNull(o.hint)
-        assertEquals(OnboardingPulse.LATEST, o.pulse)
-        assertEquals(OnboardingStep.ARROW, o.latest().step)
-    }
-
-    @Test
     fun `Latest asked to turn forward but left at the end asks to turn back first`() {
         val o = mated.turn(Wheel.BACK, 3).latest()
         assertEquals(OnboardingStep.FORWARD, o.step)
@@ -249,12 +216,12 @@ class OnboardingTest {
 
     @Test
     fun `only the wheel's click completes the click step`() {
-        assertEquals(OnboardingStep.LATEST, atClick.wheel(Wheel.CLICK)!!.step)
+        assertEquals(OnboardingStep.ARROW, atClick.wheel(Wheel.CLICK)!!.step)
         assertEquals(OnboardingStep.CLICK, atClick.latest().step, "Latest is hidden then, and would not count")
         val turned = atClick.turn(Wheel.BACK, 2).turn(Wheel.FORWARD)
         assertEquals(OnboardingStep.CLICK, turned.step, "turns move the board and ask again")
         assertEquals(Wheel.CLICK, turned.wheelTab)
-        assertEquals(OnboardingStep.LATEST, turned.wheel(Wheel.CLICK)!!.step)
+        assertEquals(OnboardingStep.ARROW, turned.wheel(Wheel.CLICK)!!.step)
     }
 
     @Test
@@ -278,22 +245,21 @@ class OnboardingTest {
     }
 
     @Test
-    fun `the wheel's click is Latest`() {
-        assertEquals(OnboardingStep.ARROW, atLatest.wheel(Wheel.CLICK)!!.step)
-        assertNull(atLatest.latest().wheel(Wheel.CLICK), "outside Review the click is LightOS's")
-    }
-
-    @Test
-    fun `hints never return after the arrow pulses`() {
-        var o = atLatest.latest()
-        for (key in listOf(Wheel.BACK, Wheel.BACK, Wheel.FORWARD, Wheel.BACK)) {
+    fun `once the arrow is asked for, Review shows Latest in the line and the arrow keeps pulsing`() {
+        var o = atArrow
+        for (key in listOf(Wheel.BACK, Wheel.BACK, Wheel.FORWARD)) {
             o = o.wheel(key)!!
             assertEquals(OnboardingStep.ARROW, o.step)
-            assertNull(o.hint)
+            assertNull(o.hint, "Latest takes the line in Review")
+            assertTrue(o.latestShows)
+            assertEquals(OnboardingPulse.ARROW, o.pulse)
             assertNull(o.wheelTab)
         }
-        assertTrue(o.latestShows)
-        assertEquals(OnboardingStep.ARROW, o.latest().step)
+        val latest = o.latest()
+        assertEquals(OnboardingStep.ARROW, latest.step)
+        assertEquals("Tap the back arrow to finish", latest.hint)
+        assertEquals(OnboardingStep.ARROW, o.wheel(Wheel.CLICK)!!.step, "the click is Latest")
+        assertNull(latest.wheel(Wheel.CLICK), "outside Review the click is LightOS's")
     }
 
     @Test
@@ -306,8 +272,7 @@ class OnboardingTest {
             mated,
             mated.turn(Wheel.BACK, 3),
             atClick,
-            atLatest,
-            atLatest.latest(),
+            atArrow,
         )
         assertEquals(OnboardingStep.entries - OnboardingStep.DONE, steps.map { it.step }.distinct())
         for (o in steps) {
@@ -340,7 +305,7 @@ class OnboardingTest {
             UiCopy.ONBOARDING_TAP_ROOK, UiCopy.ONBOARDING_TAKE_KNIGHT, UiCopy.ONBOARDING_TAP_OTHER_ROOK,
             UiCopy.ONBOARDING_TAP_DOT, UiCopy.ONBOARDING_TAP_BISHOP, UiCopy.ONBOARDING_TAKE_ROOK,
             UiCopy.ONBOARDING_TAP_QUEEN, UiCopy.ONBOARDING_TAP_MATE, UiCopy.ONBOARDING_BACK, UiCopy.ONBOARDING_FORWARD, UiCopy.ONBOARDING_BACK_AGAIN,
-            UiCopy.ONBOARDING_CLICK,
+            UiCopy.ONBOARDING_CLICK, UiCopy.ONBOARDING_ARROW,
             UiCopy.ONBOARDING_CAPTION, UiCopy.CHECKMATE, UiCopy.HOW_TO_PLAY,
         )
         for (line in copy) assertFalse(':' in line, line)

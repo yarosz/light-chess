@@ -695,3 +695,4 @@ Tap your bishop
 Tap the rook to take it
 Tap your queen
 Tap the dot for checkmate
+Tap the back arrow to finish

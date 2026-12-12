@@ -3298,6 +3298,26 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Why: a tutorial that makes the player guess teaches guessing; pointing at the exact square each
   time teaches the gesture.
 
+## How to play: the click, then the back arrow, no Latest step (owner, 2026-12-12)
+- PV91 RULING (owner, 2026-12-12 ~17:05Z, after playing #139 on the LP3 preview; AMENDS PV87's
+  Latest step and ripple and PV89's order): "the sequencing still keeps another step + Latest. Can we
+  pick whether we choose latest or the clickwheel?" The owner picked the click. And: "we should
+  include an instruction line at the base to remind them to press the back arrow that's pulsing."
+  Contradiction: PV89 taught the click and then still asked for Latest, two ways to the same
+  Position, and PV87's arrow step had no line saying what the pulse wanted.
+  - The steps after mate: back, forward, CLICK, then ARROW. The LATEST step is gone. Latest still
+    shows in Review as on every board, in the line under the caption, when no instruction holds it.
+  - ARROW's line, under the caption where the others sit: "Tap the back arrow to finish" (`UiCopy`,
+    owner may adjust). In Review it gives way to Latest; the arrow keeps swelling either way.
+  - Latest no longer ripples, since nothing asks for it (builder's call, offered by the owner): the
+    ripple's code and test are removed rather than left unused, and Latest's ink is centred in the
+    room under the caption (`StripFitTest` still checks it clears the caption and the app area's
+    bottom).
+  - Tests: `OnboardingTest` (the whole run, CLICK straight to ARROW, ARROW's line and Latest in
+    Review), `StripFitTest.howToPlaysHintsFitOneLine`.
+  Why: one gesture taught once is clearer than two ways to the same place, and a pulse with no words
+  left the player wondering what it wanted.
+
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
   phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an

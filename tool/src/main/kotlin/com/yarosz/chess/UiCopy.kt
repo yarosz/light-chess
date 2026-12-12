@@ -102,6 +102,7 @@ object UiCopy {
     const val ONBOARDING_FORWARD = "Now turn it forward"
     const val ONBOARDING_BACK_AGAIN = "Turn the wheel back"
     const val ONBOARDING_CLICK = "Click the wheel for the latest move"
+    const val ONBOARDING_ARROW = "Tap the back arrow to finish"
 
     const val FEEDBACK_REVIEW = "Chess will send this"
     const val FEEDBACK_SENT = "Sent. Thank you."

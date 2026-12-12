@@ -1,14 +1,7 @@
 package com.yarosz.chess
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
@@ -17,8 +10,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import com.thelightphone.sdk.ui.lightClickable
 import com.yarosz.chess.board.StripLayout
-import kotlin.math.PI
-import kotlin.math.sin
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -111,23 +102,12 @@ class OnboardingViewModel : BoardViewModel<Unit>() {
 
 /**
  * How to play's row under the board (PV82, PV87): the caption's line, LightOS `Fine` (25 design px at
- * a line height of 1.15, as the top bar's title), then the room Latest's label rides in. Latest
- * ripples (owner): each letter lifts [RIPPLE_LIFT] and settles, [RIPPLE_STAGGER_MS] after the one
- * before, over [RIPPLE_RISE_MS], then all rest for [RIPPLE_REST_MS]. The label's whole travel, its
- * ink at rest plus the lift, is centred in the room, so a lifted letter never reaches the caption
- * and a settled one never the app area's bottom. `StripFitTest` checks both on the LP3.
+ * a line height of 1.15, as the top bar's title), then the room the instruction or Latest's label sits
+ * in. Latest's ink is centred in that room, clear of the caption and of the app area's bottom
+ * (`StripFitTest`). It no longer ripples: nothing asks for it since PV91.
  */
 object OnboardingLayout {
     const val CAPTION_LINE_DESIGN_PX = BarLayout.TITLE_DESIGN_PX * BarLayout.TITLE_LINE_HEIGHT
-
-    /**
-     * The owner's mock lifts 14 px at 1080 wide; the LP3's row has 17.4 dp of room under the caption
-     * for 13.8 dp of ink, so 3.6 dp (about 11 px) is the most that keeps 0.5 dp clear either side.
-     */
-    val RIPPLE_LIFT: Dp = 3.6.dp
-    const val RIPPLE_STAGGER_MS = 90
-    const val RIPPLE_RISE_MS = 450
-    const val RIPPLE_REST_MS = 1_000
 
     /**
      * The wheel tab's ridges, as a fraction of their pitch below the first: they move a third of a pitch
@@ -139,26 +119,16 @@ object OnboardingLayout {
 
     private const val RIDGE_PHASES = 3
 
-    /** One ripple of a [letters]-letter label and its rest. */
-    fun ripplePeriodMs(letters: Int): Int = (letters - 1) * RIPPLE_STAGGER_MS + RIPPLE_RISE_MS + RIPPLE_REST_MS
-
-    /** How far letter [index] is lifted at [ms] into the period, 0 to 1: up and back down, as half a sine. */
-    fun rippleLift(index: Int, ms: Float): Float {
-        val t = (ms - index * RIPPLE_STAGGER_MS) / RIPPLE_RISE_MS
-        return if (t <= 0f || t >= 1f) 0f else sin(PI.toFloat() * t)
-    }
-
     /** Latest's baseline from the row's top: the row [rowHeight] tall, the caption's line [captionLine], `Button` [em]. */
     fun latestBaseline(rowHeight: Dp, captionLine: Dp, em: Dp): Dp {
         val ink = em * (BarLayout.BUTTON_INK_ASCENT + BarLayout.BUTTON_INK_DESCENT)
-        val travel = ink + RIPPLE_LIFT
-        return captionLine + (rowHeight - captionLine - travel) / 2 + RIPPLE_LIFT + em * BarLayout.BUTTON_INK_ASCENT
+        return captionLine + (rowHeight - captionLine - ink) / 2 + em * BarLayout.BUTTON_INK_ASCENT
     }
 
-    /** Latest's ink from the row's top: its top with a letter fully lifted, and its bottom at rest. */
+    /** Latest's ink from the row's top: its top and its bottom. */
     fun latestInk(rowHeight: Dp, captionLine: Dp, em: Dp): Pair<Dp, Dp> {
         val baseline = latestBaseline(rowHeight, captionLine, em)
-        return baseline - em * BarLayout.BUTTON_INK_ASCENT - RIPPLE_LIFT to baseline + em * BarLayout.BUTTON_INK_DESCENT
+        return baseline - em * BarLayout.BUTTON_INK_ASCENT to baseline + em * BarLayout.BUTTON_INK_DESCENT
     }
 }
 
@@ -235,7 +205,7 @@ class OnboardingScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                             val hint = o.hint
                             when {
                                 hint != null -> Instruction(hint)
-                                o.latestShows -> LatestButton(captionLine, rippling = o.pulse == OnboardingPulse.LATEST) { vm.latest() }
+                                o.latestShows -> LatestButton(captionLine) { vm.latest() }
                             }
                         }
                     }
@@ -286,20 +256,11 @@ private fun PieceMarker(square: Square) {
 
 /**
  * Latest under the caption (PV87): the board's own button, LightOS `Button` in caps with no outline,
- * its target the room's full height. While it is asked for, its letters ripple ([OnboardingLayout]).
+ * its target the room's full height.
  */
 @Composable
-private fun LatestButton(captionLine: Dp, rippling: Boolean, onClick: () -> Unit) {
-    val label = ActionBarLayout.label(UiCopy.LATEST)
+private fun LatestButton(captionLine: Dp, onClick: () -> Unit) {
     val em = with(LocalDensity.current) { LightThemeTokens.typography.button.fontSize.value.designVerticalPxToSp().toDp() }
-    val clock = if (rippling) {
-        val period = OnboardingLayout.ripplePeriodMs(label.length)
-        rememberInfiniteTransition(label = "ripple").animateFloat(
-            0f, period.toFloat(), infiniteRepeatable(tween(period, easing = LinearEasing), RepeatMode.Restart), label = "ms",
-        )
-    } else {
-        null
-    }
     Box(
         Modifier
             .fillMaxHeight()
@@ -307,18 +268,7 @@ private fun LatestButton(captionLine: Dp, rippling: Boolean, onClick: () -> Unit
             .semantics(mergeDescendants = true) { contentDescription = UiCopy.LATEST_DESCRIPTION }
             .padding(horizontal = StripLayout.BUTTON_PADDING),
     ) {
-        Row(Modifier.latestLine(captionLine, em)) {
-            label.forEachIndexed { i, letter ->
-                LightText(
-                    letter.toString(),
-                    LightTextVariant.Button,
-                    maxLines = 1,
-                    modifier = Modifier.graphicsLayer {
-                        translationY = -OnboardingLayout.RIPPLE_LIFT.toPx() * (clock?.let { OnboardingLayout.rippleLift(i, it.value) } ?: 0f)
-                    },
-                )
-            }
-        }
+        LightText(ActionBarLayout.label(UiCopy.LATEST), LightTextVariant.Button, maxLines = 1, modifier = Modifier.latestLine(captionLine, em))
     }
 }
 
