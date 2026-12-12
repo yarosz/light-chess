@@ -313,10 +313,14 @@ class CorrespondencePropertyTest {
         }
     }
 
-    /** A finished Game, once on [phone], stays there and so in History, through any step and any restart (PV96). */
+    /**
+     * A finished Game, once on [phone], stays there and so in History, through any step and any restart
+     * (PV96). A run holds far fewer than [CorrespondenceData.OVER_CAP], the only thing that drops one.
+     */
     private fun keepsFinished(phone: Phone, history: Map<Phone, MutableSet<String>>) {
         val seen = history.getValue(phone)
         val now = phone.c.games.filter { it.stage == Stage.OVER }.map { it.gameId }.toSet()
+        assertTrue(seen.size < CorrespondenceData.OVER_CAP, "below the cap")
         assertTrue(now.containsAll(seen), "${phone.name} dropped finished Games ${seen - now}")
         seen += now
     }

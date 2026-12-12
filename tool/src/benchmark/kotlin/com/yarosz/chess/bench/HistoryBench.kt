@@ -33,6 +33,9 @@ import kotlin.random.Random
  * each online one logged through [GameLog] as the Relay would serve it. One "history ..." line per
  * measure goes to [log]; the last line is "done".
  *
+ * The cap of 50 still holds in the app; the files here are written whole, as an uncapped History would
+ * be, and "keptAfterSync" says whether a sync's save pruned them.
+ *
  * `syncAll` runs against a Relay that never answers (counted): every Game is past its rematch window,
  * so a sync that reads nothing is the expected result, and `calls` says if it read anything.
  * "cold" is a fresh process: the file loaded, then the first use, which replays every log.
@@ -58,7 +61,8 @@ object HistoryBench {
 
     private fun onlineAt(dir: File, games: List<CorrespondenceGame>, repeats: Int, log: (String) -> Unit) {
         val n = games.size
-        val data = games.fold(CorrespondenceData()) { d, g -> d.with(g) }
+        // Built whole, past the cap of 50 that `with` keeps until History is compacted (PV96).
+        val data = CorrespondenceData(games = games)
         check(data.games.size == n)
         val store = CorrespondenceStore(dir)
         val file = File(dir, "correspondence.json")
@@ -80,7 +84,7 @@ object HistoryBench {
         kotlinx.coroutines.runBlocking { warm.syncAll() }
         calls[0] = 0
         measure("online n=$n sync-warm", repeats, log) { kotlinx.coroutines.runBlocking { warm.syncAll() } }
-        log("history online n=$n syncCalls=${calls[0]}")
+        log("history online n=$n syncCalls=${calls[0]} keptAfterSync=${checkNotNull(store.load()).games.size}")
     }
 
     private fun computerAt(dir: File, games: List<com.yarosz.chess.games.SavedGame>, repeats: Int, log: (String) -> Unit) {

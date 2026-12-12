@@ -3396,8 +3396,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
 
 ## A declined rematch says so, a rematch is one row, and Hide game keeps History (backlog coordinator and owner, 2026-12-12)
 - PV96 RULING (backlog coordinator, 2026-12-12, on the owner's report from two LP3s on 0.7.7, and the
-  owner's ruling on History the same day; AMENDS E8's rematch strip, V10's rows, W13's Forget game, and
-  W5's and B7's 50 finished Games): after a declined rematch the offering board
+  owner's ruling on History the same day; AMENDS E8's rematch strip, V10's rows and W13's Forget game;
+  W5's and B7's caps of 50 stay until History is compacted, see the follow-up below): after a declined rematch the offering board
   went back to the Result with no word of the decline, and Play online listed one unanswered offer as
   two "Rematch sent" rows, one of which could be removed only with Forget game. Contradictions: E8
   showed a declined offer as if none had been answered; V10 kept the finished Game on the page beside
@@ -3411,8 +3411,9 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     the finished Game's "Saved" row (RETRY on its board), and the new Game is not listed. Expired or
     cancelled, the row goes.
   - History keeps every Game (owner, 2026-12-12: "History keeps ALL Games for now", until backup and
-    restore are settled; there is no Remove from History yet). History lists the finished Games the
-    phone holds, and Forget game dropped one, so it left History too. Now:
+    restore are settled; there is no Remove from History yet). That is the goal; until the stacked PR
+    that compacts History lands, the caps of 50 hold (follow-up below). History lists the finished Games
+    the phone holds, and Forget game dropped one, so it left History too. Now:
     - "Hide game" replaces Forget game in a finished or stopped Game's Menu. It takes the Game off Play
       online before it would leave by itself (48 h after the Result, or when its rematch offer is
       answered). The Game's data stays, marked hidden (`CorrespondenceGame.hidden`): History keeps a
@@ -3421,9 +3422,10 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     - The second tap's line, lightened, under "Tap again to hide": "Takes it off Play online. History
       keeps it." for a finished Game, "Takes it off Play online." for one stopped before its end, which
       was never in History. A deleted Game's note reads "Hide it to free its place."
-    - Nothing drops a finished Game: `CorrespondenceData.without` keeps one, and the caps of 50 are gone
-      (`CorrespondenceStore`'s for online Games, W5; `GameData`'s for Games against the computer, B7).
-      The files grow with every Game; their size is measured when backup and restore are settled.
+    - Nothing but the cap drops a finished Game: `CorrespondenceData.without` keeps one. Until the
+      stacked PR lands, the 51st finished Game drops the oldest, hidden or not: 50 online
+      (`CorrespondenceData.OVER_CAP`, W5) and 50 against the computer (`GameData.FINISHED_CAP`, B7).
+      "History keeps it" is true of every Game the cap keeps.
     - Contacts see a hidden Game as before: an offer it made still makes a Contact.
   - Once Accept is tapped, the answer is accept: Decline is refused while the new Game's Seat is still
     being taken. Before, a join whose answer was lost could be followed by a stored decline, and then
@@ -3447,8 +3449,13 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   on the phone should shorten it.
 
 - PV96 FOLLOW-UP, OWNER RULING (owner, 2026-12-12, through the backlog coordinator): "History keeps
-  ALL Games." History is uncapped: the caps of 50 stay removed, for online Games (W5) and Games against
-  the computer (B7). Merge gate for this: what an uncapped History costs, measured.
+  ALL Games." That stands as the goal. Gate for lifting the caps of 50 (online, W5; against the
+  computer, B7): what an uncapped History costs, measured.
+  - Decision (main coordinator, 2026-12-12: SPLIT): #144 keeps both caps and ships the rematch fixes and
+    Hide game. Uncapping is deferred to a stacked PR that compacts History first, and lifts the caps
+    only once the gate passes on the JVM and an emulator at 500, 2000 and 3650 Games. Its aim at 3650
+    Games: History opens, and the hourly sync runs, within a few hundred ms on the LP3 (the emulator is
+    the proxy). Until it lands, the 51st finished Game drops the oldest, hidden or not.
   - Measured on the JVM (`mise run bench-history-jvm`, `HistoryBench`; Apple M3 Pro, JDK 17; 2 warm-up
     runs, then the median and P90 of 15). Games are random legal Games of about 90 plies; an online one
     is logged through `GameLog` as the Relay serves it, so it is the file's real shape: about 30 KB a
@@ -3473,16 +3480,20 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     IS. The cap of 50 already cost 1.7 MB and about 73 ms a save.
   - Why: a finished Game keeps its whole wire log, replayed whenever it is first touched, in the same
     file as the Games being played, which is written whole on every entry. Warm sync grows faster than
-    the Games (5.6, 111, 728 ms): something scans all Games per Game; not yet traced. Each save also
+    the Games (5.6, 111, 728 ms). Traced at 2000 Games: 87% of it is `Contacts.settle`, which runs in every
+    save and every sync. Each finished Game is its own chain, and for each chain `settle` filters all
+    Games twice and calls `graceOver`, `deadline` and `mayOffer`, which filter all Games again: n². A
+    further 10% is the sync report's `before.game(id)`, a linear lookup per Game. Each save also
     reads and decodes the old file before writing the backup (`SaveFile.save`).
-  - Proposed fix (the coordinator decides, before #144 merges uncapped):
+  - The fix, for the stacked PR:
     - Finished Games move out of `correspondence.json` into their own History file once nothing more
       can come (past the rematch window, its offer answered, or hidden), as a compact record: id, Seat,
       label, origin and chain, closedAt, Result, and the Moves as UCI. About 1 KB a Game, written when a
       Game finishes, never per Move, so a Move's save stays the size of the Games in play.
     - History's rows come from stored fields (date, Result, side, label, Level), not from a replay; a
       Game is replayed only when opened. The same for `games.json`: a small header beside each PGN.
-    - Trace and fix the warm sync's growth, and the decode in `SaveFile.save`.
+    - `Contacts.settle` groups the Games by chain once; the sync report compares by a map. And the
+      decode in `SaveFile.save`.
     - Re-run this benchmark: the gate is a save under 100 ms and a file under 5 MB at 3650 Games, on the
       emulator.
 
