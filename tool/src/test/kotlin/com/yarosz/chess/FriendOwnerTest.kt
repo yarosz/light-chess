@@ -337,7 +337,7 @@ class FriendOwnerTest {
     }
 
     @Test
-    fun `a deleted Game's row leads to Forget game, which works on this phone alone, offline too (W13, V13)`() = runBlocking<Unit> {
+    fun `a deleted Game's row leads to Hide game, which works on this phone alone, offline too (W13, V13, PV96)`() = runBlocking<Unit> {
         val id = friendStarted()
         val owner = owner()
         relay.delete(id)
@@ -347,21 +347,22 @@ class FriendOwnerTest {
         assertEquals(id, row.gameId)
         assertTrue(row.menu, "the row opens the Game's Menu")
 
-        // The Menu's Forget game: a first tap asks, the second forgets (W6, Y8).
+        // The Menu's Hide game: a first tap asks, the second hides (W6, Y8).
         val vm = FriendViewModel(owner, FriendPage.MENU, id)
-        assertFalse(vm.confirm(FriendConfirm.FORGET))
-        assertEquals(FriendConfirm.FORGET, vm.confirming)
+        assertFalse(vm.confirm(FriendConfirm.HIDE))
+        assertEquals(FriendConfirm.HIDE, vm.confirming)
         transport.offline = true
         transport.calls = 0
-        var forgotten: Delivery? = null
-        assertTrue(vm.confirm(FriendConfirm.FORGET))
-        owner.forget(id) { forgotten = it }
-        assertIs<Delivery.Done>(forgotten)
+        var hidden: Delivery? = null
+        assertTrue(vm.confirm(FriendConfirm.HIDE))
+        owner.hide(id) { hidden = it }
+        assertIs<Delivery.Done>(hidden)
         assertEquals(0, transport.calls, "nothing is asked of the Relay, which no longer has the Game")
-        assertNull(owner.state.value.game(id))
+        assertEquals(true, owner.state.value.game(id)?.hidden, "kept, only hidden")
         assertTrue(FriendRows.of(owner.state.value.games, owner.state.value.seats, relay.now).isEmpty())
+        assertEquals(0, owner.state.value.slotsUsed, "its place is free")
         assertFalse(owner.state.value.sending.contains(id))
-        assertNull(Correspondence(RelayClient(transport), CorrespondenceStore(dir)) { relay.now }.game(id), "forgotten in the file too")
+        assertEquals(true, Correspondence(RelayClient(transport), CorrespondenceStore(dir)) { relay.now }.game(id)?.hidden, "hidden in the file too")
     }
 
     @Test

@@ -44,7 +44,8 @@ data class CorrespondenceData(
         return copy(games = pruned(next))
     }
 
-    fun without(gameId: String): CorrespondenceData = copy(games = games.filterNot { it.gameId == gameId })
+    /** Drops [gameId] unless it is finished: only the cap ([OVER_CAP], in [with]) drops a finished Game (PV96). */
+    fun without(gameId: String): CorrespondenceData = copy(games = games.filterNot { it.gameId == gameId && it.stage != Stage.OVER })
 
     fun contact(id: String): Contact? = contacts.firstOrNull { it.id == id }
 
@@ -60,7 +61,10 @@ data class CorrespondenceData(
     companion object {
         const val SCHEMA_VERSION = 1
 
-        /** Finished Games kept, newest first by when they closed; the Games being played are never dropped. */
+        /**
+         * Finished Games kept, newest first by when they closed, hidden or not; the Games being played are
+         * never dropped. PV96 keeps it until History is compacted into its own file.
+         */
         const val OVER_CAP = 50
 
         private val json = Json {

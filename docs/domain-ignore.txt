@@ -298,7 +298,6 @@ You lost on time
 # Play a friend (v3 PR 2): UI vocabulary and implementation types, not domain terms (decision log W6)
 Play a friend
 Enter code
-Forget game
 FriendOwner
 FriendState
 FriendStrip
@@ -705,3 +704,11 @@ Tap the back arrow to finish
 # How to play at a fresh install's first launch (PV92): OnboardingOffer is the store that records the
 # offer, implementation vocabulary like WhatsNewOwner.
 OnboardingOffer
+
+# A declined rematch and Hide game's line (decision log PV96): UI copy. "History" is the page of
+# finished Games (PV73), not the Public Log that CONTEXT.md's _Avoid_ "history" is about.
+Rematch declined
+Tap again to hide
+Takes it off Play online. History keeps it.
+Takes it off Play online.
+This game was deleted. Hide it to free its place.

@@ -110,7 +110,7 @@ class FriendListScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                 if (code != null) friends.redeem(code) {} else seat.rematchOf?.let { friends.acceptRematch(it) }
             }
             gameId == null -> {}
-            // A Game the Relay deleted (W13), or a lost invite to a Contact: nothing more can happen to it, so its Menu, with Forget game.
+            // A Game the Relay deleted (W13), or a lost invite to a Contact: nothing more can happen to it, so its Menu, with Hide game.
             row.menu -> navigateTo({ FriendScreen(it, FriendPage.MENU, gameId) }, ::openNext)
             row.sentTo != null -> openSent(row.sentTo)
             state.game(gameId)?.stage == Stage.WAITING -> navigateTo({ FriendScreen(it, FriendPage.INVITE, gameId) }, ::openNext)

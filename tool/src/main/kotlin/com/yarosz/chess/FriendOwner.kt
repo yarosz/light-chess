@@ -382,7 +382,7 @@ class FriendOwner(
     /** Cancels the Game before White's first Move (PV81); [done] gets [Delivery.Done] once it is gone. */
     fun cancelGame(gameId: String, done: (Delivery) -> Unit = {}) = run(gameId, done = done) { correspondence.cancelGame(gameId) }
 
-    fun forget(gameId: String, done: (Delivery) -> Unit = {}) = run(gameId, notify = false, done = done) { correspondence.forget(gameId) }
+    fun hide(gameId: String, done: (Delivery) -> Unit = {}) = run(gameId, notify = false, done = done) { correspondence.hide(gameId) }
 
     fun rename(gameId: String, label: String) = run(gameId, notify = false) { correspondence.rename(gameId, label) }
 

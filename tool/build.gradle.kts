@@ -101,6 +101,10 @@ android {
             require(id.matches(Regex("[A-Za-z0-9_-]*"))) { "bench.id must be letters, digits, _ or -" }
             buildConfigField("int", "BENCH_RUNS", runs)
             buildConfigField("String", "BENCH_ID", "\"$id\"")
+            // Which suite the trigger runs: the engine's searches, or what History costs (HistoryBench, PV96).
+            val suite = providers.gradleProperty("bench.suite").orNull ?: "engine"
+            require(suite in setOf("engine", "history")) { "bench.suite must be engine or history, got $suite" }
+            buildConfigField("String", "BENCH_SUITE", "\"$suite\"")
             // Not the build Light makes, so not production's Relay either (PV58).
             require(isTestRelay(stagingRelay))
             buildConfigField("String", "RELAY_URL", "\"$stagingRelay\"")
@@ -128,6 +132,9 @@ android {
             it.systemProperty("perft.deep", providers.systemProperty("perft.deep").getOrElse("false"))
             // -Dbench.runs=<n> runs the engine benchmark suite on this JVM (BenchSuiteJvmTest).
             providers.systemProperty("bench.runs").orNull?.let { runs -> it.systemProperty("bench.runs", runs) }
+            // -Dbench.history=<repeats> runs the History size benchmark on this JVM (HistoryBenchJvmTest, PV96).
+            providers.systemProperty("bench.history").orNull?.let { repeats -> it.systemProperty("bench.history", repeats) }
+            providers.systemProperty("bench.history.sizes").orNull?.let { sizes -> it.systemProperty("bench.history.sizes", sizes) }
             // -Dcalibrate=<modes> runs the Level calibration (LevelCalibrationTest, docs/levels.md).
             // -Dcorrespondence.seeds=<n> runs more seeds of CorrespondencePropertyTest; -Drelay.e2e=<url>
             // runs RelayEndToEndTest against a local Worker (chessfax/relay README.md); -Drelay.phone=<url> with

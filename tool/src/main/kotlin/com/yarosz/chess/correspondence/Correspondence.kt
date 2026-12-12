@@ -291,12 +291,16 @@ class Correspondence(
         sendGameCancel(gameId)
     }
 
-    /** Drops a Game that is over or stopped from this phone. The Relay deletes it on its own (C6). */
-    suspend fun forget(gameId: String): Delivery = locked {
+    /**
+     * Takes a Game that is over or stopped off Play online (PV96). Nothing is dropped: History keeps a
+     * finished Game, and the Relay deletes the Game on its own (C6).
+     */
+    suspend fun hide(gameId: String): Delivery = locked {
         val game = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
         if (game.stage != Stage.OVER && game.halt == null) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, game)
-        save(data.without(gameId))
-        Delivery.Done(null)
+        val hidden = game.copy(hidden = true)
+        save(data.with(hidden))
+        Delivery.Done(hidden)
     }
 
     /**
@@ -404,7 +408,16 @@ class Correspondence(
         }
     }
 
-    suspend fun declineRematch(gameId: String): Delivery = locked { appendOwn(gameId, EntryKind.REMATCH_DECLINE) }
+    /**
+     * Declines the other Seat's rematch offer. Not while an Accept is taking the new Game's Seat
+     * (PV96): that join may already be stored, and a decline after it would leave a started rematch
+     * whose old log says declined.
+     */
+    suspend fun declineRematch(gameId: String): Delivery = locked {
+        val offered = data.game(gameId)?.log?.rematch?.ref?.gameId
+        if (offered != null && data.seats.any { it.gameId == offered }) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, data.game(gameId))
+        appendOwn(gameId, EntryKind.REMATCH_DECLINE)
+    }
 
     // ---- Contacts (protocol v3.2, PV70) -------------------------------------------------------
 
@@ -1429,9 +1442,9 @@ class Correspondence(
                 val inWindow = serverNow() < (game.closedAt ?: 0) + REMATCH_WINDOW_MS
                 when {
                     // The other Seat may still offer a Contact here, whatever came of the rematch (PV70).
-                    fax && inWindow && Contacts.mayOffer(data, game, serverNow()) -> true
+                    fax && inWindow && !game.hidden && Contacts.mayOffer(data, game, serverNow()) -> true
                     rematch != null -> rematch.offeredBy == game.seat.side && rematch.accepted == null
-                    else -> inWindow
+                    else -> inWindow && !game.hidden
                 }
             }
         }

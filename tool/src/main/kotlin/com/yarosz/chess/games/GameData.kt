@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
 data class GameData(
     val schemaVersion: Int = SCHEMA_VERSION,
     val current: SavedGame? = null,
-    /** Newest first, at most [FINISHED_CAP] (B7). Unfinished Games replaced by F7 are here with Result "*". */
+    /** Newest first, at most [FINISHED_CAP] (B7; PV96 keeps the cap until History is compacted). Unfinished Games replaced by F7 are here with Result "*". */
     val finished: List<SavedGame> = emptyList(),
     /** The new-game page's last choices (v2 PR 4). */
     val choices: GameChoices = GameChoices(),

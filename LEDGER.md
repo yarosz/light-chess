@@ -1,5 +1,23 @@
 # Ledger
 
+## A declined rematch says so, one row per rematch, Hide game keeps History (up to 50), 2026-12-12 (decision log PV96; backlog 18, draft PR #144, branch fix/rematch-decline)
+
+From the owner's report on two LP3s (0.7.7). The offering board says "Rematch declined" and offers no
+other; an unanswered rematch is one row, its invite. Owner ruling the same day: History keeps all
+Games for now (until backup and restore), so "Hide game" replaces Forget game. It only marks the Game
+hidden (off Play online, no slot, no rematch reads); `CorrespondenceData.without` never drops a
+finished Game, and only the caps of 50 (online and against the computer) do. Decline is refused while
+an Accept's join is still being taken. The relay needs no change. Not in 0.7.8. Tests:
+`HistoryKeepsTest`, `FriendPagesTest`, `MenuTest`, `StripFitTest`, `CorrespondenceTest`,
+`ContactsTest`, `GameStoreTest`, `CorrespondencePropertyTest` (finished Games never shrink; the rematch
+property). Still to run: two phones on staging, once the emulators are granted. Owner ruling (PV96 follow-up): History
+keeps ALL Games, as the goal; the gate is a measurement. Decision SPLIT: #144 keeps the caps; a stacked
+PR compacts History and lifts them once the gate passes. `mise run bench-history-jvm` (HistoryBench) on an M3 at
+3650 Games: an online file of 116 MB saved whole after every Move in 825 ms, 8 s for the first sync or
+History after a relaunch; against the computer 2.9 MB, 77 ms, but 7 s for History cold. Over the gate.
+The warm sync's n² is `Contacts.settle` (87% at 2000 Games). Next: the stacked PR (compaction, History
+rows from stored fields, settle by chain), then `mise run bench-history <emulator>` on the grant.
+
 ## Release 0.7.8, 2026-12-12 (versionCode 20; PR 143, tag v0.7.8 on 2433b95; Light build 0c6419d7, Version 20 pending approval)
 
 The owner's "yes cut it" (2026-12-12): 0.7.8 is main e35e943. It ships How to play in Settings for
