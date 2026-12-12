@@ -3521,20 +3521,24 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Names (the grilling's Q18, "Rename later") are not in this build.
   Why: a quiet Game across a table is the oldest way to play, and the phone should not need a
   network, an account or a second phone for it.
-- PV99 RULING (owner, grilling Q12-Q14; backlog coordinator 2026-12-12 on the plan): the board's
-  **Facing** is chosen on the new-game page, remembered for the next Game, and changeable in the
-  Menu. It is UI state in `in-person.json`, never recorded with the Game.
-  - Pass, the default: after each Move the board shows the Side to move at the bottom, read from the
-    latest Position, including while Review steps back.
-  - Fixed: the board stays where it is, and the Menu's Flip board turns it. This flip is the
+- PV99 RULING (owner, grilling Q12-Q14, and the owner on the open Pass question, 2026-12-12, through
+  the backlog coordinator: "ship both with a"): the board's **Facing** has three values. It is chosen
+  on the new-game page, remembered for the next Game, and changeable in the Menu. It is UI state in
+  `in-person.json`, never recorded with the Game.
+  - "Pass", the default: the phone is handed over. After each Move the Side to move is at the bottom,
+    as Flip board draws it, pieces upright.
+  - "Across the table": the phone lies between the players. White is at the bottom, and while Black
+    is to move the whole board drawing, pieces included, is turned 180 degrees for the player across.
+    Light's bars stay put (grilling Q10). The IRL probe found touch lands on the right square on the
+    LP3 with the board turned. The name is the main coordinator's; the owner may change it.
+  - "Fixed": the board stays where it is, and the Menu's Flip board turns it. This flip is the
     In-person Game's own; the computer's (D10) is not shared.
-  - What Pass turns is open with the owner. (a) The phone is handed over: the Side to move goes to
-    the bottom as Flip board draws it, pieces upright. (b) The phone lies on the table between the
-    players: the board drawing turns 180 degrees, pieces included, and Light's bars stay (grilling
-    Q10; the IRL probe found touch lands right on the LP3). (a) is built first. One function decides
-    how the board is drawn for a Facing, so the owner's answer is a one-line change.
-  Why: passing the phone is the common case, and Fixed serves two players who would rather read one
-  board.
+  - Pass and Across the table read the Side to move from the latest Position, so Review stepping back
+    never turns the board. Switching to Fixed keeps the board as it is drawn at that moment.
+  - One function decides how the board is drawn for a Facing. A save file from before Across the
+    table (Pass or Fixed) reads as it was, and an unknown value reads as Pass.
+  Why: a phone handed over and a phone on the table are both how two people play one phone; Fixed
+  serves two players who would rather read one board.
 - PV100 RULING (owner, grilling Q5, Q6 and Q4; backlog coordinator 2026-12-12; EXTENDS X1 and B5 to
   In-person Games):
   - Takeback takes back one Move, whichever Side played it, from the action row, with no asking. It

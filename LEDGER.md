@@ -5,8 +5,9 @@
 Two people, one phone: the In-person Game (CONTEXT.md). PR A is the domain pass: the glossary term, Takeback and
 Play online reworded, the ignore entries, a `domain-drift.sh` fix (a hyphenated term like "In-person" now
 matches `InPerson*` types) and Rematch's Avoid line moved back from Hide game. Light's SDK has no sensor
-API in v0.4.2 or v0.4.4, so there is no Gyroscope mode (PV98). Open with the owner: whether Pass means the phone is handed
-over (built first) or lies on the table with the board turned 180 degrees (PV99). Next: PR B's JVM steps
+API in v0.4.2 or v0.4.4, so there is no Gyroscope mode (PV98). Facing has three values (PV99, the
+owner: "ship both with a"): Pass (handed over, the default), Across the table (the drawing turned 180
+degrees for Black) and Fixed. Next: PR B's JVM steps
 (`InPersonGame`, `in-person.json`, `InPersonFlow`, History's third source, Home's row), then the emulator
 once granted, shots and a GIF, `light-build`, and a preview APK.
 
