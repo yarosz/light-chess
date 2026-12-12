@@ -46,7 +46,9 @@ out of type names.
     bench-jvm`), compiled only into the `benchmark` build type (not debuggable, dev-signed, not minified;
     `-Pbench.debuggable=true` for a debuggable twin). Debug and release APKs carry none of it, and Light's
     builder never sees it.
-- `scripts/`: `ci.sh`, `light-build.sh`, `emulator-build.sh`, `chess-emu.sh`, `domain-drift.sh`,
+- `scripts/`: `ci.sh`, `light-build.sh`, `emulator-build.sh`, `preview-build.sh` ("Chess preview",
+  com.yarosz.chess.preview, a debug build that installs beside Chess; built from a throwaway copy),
+  `chess-emu.sh`, `domain-drift.sh`,
   `release-check.sh` with `release-drive.py` (RELEASING.md), `vendor-pirarucu.py` (with
   `pirarucu-parity/`), `build-book.sh` (with `book-build/`) and `polyglot-random64.sh` (docs/book.md),
   `bench.sh`, `bench-report.py` and `bench-test.sh` (bench.sh against a fake adb);

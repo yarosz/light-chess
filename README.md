@@ -92,6 +92,9 @@ provides both, and `mise tasks` lists the emulator and install commands.
 
 A plain `assembleDebug` builds for LightOS on a Light Phone III. For the emulator, use `mise run tool`
 (it builds, installs and launches) or `scripts/emulator-build.sh ./gradlew :tool:assembleDebug`.
+To try a build on a phone that already has Chess, without replacing it or its Games, build "Chess
+preview" (`scripts/preview-build.sh [--emulator] [REF]`): package com.yarosz.chess.preview, its own
+data, the staging Relay.
 `AGENTS.md` describes the layout and how changes land; `RELEASING.md` how a release is made.
 
 ## Privacy
