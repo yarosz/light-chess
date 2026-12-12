@@ -814,6 +814,18 @@ object UiCopy {
     fun gamesRow(date: String, level: Int?, result: Result?, userSide: Side): String =
         listOfNotNull(date, level?.let { "$LEVEL $it" }, resultWord(result, userSide)).joinToString(" · ")
 
+    /** An In-person Game's History row (PV100): "In person" where the Level goes, the Result by colour. */
+    fun inPersonGamesRow(date: String, result: Result?): String = listOf(date, IN_PERSON, inPersonResultWord(result)).joinToString(" · ")
+
+    /** White won, Black won, Draw or Unfinished: an In-person Game has no "you". */
+    fun inPersonResultWord(result: Result?): String = when (result) {
+        null -> UNFINISHED
+        is Result.Draw -> "Draw"
+        is Result.Win -> if (result.winner == Side.WHITE) "White won" else "Black won"
+    }
+
+    const val IN_PERSON = "In person"
+
     /** Won, Lost, Draw or Unfinished, from the user's view. */
     fun resultWord(result: Result?, userSide: Side): String = when (result) {
         null -> UNFINISHED

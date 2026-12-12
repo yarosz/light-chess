@@ -725,6 +725,8 @@ InPersonScreen
 InPersonViewModel
 Facing
 Game in person
+FacingView
+PassLayout
 
 # Stopped Games (decision log PV101): the owner's copy. "Remove" is Remove game (CONTEXT.md), which
 # deletes a Stopped Game; Hide game's _Avoid_ "remove" is about a finished Game in History. "lost its

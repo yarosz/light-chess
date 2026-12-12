@@ -541,6 +541,9 @@ The Menu while a Game shows, top to bottom (`GameMenu`; only this board's action
 Games, on Home, lists the finished Games, newest first, at most 50 (B7): "2026.09.28 · Level 3 · Won"
 (Won, Lost, Draw or Unfinished); "No finished Games yet" when empty. A tap opens the Game at its
 Result; the wheel reviews its Moves, and Back (the top bar's arrow or the system's) returns to the list.
+An In-person Game's row has "In person" where the Level goes and names the Result by colour (PV100):
+"2026.12.12 · In person · White won" ("White won", "Black won", "Draw" or "Unfinished"). Its Review opens
+with White at the bottom.
 
 ## Play a friend (v3 PR 2)
 
