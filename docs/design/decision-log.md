@@ -3601,6 +3601,64 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     back when lifted, listed, in its slot, the opponent's Move shown), `StripFitTest`.
   Why: a Game that can go on must never be out of sight, and one that can't should not linger: the
   player sees when it goes, and can send it sooner.
+## History in its own files, behind the gate (backlog coordinator, 2026-12-12)
+- PV97 RULING (main coordinator's decision SPLIT on PV96's follow-up, 2026-12-12; the owner's goal
+  "History keeps ALL Games"; AMENDS W5 and B7 in where finished Games are kept, not yet in how many):
+  a finished Game leaves the file written on every Move once nothing more can happen to it, into a
+  History file that is written only when a Game finishes. History's rows come from that file's stored
+  fields; a Game is replayed, or its PGN read, only when it is opened.
+  - Online: once a Game's chain is settled (every Game of it finished, its deadline and the Contact
+    exchange's grace past, no entry waiting, no key held, no read for a rematch, no Seat of it being
+    taken), `Correspondence` writes each Game of the chain to `history.json` as a `HistoryRecord`
+    (kind, id, Seat side, label, origin, chain, startedAt, endedAt, winner, and the Game's events: a
+    Move as UCI, anything else as `<kind>:<side>`; about 700 bytes, against about 30 KB as a
+    `CorrespondenceGame`), then saves `correspondence.json` without it. A chain moves whole.
+  - Against the computer: `GameOwner` writes every finished Game but the newest (X1's Takeback can
+    reopen that one) to `history-computer.json` as a `PgnRecord` (kind, id = the PGN's SHA-256, date,
+    side, winner, unfinished, Level, PGN), then saves `games.json` without it. In person (item 19) uses
+    the same record and store, as `history-in-person.json`; whichever of this and item 19's PR lands
+    second wires it in.
+  - History's file is written first. A stop between the two saves leaves a Game in both, which is
+    History's (the live copy goes at the next start or move); it is never in neither. Two Games
+    against the computer with byte-identical PGNs (same date, Moves, Level, takebacks, hints, and no
+    seed) are one record.
+  - Migration: at the first start, today's settled online Games and all but the newest finished Game
+    against the computer move. An older Chess reads none of the new files: it shows a shorter History
+    and loses nothing.
+  - `Contacts.settle`, which every save and every sync runs, looks Games up by chain and by id (lazy
+    indexes on `CorrespondenceData`), in time linear in the Games; it was quadratic (PV96 follow-up).
+  - The caps of 50 hold in every History file (`HistoryData.CAP`, `PgnHistoryData.CAP`) until the gate
+    passes on an emulator; then they lift together, in one commit.
+  - Hidden stopped Games (never in History) stay as they are: kept, never dropped or capped. What
+    becomes of them is the owner's open question.
+  - The gate on the JVM (`mise run bench-history-jvm`, `HistoryBench`; Apple M3 Pro, JDK 17; 2 warm-up
+    runs, then the median of 15). Each source at the size given, so 3650 is 10,950 Games in History.
+    The files are written whole, past the caps.
+
+    | Games per source | online file | computer file | in-person file | a Move's save (online, computer) | save at a finish (slowest file) | History open, cold | opening one Game | syncAll, cold |
+    |---|---|---|---|---|---|---|---|---|
+    | 500 | 0.35 MB | 0.48 MB | 0.48 MB | 1.0 ms, 0.4 ms | 5.4 ms | 8.6 ms | 0.3 ms | 5.0 ms |
+    | 2000 | 1.4 MB | 1.9 MB | 1.9 MB | 1.0 ms, 0.4 ms | 10.9 ms | 17.7 ms | 0.8 ms | 6.9 ms |
+    | 3650 | 2.6 MB | 3.5 MB | 3.5 MB | 0.9 ms, 0.5 ms | 20.3 ms | 26.8 ms | 0.5 ms | 9.3 ms |
+
+    Before (PV96 follow-up, online Games at 3650): a 116 MB file, 825 ms a Move, 8.2 s for History cold,
+    8.7 s for a cold sync.
+    A Move's save no longer grows with History. `syncAll` runs against a Relay that never answers (one
+    batched read of the live Games, refused), so it measures the phone's own work. Every file is under
+    5 MB at 3650.
+  - Still to pass: the same run on an emulator (`mise run bench-history <serial>`, on the coordinator's
+    grant), extrapolated to the LP3 by the engine suite's nodes per second on that emulator against the
+    LP3's 558K (that ratio is for CPU work; saves also get a margin for flash). Aim at 3650: History
+    opens, and the hourly sync runs, within a few hundred ms on the LP3.
+  - Code: `HistoryRecord`, `HistoryData`, `HistoryStore` (correspondence/History.kt),
+    `Correspondence.compact`, `PgnRecord`, `PgnHistoryData`, `PgnHistoryStore` (games/PgnHistory.kt),
+    `GameOwner.moveFinished`, `FinishedGames.merge`, `FinishedRow` (record built on first read),
+    `CorrespondenceData.chain`. Tests: `HistoryCompactionTest`, `ComputerHistoryTest`,
+    `CorrespondencePropertyTest` (each Game moved is the Relay's Game; finished Games never shrink, in
+    either file), `HistoryBenchJvmTest`.
+  Why: History is the player's record, and the owner wants all of it kept. Kept in the file every Move
+  rewrites, it cost a heavy player a 116 MB rewrite per Move; kept apart, as only the rows need it,
+  it costs nothing per Move and tens of milliseconds to open.
 
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this

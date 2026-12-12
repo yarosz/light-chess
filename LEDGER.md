@@ -12,6 +12,17 @@ degrees for Black) and Fixed. PR B (#148) builds it: `InPersonGame`, `in-person.
 Facing (PR shots and GIF). Preview APK: `chess-preview-lp3-df6d288.apk`. Open for the owner: with beta
 on, Home's seven rows overflow one screen by about 40 dp.
 
+
+## History in its own files, behind the gate, 2026-12-12 (decision log PV97; draft PR #146, branch history-compaction)
+
+The owner's goal "History keeps ALL Games" (PV96 follow-up, decision SPLIT). Finished Games leave the
+file written every Move: online ones to `history.json` once their chain is settled, those against the
+computer (all but the newest) to `history-computer.json`; item 19's in-person Games will use the same
+record. Rows come from stored fields. `Contacts.settle` is linear. JVM gate at 3650 Games per source:
+files 2.6 / 3.5 / 3.5 MB, a Move's save about 1 ms, History open 27 ms, sync 9 ms (was 116 MB, 825 ms,
+8 s). The caps of 50 hold until the emulator run passes (`mise run bench-history <serial>`, on the
+coordinator's grant); then they lift together. Open (owner): what becomes of hidden stopped Games.
+
 ## A declined rematch says so, one row per rematch, Hide game keeps History (up to 50), 2026-12-12 (decision log PV96; backlog 18, draft PR #144, branch fix/rematch-decline)
 
 From the owner's report on two LP3s (0.7.7). The offering board says "Rematch declined" and offers no

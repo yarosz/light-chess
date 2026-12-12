@@ -1,5 +1,13 @@
 package com.yarosz.chess.bench
 
+import com.yarosz.chess.games.SavedGame
+import com.yarosz.chess.games.PgnRecord
+import com.yarosz.chess.games.PgnHistoryStore
+import com.yarosz.chess.games.PgnHistoryData
+import com.yarosz.chess.games.Pgn
+import com.yarosz.chess.correspondence.HistoryStore
+import com.yarosz.chess.correspondence.HistoryRecord
+import com.yarosz.chess.correspondence.HistoryData
 import com.yarosz.chess.FinishedGames
 import com.yarosz.chess.correspondence.Correspondence
 import com.yarosz.chess.correspondence.CorrespondenceData
@@ -25,77 +33,81 @@ import java.io.IOException
 import kotlin.random.Random
 
 /**
- * What an uncapped History costs (PV96: "History keeps ALL Games"): for [SIZES] finished Games, online
- * (`correspondence.json`) and against the computer (`games.json`), the file's size and the median and
- * P90 of saving it, loading it, building History from it, and a full `syncAll` (the hourly job).
+ * What an uncapped History costs (PV96: "History keeps ALL Games"; PV97: History in its own files).
+ * For [SIZES] finished Games of each source (online, against the computer, in person), the History
+ * files' sizes and the median and P90 of: saving a History file at a Game's finish, a Move's save of
+ * each source's per-Move file, opening History cold (three files loaded, rows built), opening one
+ * Game, and the hourly `syncAll`, cold and warm.
  *
- * The Games are real-shaped: random legal Games of 60 to 120 plies, ended by a Move or a resignation,
- * each online one logged through [GameLog] as the Relay would serve it. One "history ..." line per
- * measure goes to [log]; the last line is "done".
+ * The Games are real-shaped: random legal Games of 60 to 120 plies, ended by a Move or a
+ * resignation, each online one logged through [GameLog] as the Relay serves it, then kept as
+ * History keeps it ([HistoryRecord], [PgnRecord]). The files are written whole, past the caps of 50
+ * the app still applies until this gate passes. One "history ..." line per measure goes to [log];
+ * the last line is "done".
  *
- * The cap of 50 still holds in the app; the files here are written whole, as an uncapped History would
- * be, and "keptAfterSync" says whether a sync's save pruned them.
- *
- * `syncAll` runs against a Relay that never answers (counted): every Game is past its rematch window,
- * so a sync that reads nothing is the expected result, and `calls` says if it read anything.
- * "cold" is a fresh process: the file loaded, then the first use, which replays every log.
+ * `correspondence.json` holds what it holds between Games: [LIVE] Games finished within their
+ * rematch window. `syncAll` runs against a Relay that never answers (its `calls` are counted), so its
+ * time is the phone's own work. "cold" is a fresh process: the files loaded, then the first use.
  */
 object HistoryBench {
     val SIZES = listOf(500, 2000, 3650)
+    private const val LIVE = 3
     private const val DAY_MS = 24 * 3_600_000L
     private const val NOW = 1_800_000_000_000L
+    private const val IN_PERSON_FILE = "history-in-person.json"
 
     fun run(dir: File, repeats: Int, log: (String) -> Unit, sizes: List<Int> = SIZES) {
         val random = Random(96)
-        val online = List(sizes.max()) { onlineGame(random, it) }
-        val computer = List(sizes.max()) { computerGame(random, it) }
-        log("history games plies=${online.sumOf { it.entries.size } / online.size} pgnBytes=${computer.sumOf { it.pgn.length } / computer.size}")
-        val one = CorrespondenceData(games = listOf(online.first())).encode()
-        log("history online sample bytes=${one.length} entries=${online.first().entries.size} entry=${one.substringAfter("\"entries\":[").substringBefore("},{")}}")
-        for (n in sizes) {
-            onlineAt(File(dir, "online-$n").apply { deleteRecursively(); mkdirs() }, online.take(n), repeats, log)
-            computerAt(File(dir, "computer-$n").apply { deleteRecursively(); mkdirs() }, computer.take(n), repeats, log)
-        }
+        val n = sizes.max()
+        val online = List(n) { checkNotNull(HistoryRecord.of(onlineGame(random, it))) }
+        val live = List(LIVE) { onlineGame(random, -1 - it) }
+        val computer = List(n) { checkNotNull(PgnRecord.of(computerGame(random, it))) }
+        val inPerson = List(n) { checkNotNull(PgnRecord.of(computerGame(random, it), kind = "inPerson")) }
+        log("history games onlineRecordBytes=${HistoryData(games = online).encode().length / n} pgnRecordBytes=${PgnHistoryData(games = computer).encode().length / n}")
+        for (size in sizes) at(File(dir, "n-$size").apply { deleteRecursively(); mkdirs() }, online.take(size), live, computer.take(size), inPerson.take(size), repeats, log)
         log("done")
     }
 
-    private fun onlineAt(dir: File, games: List<CorrespondenceGame>, repeats: Int, log: (String) -> Unit) {
-        val n = games.size
-        // Built whole, past the cap of 50 that `with` keeps until History is compacted (PV96).
-        val data = CorrespondenceData(games = games)
-        check(data.games.size == n)
-        val store = CorrespondenceStore(dir)
-        val file = File(dir, "correspondence.json")
-        log("history online n=$n bytes=${(store.save(data)).let { file.length() }}")
-        // One Move's save: the whole file is written again, as after every entry.
-        measure("online n=$n save", repeats, log) { store.save(data) }
-        measure("online n=$n load", repeats, log) { checkNotNull(store.load()) }
-        measure("online n=$n history-cold", repeats, log) {
-            val loaded = checkNotNull(store.load())
-            check(FinishedGames.merge(emptyList(), loaded.games).size == n)
+    private fun at(dir: File, online: List<HistoryRecord>, live: List<CorrespondenceGame>, computer: List<PgnRecord>, inPerson: List<PgnRecord>, repeats: Int, log: (String) -> Unit) {
+        val n = online.size
+        val onlineData = HistoryData(games = online)
+        val computerData = PgnHistoryData(games = computer)
+        val inPersonData = PgnHistoryData(games = inPerson)
+        val historyStore = HistoryStore(dir)
+        val computerStore = PgnHistoryStore(dir)
+        val inPersonStore = PgnHistoryStore(dir, IN_PERSON_FILE)
+        val liveStore = CorrespondenceStore(dir)
+        val liveData = CorrespondenceData(games = live)
+        val games = GameStore(dir)
+        val inProgress = GameRecord(Game.of() + checkNotNull(Game.of().position.moveFromUci("e2e4")))
+        val gameData = GameData(current = SavedGame(Pgn.write(inProgress), inProgress.game.position.fen), finished = listOf(computerGame(Random(2), 0)))
+        historyStore.save(onlineData); computerStore.save(computerData); inPersonStore.save(inPersonData); liveStore.save(liveData); games.save(gameData)
+        log("history n=$n bytes online=${File(dir, HistoryStore.FILE).length()} computer=${File(dir, PgnHistoryStore.COMPUTER_FILE).length()} inPerson=${File(dir, IN_PERSON_FILE).length()} correspondence=${File(dir, CorrespondenceStore.FILE).length()} games=${File(dir, GameStore.FILE).length()}")
+        measure("n=$n online finish-save", repeats, log) { historyStore.save(onlineData) }
+        measure("n=$n computer finish-save", repeats, log) { computerStore.save(computerData) }
+        measure("n=$n inPerson finish-save", repeats, log) { inPersonStore.save(inPersonData) }
+        measure("n=$n online move-save", repeats, log) { liveStore.save(liveData) }
+        measure("n=$n computer move-save", repeats, log) { games.save(gameData) }
+        measure("n=$n history-open-cold", repeats, log) {
+            val moved = checkNotNull(historyStore.load()).games
+            val pgns = checkNotNull(computerStore.load()).games + checkNotNull(inPersonStore.load()).games
+            val rows = FinishedGames.merge(pgns, checkNotNull(liveStore.load()).games, moved = moved)
+            check(rows.size == 3 * n + live.size)
+            rows.forEach { it.text.length }
         }
+        measure("n=$n open-one online", repeats, log) { online[n / 2].game() }
+        measure("n=$n open-one computer", repeats, log) { computer[n / 2].record() }
         val calls = intArrayOf(0)
         val relay = RelayClient(RelayTransport { calls[0]++; throw IOException("offline") })
-        measure("online n=$n sync-cold", repeats, log) {
-            val c = Correspondence(relay, CorrespondenceStore(dir)) { NOW }
+        measure("n=$n sync-cold", repeats, log) {
+            val c = Correspondence(relay, CorrespondenceStore(dir), history = HistoryStore(dir)) { NOW }
             kotlinx.coroutines.runBlocking { c.syncAll() }
         }
-        val warm = Correspondence(relay, CorrespondenceStore(dir)) { NOW }
+        val warm = Correspondence(relay, CorrespondenceStore(dir), history = HistoryStore(dir)) { NOW }
         kotlinx.coroutines.runBlocking { warm.syncAll() }
         calls[0] = 0
-        measure("online n=$n sync-warm", repeats, log) { kotlinx.coroutines.runBlocking { warm.syncAll() } }
-        log("history online n=$n syncCalls=${calls[0]} keptAfterSync=${checkNotNull(store.load()).games.size}")
-    }
-
-    private fun computerAt(dir: File, games: List<com.yarosz.chess.games.SavedGame>, repeats: Int, log: (String) -> Unit) {
-        val n = games.size
-        val data = GameData(finished = games)
-        val store = GameStore(dir)
-        store.save(data)
-        log("history computer n=$n bytes=${File(dir, "games.json").length()}")
-        measure("computer n=$n save", repeats, log) { store.save(data) }
-        measure("computer n=$n load", repeats, log) { checkNotNull(store.load()) }
-        measure("computer n=$n history-cold", repeats, log) { check(checkNotNull(store.load()).history().size == n) }
+        measure("n=$n sync-warm", repeats, log) { kotlinx.coroutines.runBlocking { warm.syncAll() } }
+        log("history n=$n syncCallsPerRun=${calls[0] / maxOf(1, repeats + 2)} live=${checkNotNull(liveStore.load()).games.size} moved=${checkNotNull(historyStore.load()).games.size}")
     }
 
     /** Two warm-up runs, then [repeats] timed ones: "history <name> p50=<ms> p90=<ms>". */
@@ -126,12 +138,13 @@ object HistoryBench {
         val id = hex(random)
         val side = if (random.nextBoolean()) Side.WHITE else Side.BLACK
         // Newest first, one every few hours, each closed more than 48 h before NOW.
-        val startedAt = NOW - 40 * DAY_MS - index * DAY_MS / 5
+        // A negative index is a Game that ended within the last day, inside its rematch window.
+        val startedAt = if (index < 0) NOW - DAY_MS else NOW - 40 * DAY_MS - index * DAY_MS / 5
         val moves = randomGame(random).moves
         var gameLog = GameLog.start(id, startedAt, 3, Major.V2)
         var time = startedAt
         fun add(kind: EntryKind, mover: Side, move: com.yarosz.chess.rules.Move? = null) {
-            time += random.nextLong(DAY_MS / 4)
+            time += if (index < 0) 60_000L else random.nextLong(DAY_MS / 4)
             val append = checkNotNull(gameLog.draft(mover, kind, move, serverNow = time)) { "$kind ${move?.uci}" }
             val entry = LogEntry(append.v, id, append.seq, append.ply, mover, append.kind, append.uci, append.end, append.hash, append.rematch, time, append.result)
             gameLog = (gameLog.check(entry) as Verdict.Accepted).log
@@ -151,8 +164,8 @@ object HistoryBench {
         ).also { check(it.stage == Stage.OVER) }
     }
 
-    private fun computerGame(random: Random, index: Int) = com.yarosz.chess.games.SavedGame(
-        com.yarosz.chess.games.Pgn.write(
+    private fun computerGame(random: Random, index: Int) = SavedGame(
+        Pgn.write(
             GameRecord(randomGame(random).let { if (it.isOver) it else it + Resignation(it.position.sideToMove) }, if (random.nextBoolean()) Side.WHITE else Side.BLACK, level = 1 + index % 8, date = "2026.01.01"),
         ),
     )

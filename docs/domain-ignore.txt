@@ -741,3 +741,13 @@ Removed in ${timeLeft(ms)}.
 Removes it from Chess now.
 Tap again to remove
 This phone lost its seat in this game. It can't be played here again.
+
+# History's files (decision log PV97): implementation types. "History" is the page of finished Games
+# (PV73) and "record" a Game kept there, not the Public Log or a Log Entry that CONTEXT.md's _Avoid_
+# lines are about.
+HistoryData
+HistoryRecord
+HistoryStore
+PgnHistoryData
+PgnHistoryStore
+PgnRecord
