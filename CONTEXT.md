@@ -171,8 +171,9 @@ Telling the computer to stop thinking and play at once. It plays the best Move i
 _Avoid_: force move, hurry
 
 **Takeback**:
-Undoing the user's last Move and the computer's reply in a Game against the computer. Allowed at
-every Level and recorded with the Game.
+Undoing the last Move of a Game on this phone, recorded with the Game. Against the computer, it takes
+back the user's last Move and the computer's reply, at every Level. In an In-person Game, it takes
+back the last Move, whichever Side played it. A Correspondence Game has none.
 _Avoid_: undo
 
 **Captured Pieces**:
@@ -187,13 +188,21 @@ rook as 5 and a queen as 9. Nothing when the material is even.
 _Avoid_: advantage, points
 
 **Game Hint**:
-The computer's best Move in the current Position of a Game, shown briefly. Recorded with the Game.
+The computer's best Move in the current Position of a Game against the computer, shown briefly.
+Recorded with the Game.
 _Avoid_: tip, suggestion, hint (alone)
+
+**In-person Game**:
+A Game two people play on one phone. White moves first. There is no clock, no Level, no Game Hint
+and no Seat. Either Side may take back the last Move. A resignation is the Side to move's, and a draw
+is agreed at once. It never connects, is never rated and never goes to the Public Log. Home's row is
+"Play in person".
+_Avoid_: IRL Game, in real life, couch mode, hot seat, pass and play, over the board, local game
 
 ## Playing online
 
 **Play online**:
-The one way to play another person: Find an opponent, or Share or enter a code. "Friend" and
+The one way to play another person on another phone: Find an opponent, or Share or enter a code. "Friend" and
 "stranger" name how two players met, not a kind of Game or a policy. Every Game played online is
 public (ADR 0005).
 _Avoid_: Play a friend (the name before protocol v2), multiplayer
@@ -379,12 +388,12 @@ _Avoid_: flag, timeout (alone), claim (alone)
 A new Correspondence Game offered through the log of one that is over, with the Sides swapped and the
 same Time Control. Each Game gets one offer, which the other Seat accepts or declines. A declined
 offer is that Game's answer: it offers no other.
+_Avoid_: return game, revenge
 
 **Hide game**:
 Taking a finished or stopped Correspondence Game off Play online before it would leave by itself. The
 Game stays on the phone, so History keeps a finished one; it holds no slot and is read for no rematch.
 _Avoid_: forget (a Game), delete, remove (a Game from History)
-_Avoid_: return game, revenge
 
 **Out of Sync**:
 The state of a Correspondence Game whose phone found a Game Event its rules core refuses, or whose

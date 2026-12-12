@@ -87,7 +87,7 @@ out of type names.
   (`scripts/release-check.sh relay`) refuses a release that declares INTERNET with no Relay URL (W8).
   Light's SDK libraries also merge INTERNET, CAMERA and others into the APK's manifest;
   `scripts/release-check.sh apk` pins that set.
-  Puzzles and Games against the computer never open a connection.
+  Puzzles, Games against the computer and In-person Games never open a connection.
 - Test builds (debug, benchmark) and test scripts (chessfax/relay's `play-games.mjs` and `relay-smoke.mjs`) use the
   staging Relay, `https://staging.chessfax.com`, or a local `wrangler dev`. Production
   (`https://chessfax.com`), whose Public Log is permanent, is only for release builds and the

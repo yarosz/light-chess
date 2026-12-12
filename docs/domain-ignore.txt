@@ -712,3 +712,17 @@ Tap again to hide
 Takes it off Play online. History keeps it.
 Takes it off Play online.
 This game was deleted. Hide it to free its place.
+
+# In-person Games (decision log PV98-PV100): the save file, its store and owner, the screen and view
+# model, and Facing, the Pass/Fixed setting. Facing only decides how the board is drawn (like Flip
+# board) and is not recorded with the Game, so it is UI vocabulary. "Game in person" is the PGN Event
+# tag, as "Game against the computer" is.
+InPersonData
+InPersonStore
+InPersonState
+InPersonFlow
+InPersonOwner
+InPersonScreen
+InPersonViewModel
+Facing
+Game in person

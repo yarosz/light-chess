@@ -99,13 +99,15 @@ candidates() {  # $1 = "work" for the working tree, else a commit; prints kind<T
 lexicon=$(awk '
   /^\*\*[^*]+\*\*( \([^)]*\))?:/ {
     term = $0; sub(/^\*\*/, "", term); sub(/\*\*.*/, "", term)
-    print "term\t" tolower(term) "\t" term; next
+    phrase = tolower(term); gsub(/-/, " ", phrase)
+    print "term\t" phrase "\t" term; next
   }
   /^_Avoid_:/ && term != "" {
     n = split(substr($0, 9), avoid, ",")
     for (i = 1; i <= n; i++) {
       w = avoid[i]; sub(/\(.*/, "", w); gsub(/^[[:space:]]+|[[:space:]]+$/, "", w)
-      if (w != "") print "avoid\t" tolower(w) "\t" term
+      w = tolower(w); gsub(/-/, " ", w)
+      if (w != "") print "avoid\t" w "\t" term
     }
   }' CONTEXT.md)
 design=$( { cat DESIGN.md 2>/dev/null || true; } | tr "\n" " " | tr -s " ")  # DESIGN.md arrives with the board (v1 PR 3)

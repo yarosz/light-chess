@@ -3497,6 +3497,59 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     - Re-run this benchmark: the gate is a save under 100 ms and a file under 5 MB at 3650 Games, on the
       emulator.
 
+## Play in person: In-person Games, Facing, Takeback and History (owner and backlog coordinator, 2026-12-12)
+- PV98 RULING (owner, 2026-12-08 grilling, settled through the backlog coordinator 2026-12-12; AMENDS
+  the couch-mode grilling's Q2, Q4, Q9, Q11 and Q15): two people can play one Game on one phone.
+  Home's row is "Play in person", after Play the computer: Puzzles, Play the computer, Play in person,
+  Play online, History, Beta feedback (beta only), Settings. The grilling's "What's new*" row moved
+  into Settings with PV75. The domain term is **In-person Game** (CONTEXT.md). "IRL" is dropped, after
+  a blind three-model review found it internet slang.
+  - It has no clock, no colour choice (White moves first), no names, no Level, no Game Hint and no
+    Seat. It is never rated, never online and never in the Public Log, and it opens no connection.
+  - It has its own save file, `in-person.json`, with one Game in progress and its own cap of 50
+    finished Games (D6: one file per mode; W5: each kind keeps its own cap). So an In-person Game
+    never replaces the Game against the computer, and both can be resumed. Starting a new one files
+    the Game in progress as unfinished with one tap, as LD4 does.
+  - Its record has only the Game, its Takebacks and its date: no user Side, Level, seed or evals. PGN:
+    Event "Game in person", White "White", Black "Black", the `Takebacks` tag, no `Level`.
+  - No Gyroscope mode. Light's SDK has no sensor API, neither v0.4.2 (what Light's builder used for
+    0.7.8, RELEASING.md) nor v0.4.4 (our pin and upstream's newest tag), and its plugin refuses
+    `getSystemService(`. The grilling's sensor rulings (Q2's third mode, Q11, Q15) wait for a Light
+    API. No route around the SDK is used.
+  - Names (the grilling's Q18, "Rename later") are not in this build.
+  Why: a quiet Game across a table is the oldest way to play, and the phone should not need a
+  network, an account or a second phone for it.
+- PV99 RULING (owner, grilling Q12-Q14; backlog coordinator 2026-12-12 on the plan): the board's
+  **Facing** is chosen on the new-game page, remembered for the next Game, and changeable in the
+  Menu. It is UI state in `in-person.json`, never recorded with the Game.
+  - Pass, the default: after each Move the board shows the Side to move at the bottom, read from the
+    latest Position, including while Review steps back.
+  - Fixed: the board stays where it is, and the Menu's Flip board turns it. This flip is the
+    In-person Game's own; the computer's (D10) is not shared.
+  - What Pass turns is open with the owner. (a) The phone is handed over: the Side to move goes to
+    the bottom as Flip board draws it, pieces upright. (b) The phone lies on the table between the
+    players: the board drawing turns 180 degrees, pieces included, and Light's bars stay (grilling
+    Q10; the IRL probe found touch lands right on the LP3). (a) is built first. One function decides
+    how the board is drawn for a Facing, so the owner's answer is a one-line change.
+  Why: passing the phone is the common case, and Fixed serves two players who would rather read one
+  board.
+- PV100 RULING (owner, grilling Q5, Q6 and Q4; backlog coordinator 2026-12-12; EXTENDS X1 and B5 to
+  In-person Games):
+  - Takeback takes back one Move, whichever Side played it, from the action row, with no asking. It
+    is allowed while the Game goes on, and at a Result a Move made (checkmate, stalemate, an automatic
+    draw), as X1 allows against the computer. It is not allowed after a resignation or an agreed draw.
+    It is counted in the `Takebacks` tag.
+  - The Menu's "Agree to a draw" ends the Game at once with one tap: the Side to move offers and the
+    other accepts, so the Result is a draw by agreement. Resign resigns the Side to move, with B5's
+    second tap. The rules core is unchanged.
+  - The status and the Result name Sides, not "you": "White to move", "Black resigned", "White won by
+    checkmate", "Draw agreed".
+  - History lists finished In-person Games with "In person" where the Level goes, newest first among
+    the other kinds: "2026.12.12 · In person · White won" (Black won, Draw, Unfinished). Review opens
+    with White at the bottom.
+  Why: two people at one table can settle a slip by talking, so neither a takeback nor a draw needs
+  the phone's permission; a resignation is the one end that must not happen by accident.
+
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
   phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an
