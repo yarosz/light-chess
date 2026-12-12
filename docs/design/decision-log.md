@@ -3318,6 +3318,31 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Why: one gesture taught once is clearer than two ways to the same place, and a pulse with no words
   left the player wondering what it wanted.
 
+## How to play is a new player's first launch (owner, 2026-12-12)
+- PV92 RULING (owner, 2026-12-12 ~17:40Z, after a fresh preview install met the Puzzles strength
+  question first; AMENDS PV82 and PV88, which offered How to play to nobody at launch): "we are
+  talking about replacing the opening with how to play. like as the first thing a player plays.
+  Maybe yes we still ask for experience or we drop that question."
+  - A new player's first launch opens How to play instead of the place last used; its back arrow,
+    which skips the rest at any step, lands on Home. Nobody else is offered it at launch; Settings
+    keeps it for everyone (PV88).
+  - New means Chess had never been opened on this phone: on this process's first read
+    (`WhatsNewOwner.freshInstall`, made before any store writes, PV63) there is no `whats_new.txt`
+    (any version since 0.7.3 writes it the first time it opens, even if it no longer reads) and none
+    of the files 0.7.2 and older left (puzzles.json, games.json, mode.txt, and correspondence.json
+    and notifications.json in `no_backup`, with their `.bak`s). Files Light's SDK or this launch
+    writes do not count. So a player updating from any 0.7.x they opened once keeps landing where
+    they did.
+  - The offer is recorded as `how_to_play.txt` in filesDir the moment How to play opens, not when it
+    ends, so a kill midway never offers it twice (`OnboardingOffer`). The record is not an earlier
+    version's file, so it changes nothing else on the next launch.
+  - What's new: a fresh install has seen this version's notes already (PV63, unchanged), so a new
+    player never meets "What's new*" for releases they never had.
+  - The strength question (coordinator's default, for the owner to overturn): kept where it is, the
+    first time Puzzles opens, since it seeds the Puzzle rating; dropping it starts everyone at 1500.
+  - Tests: `OnboardingOfferTest` (never opened, opened once on 0.7.3 or later and on 0.7.2 or older,
+    a Puzzle solved, a Game, an online Game, a kill midway, What's new on a fresh install).
+  Why: the first thing a new player meets should be a game of chess, not a form.
 ## How to play opens on the opponent's Move (owner, 2026-12-12)
 - PV93 RULING (owner, 2026-12-12 ~17:55Z; AMENDS PV90's opening Position): "for the how to play, it
   should show the opening animation for the opponent moving that rd4". Read as 12...Rd8: the Opera

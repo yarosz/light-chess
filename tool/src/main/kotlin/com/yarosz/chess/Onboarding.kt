@@ -240,11 +240,5 @@ data class Onboarding(
 
         /** From mate to the wheel tab sliding in. */
         const val INTRO_MS = 1_800L
-
-        /**
-         * Whether Chess opens on How to play at launch (PV82, PV88). Off: a later release turns it on
-         * for new players after a check on the LP3, and adds what it needs to know who is new.
-         */
-        fun offeredAtLaunch(): Boolean = false
     }
 }
