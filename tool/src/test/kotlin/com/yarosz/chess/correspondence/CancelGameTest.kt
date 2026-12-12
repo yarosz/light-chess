@@ -66,8 +66,9 @@ class CancelGameTest {
             assertTrue(relay.cancelled(id))
             other.c.syncAll()
             other.sawCancel(id)
-            done(other.c.forget(id))
-            assertNull(other.c.game(id))
+            done(other.c.hide(id))
+            assertEquals(true, other.c.game(id)?.hidden, "hidden, not dropped (PV96)")
+            assertTrue(FinishedGames.merge(emptyList(), other.c.games).none { it.record.game == other.log(id).game }, "never in History")
         }
     }
 
@@ -259,7 +260,7 @@ class CancelGameTest {
             assertNull(done(black.c.cancelGame(id)))
             white.c.syncAll()
             white.sawCancel(id)
-            done(white.c.forget(id))
+            done(white.c.hide(id))
             relay.now = FakeRelay.START
         }
     }

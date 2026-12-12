@@ -44,7 +44,7 @@ _Home, a Puzzle with its Hint, and a live Game with a friend. Taken on a Light P
   MOVE NOW makes it play at once. The Menu has Takeback, Offer draw, Resign, Flip board and the
   Game's Moves. When the computer's Move ends the Game, the Result offers TAKEBACK and NEXT. START
   GAME replaces a Game in progress at once, and the old one goes to History, unfinished. A Game
-  in progress is kept when you leave, and History lists your last 50 finished ones to look back
+  in progress is kept when you leave, and History lists every finished one to look back
   through.
 - **Play online.** The first time it opens, a notice says who receives your IP address and that online Games are published, with OK.
   The page lists your Games under a title that counts them, "Play online · 3 of 5"; five is the most

@@ -379,6 +379,11 @@ _Avoid_: flag, timeout (alone), claim (alone)
 A new Correspondence Game offered through the log of one that is over, with the Sides swapped and the
 same Time Control. Each Game gets one offer, which the other Seat accepts or declines. A declined
 offer is that Game's answer: it offers no other.
+
+**Hide game**:
+Taking a finished or stopped Correspondence Game off Play online before it would leave by itself. The
+Game stays on the phone, so History keeps a finished one; it holds no slot and is read for no rematch.
+_Avoid_: forget (a Game), delete, remove (a Game from History)
 _Avoid_: return game, revenge
 
 **Out of Sync**:

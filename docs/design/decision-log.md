@@ -3394,9 +3394,10 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Why: a square's name is something a new player can find on the board and will need in every Game
   after this one; castling is a Move they cannot guess; and a mark nobody asked for is noise.
 
-## A declined rematch says so, and a rematch is one row (backlog coordinator, 2026-12-12)
-- PV96 RULING (backlog coordinator, 2026-12-12, on the owner's report from two LP3s on 0.7.7; AMENDS
-  E8's rematch strip, V10's rows and W13's Forget game): after a declined rematch the offering board
+## A declined rematch says so, a rematch is one row, and Hide game keeps History (backlog coordinator and owner, 2026-12-12)
+- PV96 RULING (backlog coordinator, 2026-12-12, on the owner's report from two LP3s on 0.7.7, and the
+  owner's ruling on History the same day; AMENDS E8's rematch strip, V10's rows, W13's Forget game, and
+  W5's and B7's 50 finished Games): after a declined rematch the offering board
   went back to the Result with no word of the decline, and Play online listed one unanswered offer as
   two "Rematch sent" rows, one of which could be removed only with Forget game. Contradictions: E8
   showed a declined offer as if none had been answered; V10 kept the finished Game on the page beside
@@ -3409,25 +3410,41 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     invite page with CANCEL); the finished Game is not listed beside it. Saved and not yet sent, it is
     the finished Game's "Saved" row (RETRY on its board), and the new Game is not listed. Expired or
     cancelled, the row goes.
-  - Forget game says what it removes before the second tap does it: a lightened line under "Tap again
-    to forget", "Removes it from Play online and History." for a finished Game, and "Removes it from
-    Play online." for one stopped before its end. History lists the finished Games the phone holds, so
-    forgetting one removes it there too. Whether History should keep a forgotten Game is the owner's
-    call; this ruling only says what Forget game does today.
+  - History keeps every Game (owner, 2026-12-12: "History keeps ALL Games for now", until backup and
+    restore are settled; there is no Remove from History yet). History lists the finished Games the
+    phone holds, and Forget game dropped one, so it left History too. Now:
+    - "Hide game" replaces Forget game in a finished or stopped Game's Menu. It takes the Game off Play
+      online before it would leave by itself (48 h after the Result, or when its rematch offer is
+      answered). The Game's data stays, marked hidden (`CorrespondenceGame.hidden`): History keeps a
+      finished one, through a relaunch. A hidden Game holds no slot, and is read for no rematch and no
+      Contact offer from the other Seat; an offer of the user's own still waits for its answer.
+    - The second tap's line, lightened, under "Tap again to hide": "Takes it off Play online. History
+      keeps it." for a finished Game, "Takes it off Play online." for one stopped before its end, which
+      was never in History. A deleted Game's note reads "Hide it to free its place."
+    - Nothing drops a finished Game: `CorrespondenceData.without` keeps one, and the caps of 50 are gone
+      (`CorrespondenceStore`'s for online Games, W5; `GameData`'s for Games against the computer, B7).
+      The files grow with every Game; their size is measured when backup and restore are settled.
+    - Contacts see a hidden Game as before: an offer it made still makes a Contact.
   - Once Accept is tapped, the answer is accept: Decline is refused while the new Game's Seat is still
     being taken. Before, a join whose answer was lost could be followed by a stored decline, and then
     the join completed: a started rematch whose old log said declined.
   - Code: `FriendStrip.of` (closed log), `FriendRows.of` and `ownRematch`, `FriendMenu.of`,
-    `UiCopy.REMATCH_DECLINED`, `UiCopy.forgetGameNote`, `Correspondence.declineRematch`. Tests:
-    `FriendPagesTest` (one row sent, one row saved, the declined board), `MenuTest` (Forget game's
-    line), `StripFitTest`, `CorrespondenceTest` (Accept then Decline), and the rematch property in
-    `CorrespondencePropertyTest` (either phone offers and the other answers through bad weather: the
-    Relay's one answer reaches both, a decline leaves no rematch Game anywhere, an unanswered offer is
-    one row, every answer tapped is stored).
+    `UiCopy.REMATCH_DECLINED`, `UiCopy.hideGameNote`, `Correspondence.declineRematch`,
+    `Correspondence.hide`, `CorrespondenceGame.hidden`, `CorrespondenceData.without`, `GameData`.
+    Tests: `FriendPagesTest` (one row sent, one row saved, the declined board), `MenuTest` (Hide game's
+    line), `StripFitTest`, `CorrespondenceTest` (Accept then Decline), `HistoryKeepsTest` (a hidden
+    Game stays in History through a relaunch; a Game the Relay deletes stays; 120 finished Games all
+    stay; `without` drops none), `FriendOwnerTest` (Hide game offline frees the slot), `GameStoreTest`
+    (every Game against the computer), `ContactsTest`, and the properties in
+    `CorrespondencePropertyTest`: the set of finished Games on a phone never shrinks at any step, and
+    the rematch property (either phone offers, the other answers, either hides, through bad weather:
+    the Relay's one answer reaches both, a decline leaves no rematch Game anywhere, an unanswered offer
+    is one row, every answer tapped is stored).
   - The Relay already allows one offer per Game and one answer (protocol.md "After the end"); the
     report's second offer was the one unanswered offer drawn twice.
   Why: an answer the player never sees reads as a lost message, and a second row for the same offer
-  reads as a second offer.
+  reads as a second offer. History is the player's record, and until a backup can restore it, nothing
+  on the phone should shorten it.
 
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this

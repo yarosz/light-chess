@@ -7,20 +7,20 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * `games.json`, the game mode's save file (B5, B7, D6): the Game in progress and the last
- * [FINISHED_CAP] finished ones, each as PGN ([Pgn]). One file, like `puzzles.json`, so that ending a
+ * `games.json`, the game mode's save file (B5, B7, D6): the Game in progress and every finished
+ * one, each as PGN ([Pgn]); History keeps them all (PV96). One file, like `puzzles.json`, so that ending a
  * Game (in progress to finished) and F7's "Play from here" (the old Game to finished, the new one in
  * progress) are one atomic save, and schemaVersion has a place to live. The compatibility rule is
  * [com.yarosz.chess.puzzles.PuzzleData]'s: a later schema only adds fields.
  *
  * Every change goes through [save], [startNew] or [reopen], which keep the invariants: [current] is
- * never over, [finished] is newest first and at most [FINISHED_CAP] long.
+ * never over, [finished] is newest first.
  */
 @Serializable
 data class GameData(
     val schemaVersion: Int = SCHEMA_VERSION,
     val current: SavedGame? = null,
-    /** Newest first, at most [FINISHED_CAP] (B7). Unfinished Games replaced by F7 are here with Result "*". */
+    /** Newest first, all of them (PV96, amends B7's 50). Unfinished Games replaced by F7 are here with Result "*". */
     val finished: List<SavedGame> = emptyList(),
     /** The new-game page's last choices (v2 PR 4). */
     val choices: GameChoices = GameChoices(),
@@ -32,7 +32,7 @@ data class GameData(
      * over it goes to the front of [finished] and [current] is cleared.
      */
     fun save(record: GameRecord): GameData =
-        if (record.game.isOver) copy(current = null, finished = (listOf(SavedGame(Pgn.write(record))) + finished).take(FINISHED_CAP))
+        if (record.game.isOver) copy(current = null, finished = listOf(SavedGame(Pgn.write(record))) + finished)
         else copy(current = SavedGame(Pgn.write(record), record.game.position.fen))
 
     /**
@@ -40,7 +40,7 @@ data class GameData(
      * to [finished] unfinished, Result "*".
      */
     fun startNew(record: GameRecord): GameData {
-        val archived = current?.let { copy(current = null, finished = (listOf(SavedGame(it.pgn)) + finished).take(FINISHED_CAP)) } ?: this
+        val archived = current?.let { copy(current = null, finished = listOf(SavedGame(it.pgn)) + finished) } ?: this
         return archived.save(record)
     }
 
@@ -85,7 +85,6 @@ data class GameData(
 
     companion object {
         const val SCHEMA_VERSION = 1
-        const val FINISHED_CAP = 50
 
         private val json = Json {
             ignoreUnknownKeys = true
