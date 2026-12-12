@@ -3629,8 +3629,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     indexes on `CorrespondenceData`), in time linear in the Games; it was quadratic (PV96 follow-up).
   - The caps of 50 hold in every History file (`HistoryData.CAP`, `PgnHistoryData.CAP`) until the gate
     passes on an emulator; then they lift together, in one commit.
-  - Hidden stopped Games (never in History) stay as they are: kept, never dropped or capped. What
-    becomes of them is the owner's open question.
+  - Stopped Games (never in History) are unchanged here: decided in PV101, built in item 20's PR.
   - The gate on the JVM (`mise run bench-history-jvm`, `HistoryBench`; Apple M3 Pro, JDK 17; 2 warm-up
     runs, then the median of 15). Each source at the size given, so 3650 is 10,950 Games in History.
     The files are written whole, past the caps.
