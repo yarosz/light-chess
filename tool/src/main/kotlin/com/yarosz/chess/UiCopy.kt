@@ -853,6 +853,10 @@ object UiCopy {
 
     const val FACING = "Board"
 
+    /** The same row from History's stored fields (PV97), with no PGN read. */
+    fun gamesRow(date: String, level: Int?, winner: Side?, unfinished: Boolean, userSide: Side): String =
+        listOfNotNull(date, level?.let { "$LEVEL $it" }, if (unfinished) UNFINISHED else outcomeWord(winner, userSide)).joinToString(" · ")
+
     /** Won, Lost, Draw or Unfinished, from the user's view. */
     fun resultWord(result: Result?, userSide: Side): String = when (result) {
         null -> UNFINISHED

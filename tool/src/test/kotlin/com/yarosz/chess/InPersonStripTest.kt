@@ -5,6 +5,9 @@ import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.GameRecord
 import com.yarosz.chess.games.InPersonFlow
 import com.yarosz.chess.games.InPersonState
+import com.yarosz.chess.games.Pgn
+import com.yarosz.chess.games.PgnRecord
+import com.yarosz.chess.games.SavedGame
 import com.yarosz.chess.rules.Side
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -72,7 +75,7 @@ class InPersonStripTest {
         assertEquals("Black won by checkmate", reviewed(mated))
         assertEquals("White resigned", reviewed(InPersonFlow.resign(InPersonFlow.resign(started()))))
         assertEquals("Draw agreed", reviewed(InPersonFlow.agreeDraw(started())))
-        val computer = FinishedGames.merge(listOf(mated.game!!.let { GameRecord(it.game, Side.WHITE) }), emptyList()).single()
+        val computer = FinishedGames.merge(listOf(mated.game!!.let { checkNotNull(PgnRecord.of(SavedGame(Pgn.write(GameRecord(it.game, Side.WHITE))))) }), emptyList()).single()
         assertEquals("You lost by checkmate", GameStrip.gamesReview(computer.record, null, computer.inPerson).status, "the computer's Review keeps its words")
     }
 }

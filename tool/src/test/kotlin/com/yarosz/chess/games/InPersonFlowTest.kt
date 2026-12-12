@@ -219,7 +219,7 @@ class InPersonFlowTest {
     fun `History lists In-person Games by colour, merged by date, with White at the bottom in Review`() {
         val older = InPersonGame(InPersonFlow.agreeDraw(started().move("e2e4")).game!!.game, date = "2026.12.10")
         val newer = InPersonGame(mated().game!!.game, date = "2026.12.12")
-        val computer = GameRecord(Game.of(), Side.BLACK, level = 2, date = "2026.12.11")
+        val computer = checkNotNull(PgnRecord.of(SavedGame(Pgn.write(GameRecord(Game.of(), Side.BLACK, level = 2, date = "2026.12.11")))))
         val rows = FinishedGames.merge(listOf(computer), emptyList(), inPerson = listOf(newer, older))
         assertEquals(
             listOf("2026.12.12 · In person · Black won", "2026.12.11 · Level 2 · Unfinished", "2026.12.10 · In person · Draw"),

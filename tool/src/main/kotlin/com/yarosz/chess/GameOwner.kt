@@ -1,5 +1,10 @@
 package com.yarosz.chess
 
+import kotlinx.coroutines.flow.update
+import java.io.IOException
+import com.yarosz.chess.games.PgnRecord
+import com.yarosz.chess.games.PgnHistoryStore
+import com.yarosz.chess.games.PgnHistoryData
 import android.os.SystemClock
 import android.util.Log
 import com.yarosz.chess.board.Motion
@@ -55,6 +60,12 @@ class GameOwner(
     private val io = Dispatchers.IO.limitedParallelism(1)
     private val store = GameStore(filesDir)
 
+    /** `history-computer.json` (PV97): every finished Game but the newest, which X1's Takeback can reopen. */
+    private val pgnHistory = PgnHistoryStore(filesDir)
+
+    @Volatile
+    private var moved = PgnHistoryData()
+
     private val states = MutableStateFlow<GameState?>(null)
 
     /** Null until `games.json` is read. */
@@ -67,10 +78,10 @@ class GameOwner(
     private var motionId = 0
     private var slideEnd: Job? = null
 
-    private val histories = MutableStateFlow<List<GameRecord>>(emptyList())
+    private val histories = MutableStateFlow<List<PgnRecord>>(emptyList())
 
-    /** The finished Games that read, newest first (B7: the last 50). */
-    val history: StateFlow<List<GameRecord>> = histories
+    /** The finished Games that read, newest first (B7: the last 50), as History lists them, unread (PV97). */
+    val history: StateFlow<List<PgnRecord>> = histories
 
     private val awakeFlow = MutableStateFlow(false)
 
@@ -90,9 +101,14 @@ class GameOwner(
 
     init {
         scope.launch {
-            val opened = withContext(Dispatchers.Default) { GameFlow.open(store.load()) }
+            val opened = withContext(Dispatchers.Default) {
+                moved = pgnHistory.load() ?: PgnHistoryData()
+                GameFlow.open(store.load())
+            }
             states.value = opened
             refreshHistory()
+            // Today's games.json, with up to 50 finished Games: all but the newest move at the first start (PV97).
+            scope.launch(io) { if (moveFinished()) states.value?.let { runCatching { store.save(it.data) } } }
             updateAwake()
             schedule()
         }
@@ -248,6 +264,7 @@ class GameOwner(
         if (next.data != before?.data) {
             if (next.data.finished != before?.data?.finished) refreshHistory()
             scope.launch(io) {
+                moveFinished()
                 val latest = states.value ?: return@launch
                 runCatching { store.save(latest.data) }.onFailure { Log.w(TAG, "games.json save failed", it) }
             }
@@ -338,8 +355,34 @@ class GameOwner(
     private fun refreshHistory() {
         val data = states.value?.data ?: return
         scope.launch {
-            histories.value = withContext(Dispatchers.Default) { data.history() }
+            histories.value = withContext(Dispatchers.Default) {
+                val history = moved
+                data.finished.mapNotNull { PgnRecord.of(it) }.filter { it.id !in history.ids } + history.games
+            }
         }
+    }
+
+    /**
+     * Every finished Game but the newest goes to `history-computer.json`, then out of `games.json`
+     * (PV97): History's file first, so a stop in between leaves a Game in both, which the next move
+     * resolves (its record is already there). Only the newest stays, for X1's Takeback. Runs on [io];
+     * true when something moved.
+     */
+    private fun moveFinished(): Boolean {
+        val leaving = states.value?.data?.finished?.drop(1).orEmpty()
+        if (leaving.isEmpty()) return false
+        val next = moved.with(leaving.mapNotNull { PgnRecord.of(it) })
+        try {
+            if (next != moved) pgnHistory.save(next)
+        } catch (e: IOException) {
+            Log.w(TAG, "history-computer.json save failed", e)
+            return false
+        }
+        moved = next
+        val gone = leaving.toSet()
+        states.update { s -> s?.copy(data = s.data.copy(finished = s.data.finished.filterNot { it in gone })) }
+        refreshHistory()
+        return true
     }
 
     private fun updateAwake() {

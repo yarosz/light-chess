@@ -1,5 +1,8 @@
 package com.yarosz.chess
 
+import com.yarosz.chess.games.Pgn
+import com.yarosz.chess.games.SavedGame
+import com.yarosz.chess.games.PgnRecord
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.games.GameRecord
@@ -100,7 +103,8 @@ class FriendPagesTest {
         val date = friendDay.record.date
         val newer = GameRecord(Game.of() + Resignation(Side.BLACK), Side.WHITE, level = 3, date = "9999.01.01")
         val older = GameRecord(Game.of() + Resignation(Side.WHITE), Side.WHITE, level = 1, date = "1999.01.01")
-        val rows = FinishedGames.merge(listOf(newer, older), listOf(over, scenes.yourMove()), ZoneOffset.UTC)
+        val computer = listOf(newer, older).map { checkNotNull(PgnRecord.of(SavedGame(Pgn.write(it)))) }
+        val rows = FinishedGames.merge(computer, listOf(over, scenes.yourMove()), ZoneOffset.UTC)
         assertEquals(listOf("9999.01.01 · Level 3 · Won", "$date · ${over.label} · Lost", "1999.01.01 · Level 1 · Lost"), rows.map { it.text })
     }
 

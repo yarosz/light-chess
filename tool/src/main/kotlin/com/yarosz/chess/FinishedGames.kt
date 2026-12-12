@@ -6,6 +6,7 @@ import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.games.GameRecord
 import com.yarosz.chess.games.InPersonGame
+import com.yarosz.chess.games.PgnRecord
 import com.yarosz.chess.rules.Side
 import java.time.Instant
 import java.time.ZoneId
@@ -20,8 +21,9 @@ class FinishedRow(val text: String, internal val date: String, val logCode: Stri
 }
 
 /**
- * The Games page's list (W5): the finished Games against the computer (`games.json`, newest first),
- * the finished In-person Games (`in-person.json`, PV100) and the finished Correspondence Games, merged
+ * The Games page's list (W5): the finished Games against the computer ([PgnRecord]s from
+ * `history-computer.json` and the newest in `games.json`, newest first, unread until opened), the
+ * finished In-person Games (`in-person.json`, PV100) and the finished Correspondence Games, merged
  * newest first: the newer ones still in `correspondence.json`, and those moved to `history.json`
  * ([HistoryRecord], PV97), whose rows come from their stored fields with no replay. Each kind keeps
  * its own cap of 50 until the gate in PV96's follow-up passes. A Correspondence Game's row has its
@@ -34,14 +36,14 @@ class FinishedRow(val text: String, internal val date: String, val logCode: Stri
  */
 object FinishedGames {
     fun merge(
-        computer: List<GameRecord>,
+        computer: List<PgnRecord>,
         friends: List<CorrespondenceGame>,
         zone: ZoneId = ZoneId.systemDefault(),
         codes: LogCodes? = null,
         inPerson: List<InPersonGame> = emptyList(),
         moved: List<HistoryRecord> = emptyList(),
     ): List<FinishedRow> {
-        val mine = computer.map { FinishedRow(UiCopy.gamesRow(it.date, it.level, it.game.result, it.userSide), it.date) { it } }
+        val mine = computer.map { r -> FinishedRow(UiCopy.gamesRow(r.date, r.level, r.winner, r.unfinished, checkNotNull(r.side)), r.date) { r.record() } }
         val across = inPerson.map {
             val record = GameRecord(it.game, Side.WHITE, takebacks = it.takebacks, date = it.date)
             FinishedRow(UiCopy.inPersonGamesRow(it.date, it.game.result), it.date, inPerson = true) { record }
