@@ -336,11 +336,8 @@ private fun WheelTab(turn: Wheel?, shownPly: Int) {
     val bob by rememberBeat()
     val color = LightThemeTokens.colors.content
     val background = LightThemeTokens.colors.background
-    // The arrow points the way the wheel's rim moves under the thumb for a turn, and at the wheel for a click.
-    val (dx, dy) = when (last) {
-        Wheel.CLICK -> -1f to 0f
-        else -> 0f to if ((last == Wheel.BACK) == WHEEL_BACK_TURNS_DOWN) 1f else -1f
-    }
+    // The arrow points the way the wheel's rim moves under the thumb for this turn.
+    val down = (last == Wheel.BACK) == WHEEL_BACK_TURNS_DOWN
     Canvas(Modifier.offset(x = slide, y = TAB_TOP).width(TAB_REACH).height(TAB_HEIGHT)) {
         val w = TAB_WIDTH.toPx()
         val stroke = 2.dp.toPx()
@@ -354,13 +351,23 @@ private fun WheelTab(turn: Wheel?, shownPly: Int) {
         }
         val ax = w + (size.width - w) / 2
         val reach = 4.dp.toPx()
-        val cx = ax + dx * reach * bob
-        val cy = size.height / 2 + dy * reach * bob
-        // A chevron whose tip is [reach] along (dx, dy), its two ends [reach] behind and to either side.
-        val path = Path().apply {
-            moveTo(cx - dx * reach - dy * reach, cy - dy * reach - dx * reach)
-            lineTo(cx + dx * reach, cy + dy * reach)
-            lineTo(cx - dx * reach + dy * reach, cy - dy * reach + dx * reach)
+        val path = if (last == Wheel.CLICK) {
+            // For a click, it points at the wheel and pokes toward it, its tip clear of the tab's outline.
+            val tipX = w + CLICK_TIP_REST.toPx() - CLICK_POKE.toPx() * bob
+            val cy = size.height / 2
+            Path().apply {
+                moveTo(tipX + reach, cy - reach)
+                lineTo(tipX, cy)
+                lineTo(tipX + reach, cy + reach)
+            }
+        } else {
+            val ay = size.height / 2 + (if (down) 1 else -1) * reach * bob
+            val tip = if (down) reach else -reach
+            Path().apply {
+                moveTo(ax - reach, ay - tip)
+                lineTo(ax, ay + tip)
+                lineTo(ax + reach, ay - tip)
+            }
         }
         drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round))
     }
@@ -380,3 +387,5 @@ private val TAB_TOP = 60.dp
 private val TAB_HEIGHT = 80.dp
 private val TAB_WIDTH = 14.dp
 private val TAB_REACH = 24.dp
+private val CLICK_TIP_REST = 4.5.dp
+private val CLICK_POKE = 3.dp
