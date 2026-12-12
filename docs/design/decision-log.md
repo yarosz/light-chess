@@ -3564,11 +3564,13 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   it opens (V6). The Game was then live again but still hidden: off Play online, in no slot, its
   opponent's Moves never shown. Every other stop (OUT_OF_SYNC, GONE, SEAT_LOST, CANCELLED) is final:
   nothing on the phone clears it. A Stopped Game here is one stopped before its end; a finished Game
-  that stops later (ChessFax deletes it after 30 days) stays under PV96: Hide game, and History keeps it.
+  that stops later (ChessFax deletes it after 30 days) stays under PV96: Hide game, History keeps it,
+  and it has no countdown and is never removed (main coordinator, 2026-12-12).
   - The Play online row is unchanged ("ABCD · Out of sync", "ABCD · Game deleted", ...).
   - The Game's Menu: the reason line, then, for every stop but "Update Chess", the owner's countdown
-    "Removed in 48h." in Time Left's units (`UiCopy.timeLeft`: "Removed in 2d." when it has just
-    stopped, then "Removed in 47h." down to minutes), from `Halt.stoppedAt`, in Relay time. A stop
+    "Removed in 48h." in Time Left's units. The owner picked the phrase, and 48h was an example (main
+    coordinator, 2026-12-12): `UiCopy.timeLeft` gives "Removed in 2d." when it has just stopped, then
+    "Removed in 47h." down to minutes, from `Halt.stoppedAt`, in Relay time. A stop
     saved before that field counts from when this version first loads it, saved at once, so a relaunch
     never restarts the clock.
   - "Remove game" / "Tap again to remove", with "Removes it from Chess now." under the second tap,
