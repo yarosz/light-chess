@@ -10,8 +10,12 @@ finished Game, and the caps of 50 (online and against the computer) are gone. De
 an Accept's join is still being taken. The relay needs no change. Not in 0.7.8. Tests:
 `HistoryKeepsTest`, `FriendPagesTest`, `MenuTest`, `StripFitTest`, `CorrespondenceTest`,
 `ContactsTest`, `GameStoreTest`, `CorrespondencePropertyTest` (finished Games never shrink; the rematch
-property). Still to run: two phones on staging, once the emulators are granted. Open: the save files'
-size with no cap, to measure with backup and restore.
+property). Still to run: two phones on staging, once the emulators are granted. Owner ruling (PV96 follow-up): History
+stays uncapped; the merge gate is a measurement. `mise run bench-history-jvm` (HistoryBench) on an M3 at
+3650 Games: an online file of 116 MB saved whole after every Move in 825 ms, 8 s for the first sync or
+History after a relaunch; against the computer 2.9 MB, 77 ms, but 7 s for History cold. Over the gate:
+the proposed fix (finished Games compacted into their own History file, History rows from stored fields)
+is in the decision log, for the coordinator. Next: `mise run bench-history <emulator>` on the grant.
 
 ## Release 0.7.8, 2026-12-12 (versionCode 20; PR 143, tag v0.7.8 on 2433b95; Light build 0c6419d7, Version 20 pending approval)
 

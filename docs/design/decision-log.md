@@ -3446,6 +3446,46 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   reads as a second offer. History is the player's record, and until a backup can restore it, nothing
   on the phone should shorten it.
 
+- PV96 FOLLOW-UP, OWNER RULING (owner, 2026-12-12, through the backlog coordinator): "History keeps
+  ALL Games." History is uncapped: the caps of 50 stay removed, for online Games (W5) and Games against
+  the computer (B7). Merge gate for this: what an uncapped History costs, measured.
+  - Measured on the JVM (`mise run bench-history-jvm`, `HistoryBench`; Apple M3 Pro, JDK 17; 2 warm-up
+    runs, then the median and P90 of 15). Games are random legal Games of about 90 plies; an online one
+    is logged through `GameLog` as the Relay serves it, so it is the file's real shape: about 30 KB a
+    Game (86 entries of about 350 bytes; each entry repeats the Game's id and a hash, and writes its
+    nulls). The 50 row ran alone, in a JVM less warmed up than the others.
+
+    | Games | online file | save | load | History, cold | syncAll, cold | syncAll, warm | computer file | save | History, cold |
+    |---|---|---|---|---|---|---|---|---|---|
+    | 50 (the old cap) | 1.7 MB | 73 ms | 28 ms | 208 ms | 195 ms | 0.6 ms | 39 KB | 12 ms | 76 ms |
+    | 500 | 16 MB | 153 ms | 60 ms | 1.1 s | 1.1 s | 5.6 ms | 0.4 MB | 3 ms | 0.57 s |
+    | 2000 | 64 MB | 540 ms | 237 ms | 4.4 s | 4.6 s | 111 ms | 1.6 MB | 10 ms | 2.3 s |
+    | 3650 | 116 MB | 825 ms (P90 919) | 432 ms | 8.2 s | 8.7 s (P90 17 s) | 728 ms | 2.9 MB | 77 ms (P90 124) | 7.2 s |
+
+    "cold" is a fresh process: the file loaded, then the first use, which replays every log (or parses
+    every PGN). `syncAll` read nothing (every Game past its rematch window, 0 requests), so its time is
+    the phone's own work. The emulator's numbers follow on the coordinator's grant.
+  - What a heavy player sees (5 Games a day for 2 years, 3650 Games), from the JVM numbers; the phone is
+    slower still: a 116 MB file, written whole after every Move (825 ms here), 8 s before the first
+    sync or History after a relaunch, and 0.7 s for each hourly sync even in a warm process. Against the
+    computer, the 2.9 MB file saves in 77 ms, but History takes 7 s to open cold. Both are far over the
+    gate (a save over about 100 ms on the emulator, a file over about 5 MB at 3650): NOT ACCEPTABLE AS
+    IS. The cap of 50 already cost 1.7 MB and about 73 ms a save.
+  - Why: a finished Game keeps its whole wire log, replayed whenever it is first touched, in the same
+    file as the Games being played, which is written whole on every entry. Warm sync grows faster than
+    the Games (5.6, 111, 728 ms): something scans all Games per Game; not yet traced. Each save also
+    reads and decodes the old file before writing the backup (`SaveFile.save`).
+  - Proposed fix (the coordinator decides, before #144 merges uncapped):
+    - Finished Games move out of `correspondence.json` into their own History file once nothing more
+      can come (past the rematch window, its offer answered, or hidden), as a compact record: id, Seat,
+      label, origin and chain, closedAt, Result, and the Moves as UCI. About 1 KB a Game, written when a
+      Game finishes, never per Move, so a Move's save stays the size of the Games in play.
+    - History's rows come from stored fields (date, Result, side, label, Level), not from a replay; a
+      Game is replayed only when opened. The same for `games.json`: a small header beside each PGN.
+    - Trace and fix the warm sync's growth, and the decode in `SaveFile.save`.
+    - Re-run this benchmark: the gate is a save under 100 ms and a file under 5 MB at 3650 Games, on the
+      emulator.
+
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
   phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an

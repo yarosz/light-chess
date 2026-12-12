@@ -65,6 +65,21 @@ arg "<serial>" help="adb serial of the device (required)"
 '''
 run = 'scripts/bench.sh -n "$usage_runs" $([ "${usage_debuggable:-false}" = true ] && echo -d) "$usage_serial"'
 
+[tasks.bench-history]
+description = "What an uncapped History costs, on a device (decision log PV96): file size, save, load, History and syncAll at 500, 2000 and 3650 Games (arg: adb serial; -n timed runs)"
+usage = '''
+flag "-n --runs <runs>" help="timed runs per measure (after 2 warm-ups)" default="5"
+arg "<serial>" help="adb serial of the device (required)"
+'''
+run = 'scripts/bench.sh -s history -n "$usage_runs" "$usage_serial"'
+
+[tasks.bench-history-jvm]
+description = "What an uncapped History costs, on this machine's JVM (decision log PV96)"
+run = [
+  "./gradlew --console=plain -q :tool:testBenchmarkUnitTest --tests com.yarosz.chess.bench.HistoryBenchJvmTest --rerun -Dbench.history=15",
+  "cat tool/build/bench-history-jvm.txt",
+]
+
 [tasks.bench-jvm]
 description = "The engine benchmark's search suite on this machine's JVM, for comparison with the phone"
 run = [

@@ -6,9 +6,11 @@
 # second and depth reached, the CPU cores and thread id of the searching thread, the heap limit, and the
 # thermal status before and after.
 #
-#   scripts/bench.sh [-n runs] [-d] <adb serial>        (mise run bench <serial>)
+#   scripts/bench.sh [-n runs] [-d] [-s history] <adb serial>        (mise run bench <serial>)
 #
 #   -d  build the same APK debuggable (-Pbench.debuggable=true), to compare with the default build
+#   -s history  run HistoryBench instead (decision log PV96): what an uncapped History costs, with
+#       -n timed runs per measure after 2 warm-ups; prints its "history" lines
 #
 # The serial is required: the benchmark never picks a device by itself. An emulator-* serial gets the
 # emulator build (scripts/emulator-build.sh), but only the phone's numbers mean anything. On the shared
@@ -26,11 +28,13 @@ set -euo pipefail
 
 runs=5
 debuggable=false
-usage="usage: scripts/bench.sh [-n runs] [-d] <adb serial>"
-while getopts "n:d" opt; do
+suite=engine
+usage="usage: scripts/bench.sh [-n runs] [-d] [-s history] <adb serial>"
+while getopts "n:ds:" opt; do
   case "$opt" in
     n) runs=$OPTARG ;;
     d) debuggable=true ;;
+    s) suite=$OPTARG ;;
     *) echo "$usage" >&2; exit 2 ;;
   esac
 done
@@ -39,6 +43,7 @@ shift $((OPTIND - 1))
 serial=$1
 die() { echo "bench: $1" >&2; exit 1; }
 [[ $runs =~ ^[1-9][0-9]?$ ]] && [ "$runs" -le 50 ] || die "-n wants 1-50 runs, got '$runs'"
+[ "$suite" = engine ] || [ "$suite" = history ] || die "-s wants history, got '$suite'"
 
 cd "$(git rev-parse --show-toplevel)"
 adb="${BENCH_ADB:-${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb}"
@@ -49,7 +54,7 @@ a get-state >/dev/null 2>&1 || die "device $serial is not attached"
 apk=${BENCH_APK:-tool/build/outputs/apk/benchmark/tool-benchmark.apk}
 if [ -z "${BENCH_APK:-}" ]; then
   build=(mise exec -- ./gradlew -q --console=plain :tool:assembleBenchmark "-Pbench.debuggable=$debuggable"
-    "-Pbench.runs=$runs" "-Pbench.id=$(date +%Y%m%d%H%M%S)-$$")
+    "-Pbench.runs=$runs" "-Pbench.suite=$suite" "-Pbench.id=$(date +%Y%m%d%H%M%S)-$$")
   case "$serial" in
     emulator-*) scripts/emulator-build.sh "${build[@]}" ;;
     *) "${build[@]}" ;;
@@ -103,8 +108,13 @@ echo "bench: thermal before: $(thermal)"
 a shell am start -W -n "$activity" >/dev/null
 echo "bench: running $runs runs (+1 warm-up) of $apk (debuggable=$debuggable) on $(a shell getprop ro.product.model | tr -d '\r')"
 
-# About 6 x (depth 14 + 3 s) per run; allow 60 s per run on a slow phone, plus a minute.
-deadline=$(( $(date +%s) + 60 * (runs + 1) + 60 ))
+# About 6 x (depth 14 + 3 s) per run; allow 60 s per run on a slow phone, plus a minute. History's
+# cold measures take seconds each at 3650 Games: allow 5 minutes per run.
+if [ "$suite" = history ]; then
+  deadline=$(( $(date +%s) + 300 * (runs + 2) + 300 ))
+else
+  deadline=$(( $(date +%s) + 60 * (runs + 1) + 60 ))
+fi
 lines=$work/lines
 seen=0
 while :; do
@@ -113,13 +123,23 @@ while :; do
   a logcat -d -s ChessBench:I >"$lines" || true
   grep -q 'ChessBench: failed' "$lines" && { cat "$lines" >&2; die "the suite failed on the device"; }
   grep -q 'ChessBench: done' "$lines" && break
-  count=$(grep -c 'ChessBench: search ' "$lines" || true)
-  if [ "$count" != "$seen" ]; then seen=$count; echo "bench: $count/$(( (runs + 1) * 12 )) searches"; fi
+  if [ "$suite" = history ]; then
+    count=$(grep -c 'ChessBench: history ' "$lines" || true)
+    if [ "$count" != "$seen" ]; then seen=$count; echo "bench: $count history lines"; fi
+  else
+    count=$(grep -c 'ChessBench: search ' "$lines" || true)
+    if [ "$count" != "$seen" ]; then seen=$count; echo "bench: $count/$(( (runs + 1) * 12 )) searches"; fi
+  fi
   [ "$(date +%s)" -lt "$deadline" ] || die "no 'done' line before the deadline ($seen searches logged)"
   sleep 5
 done
 echo "bench: thermal after: $(thermal)"
 
 echo
+if [ "$suite" = history ]; then
+  echo "HistoryBench on $(a shell getprop ro.product.model | tr -d '\r') (debuggable=$debuggable)"
+  sed -n 's/.*ChessBench: \(history .*\)/\1/p' "$lines"
+  exit 0
+fi
 python3 scripts/bench-report.py "ChessBench on $(a shell getprop ro.product.model | tr -d '\r') (debuggable=$debuggable)" <"$lines"
 exit 0

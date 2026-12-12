@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 
 /**
- * The benchmark build type only (src/benchmark): runs [BenchSuite] once per build when the Tool starts.
+ * The benchmark build type only (src/benchmark): runs [BenchSuite], or [HistoryBench] when built with
+ * `bench.suite=history`, once per build when the Tool starts.
  * scripts/bench.sh builds the APK with a fresh `bench.id` and the number of runs (BuildConfig), installs
  * it and starts the Tool. The Tool records the id in its own files before the suite starts, so a crash
  * never loops and a later start of the same build does nothing. Results go to logcat under ChessBench.
@@ -44,7 +45,11 @@ object BenchEntryPoint : LightEntryPoint {
             return
         }
         try {
-            BenchSuite.run(EngineHost.shared, BuildConfig.BENCH_RUNS, { Log.i(TAG, it) }, ::currentCore, { Process.myTid().toLong() })
+            if (BuildConfig.BENCH_SUITE == "history") {
+                HistoryBench.run(File(marker.parentFile, "history-bench"), BuildConfig.BENCH_RUNS, { Log.i(TAG, it) })
+            } else {
+                BenchSuite.run(EngineHost.shared, BuildConfig.BENCH_RUNS, { Log.i(TAG, it) }, ::currentCore, { Process.myTid().toLong() })
+            }
         } catch (e: Exception) {
             Log.e(TAG, "failed ${e.message}")
         }
