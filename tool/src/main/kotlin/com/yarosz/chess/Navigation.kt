@@ -393,6 +393,7 @@ object FriendMenu {
         add(MenuItem(UiCopy.RENAME, FriendMenuEntry.RENAME))
         if (game.stage == Stage.OVER || game.halt != null) {
             add(MenuItem(if (confirming == FriendConfirm.FORGET) UiCopy.FORGET_CONFIRM else UiCopy.FORGET_GAME, FriendMenuEntry.FORGET))
+            if (confirming == FriendConfirm.FORGET) add(MenuItem(UiCopy.forgetGameNote(game.stage == Stage.OVER), lighten = true))
         }
         if (pieceSet != null) add(piecesItem(pieceSet, FriendMenuEntry.PIECES, gap = true))
         codes?.of(game)?.let { add(logCodeItem(it)) }

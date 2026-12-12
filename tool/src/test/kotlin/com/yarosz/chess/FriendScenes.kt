@@ -105,4 +105,16 @@ class FriendScenes {
         p.b.c.syncAll()
         p.a.game(p.id) to p.b.game(p.id)
     }
+
+    /** White's rematch offer, declined by Black and read by White: White's view, and Black's. */
+    fun declined(): kotlin.Pair<CorrespondenceGame, CorrespondenceGame> = runBlocking {
+        val p = started()
+        p.a.c.resign(p.id)
+        p.b.c.syncAll()
+        p.a.c.offerRematch(p.id)
+        p.b.c.syncAll()
+        p.b.c.declineRematch(p.id)
+        p.a.c.syncAll()
+        p.a.game(p.id) to p.b.game(p.id)
+    }
 }
