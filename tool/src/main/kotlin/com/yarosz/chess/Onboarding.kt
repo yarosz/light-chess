@@ -85,6 +85,9 @@ enum class OnboardingPulse {
 
     /** The selected piece's one target, swelling (PV90). */
     TARGET,
+
+    /** The top bar's Menu mark, once, before the queen's Move (PV94). */
+    MENU,
     ARROW,
 }
 
@@ -100,7 +103,15 @@ data class Onboarding(
     val review: Review = Review(),
     val ply: Int = OperaGame.START_PLY,
     val selected: Square? = null,
+    /** How to play's Menu has been opened (PV94). */
+    val menuSeen: Boolean = false,
 ) {
+    /** The Menu is asked for (PV94): the Move at [MENU_PLY] waits until it has been opened once. */
+    val menuAsked: Boolean get() = step == OnboardingStep.PLAY && ply == MENU_PLY && !menuSeen
+
+    /** The Menu mark in the top bar, from the Menu's step on (PV94). */
+    val menuShows: Boolean get() = step != OnboardingStep.PLAY || ply >= MENU_PLY
+
     /** The player's Move asked for now, or null: Chess is replying, or play is over. */
     val guide: Guide? get() = if (step == OnboardingStep.PLAY) OperaGame.guides[ply] else null
 
@@ -123,7 +134,7 @@ data class Onboarding(
     /** The italic line under the caption, or null: in Review once the arrow is asked for, Latest takes its place. */
     val hint: String?
         get() = when (step) {
-            OnboardingStep.PLAY -> guide?.let { if (selected == null) it.pieceHint else it.targetHint }
+            OnboardingStep.PLAY -> if (menuAsked) UiCopy.ONBOARDING_MENU else guide?.let { if (selected == null) it.pieceHint else it.targetHint }
             OnboardingStep.BACK -> UiCopy.ONBOARDING_BACK
             OnboardingStep.FORWARD -> if (review.active) UiCopy.ONBOARDING_FORWARD else UiCopy.ONBOARDING_BACK_AGAIN
             OnboardingStep.CLICK -> if (review.active) UiCopy.ONBOARDING_CLICK else UiCopy.ONBOARDING_BACK_AGAIN
@@ -133,7 +144,10 @@ data class Onboarding(
 
     val pulse: OnboardingPulse?
         get() = when (step) {
-            OnboardingStep.PLAY -> guide?.let { if (selected == null) OnboardingPulse.PIECE else OnboardingPulse.TARGET }
+            OnboardingStep.PLAY -> when {
+                menuAsked -> OnboardingPulse.MENU
+                else -> guide?.let { if (selected == null) OnboardingPulse.PIECE else OnboardingPulse.TARGET }
+            }
             OnboardingStep.ARROW -> OnboardingPulse.ARROW
             else -> null
         }
@@ -171,6 +185,7 @@ data class Onboarding(
      * leaves the pointer where it is, so the player is never stuck.
      */
     fun touch(touch: Touch): Onboarding {
+        if (menuAsked) return this
         val move = guide?.move ?: return this
         return when (touch) {
             is Touch.Tap -> tap(touch.square, move)
@@ -198,6 +213,9 @@ data class Onboarding(
 
     /** Chess plays its reply. */
     fun reply(): Onboarding = if (replying) played() else this
+
+    /** How to play's Menu opened: the Menu's step is done, and the guided Move follows. */
+    fun menuOpened(): Onboarding = if (menuShows) copy(menuSeen = true) else this
 
     fun introElapsed(): Onboarding = if (step == OnboardingStep.INTRO) copy(step = OnboardingStep.BACK) else this
 
@@ -237,6 +255,12 @@ data class Onboarding(
 
         /** From the player's Move to Chess's reply (PV90). */
         const val REPLY_MS = 1_000L
+
+        /**
+         * Where the Menu is shown (PV94): "Your move" before 16.Qb8+, the queen's Move. The one place to
+         * move the step.
+         */
+        const val MENU_PLY = 30
 
         /** From mate to the wheel tab sliding in. */
         const val INTRO_MS = 1_800L

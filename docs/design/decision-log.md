@@ -3366,6 +3366,28 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Why: seeing the opponent move first makes the board a game in progress, and makes the player's
   first Move an answer.
 
+## How to play shows the three-dot Menu (owner idea, 2026-12-12; coordinator's default)
+- PV94 RULING (owner, 2026-12-12 ~19:00Z, message cut off: "could we include this by 'showing' the
+  three dot menu after checkmate and..."; the coordinator's default, the owner may overturn; AMENDS
+  PV90's steps; not in 0.7.8 unless the owner says): How to play shows the Menu a Game has, DURING the
+  Game, since after mate a Game's Menu no longer has Resign or Offer draw.
+  - The Menu mark appears in How to play's top bar at "Your move" before 16.Qb8+ (Ply 30,
+    `Onboarding.MENU_PLY`, the one place to move the step), and stays. There the three dots swell,
+    the only pointer (PV87), and the line under the caption reads "Tap the Menu to resign or draw"
+    (`UiCopy`; "...or offer a draw" does not fit one line on the LP3). The board waits; opening the
+    Menu completes the step, and the queen's guided Move follows.
+  - The Menu is How to play's own page, `OnboardingMenuScreen`, never the Game Menu (MenuScreen's
+    MENU page): that one reads the player's saved Game from GameOwner, and its Resign and Offer draw
+    would act on it. How to play's looks the same (LightOS top bar "Menu", its back arrow, the rows a
+    Game's Menu has on the player's Move: Offer draw, Resign, Takeback, Flip board, Moves, New game)
+    and every row is inert: a tap does nothing, so the lesson never ends there. Its back arrow and
+    system back return to the board. Pieces is left out: it is a live setting, not a Game action.
+  - Tests: `OnboardingTest` (the step, one pointer, the Move waits), `GameOwnerTest` (How to play's
+    Menu has a Game's rows in its order; opening it and tapping every row leaves a saved Game's file,
+    digest and record as they were: not resigned, no draw offered), `OnboardingMenuTest` (only How
+    to play opens it; it names no owner), `StripFitTest` (the line fits).
+  Why: the Menu is where a Game's way out lives, and a player who never opens it never finds Resign.
+
 ## Contacts by Diffie-Hellman (protocol v3.2; coordinator defaults, 2026-12-08; owner may override)
 - PV70 RULING (coordinator default, 2026-12-08; owner may override; AMENDS PV10 and PV21 for this
   phone; chessfax/protocol `protocol.md` "v3.2", tag v3.2.0-rc.1): a Contact's secret comes from an

@@ -27,7 +27,10 @@ class OnboardingTest {
     private val start = Onboarding().reply()
 
     /** The guided Move played by tap-tap, or Chess's reply. */
-    private fun Onboarding.next(): Onboarding = guide?.let { tap(it.move.from.toString(), it.move.to.toString()) } ?: reply()
+    private fun Onboarding.next(): Onboarding = when {
+        menuAsked -> menuOpened()
+        else -> guide?.let { tap(it.move.from.toString(), it.move.to.toString()) } ?: reply()
+    }
 
     private val mated = generateSequence(Onboarding()) { o -> o.takeIf { it.step == OnboardingStep.PLAY }?.next() }
         .last().introElapsed()
@@ -69,6 +72,7 @@ class OnboardingTest {
         val replies = listOf("d8d7", "e7e6", "f6d7", "d7b8")
         var o = start
         for ((i, line) in lines.withIndex()) {
+            if (o.menuAsked) o = o.menuOpened()
             val move = o.guide!!.move
             assertEquals("Your move", o.title)
             assertEquals(line.first, o.hint)
@@ -221,6 +225,38 @@ class OnboardingTest {
     }
 
     @Test
+    fun `before the queen's Move the Menu swells, alone, and the Move waits until it has been opened (PV94)`() {
+        var o = start
+        while (!o.menuAsked) {
+            assertFalse(o.menuShows || o.pulse == OnboardingPulse.MENU, "no Menu mark before its step, at ${o.shownPly}")
+            o = o.next()
+        }
+        assertEquals(30, o.shownPly)
+        assertEquals("b3b8", o.guide!!.move.uci, "the queen's Move, 16.Qb8+, waits")
+        assertEquals("Your move", o.title)
+        assertEquals("Tap the Menu to resign or draw", o.hint)
+        assertEquals(OnboardingPulse.MENU, o.pulse)
+        assertTrue(o.menuShows)
+        assertNull(o.markedPiece, "one pointer: the Menu")
+        assertNull(o.swellTarget)
+        assertFalse(o.checkRingShows)
+        assertEquals(o, o.tap("b3", "b8"), "the board waits for the Menu")
+        assertEquals(o, o.reply())
+
+        val opened = o.menuOpened()
+        assertEquals("Tap your queen", opened.hint)
+        assertEquals(OnboardingPulse.PIECE, opened.pulse)
+        assertEquals(sq("b3"), opened.markedPiece)
+        assertTrue(opened.menuShows, "the mark stays, and opens the Menu again")
+        assertEquals(opened, opened.menuOpened())
+
+        val mate = generateSequence(opened) { it.takeIf { x -> x.step == OnboardingStep.PLAY }?.next() }.last()
+        assertEquals(OnboardingStep.INTRO, mate.step)
+        assertTrue(mate.menuShows)
+        assertFalse(start.menuOpened().menuSeen, "no Menu to open before its step")
+    }
+
+    @Test
     fun `reply does nothing while the player is asked to move`() {
         assertEquals(start, start.reply())
         assertEquals(mated, mated.reply())
@@ -329,7 +365,7 @@ class OnboardingTest {
             UiCopy.ONBOARDING_TAP_ROOK, UiCopy.ONBOARDING_TAKE_KNIGHT, UiCopy.ONBOARDING_TAP_OTHER_ROOK,
             UiCopy.ONBOARDING_TAP_DOT, UiCopy.ONBOARDING_TAP_BISHOP, UiCopy.ONBOARDING_TAKE_ROOK,
             UiCopy.ONBOARDING_TAP_QUEEN, UiCopy.ONBOARDING_TAP_MATE, UiCopy.ONBOARDING_BACK, UiCopy.ONBOARDING_FORWARD, UiCopy.ONBOARDING_BACK_AGAIN,
-            UiCopy.ONBOARDING_CLICK, UiCopy.ONBOARDING_ARROW,
+            UiCopy.ONBOARDING_CLICK, UiCopy.ONBOARDING_ARROW, UiCopy.ONBOARDING_MENU, *OnboardingMenu.ROWS.toTypedArray(),
             UiCopy.ONBOARDING_CAPTION, UiCopy.CHECKMATE, UiCopy.HOW_TO_PLAY,
         )
         for (line in copy) assertFalse(':' in line, line)

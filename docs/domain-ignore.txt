@@ -700,3 +700,9 @@ Tap the back arrow to finish
 # How to play at a fresh install's first launch (PV92): OnboardingOffer is the store that records the
 # offer, implementation vocabulary like WhatsNewOwner.
 OnboardingOffer
+
+# How to play's own Menu page (PV94): UI vocabulary, a picture of a Game's Menu with inert rows.
+OnboardingMenu
+OnboardingMenuScreen
+OnboardingMenuViewModel
+Tap the Menu to resign or draw

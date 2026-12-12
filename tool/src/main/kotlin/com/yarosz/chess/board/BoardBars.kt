@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,10 +129,18 @@ object BarLayout {
  * what system back does) and the Menu mark at its right ([menu], where the board has a Menu), and the
  * status as its title: `Fine`, centred, at most 18 grid units wide as the SDK's title is, but on up to
  * [BarLayout.TITLE_MAX_LINES] lines (E3), which the SDK's one-line title can't. With [backSwell] the
- * arrow itself swells to the beat (How to play, PV87), in the SDK's place and target.
+ * arrow itself swells to the beat (How to play, PV87), in the SDK's place and target, and with
+ * [menuSwell] the Menu mark does (PV94).
  */
 @Composable
-fun BoardTopBar(status: String, back: StripButton, menu: StripButton? = null, modifier: Modifier = Modifier, backSwell: State<Float>? = null) {
+fun BoardTopBar(
+    status: String,
+    back: StripButton,
+    menu: StripButton? = null,
+    modifier: Modifier = Modifier,
+    backSwell: State<Float>? = null,
+    menuSwell: State<Float>? = null,
+) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     val unit = BarLayout.unit(screenWidth)
     Box(modifier.fillMaxWidth().height(BarLayout.topBarHeight(screenWidth))) {
@@ -154,7 +163,7 @@ fun BoardTopBar(status: String, back: StripButton, menu: StripButton? = null, mo
             } else {
                 swellingBack(back, backSwell)
             },
-            rightButton = menu?.let { menuMark(it) },
+            rightButton = menu?.let { menuMark(it, menuSwell) },
         )
     }
 }
@@ -171,23 +180,23 @@ private fun swellingBack(back: StripButton, beat: State<Float>): LightBarButton.
     return LightBarButton.Icon(painter = painter, onClick = back.onClick, contentDescription = back.description)
 }
 
-/** E1, LD3: the Menu mark as a LightOS top bar's right button, on the boards and the invite page. */
+/** E1, LD3: the Menu mark as a LightOS top bar's right button, on the boards and the invite page; [swell] for How to play (PV94). */
 @Composable
-fun menuMark(menu: StripButton): LightBarButton.Icon {
+fun menuMark(menu: StripButton, swell: State<Float>? = null): LightBarButton.Icon {
     val unit = BarLayout.unit(LocalConfiguration.current.screenWidthDp.dp)
     val color = LightThemeTokens.colors.content
     // The mark's box ends one grid unit in (the bar's padding); its ink ends 16 dp in, as on D's strip.
     val inset = StripLayout.MENU_INK_END - unit * BarLayout.TOP_BAR_PADDING_UNITS
-    val mark = remember(color, inset) { MenuMarkPainter(color, inset) }
+    val mark = remember(color, inset, swell) { MenuMarkPainter(color, inset, swell) }
     return LightBarButton.Icon(painter = mark, onClick = menu.onClick, contentDescription = menu.description, sizeUnits = BarLayout.MARK_TARGET_UNITS)
 }
 
 /**
  * N4's mark as a top-bar icon: three solid squares, 8 by 7 px on the LP3, 28 px apart, centred on the
  * bar's middle line as the SDK centres the back arrow, the last one's ink ending [inset] inside the
- * box's right edge.
+ * box's right edge. With [swell], the three swell about their middle to the beat (PV94).
  */
-private class MenuMarkPainter(private val color: Color, private val inset: Dp) : Painter() {
+private class MenuMarkPainter(private val color: Color, private val inset: Dp, private val swell: State<Float>? = null) : Painter() {
     override val intrinsicSize: Size get() = Size.Unspecified
 
     override fun DrawScope.onDraw() {
@@ -195,8 +204,11 @@ private class MenuMarkPainter(private val color: Color, private val inset: Dp) :
         val h = StripLayout.DOT_HEIGHT.toPx()
         val pitch = StripLayout.DOT_PITCH.toPx()
         val lastLeft = size.width - inset.toPx() - w
-        for (i in 0 until 3) {
-            drawRect(color, topLeft = Offset(lastLeft - (2 - i) * pitch, size.height / 2 - h / 2), size = Size(w, h))
+        val middle = Offset(lastLeft - pitch + w / 2, size.height / 2)
+        scale(swell?.let { Swell.scale(it.value, Swell.MENU) } ?: 1f, pivot = middle) {
+            for (i in 0 until 3) {
+                drawRect(color, topLeft = Offset(lastLeft - (2 - i) * pitch, size.height / 2 - h / 2), size = Size(w, h))
+            }
         }
     }
 }

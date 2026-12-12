@@ -18,6 +18,7 @@ import com.yarosz.chess.rules.Move
 import com.yarosz.chess.rules.Square
 import com.yarosz.chess.rules.Game
 import com.yarosz.chess.rules.Side
+import com.yarosz.chess.board.Touch
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.Semaphore
@@ -103,7 +104,8 @@ class GameOwnerTest {
             override fun post(lines: NotificationText) {}
             override fun cancel() {}
         }, emptyList(), null)
-        for ((name, vm) in pages + listOf("Home" to HomeViewModel(puzzles, game) { null }, "Notifications" to NotificationsViewModel(center))) {
+        val others = listOf("Home" to HomeViewModel(puzzles, game) { null }, "Notifications" to NotificationsViewModel(center), "How to play's Menu" to OnboardingMenuViewModel())
+        for ((name, vm) in pages + others) {
             for (key in WHEEL) assertFalse(vm.press(key), "$name leaves wheel key $key with LightOS")
         }
 
@@ -211,6 +213,39 @@ class GameOwnerTest {
     }
 
     private fun sq(name: String): Square = assertNotNull(Square.parse(name))
+
+    @Test
+    fun `How to play's Menu looks like a Game's and leaves the saved Game as it was (PV94)`() {
+        val playing = GameRecord(Game.of(), Side.WHITE, level = 1, date = "2026.12.12", seed = 7L).play("e2e4", "e7e5")
+        GameStore(dir).save(GameData().save(playing))
+        val saved = File(dir, "games.json").readBytes()
+        val game = owner()
+        game.resume()
+        val before = game.now()
+        assertEquals(Phase.USER, before.phase)
+        assertEquals(OnboardingMenu.ROWS, GameMenu.of(before).map { it.text }.filter { it in OnboardingMenu.ROWS }, "a Game's rows, in its order")
+        assertEquals(OnboardingMenu.ROWS.toSet(), GameMenu.of(before).map { it.text }.toSet().intersect(OnboardingMenu.ROWS.toSet()))
+
+        var howToPlay = Onboarding().reply()
+        while (!howToPlay.menuAsked) {
+            howToPlay = howToPlay.guide?.let { g -> howToPlay.touch(Touch.Tap(g.move.from)).touch(Touch.Tap(g.move.to)) } ?: howToPlay.reply()
+        }
+        howToPlay = howToPlay.menuOpened()
+        val menu = OnboardingMenuViewModel()
+        for (row in OnboardingMenu.ROWS) menu.tap(row)
+        for (key in WHEEL) assertFalse(menu.press(key))
+        game.pause()
+
+        assertTrue(saved.contentEquals(File(dir, "games.json").readBytes()), "games.json untouched")
+        val after = GameOwner(dir, { error("no asset $it") }, host, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
+        waitFor("games.json read again") { after.state.value != null }
+        val reloaded = after.now()
+        assertEquals(before.record!!.game.position.digest, reloaded.record!!.game.position.digest)
+        assertEquals(before.record, reloaded.record)
+        assertEquals(Phase.USER, reloaded.phase, "not resigned")
+        assertNull(reloaded.drawResponse, "no draw offered")
+        assertTrue(reloaded.data.finished.isEmpty())
+    }
 
     @Test
     fun `a Takeback at a Result the computer's Move made takes the Game off the Games page and plays on (X1)`() {

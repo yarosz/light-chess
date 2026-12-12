@@ -87,6 +87,10 @@ class OnboardingViewModel : BoardViewModel<Unit>() {
         onboarding = onboarding.reply()
     }
 
+    fun menuOpened() {
+        onboarding = onboarding.menuOpened()
+    }
+
     fun latest() {
         onboarding = onboarding.latest()
     }
@@ -181,7 +185,16 @@ class OnboardingScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                     BoardTopBar(
                         o.title,
                         StripButton(UiCopy.BACK_DESCRIPTION) { vm.arrow() },
+                        menu = if (o.menuShows) {
+                            StripButton(UiCopy.MENU_DESCRIPTION) {
+                                vm.menuOpened()
+                                navigateTo({ OnboardingMenuScreen(it) })
+                            }
+                        } else {
+                            null
+                        },
                         backSwell = if (o.pulse == OnboardingPulse.ARROW) rememberBeat() else null,
+                        menuSwell = if (o.pulse == OnboardingPulse.MENU) rememberBeat() else null,
                     )
                     Box(Modifier.size(POSITION_VIEW_SIZE)) {
                         PositionView(

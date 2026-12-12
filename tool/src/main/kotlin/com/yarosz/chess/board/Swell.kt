@@ -25,6 +25,9 @@ object Swell {
     const val DOT = 1.5f
     const val PIECE = 1.2f
 
+    /** How to play's Menu mark (PV94): three small squares, so as much as the arrow. */
+    const val MENU = 1.3f
+
     /** One way of a beat. */
     const val MS = 600
 
