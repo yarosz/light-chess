@@ -443,7 +443,7 @@ object UiCopy {
     const val OUT_OF_SYNC_ROW = "This game stopped: the two phones disagree."
     const val UPDATE_CHESS = "Update Chess"
     const val UPDATE_CHESS_ROW = "Update Chess to continue this game"
-    const val GAME_DELETED = "Game deleted"
+    const val GAME_DELETED = "Expired"
     /** PV101: ChessFax stopped keeping the Game (C6). Never "deleted": the Public Log keeps every finished Game. */
     const val GAME_DELETED_ROW = "ChessFax stopped keeping this game: it went 30 days without a move."
     const val SEAT_LOST = "Seat lost"
