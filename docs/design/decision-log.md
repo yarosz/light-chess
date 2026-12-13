@@ -3665,6 +3665,23 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Verdict: PASSES. At 3650 Games of each source on the LP3, History opens in about 270 ms and the
     hourly sync runs in about 90 ms (the aim: a few hundred ms); every save on the emulator is under the
     100 ms bar (64 ms at P90, at a finish); every file is under 5 MB (3.5 MB).
+  - The Games page (`mise run bench-games-page`, `scripts/bench.sh -s games-page`; LightPhone3-chess,
+    2026-12-13; 3650 Games of each source, 10,951 rows; a warm-up, then 10 runs; median, P90 in
+    brackets): History opened from Home in a fresh process ("cold") and again straight after ("warm"),
+    timed to the page's first frame. "Before" is the lazy page alone (head 8d7a0ef); "after" adds the
+    kept merge and the Log code worked out on tap (#146's head 0833981).
+
+    | Games page | merge | first frame | first frame on the LP3 (x3.2) |
+    |---|---|---|---|
+    | cold, before | 116 (125) ms | 135 (144) ms | about 430 ms |
+    | warm, before | 104 (115) ms | 118 (132) ms | about 380 ms |
+    | cold, after | 18 (20) ms | 35 (37) ms | about 110 ms |
+    | warm, after | 0 ms (kept) | 16 (16) ms | about 50 ms |
+
+    The warm merge is 0 because the last merge is kept while History's lists are the same. The cold
+    drop is inferred, not profiled: before, every online row split its stored events and took a SHA-256
+    for its Log code at open; the kept merge can't help a fresh process, and nothing else that run
+    changed costs a fresh process more or less. Verdict: PASSES, about a tenth of a second on the LP3.
   - Code: `HistoryRecord`, `HistoryData`, `HistoryStore` (correspondence/History.kt),
     `Correspondence.compact`, `PgnRecord`, `PgnHistoryData`, `PgnHistoryStore` (games/PgnHistory.kt),
     `GameOwner.moveFinished`, `FinishedGames.merge`, `FinishedRow` (record built on first read),
