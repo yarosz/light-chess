@@ -13,6 +13,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -128,10 +129,11 @@ object BarLayout {
  * what system back does) and the Menu mark at its right ([menu], where the board has a Menu), and the
  * status as its title: `Fine`, centred, at most 18 grid units wide as the SDK's title is, but on up to
  * [BarLayout.TITLE_MAX_LINES] lines (E3), which the SDK's one-line title can't. With [backSwell] the
- * arrow itself swells to the beat (How to play, PV87), in the SDK's place and target.
+ * arrow itself swells to the beat (How to play, PV87), in the SDK's place and target. A [quiet] status
+ * is not drawn but still spoken: a Result waits for its replayed Move to land (PV102).
  */
 @Composable
-fun BoardTopBar(status: String, back: StripButton, menu: StripButton? = null, modifier: Modifier = Modifier, backSwell: State<Float>? = null) {
+fun BoardTopBar(status: String, back: StripButton, menu: StripButton? = null, modifier: Modifier = Modifier, backSwell: State<Float>? = null, quiet: Boolean = false) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     val unit = BarLayout.unit(screenWidth)
     Box(modifier.fillMaxWidth().height(BarLayout.topBarHeight(screenWidth))) {
@@ -145,7 +147,7 @@ fun BoardTopBar(status: String, back: StripButton, menu: StripButton? = null, mo
                 align = TextAlign.Center,
                 maxLines = BarLayout.TITLE_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = BarLayout.titleMaxWidth(screenWidth)),
+                modifier = Modifier.widthIn(max = BarLayout.titleMaxWidth(screenWidth)).alpha(if (quiet) 0f else 1f),
             )
         }
         LightTopBar(
