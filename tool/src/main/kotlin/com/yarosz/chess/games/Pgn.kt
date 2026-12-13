@@ -35,7 +35,8 @@ class PgnException(message: String) : IllegalArgumentException(message)
  * - `GameHints`: how many Game Hints the user took;
  * - `Seed`: the Game's seed (absent when not set), so a resumed Game replays the computer's picks.
  *
- * White and Black are [YOU] and [COMPUTER]. The movetext is SAN from the rules core. Game Events that
+ * White and Black are [YOU] and [COMPUTER]; an In-person Game's (PV98) are "White" and "Black", under
+ * Event [IN_PERSON_EVENT], with only `Takebacks` of ours. The movetext is SAN from the rules core. Game Events that
  * aren't Moves go in comments as PGN-style commands: `{[%draw offer white]}`, `{[%draw accept
  * black]}`, `{[%draw refuse black]}`, and a timeout claim (v3; never in a Game against the computer)
  * `{[%claim white]}`, or the side that ran out of time on a v2 Game `{[%timeout black]}`. The computer's true evaluation before a Move it searched follows
@@ -52,33 +53,64 @@ object Pgn {
     const val COMPUTER = "Computer"
     const val EVENT = "Game against the computer"
 
+    /** An In-person Game's Event (PV98); its White and Black are "White" and "Black". */
+    const val IN_PERSON_EVENT = "Game in person"
+
     private const val MAX_LINE = 79
 
-    fun write(record: GameRecord): String {
-        val game = record.game
-        val tags = buildList {
-            add("Event" to EVENT)
-            add("Site" to "?")
-            add("Date" to record.date)
-            add("Round" to "-")
-            add("White" to if (record.userSide == Side.WHITE) YOU else COMPUTER)
-            add("Black" to if (record.userSide == Side.BLACK) YOU else COMPUTER)
-            add("Result" to resultToken(game.result))
-            if (game.start != Position.START) {
-                add("SetUp" to "1")
-                add("FEN" to game.start.fen)
-            }
-            termination(game.result)?.let { add("Termination" to it) }
+    fun write(record: GameRecord): String =
+        write(
+            EVENT,
+            record.date,
+            if (record.userSide == Side.WHITE) YOU else COMPUTER,
+            if (record.userSide == Side.BLACK) YOU else COMPUTER,
+            record.game,
+            record.evals,
+        ) {
             record.level?.let { add("Level" to it.toString()) }
             record.thinkTimeSeconds?.let { add("ThinkTime" to it.toString()) }
             add("Takebacks" to record.takebacks.toString())
             add("GameHints" to record.gameHints.toString())
             record.seed?.let { add("Seed" to it.toString()) }
         }
+
+    /** An In-person Game (PV98): Event [IN_PERSON_EVENT], White and Black by colour, and its Takebacks. */
+    fun write(inPerson: InPersonGame): String =
+        write(IN_PERSON_EVENT, inPerson.date, "White", "Black", inPerson.game, emptyMap()) {
+            add("Takebacks" to inPerson.takebacks.toString())
+        }
+
+    /** Reads an In-person Game: any PGN [read] accepts, keeping only its Game, Takebacks and date. */
+    fun readInPerson(text: String): InPersonGame = read(text).let { InPersonGame(it.game, it.takebacks, it.date) }
+
+    private fun write(
+        event: String,
+        date: String,
+        white: String,
+        black: String,
+        game: Game,
+        evals: Map<Int, Int>,
+        ours: MutableList<Pair<String, String>>.() -> Unit,
+    ): String {
+        val tags = buildList {
+            add("Event" to event)
+            add("Site" to "?")
+            add("Date" to date)
+            add("Round" to "-")
+            add("White" to white)
+            add("Black" to black)
+            add("Result" to resultToken(game.result))
+            if (game.start != Position.START) {
+                add("SetUp" to "1")
+                add("FEN" to game.start.fen)
+            }
+            termination(game.result)?.let { add("Termination" to it) }
+            ours()
+        }
         return buildString {
             for ((name, value) in tags) append('[').append(name).append(" \"").append(escape(value)).append("\"]\n")
             append('\n')
-            append(wrap(movetext(game, record.evals)))
+            append(wrap(movetext(game, evals)))
             append('\n')
         }
     }

@@ -5,11 +5,14 @@ import com.yarosz.chess.correspondence.Halt
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.games.Confirm
+import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.GameChoices
 import com.yarosz.chess.games.GameData
 import com.yarosz.chess.games.GameFlow
 import com.yarosz.chess.games.GameRecord
 import com.yarosz.chess.games.GameState
+import com.yarosz.chess.games.InPersonFlow
+import com.yarosz.chess.games.InPersonState
 import com.yarosz.chess.games.SideChoice
 import com.yarosz.chess.puzzles.MissedEntry
 import com.yarosz.chess.puzzles.PuzzleData
@@ -59,6 +62,51 @@ class MenuTest {
     }
 
     private val level8 = GameFlow.start(GameState(), GameChoices(level = 8, side = SideChoice.WHITE), 1L, "2026.09.30")
+
+    private fun inPerson(facing: Facing = Facing.PASS, vararg ucis: String): InPersonState =
+        ucis.fold(InPersonFlow.start(InPersonFlow.open(null), facing, "2026.12.12")) { state, uci ->
+            InPersonFlow.play(state, checkNotNull(state.game!!.game.position.moveFromUci(uci)) { uci })
+        }
+
+    @Test
+    fun `the In-person Menu holds Agree to a draw, Resign, Takeback, the Facing, Moves and New game, then Pieces (PV99, PV100)`() {
+        val fresh = InPersonMenu.of(inPerson())
+        assertEquals(listOf("Agree to a draw", "Resign", "Board · Pass", "Moves", "New game"), fresh.map { it.text }, "no Takeback before a Move")
+        val played = InPersonMenu.of(inPerson(Facing.PASS, "e2e4"))
+        assertEquals(
+            listOf(InPersonMenuEntry.AGREE_DRAW, InPersonMenuEntry.RESIGN, InPersonMenuEntry.TAKEBACK, InPersonMenuEntry.FACING, InPersonMenuEntry.MOVES, InPersonMenuEntry.NEW_GAME),
+            played.mapNotNull { it.entry },
+        )
+        noPlaces(played.map { it.text })
+        for (set in PieceSet.entries) {
+            val withPieces = InPersonMenu.of(inPerson(Facing.PASS, "e2e4"), set)
+            assertEquals(played, withPieces.dropLast(1), "the actions unchanged")
+            piecesLast(withPieces, InPersonMenuEntry.PIECES, set)
+        }
+    }
+
+    @Test
+    fun `the In-person Menu has Flip board only when Fixed, and its Facing row cycles Pass, Across the table, Fixed (PV99)`() {
+        assertEquals("Board · Across the table", InPersonMenu.of(inPerson(Facing.ACROSS)).single { it.entry == InPersonMenuEntry.FACING }.text)
+        for (facing in Facing.entries) {
+            val entries = InPersonMenu.of(inPerson(facing)).mapNotNull { it.entry }
+            assertEquals(facing == Facing.FIXED, InPersonMenuEntry.FLIP in entries, "$facing")
+            if (facing == Facing.FIXED) assertEquals(entries.indexOf(InPersonMenuEntry.FACING) - 1, entries.indexOf(InPersonMenuEntry.FLIP), "Flip board just above the Facing")
+        }
+        assertEquals(listOf(Facing.ACROSS, Facing.FIXED, Facing.PASS), Facing.entries.map(InPersonMenu::next))
+    }
+
+    @Test
+    fun `the In-person Menu asks Resign's second tap, and at a Result drops the in-play rows (B5, PV100)`() {
+        val confirming = InPersonMenu.of(InPersonFlow.resign(inPerson()))
+        assertEquals(MenuItem(UiCopy.RESIGN_CONFIRM, InPersonMenuEntry.RESIGN), confirming[1])
+
+        val mated = InPersonMenu.of(inPerson(Facing.PASS, "f2f3", "e7e5", "g2g4", "d8h4"))
+        assertEquals(listOf("Takeback", "Board · Pass", "Moves", "New game"), mated.map { it.text }, "the mating Move can be taken back")
+        val resigned = InPersonMenu.of(InPersonFlow.resign(InPersonFlow.resign(inPerson(Facing.PASS, "e2e4"))))
+        assertEquals(listOf("Board · Pass", "Moves", "New game"), resigned.map { it.text }, "no Takeback after a resignation")
+        assertTrue(InPersonMenu.of(InPersonFlow.open(null)).isEmpty(), "no Game, no Menu")
+    }
 
     @Test
     fun `the computer's Menu holds this board's actions only, in N5's order`() {

@@ -61,6 +61,7 @@ class GameOwnerTest {
     private val dir: File = Files.createTempDirectory("game-owner").toFile()
     private val engine = HeldEngine()
     private val host = EngineHost { engine }
+    private val inPerson by lazy { InPersonOwner(dir, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)) }
 
     /** The owners a test made, stopped before [dir] goes: a late save would write into a deleted directory. */
     private val puzzleOwners = mutableListOf<PuzzleOwner>()
@@ -96,7 +97,7 @@ class GameOwnerTest {
         val modes = ModeOwner.of(dir)
         waitFor("puzzles.json read") { puzzles.session.value != null }
         val pages = MenuPage.entries.flatMap { page ->
-            listOf(false, true).map { over -> "$page${if (over) " over the board" else ""}" to MenuViewModel(puzzles, game, modes, page, over, BetaOwner.of(dir)) }
+            listOf(false, true).map { over -> "$page${if (over) " over the board" else ""}" to MenuViewModel(puzzles, game, modes, page, over, BetaOwner.of(dir), inPerson) }
         }
         val center = NotificationCenter(null, object : Notifier {
             override fun granted() = true
@@ -151,11 +152,11 @@ class GameOwnerTest {
         val modes = ModeOwner.of(dir)
 
         // Home's Play the computer before games.json is read, or with no Game in progress, opens New game.
-        MenuViewModel(puzzles, game, modes, MenuPage.NEW_GAME, overGame = false, BetaOwner.of(dir)).shown()
+        MenuViewModel(puzzles, game, modes, MenuPage.NEW_GAME, overGame = false, BetaOwner.of(dir), inPerson).shown()
         assertFalse(engine.searches.tryAcquire(300, TimeUnit.MILLISECONDS), "no search behind a page opened from Home")
 
         // The same page opened from the board's Result (Next) or its Menu sits over the board.
-        MenuViewModel(puzzles, game, modes, MenuPage.NEW_GAME, overGame = true, BetaOwner.of(dir)).shown()
+        MenuViewModel(puzzles, game, modes, MenuPage.NEW_GAME, overGame = true, BetaOwner.of(dir), inPerson).shown()
         assertTrue(engine.searches.tryAcquire(5, TimeUnit.SECONDS), "the computer thinks behind a page over its board")
         game.pause()
     }

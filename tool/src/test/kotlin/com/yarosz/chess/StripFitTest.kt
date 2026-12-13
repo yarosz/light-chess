@@ -10,11 +10,16 @@ import com.yarosz.chess.board.Swell
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.correspondence.Refusal
+import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.GameChoices
 import com.yarosz.chess.games.GameData
 import com.yarosz.chess.games.GameFlow
 import com.yarosz.chess.games.GameRecord
 import com.yarosz.chess.games.GameState
+import com.yarosz.chess.games.InPersonData
+import com.yarosz.chess.games.InPersonFlow
+import com.yarosz.chess.games.InPersonGame
+import com.yarosz.chess.games.InPersonState
 import com.yarosz.chess.games.SideChoice
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.puzzles.AttemptState
@@ -74,6 +79,7 @@ class StripFitTest {
         for (strip in puzzleStrips()) add(Case(strip.status, strip.buttons.map { it.label }, menu = strip.menu))
         add(Case(PuzzleStrip.FINISHED.status, PuzzleStrip.FINISHED.buttons.map { it.label }, menu = PuzzleStrip.FINISHED.menu))
         for (strip in gameStrips()) add(Case(strip.status, strip.buttons.map { it.label }, strip.statusLines, menu = strip.menu))
+        for (strip in inPersonStrips()) add(Case(strip.status, strip.buttons.map { it.label }, strip.statusLines, menu = strip.menu))
         for (strip in friendStrips) add(Case(strip.status, strip.buttons.map { it.label }, strip.statusLines, menu = strip.menu))
         // The invite page (LD3): LightOS's top bar, with its back arrow and the Menu mark, the status in the page, the bottom bar.
         for (strip in inviteStrips) add(Case(strip.status, strip.buttons.map { it.label }, strip.statusLines, board = false, menu = strip.menu))
@@ -278,6 +284,23 @@ class StripFitTest {
             // The Game that ended last, saved: "Takeback · Next" where the computer's own Move made the Result (X1).
             val ended = recordWith(record, result)
             add(GameStrip.of(GameState(GameData().save(ended), ended), null))
+        }
+    }
+
+    /**
+     * The In-person board's strips (PV100): each Side to move, with and without Takeback, every Result
+     * (with Takeback where a Move made it), and Review with the widest Ply numbers.
+     */
+    private fun inPersonStrips(): List<InPersonStrip> = buildList {
+        val fresh = InPersonFlow.start(InPersonFlow.open(null), Facing.PASS, "2026.12.12")
+        add(InPersonStrip.of(fresh, null))
+        val white = InPersonFlow.play(fresh, fresh.game!!.game.position.moveFromUci("e2e4")!!)
+        add(InPersonStrip.of(white, null))
+        add(InPersonStrip.of(InPersonFlow.play(white, white.game!!.game.position.moveFromUci("e7e5")!!), null))
+        add(InPersonStrip.of(white, 0).copy(status = UiCopy.review(9999, 9999)))
+        for (result in results) {
+            val ended = InPersonGame(endedBy(result))
+            add(InPersonStrip.of(InPersonState(InPersonData().save(ended), ended), null))
         }
     }
 
@@ -495,6 +518,18 @@ class StripFitTest {
         assertEquals(PieceSet.ROUNDED, PieceSet.GEOMETRIC.next)
         assertEquals(PieceSet.GEOMETRIC, PieceSet.ROUNDED.next)
         assertEquals(PieceSet.GEOMETRIC, PieceSet.DEFAULT)
+    }
+
+    /** The In-person Game's Facing row (PV99): "Board · <Facing>" for every Facing, each on one Menu line. */
+    @Test
+    fun theFacingRowNamesEveryFacingOnOneLine() {
+        val room = MENU_WIDTH_DP - 2 * MENU_PADDING_DP
+        assertEquals("Board · Across the table", UiCopy.facingRow(Facing.ACROSS))
+        assertEquals(Facing.entries.size, Facing.entries.map(UiCopy::facingName).toSet().size, "every Facing has its own name")
+        for (facing in Facing.entries) {
+            val row = UiCopy.facingRow(facing)
+            assertTrue(AkkuratProxy.width(row) <= room, "\"$row\" (${AkkuratProxy.width(row)} dp) in $room dp")
+        }
     }
 
     /** The bug seen on the LP3: on one line, the first Puzzle's status lost its end next to Menu (the v1 layout). */

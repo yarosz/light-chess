@@ -185,7 +185,7 @@ class BetaHomeTest {
     @Test
     fun `beta on puts Beta feedback last before Settings, and it opens its own place`() {
         val rows = HomeRows.of(unseen = false, beta = true)
-        assertEquals(listOf("Puzzles", "Play the computer", "Play online", "History", "Beta feedback", "Settings"), rows.map { it.text })
+        assertEquals(listOf("Puzzles", "Play the computer", "Play in person", "Play online", "History", "Beta feedback", "Settings"), rows.map { it.text })
         assertEquals(Place.BETA_FEEDBACK, Navigation.open(HomeEntry.BETA_FEEDBACK, gameInProgress = false))
         assertNull(Navigation.mode(Place.BETA_FEEDBACK), "it writes no mode")
     }

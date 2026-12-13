@@ -32,7 +32,9 @@ import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.engine.ThinkTime
+import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.GameChoices
+import com.yarosz.chess.games.InPersonState
 import com.yarosz.chess.games.GameState
 import com.yarosz.chess.games.Phase
 import com.yarosz.chess.games.SideChoice
@@ -72,6 +74,11 @@ enum class MenuPage(val title: String) {
     NEW_GAME(UiCopy.NEW_GAME),
     GAMES(UiCopy.HISTORY),
     MOVES(UiCopy.MOVES),
+
+    /** The In-person board's Menu, its new-game page (the Facing, no colour or Level) and its Moves (PV98, PV99). */
+    IN_PERSON_MENU(UiCopy.MENU_TITLE),
+    IN_PERSON_NEW_GAME(UiCopy.NEW_GAME),
+    IN_PERSON_MOVES(UiCopy.MOVES),
 }
 
 /**
@@ -86,6 +93,7 @@ class MenuViewModel(
     private val page: MenuPage,
     private val overGame: Boolean,
     private val beta: BetaOwner,
+    private val inPerson: InPersonOwner,
 ) : LightViewModel<Unit>() {
     /** "Reset rating" was tapped once; the next tap resets (F5). */
     var confirmingReset by mutableStateOf(false)
@@ -130,6 +138,7 @@ class MenuViewModel(
         owner.touched()
         game.touched()
         game.cancelConfirm()
+        inPerson.cancelConfirm()
         confirmingReset = false
     }
 
@@ -199,6 +208,23 @@ class MenuViewModel(
         return started
     }
 
+    /** The In-person new-game page's Facing; null until a tap, showing the one remembered (PV99). */
+    var facing by mutableStateOf<Facing?>(null)
+        private set
+
+    fun nextFacing(shown: Facing) {
+        inPerson.touched()
+        facing = InPersonMenu.next(shown)
+    }
+
+    /** Start game on the In-person new-game page: one tap, as [start]. */
+    fun startInPerson(shown: Facing): Boolean {
+        if (started) return false
+        started = inPerson.start(shown)
+        if (started) modes.set(Mode.IN_PERSON)
+        return started
+    }
+
     /** Level 8's Think Time row cycles 3, 10, 30 s. */
     fun nextThinkTime(current: Int) {
         val all = ThinkTime.entries.map { (it.ms / 1000).toInt() }
@@ -217,6 +243,7 @@ class MenuViewModel(
     override fun onAppPause() {
         owner.flush()
         game.pause()
+        inPerson.pause()
     }
 }
 
@@ -252,8 +279,9 @@ class MenuScreen(
     private val logCodes: LogCodes? by lazy { LogCodes.shared(lightContext::readAsset) }
 
     private val beta: BetaOwner by lazy { BetaOwner.of(lightContext.filesDir) }
+    private val inPerson: InPersonOwner by lazy { InPersonOwner.of(lightContext.filesDir) }
 
-    override fun createViewModel() = MenuViewModel(owner, game, modes, page, overGame, beta)
+    override fun createViewModel() = MenuViewModel(owner, game, modes, page, overGame, beta, inPerson)
 
     /** The Puzzles page's places and pages (N16): over it, never over a board. */
     private val navigator by lazy { HomeNavigator(modes::set, this::pushPlace) }
@@ -273,6 +301,8 @@ class MenuScreen(
         val session by owner.session.collectAsState()
         val gameState by game.state.collectAsState()
         val history by game.history.collectAsState()
+        val inPersonState by inPerson.state.collectAsState()
+        val inPersonHistory by inPerson.history.collectAsState()
         val gameAwake by game.awake.collectAsState()
         val pieceSet by owner.pieceSet.collectAsState()
         val gone by owner.missedGone.collectAsState()
@@ -348,19 +378,28 @@ class MenuScreen(
                         MenuPage.NEW_GAME -> NewGame(gameState)
                         MenuPage.GAMES -> {
                             // W5: Games against the computer and finished Correspondence Games, newest first.
-                            val rows = FinishedGames.merge(history, friendState?.games.orEmpty(), codes = logCodes)
+                            val rows = FinishedGames.merge(history, friendState?.games.orEmpty(), codes = logCodes, inPerson = inPersonHistory)
                             if (rows.isEmpty()) MenuLine(UiCopy.NO_GAMES, lighten = true)
                             for (row in rows) {
                                 MenuRow(row.text) {
                                     game.touched()
-                                    navigateTo({ GameReviewScreen(it, row.record, row.logCode) })
+                                    navigateTo({ GameReviewScreen(it, row.record, row.logCode, row.inPerson) })
                                 }
                             }
                         }
                         MenuPage.MOVES -> gameState?.record?.let { MoveList(it.game) }
+                        MenuPage.IN_PERSON_MENU -> inPersonState?.let { InPersonMenuRows(it, pieceSet) }
+                        MenuPage.IN_PERSON_NEW_GAME -> {
+                            MenuItems(listOf(MenuItem(UiCopy.facingRow(newFacing(inPersonState)), Unit))) { vm.nextFacing(newFacing(inPersonState)) }
+                            if (inPersonState?.inPlay == true) MenuLine(UiCopy.REPLACE_NOTE, lighten = true)
+                        }
+                        MenuPage.IN_PERSON_MOVES -> inPersonState?.game?.let { MoveList(it.game) }
                     }
                 }
                 if (page == MenuPage.NEW_GAME) NewGameBar()
+                if (page == MenuPage.IN_PERSON_NEW_GAME) {
+                    ActionBar(listOf(StripButton(UiCopy.START_GAME) { if (vm.startInPerson(newFacing(inPersonState))) done() }))
+                }
                 if (page == MenuPage.ABOUT && vm.betaOffer != null) {
                     ActionBar(listOf(StripButton(UiCopy.YES) { vm.answerBeta(true) }, StripButton(UiCopy.NO) { vm.answerBeta(false) }))
                 }
@@ -401,6 +440,36 @@ class MenuScreen(
                 GameMenuEntry.THINK_TIME -> vm.nextThinkTime(GameMenu.thinkTimeSeconds(state))
                 GameMenuEntry.NEW_GAME -> open(MenuPage.NEW_GAME)
                 GameMenuEntry.PIECES -> vm.nextPieceSet()
+            }
+        }
+    }
+
+    /** The In-person new-game page's Facing: the one tapped to, else the one remembered (PV99). */
+    private fun newFacing(state: InPersonState?): Facing = viewModel.facing ?: state?.data?.facing ?: Facing.PASS
+
+    /** The In-person board's Menu (PV99, PV100), from [InPersonMenu]. */
+    @Composable
+    private fun InPersonMenuRows(state: InPersonState, pieceSet: PieceSet?) {
+        val vm = viewModel
+        MenuItems(InPersonMenu.of(state, pieceSet)) { entry ->
+            when (entry) {
+                InPersonMenuEntry.AGREE_DRAW -> {
+                    inPerson.agreeDraw()
+                    goBack()
+                }
+                InPersonMenuEntry.RESIGN -> if (inPerson.resign()) goBack()
+                InPersonMenuEntry.TAKEBACK -> {
+                    inPerson.takeback()
+                    goBack()
+                }
+                InPersonMenuEntry.FLIP -> {
+                    inPerson.flip()
+                    goBack()
+                }
+                InPersonMenuEntry.FACING -> inPerson.setFacing(InPersonMenu.next(state.data.facing))
+                InPersonMenuEntry.MOVES -> open(MenuPage.IN_PERSON_MOVES)
+                InPersonMenuEntry.NEW_GAME -> open(MenuPage.IN_PERSON_NEW_GAME)
+                InPersonMenuEntry.PIECES -> vm.nextPieceSet()
             }
         }
     }

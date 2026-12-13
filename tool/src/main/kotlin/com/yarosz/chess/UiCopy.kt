@@ -9,6 +9,7 @@ import com.yarosz.chess.relay.Feedback
 import com.yarosz.chess.rules.CapturedPieces
 import com.yarosz.chess.rules.DrawReason
 import com.yarosz.chess.rules.PieceType
+import com.yarosz.chess.games.Facing
 import com.yarosz.chess.rules.Result
 import com.yarosz.chess.rules.Side
 import com.yarosz.chess.rules.Square
@@ -217,6 +218,9 @@ object UiCopy {
     const val FINDING_HINT = "Finding a Game Hint"
     const val TAKEBACK = "Takeback"
     const val TAKEBACK_DESCRIPTION = "Take back your last Move"
+
+    /** In an In-person Game two people share the phone, so Takeback's spoken description names no "you" (PV100). */
+    const val IN_PERSON_TAKEBACK_DESCRIPTION = "Take back the last Move"
     const val GAME_HINT_DESCRIPTION = "Game Hint: show the computer's best Move"
     const val MOVE_NOW = "Move now"
     const val MOVE_NOW_DESCRIPTION = "Move now: the computer plays at once"
@@ -813,6 +817,37 @@ object UiCopy {
     /** A Games row (F11): "2026.09.28 · Level 3 · Won". */
     fun gamesRow(date: String, level: Int?, result: Result?, userSide: Side): String =
         listOfNotNull(date, level?.let { "$LEVEL $it" }, resultWord(result, userSide)).joinToString(" · ")
+
+    /** An In-person Game's History row (PV100): "In person" where the Level goes, the Result by colour. */
+    fun inPersonGamesRow(date: String, result: Result?): String = listOf(date, IN_PERSON, inPersonResultWord(result)).joinToString(" · ")
+
+    /** White won, Black won, Draw or Unfinished: an In-person Game has no "you". */
+    fun inPersonResultWord(result: Result?): String = when (result) {
+        null -> UNFINISHED
+        is Result.Draw -> "Draw"
+        is Result.Win -> if (result.winner == Side.WHITE) "White won" else "Black won"
+    }
+
+    const val IN_PERSON = "In person"
+    const val PLAY_IN_PERSON = "Play in person"
+    const val AGREE_DRAW = "Agree to a draw"
+
+    /** The In-person board's Result (PV100): it names the Side, as "White won by checkmate"; the draws read as against the computer. */
+    fun inPersonResult(result: Result?): String = when (result) {
+        is Result.Win -> if (result.by == WinReason.RESIGNATION) "${sideName(result.winner.opponent)} resigned" else "${sideName(result.winner)} won by checkmate"
+        else -> gameResult(result, Side.WHITE)
+    }
+
+    /** The In-person Game's Facing row, on the new-game page and in the Menu (PV99): "Board · Across the table". */
+    fun facingRow(facing: Facing) = "$FACING · ${facingName(facing)}"
+
+    fun facingName(facing: Facing) = when (facing) {
+        Facing.PASS -> "Pass"
+        Facing.ACROSS -> "Across the table"
+        Facing.FIXED -> "Fixed"
+    }
+
+    const val FACING = "Board"
 
     /** Won, Lost, Draw or Unfinished, from the user's view. */
     fun resultWord(result: Result?, userSide: Side): String = when (result) {
