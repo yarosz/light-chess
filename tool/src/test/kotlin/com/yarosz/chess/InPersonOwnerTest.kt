@@ -10,7 +10,6 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +65,7 @@ class InPersonOwnerTest {
         assertTrue(owner.resign().not(), "the first tap only asks")
         assertTrue(owner.resign())
         waitFor("History has the resignation") { owner.history.value.size == 1 }
-        assertEquals(1, assertNotNull(saved()).finished.size)
+        waitFor("the resignation on disk") { saved()?.finished?.size == 1 }
     }
 
     @Test

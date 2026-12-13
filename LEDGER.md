@@ -7,9 +7,10 @@ Play online reworded, the ignore entries, a `domain-drift.sh` fix (a hyphenated 
 matches `InPerson*` types) and Rematch's Avoid line moved back from Hide game. Light's SDK has no sensor
 API in v0.4.2 or v0.4.4, so there is no Gyroscope mode (PV98). Facing has three values (PV99, the
 owner: "ship both with a"): Pass (handed over, the default), Across the table (the drawing turned 180
-degrees for Black) and Fixed. Next: PR B's JVM steps
-(`InPersonGame`, `in-person.json`, `InPersonFlow`, History's third source, Home's row), then the emulator
-once granted, shots and a GIF, `light-build`, and a preview APK.
+degrees for Black) and Fixed. PR B (#148) builds it: `InPersonGame`, `in-person.json`, `InPersonFlow`, `Facing.view`, `InPersonOwner`,
+`InPersonScreen`, its Menu and New game page, the Home row, History. Seen on the emulator in each
+Facing (PR shots and GIF). Preview APK: `chess-preview-lp3-df6d288.apk`. Open for the owner: with beta
+on, Home's seven rows overflow one screen by about 40 dp.
 
 ## A declined rematch says so, one row per rematch, Hide game keeps History (up to 50), 2026-12-12 (decision log PV96; backlog 18, draft PR #144, branch fix/rematch-decline)
 
