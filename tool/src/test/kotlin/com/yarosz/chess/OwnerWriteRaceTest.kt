@@ -99,4 +99,21 @@ class OwnerWriteRaceTest {
         writer.runAll()
         assertEquals(1, GameStore(dir).load()!!.finished.size, "and out of games.json")
     }
+
+    @Test
+    fun `nothing in the app assigns the owners' test-only writing hook`() {
+        val main = File("src/main/kotlin")
+        val sources = main.walkTopDown().filter { it.extension == "kt" }.toList()
+        val declared = sources.filter { f -> f.readLines().any { DECLARED.containsMatchIn(it) } }.map { it.name }.sorted()
+        assertEquals(listOf("GameOwner.kt", "InPersonOwner.kt"), declared, "the scan sees both hooks")
+        val assigned = sources.flatMap { f ->
+            f.readLines().withIndex().filter { (_, line) -> ASSIGNED.containsMatchIn(line.substringBefore("//")) }.map { (i, line) -> "${f.name}:${i + 1}: ${line.trim()}" }
+        }
+        assertEquals(emptyList(), assigned, "only tests may set `writing`")
+    }
+
+    private companion object {
+        val DECLARED = Regex("""\bvar writing: """)
+        val ASSIGNED = Regex("""\bwriting\s*(=[^=]|\?\.?=)""")
+    }
 }
