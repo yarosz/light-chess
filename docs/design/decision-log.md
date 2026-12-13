@@ -3567,6 +3567,10 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   that stops later (ChessFax deletes it after 30 days) stays under PV96: Hide game, History keeps it,
   and it has no countdown and is never removed (main coordinator, 2026-12-12).
   - The Play online row is unchanged ("ABCD · Out of sync", "ABCD · Game deleted", ...).
+  - A Game that can never continue holds no slot (main coordinator, 2026-12-12; AMENDS V13's "a stopped
+    Game counts until the user forgets it"). Of the stopped Games, only "Update Chess" counts toward the
+    cap of five; Out of Sync and a lost Seat no longer do, so they never block a new Game for their 48 h.
+    Deleted and cancelled Games held none already (W13, PV81).
   - The Game's Menu: the reason line, then, for every stop but "Update Chess", the owner's countdown
     "Removed in 48h." in Time Left's units. The owner picked the phrase, and 48h was an example (main
     coordinator, 2026-12-12): `UiCopy.timeLeft` gives "Removed in 2d." when it has just stopped, then

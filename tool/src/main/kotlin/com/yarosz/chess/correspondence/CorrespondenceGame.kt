@@ -211,10 +211,11 @@ data class CorrespondenceGame(
 
     /**
      * Counts toward the cap of five (E7, F9): an open invite (a rematch offer's included) or a Game being
-     * played. A Game the Opponent cancelled (PV81), or a Contact Invite whose Seat was lost, holds none: nothing more can come of it (PV79).
+     * played, and a Game stopped as "Update Chess", which an update lets go on. Every other stop is final,
+     * so the Game holds none, for its 48 h on the phone too (PV101).
      */
     val takesASlot: Boolean
-        get() = !hidden && stage != Stage.OVER && halt?.reason != HaltReason.GONE && halt?.reason != HaltReason.CANCELLED && !(halt?.reason == HaltReason.SEAT_LOST && contactInvite != null && stage == Stage.WAITING)
+        get() = !hidden && stage != Stage.OVER && (halt == null || halt.reason == HaltReason.NEEDS_UPDATE)
 
     /**
      * Hide game is offered (PV96): the Game is finished, and not stopped as "Update Chess", which an

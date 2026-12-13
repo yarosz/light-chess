@@ -1,5 +1,7 @@
 package com.yarosz.chess
 
+import com.yarosz.chess.correspondence.Correspondence
+import com.yarosz.chess.correspondence.Halt
 import com.yarosz.chess.correspondence.HaltReason
 import com.yarosz.chess.correspondence.Phone
 import com.yarosz.chess.correspondence.Refusal
@@ -10,6 +12,7 @@ import com.yarosz.chess.rules.Side
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -135,5 +138,41 @@ class StoppedGamesTest {
     @Test
     fun `a stopped Game that Hide game hid before PV101 stays hidden, then leaves 48 h after first seen`() = runBlocking<Unit> {
         countsFromFirstSeen(hidden = true)
+    }
+
+    /** [a] White in five started Games, each stopped for its [reasons] entry, written as the store keeps them. */
+    private suspend fun fiveStopped(reasons: List<HaltReason>): List<String> {
+        val ids = reasons.map {
+            val invite = assertNotNull(done(a.createInvite(Side.WHITE, 3)))
+            relay.now += 61_000
+            done(b.c.redeemInvite(invite.invite!!.code!!))
+            invite.gameId
+        }
+        a.c.syncAll()
+        val saved = assertNotNull(a.store.load())
+        a.store.save(ids.zip(reasons).fold(saved) { data, (id, reason) ->
+            data.with(assertNotNull(data.game(id)).copy(halt = Halt(reason, toolVersion = UiCopy.VERSION.takeIf { reason == HaltReason.NEEDS_UPDATE }, stoppedAt = relay.now.takeIf { reason != HaltReason.NEEDS_UPDATE })))
+        })
+        a.restart()
+        return ids
+    }
+
+    @Test
+    fun `a Game that can never continue holds no slot, so five of them don't block a new Game (PV101)`() = runBlocking<Unit> {
+        val final = listOf(HaltReason.OUT_OF_SYNC, HaltReason.SEAT_LOST, HaltReason.GONE, HaltReason.CANCELLED, HaltReason.OUT_OF_SYNC)
+        assertEquals((HaltReason.entries - HaltReason.NEEDS_UPDATE).toSet(), final.toSet())
+        val ids = fiveStopped(final)
+        for (id in ids) assertFalse(a.game(id).takesASlot, "${a.game(id).halt?.reason}")
+        assertEquals(0, Correspondence.slotsUsed(a.c.games, a.c.seats, a.c.ticket))
+        assertEquals(5, rows().size, "all still listed for their 48 h")
+        assertNotNull(done(a.createInvite(Side.WHITE, 3)), "a new Game starts")
+    }
+
+    @Test
+    fun `a Game stopped as Update Chess holds its slot, since an update lets it go on (PV101)`() = runBlocking<Unit> {
+        val ids = fiveStopped(List(5) { HaltReason.NEEDS_UPDATE })
+        for (id in ids) assertTrue(a.game(id).takesASlot)
+        assertEquals(5, Correspondence.slotsUsed(a.c.games, a.c.seats, a.c.ticket))
+        refused(a.createInvite(Side.WHITE, 3), Refusal.CAP_REACHED)
     }
 }
