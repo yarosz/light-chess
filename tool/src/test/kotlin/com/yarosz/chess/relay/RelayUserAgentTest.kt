@@ -2,7 +2,6 @@ package com.yarosz.chess.relay
 
 import com.yarosz.chess.BuildConfig
 import java.io.File
-import java.net.ServerSocket
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -15,7 +14,7 @@ import kotlinx.coroutines.runBlocking
 
 /** What the Relay reads from every request's `User-Agent` to count it by version (PV64, chessfax/relay PV64). */
 class RelayUserAgentTest {
-    private val server = ServerSocket(0)
+    private val server = loopbackServer()
     private val userAgents = LinkedBlockingQueue<String>()
 
     init {
