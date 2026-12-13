@@ -1,5 +1,6 @@
 package com.yarosz.chess
 
+import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.relay.Feedback
 import com.yarosz.chess.relay.OkHttpTransport
 import com.yarosz.chess.relay.Protocol
@@ -180,20 +181,19 @@ class BetaHomeTest {
         filesDir.deleteRecursively()
     }
 
-    private fun entries(unseen: Boolean?, beta: Boolean) = HomeRows.of(unseen, beta = beta).map { it.entry }
+    /** Settings' rows as the Settings page asks for them: Beta feedback while beta is on and Play online is there (a Relay URL). */
+    private fun entries(online: Boolean, beta: Boolean) = SettingsMenu.of(PieceSet.DEFAULT, online, betaFeedback = beta && online).map { it.entry }
 
     @Test
-    fun `beta on puts Beta feedback last before Settings, and it opens its own place`() {
-        val rows = HomeRows.of(unseen = false, beta = true)
-        assertEquals(listOf("Puzzles", "Play the computer", "Play in person", "Play online", "History", "Beta feedback", "Settings"), rows.map { it.text })
-        assertEquals(Place.BETA_FEEDBACK, Navigation.open(HomeEntry.BETA_FEEDBACK, gameInProgress = false))
-        assertNull(Navigation.mode(Place.BETA_FEEDBACK), "it writes no mode")
+    fun `beta on puts Beta feedback in Settings above About, and Home keeps its six rows`() {
+        assertEquals(SettingsEntry.BETA_FEEDBACK, entries(online = true, beta = true).dropLast(1).last())
+        assertEquals(listOf("Puzzles", "Play the computer", "Play in person", "Play online", "History", "Settings"), HomeRows.of(unseen = false).map { it.text })
     }
 
     @Test
     fun `beta off, or no Relay URL, shows no Beta feedback row`() {
-        assertTrue(HomeEntry.BETA_FEEDBACK !in entries(unseen = false, beta = false))
-        assertTrue(HomeEntry.BETA_FEEDBACK !in entries(unseen = null, beta = true))
+        assertTrue(SettingsEntry.BETA_FEEDBACK !in entries(online = true, beta = false))
+        assertTrue(SettingsEntry.BETA_FEEDBACK !in entries(online = false, beta = true))
     }
 
     @Test
@@ -201,6 +201,6 @@ class BetaHomeTest {
         BetaOwner.of(filesDir, available = true).set(true)
         BetaOwner.forget(filesDir)
         val beta = BetaOwner.of(filesDir, available = false)
-        assertTrue(HomeEntry.BETA_FEEDBACK !in entries(unseen = false, beta = beta.on.value))
+        assertTrue(SettingsEntry.BETA_FEEDBACK !in entries(online = true, beta = beta.on.value))
     }
 }

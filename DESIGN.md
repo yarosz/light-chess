@@ -41,8 +41,10 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
 - Settings (`MenuPage.SETTINGS`, rows from `SettingsMenu`, PV72): the top bar with the back arrow
   and the title "Settings", then "Pieces · Geometric" (the board Menus' row with its set drawn, N17,
   N19; a tap moves to the next set and the page stays), "Notifications" (only while Play online is on
-  and Chess can notify; opens the Notifications page, PV52) and "About" (opens About). Pieces stays
-  in every board's Menu too.
+  and Chess can notify; opens the Notifications page, PV52), "Beta feedback" (only while beta is on
+  and Play online is there; opens Beta feedback, PV76) and "About" (opens About). Pieces stays in
+  every board's Menu too. Seven taps on About's version line ask (PV76):
+  "Turn on beta features? They may change or break, and you can send feedback from Settings."
 - Launch (`Navigation.launch`, N16): the place last used (`mode.txt`) is pushed over Home on the
   activity's first show, before Home is drawn: for Puzzles the Puzzles page and the board over it
   (so Chess opens on the board and back walks down the levels), else the computer's board or the Play
@@ -59,9 +61,9 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
 - Every Menu page is its own screen (S3, N6): the computer's Moves and New game, a Correspondence
   Game's Moves and Rename. A second tap ("Tap again to resign") changes its row in place.
 - The wheel (PV80): every page leaves it with LightOS, for brightness, and scrolls by touch only.
-  Home's rows fit the LP3 (40 dp top bar, 16 dp, then up to six 53 dp `Heading` rows, LD1,
-  `HomeTest`; with beta on, its seventh row, Beta feedback, sets every row's padding to 7 dp in place
-  of 10 dp, 47 dp rows, until the owner rules, PV98), as do the Puzzles page, the Player Rating page, Settings (`SettingsTest`) and the
+  Home's rows fit the LP3 (40 dp top bar, 16 dp, then at most six 53 dp `Heading` rows, LD1,
+  `HomeTest`; with beta on, Beta feedback is a Settings row above About, so Home keeps its six), as do
+  the Puzzles page, the Player Rating page, Settings (six rows with beta on, `SettingsTest`) and the
   Puzzle board's and Games Review's Menus; Missed, Past Puzzles and the Game Menus may scroll.
 
 ## Layout (R1.8, layout E: E1-E3, E12-E14)

@@ -10,10 +10,10 @@ import kotlin.test.assertTrue
 class HomeTest {
 
     @Test
-    fun `Home lists its rows in N11's order, Beta feedback while beta is on, Settings last with its asterisk after an update (PV72, PV75, PV76, PV98)`() {
-        val rows = HomeRows.of(unseen = true, whatsNew = true, beta = true)
+    fun `Home lists its rows in N11's order, Settings last with its asterisk after an update (PV72, PV75, PV98)`() {
+        val rows = HomeRows.of(unseen = true, whatsNew = true)
         assertEquals(
-            listOf("Puzzles", "Play the computer", "Play in person", "Play online*", "History", "Beta feedback", "Settings*"),
+            listOf("Puzzles", "Play the computer", "Play in person", "Play online*", "History", "Settings*"),
             rows.map { it.text },
         )
         assertEquals(HomeEntry.entries, rows.map { it.entry }, "one row per entry, in the enum's order")
@@ -41,25 +41,22 @@ class HomeTest {
 
     /**
      * N11 with N10's rule, at LD1's size: Home's rows under the top bar fit the LP3's app area, with
-     * or without beta. Six rows ("Play in person" and "Settings*" included, PV75, PV98) keep LD1's
-     * [Rows.HOME_ROW_PADDING]; seven (Beta feedback, PV76) fit only at [Rows.HOME_ROW_PADDING_SEVEN].
+     * whatever beta is: Beta feedback is in Settings, so Home has six rows at most ("Play in person" and
+     * "Settings*" included, PV75, PV98), each with LD1's [Rows.HOME_ROW_PADDING].
      * A `Heading` row is 38 design px at a line height of 1.35 (33.3 dp on the LP3) and its padding
      * above and below, each on one line; the bar is 40 dp and [Rows.HOME_TOP] sits above the first row.
      */
     @Test
-    fun `Home fits one screen on the LP3, beta on or off (N11, N10, LD1)`() {
+    fun `Home fits one screen on the LP3 (N11, N10, LD1)`() {
         val line = AkkuratProxy.size(38f) * 1.35f
         val room = 360f - 2 * 24f
         fun height(rows: List<HomeRow>): Float = 40f + Rows.HOME_TOP.value + rows.sumOf { row ->
             val lines = if (AkkuratProxy.width(row.text, 38f) <= room) 1 else 2
-            (lines * line + 2 * Rows.homeRowPadding(rows.size).value).toDouble()
+            (lines * line + 2 * Rows.HOME_ROW_PADDING.value).toDouble()
         }.toFloat()
-        for (beta in listOf(false, true)) {
-            val rows = HomeRows.of(true, whatsNew = true, beta = beta)
-            assertEquals(if (beta) 7 else 6, rows.size)
-            assertTrue(height(rows) <= 389f, "beta $beta: ${height(rows)} dp of 389")
-        }
-        assertEquals(Rows.HOME_ROW_PADDING, Rows.homeRowPadding(6), "six rows keep LD1's spacing")
+        val rows = HomeRows.of(true, whatsNew = true)
+        assertEquals(6, rows.size)
+        assertTrue(height(rows) <= 389f, "${height(rows)} dp of 389")
     }
 
     @Test

@@ -751,3 +751,6 @@ PgnRecord
 
 # The benchmark build's hook for timing a screen as it opens (decision log PV97).
 ScreenTiming
+# The beta switch's question (decision log PV76), with Beta feedback in Settings (Home option 1): "change"
+# is the plain verb, not a Move.
+Turn on beta features? They may change or break, and you can send feedback from Settings.
