@@ -206,17 +206,27 @@ check_scan() {
   # Light's public address for Tool submissions, from its SDK README (RELEASING.md), names no person.
   local allow='noreply@anthropic\.com|users\.noreply\.github\.com|lightsdk-dev\.jks|\b10\.0\.2\.[23]\b'
   allow+='|tools@thelightphone\.com'
-  # BoundaryTest's refused Relay URL with a userinfo part (PV58): a URL, not an address.
-  allow+='|https://staging\.chessfax\.com@chessfax\.com'
+  # ChessFax's privacy contact, published in chessfax/relay's docs/privacy.md: the service's, no person's.
+  allow+='|privacy@chessfax\.com'
+  # BoundaryTest's refused Relay URLs with a userinfo part (PV58): URLs, not addresses.
+  allow+='|https://staging\.chessfax\.com@chessfax\.com|http://127\.0\.0\.1@chessfax\.com'
+  # WorkManager's job tag, `@androidx.work.systemjobscheduler@<package>`: Chess's, the preview build's, and
+  # battery-test.sh's other app. Not an address. Also battery-test.sh's fake dns-sd host.
+  allow+='|systemjobscheduler@com\.yarosz\.chess(\.preview)?|systemjobscheduler@com\.example\.other'
+  allow+='|fake-host\.local\.'
+  # Perl's s/// with an empty pattern reuses the last match, so an empty allow list would strip the wrong text.
+  [ -n "$allow" ] || die "scan: the allow list is empty"
   local private="" hits
   if [ -n "${RELEASE_SCAN_PRIVATE:-}" ]; then
     [ -f "$RELEASE_SCAN_PRIVATE" ] || die "RELEASE_SCAN_PRIVATE names no file"
     private=$(grep -v '^[[:space:]]*$' "$RELEASE_SCAN_PRIVATE" | paste -sd'|' -)
   fi
-  # Generic patterns match case-sensitively, private ones in any case.
+  # Generic patterns match case-sensitively, private ones in any case. An allowed text is taken out of
+  # the line before the patterns run, so it never hides anything else on its line.
   flag() {
-    { grep -E "$pat" <<<"$1" || true; [ -z "$private" ] || grep -iE "$private" <<<"$1" || true; } \
-      | grep -vE "$allow" || true
+    PAT=$pat ALLOW=$allow PRIVATE=$private perl -ne '
+      ($s = $_) =~ s/$ENV{ALLOW}//g;
+      print if $s =~ /$ENV{PAT}/ || ($ENV{PRIVATE} ne "" && $s =~ /$ENV{PRIVATE}/i);' <<<"$1"
   }
 
   # 1. Tracked files as staged (the index: HEAD plus anything added for the next commit). git grep's
