@@ -1,6 +1,8 @@
 package com.yarosz.chess.correspondence
 
+import com.yarosz.chess.FriendRows
 import com.yarosz.chess.relay.FakeRelay
+import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.RelayClient
 import com.yarosz.chess.relay.RelayResponse
 import com.yarosz.chess.relay.RelayTransport
@@ -117,7 +119,7 @@ class UpdateChessTest {
         val id = stopped("1.0.0")
         // correspondence.json as a Tool before Halt.toolVersion wrote it.
         val file = File(a.dir, CorrespondenceStore.FILE)
-        val old = file.readText().replace(""","toolVersion":"1.0.0"""", "").replace(""","pendingDropped":false""", "")
+        val old = file.readText().replace(""","toolVersion":"1.0.0"""", "").replace(""","pendingDropped":false""", "").replace(""","stoppedAt":null""", "")
         assertTrue("toolVersion" !in old)
         assertTrue(""""halt":{"reason":"NEEDS_UPDATE","detail":"a later protocol"}""" in old, old)
         file.writeText(old)
@@ -146,12 +148,67 @@ class UpdateChessTest {
             val saved = assertNotNull(a.store.load())
             a.store.save(saved.with(assertNotNull(saved.game(id)).copy(halt = Halt(reason, "kept"))))
             val updated = open("1.1.0")
-            assertEquals(Halt(reason, "kept"), updated.game(id)?.halt, "$reason")
+            assertEquals(Halt(reason, "kept", stoppedAt = relay.now), updated.game(id)?.halt, "$reason: counted from when this version first saw it (PV101)")
             assertFalse(updated.hasWork, "$reason")
             val before = requests
             updated.syncAll()
             assertEquals(before, requests, "$reason: no request")
         }
         assertTrue(relay.entries(id).isEmpty())
+    }
+
+    @Test
+    fun `a Game stopped as Update Chess can't be hidden`() = runBlocking<Unit> {
+        val id = stopped()
+        val same = open("1.0.0")
+        refused(same.hide(id), Refusal.NOT_ALLOWED)
+        assertFalse(assertNotNull(same.game(id)).hidden)
+        assertFalse(assertNotNull(open("1.0.0").game(id)).hidden, "not saved hidden")
+    }
+
+    @Test
+    fun `a Game hidden while stopped as Update Chess comes back when an update lifts the stop`() = runBlocking<Unit> {
+        val id = stopped()
+        // Hidden as Chess before this fix allowed.
+        val saved = assertNotNull(a.store.load())
+        a.store.save(saved.with(assertNotNull(saved.game(id)).copy(hidden = true)))
+        val stale = open("1.0.0")
+        assertTrue(FriendRows.of(stale.games, stale.seats, relay.now).none { it.gameId == id }, "off Play online while stopped")
+        assertEquals(0, Correspondence.slotsUsed(stale.games, stale.seats, stale.ticket))
+
+        val updated = open("1.1.0")
+        val lifted = assertNotNull(updated.game(id))
+        assertNull(lifted.halt)
+        assertFalse(lifted.hidden)
+        updated.syncAll()
+        assertEquals(listOf("e2e4"), relay.entries(id).map { it.uci })
+        assertEquals(1, Correspondence.slotsUsed(updated.games, updated.seats, updated.ticket), "counted in its slot")
+
+        b.c.syncAll()
+        done(b.c.play(id, b.move(id, "e7e5")))
+        updated.syncAll()
+        val game = assertNotNull(updated.game(id))
+        assertEquals(2, game.log?.game?.ply, "the opponent's Move is read")
+        assertTrue(game.yourMove)
+        val row = FriendRows.of(updated.games, updated.seats, relay.now).single { it.gameId == id }
+        assertEquals(id, row.gameId, "listed on Play online, the user's Move")
+        // Saved unhidden: a relaunch keeps it listed.
+        val again = open("1.1.0")
+        assertFalse(assertNotNull(again.game(id)).hidden)
+        assertTrue(FriendRows.of(again.games, again.seats, relay.now).any { it.gameId == id })
+    }
+
+    @Test
+    fun `a Game stopped as Update Chess is never removed, by the user or by time (PV101)`() = runBlocking<Unit> {
+        val id = stopped()
+        refused(open("1.0.0").remove(id), Refusal.NOT_ALLOWED)
+        relay.now += 30 * Protocol.DAY_MS
+        val same = open("1.0.0")
+        same.syncAll()
+        val game = assertNotNull(same.game(id), "still on the phone, past any 48 h")
+        assertEquals(HaltReason.NEEDS_UPDATE, game.halt?.reason)
+        assertNull(game.halt?.stoppedAt)
+        assertNull(game.leavesAt)
+        assertEquals("e2e4", game.pending?.uci, "the Move waits for the update")
     }
 }

@@ -710,7 +710,6 @@ OnboardingOffer
 Rematch declined
 Tap again to hide
 Takes it off Play online. History keeps it.
-Takes it off Play online.
 This game was deleted. Hide it to free its place.
 
 # In-person Games (decision log PV98-PV100): the save file, its store and owner, the screen and view
@@ -726,3 +725,13 @@ InPersonScreen
 InPersonViewModel
 Facing
 Game in person
+
+# Stopped Games (decision log PV101): the owner's copy. "Remove" is Remove game (CONTEXT.md), which
+# deletes a Stopped Game; Hide game's _Avoid_ "remove" is about a finished Game in History. "lost its
+# seat" is the Seat Lost stop, not a Failed Attempt. "stopped keeping" says ChessFax no longer holds the
+# Game (C6), which the Public Log never loses.
+ChessFax stopped keeping this game: it went 30 days without a move.
+Removed in ${timeLeft(ms)}.
+Removes it from Chess now.
+Tap again to remove
+This phone lost its seat in this game. It can't be played here again.

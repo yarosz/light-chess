@@ -216,7 +216,7 @@ class ContactsTest {
     }
 
     @Test
-    fun `an offer lapses when the Relay deletes its Game, and hiding that Game keeps no key`() = runBlocking<Unit> {
+    fun `an offer lapses when the Relay deletes its Game, and removing that Game keeps no key`() = runBlocking<Unit> {
         val id = matched()
         done(a.c.offerContact(id))
         assertTrue(a.game(id).exchange!!.awaitingKey)
@@ -224,8 +224,8 @@ class ContactsTest {
         a.c.syncAll()
         assertEquals(HaltReason.GONE, a.game(id).halt?.reason)
         assertNull(a.game(id).exchange?.keys, "the key pair goes with the Game")
-        done(a.c.hide(id))
-        assertEquals(true, a.game(id).hidden)
+        done(a.c.remove(id))
+        assertNull(a.c.game(id))
         assertFalse("privateKey" in file(a))
     }
 

@@ -384,6 +384,8 @@ class FriendOwner(
 
     fun hide(gameId: String, done: (Delivery) -> Unit = {}) = run(gameId, notify = false, done = done) { correspondence.hide(gameId) }
 
+    fun remove(gameId: String, done: (Delivery) -> Unit = {}) = run(gameId, notify = false, done = done) { correspondence.remove(gameId) }
+
     fun rename(gameId: String, label: String) = run(gameId, notify = false) { correspondence.rename(gameId, label) }
 
     // ---- Contacts (PV70): "Exchange fax numbers" and the Fax numbers pages ---------------------------

@@ -418,7 +418,7 @@ class FaxNumbersTest {
         val waiting = CorrespondenceGame("g".repeat(64), Seat(Side.WHITE, "s".repeat(64)), "2.0", 3, label = "Ana", invite = OpenInvite(expiresAt = 1), contactInvite = "i".repeat(64), contactId = "c")
         val lost = waiting.copy(halt = Halt(HaltReason.SEAT_LOST))
         assertFalse(lost.takesASlot)
-        assertTrue(lost.copy(contactInvite = null).takesASlot, "a code's keeps PV77's count")
+        assertFalse(lost.copy(contactInvite = null).takesASlot, "a code's neither: a lost Seat never goes on (PV101)")
         assertTrue(FriendRows.of(listOf(lost), emptyList(), 0).single().menu)
         assertEquals("c", FriendRows.of(listOf(waiting), emptyList(), 0).single().sentTo, "a waiting one opens its Sent page")
     }

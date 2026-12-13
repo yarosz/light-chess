@@ -46,7 +46,7 @@ class CancelGameTest {
 
     private fun Phone.sawCancel(id: String, pendingDropped: Boolean = false) {
         val game = game(id)
-        assertEquals(Halt(HaltReason.CANCELLED, pendingDropped = pendingDropped), game.halt)
+        assertEquals(Halt(HaltReason.CANCELLED, pendingDropped = pendingDropped, stoppedAt = c.serverNow()), game.halt)
         assertNull(game.pending)
         assertFalse(game.takesASlot)
         assertEquals(0, slots())
@@ -66,9 +66,9 @@ class CancelGameTest {
             assertTrue(relay.cancelled(id))
             other.c.syncAll()
             other.sawCancel(id)
-            done(other.c.hide(id))
-            assertEquals(true, other.c.game(id)?.hidden, "hidden, not dropped (PV96)")
             assertTrue(FinishedGames.merge(emptyList(), other.c.games).none { it.record.game == other.log(id).game }, "never in History")
+            done(other.c.remove(id))
+            assertNull(other.c.game(id), "removed at once (PV101)")
         }
     }
 
@@ -260,7 +260,7 @@ class CancelGameTest {
             assertNull(done(black.c.cancelGame(id)))
             white.c.syncAll()
             white.sawCancel(id)
-            done(white.c.hide(id))
+            done(white.c.remove(id))
             relay.now = FakeRelay.START
         }
     }

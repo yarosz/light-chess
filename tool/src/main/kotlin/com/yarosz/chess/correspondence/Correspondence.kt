@@ -173,21 +173,47 @@ class Correspondence(
      * The saved Games, with every "Update Chess" stop lifted that another version of the Tool
      * recorded, or that has no version (V6). The next [syncAll] reads those Games again and sends
      * their Pending Entry (V7 applies as usual); a Game this version still can't read stops again,
-     * recorded with this version. Every other stop stays. The file changes with the next save.
+     * recorded with this version, and a Game hidden while stopped comes back (PV101). Every other stop
+     * stays. The file changes with the next save.
+     *
+     * A stop saved before [Halt.stoppedAt] counts from now, saved at once so a relaunch never restarts
+     * its 48 h; a stopped Game past its 48 h is deleted (PV101).
      */
     @Volatile
     private var data: CorrespondenceData = (store.load() ?: CorrespondenceData()).let { saved ->
-        saved.copy(games = saved.games.map { if (it.halt?.let(::liftedHere) == true) it.copy(halt = null) else it })
+        val now = clock() + saved.clockOffset
+        val stamped = saved.copy(games = saved.games.map { stamped(it, now) })
+        if (stamped != saved) store.save(stamped)
+        val loaded = stamped.copy(games = stamped.games.map { if (it.halt?.let(::liftedHere) == true) it.copy(halt = null, hidden = false) else it })
+        expired(loaded, now)
     }
 
     private fun liftedHere(halt: Halt): Boolean = halt.reason == HaltReason.NEEDS_UPDATE && halt.toolVersion != toolVersion
+
+    private fun stamped(game: CorrespondenceGame, now: Long): CorrespondenceGame {
+        val halt = game.halt ?: return game
+        if (halt.stoppedAt != null || halt.reason == HaltReason.NEEDS_UPDATE) return game
+        return game.copy(halt = halt.copy(stoppedAt = now))
+    }
+
+    /** [data] without the stopped Games whose 48 h are over (PV101), saved when that drops one. */
+    private fun expired(data: CorrespondenceData, now: Long): CorrespondenceData {
+        val gone = data.games.filter { game -> game.leavesAt?.let { now >= it } == true }
+        if (gone.isEmpty()) return data
+        return gone.fold(data) { d, g -> d.without(g.gameId) }.also(store::save)
+    }
 
     /**
      * The Games, and below the Seats being taken: with fax numbers off (PV79) a Contact Invite not yet
      * started and a yes to one saved offline are hidden, shown nowhere and counted in no slot, as their
      * Contacts are; they come back with fax numbers.
      */
-    val games: List<CorrespondenceGame> get() = if (faxNumbers()) data.games else data.games.filterNot { it.contactInvite != null && it.stage == Stage.WAITING }
+    val games: List<CorrespondenceGame>
+        get() {
+            val now = serverNow()
+            val kept = data.games.filterNot { game -> game.leavesAt?.let { now >= it } == true }
+            return if (faxNumbers()) kept else kept.filterNot { it.contactInvite != null && it.stage == Stage.WAITING }
+        }
 
     /** Seats being taken that the Relay hasn't confirmed yet (W9). */
     val seats: List<PendingSeat> get() = data.seats.filter { !it.withdrawing && (faxNumbers() || it.contactInvite == null) }
@@ -292,15 +318,23 @@ class Correspondence(
     }
 
     /**
-     * Takes a Game that is over or stopped off Play online (PV96). Nothing is dropped: History keeps a
-     * finished Game, and the Relay deletes the Game on its own (C6).
+     * Takes a finished Game off Play online (PV96), unless "Update Chess" stopped it. Nothing is dropped:
+     * History keeps it, and the Relay deletes the Game on its own (C6).
      */
     suspend fun hide(gameId: String): Delivery = locked {
         val game = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
-        if (game.stage != Stage.OVER && game.halt == null) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, game)
+        if (!game.hideable) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, game)
         val hidden = game.copy(hidden = true)
         save(data.with(hidden))
         Delivery.Done(hidden)
+    }
+
+    /** Remove game (PV101): deletes a Game stopped before its end, at once. It was never in History. */
+    suspend fun remove(gameId: String): Delivery = locked {
+        val game = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
+        if (!game.removable) return@locked Delivery.Refused(Refusal.NOT_ALLOWED, game)
+        save(data.without(gameId))
+        Delivery.Done(null)
     }
 
     /**
@@ -709,6 +743,7 @@ class Correspondence(
         try {
             // A exchange's deadline may have passed since the last save: its keys go before anything is read for them (PV70).
             if (settled(data) != data) save(data)
+            data = expired(data, serverNow())
             val fax = faxNumbers()
             withdrawal()
             overCap()
@@ -1623,9 +1658,15 @@ class Correspondence(
         }
     }
 
-    /** This Game stopped for [reason]; an "Update Chess" stop records this Tool's version (V6). */
-    private fun CorrespondenceGame.halted(reason: HaltReason, detail: String = "", pendingDropped: Boolean = false): CorrespondenceGame =
-        copy(halt = Halt(reason, detail, toolVersion.takeIf { reason == HaltReason.NEEDS_UPDATE }, pendingDropped))
+    /**
+     * This Game stopped for [reason]; an "Update Chess" stop records this Tool's version (V6), every other
+     * stop when it stopped (PV101), kept if the Game had stopped already.
+     */
+    private fun CorrespondenceGame.halted(reason: HaltReason, detail: String = "", pendingDropped: Boolean = false): CorrespondenceGame {
+        val update = reason == HaltReason.NEEDS_UPDATE
+        val stoppedAt = if (update) null else halt?.stoppedAt ?: serverNow()
+        return copy(halt = Halt(reason, detail, toolVersion.takeIf { update }, pendingDropped, stoppedAt))
+    }
 
     companion object {
         /** The cap on Games at once (E7, F9). */

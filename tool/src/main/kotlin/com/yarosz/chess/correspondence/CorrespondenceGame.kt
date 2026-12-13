@@ -60,6 +60,11 @@ data class Halt(
     val toolVersion: String? = null,
     /** [HaltReason.CANCELLED]: the user's first Move was waiting to send and was dropped with the Game. */
     val pendingDropped: Boolean = false,
+    /**
+     * When the Game stopped, in Relay time (PV101), for every reason but [HaltReason.NEEDS_UPDATE]. A stop
+     * saved before this field gets the moment this version first loads it, saved once.
+     */
+    val stoppedAt: Long? = null,
 )
 
 /** Where a Correspondence Game is: waiting for its invite to be redeemed, being played, or over. */
@@ -206,10 +211,29 @@ data class CorrespondenceGame(
 
     /**
      * Counts toward the cap of five (E7, F9): an open invite (a rematch offer's included) or a Game being
-     * played. A Game the Opponent cancelled (PV81), or a Contact Invite whose Seat was lost, holds none: nothing more can come of it (PV79).
+     * played, and a Game stopped as "Update Chess", which an update lets go on. Every other stop is final,
+     * so the Game holds none, for its 48 h on the phone too (PV101).
      */
     val takesASlot: Boolean
-        get() = !hidden && stage != Stage.OVER && halt?.reason != HaltReason.GONE && halt?.reason != HaltReason.CANCELLED && !(halt?.reason == HaltReason.SEAT_LOST && contactInvite != null && stage == Stage.WAITING)
+        get() = !hidden && stage != Stage.OVER && (halt == null || halt.reason == HaltReason.NEEDS_UPDATE)
+
+    /**
+     * Hide game is offered (PV96): the Game is finished, and not stopped as "Update Chess", which an
+     * update lifts (V6). A Game stopped before its end has Remove game instead ([removable], PV101).
+     */
+    val hideable: Boolean
+        get() = stage == Stage.OVER && halt?.reason != HaltReason.NEEDS_UPDATE
+
+    /**
+     * A Game stopped before its end by anything but "Update Chess" (PV101): Remove game deletes it, and it
+     * leaves Chess by itself at [leavesAt]. It was never in History, which lists finished Games only.
+     */
+    val removable: Boolean
+        get() = halt != null && halt.reason != HaltReason.NEEDS_UPDATE && stage != Stage.OVER
+
+    /** When a [removable] Game leaves Chess by itself: [STOPPED_KEPT_MS] after it stopped (PV101). */
+    val leavesAt: Long?
+        get() = halt?.stoppedAt?.takeIf { removable }?.plus(STOPPED_KEPT_MS)
 
     /** This phone's invite to a Contact, still at its id(n) on the Relay: waiting, its Seat not lost (PV79). */
     val isOwnContactInvite: Boolean
@@ -347,3 +371,6 @@ data class PendingSeat(
 ) {
     override fun toString() = "PendingSeat(${code ?: gameId ?: "contact"})"
 }
+
+/** How long a stopped Game stays on the phone before it leaves by itself (PV101). */
+const val STOPPED_KEPT_MS = 48 * 3_600_000L

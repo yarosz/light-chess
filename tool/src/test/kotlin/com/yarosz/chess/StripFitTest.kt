@@ -463,14 +463,20 @@ class StripFitTest {
 
     /**
      * A stopped Correspondence Game's Menu opens with why it stopped (W4, W13): each sentence fits in
-     * two Menu lines, the room the out-of-sync line takes.
+     * two Menu lines, the room the out-of-sync line takes. The owner's lines for a Game ChessFax stopped
+     * keeping and for a lost Seat take three (PV101). Under it, when it is removed, and Remove game's rows, one line each.
      */
     @Test
     fun theMenuStopLinesFitTwoLines() {
         val room = MENU_WIDTH_DP - 2 * MENU_PADDING_DP
-        for (line in listOf(UiCopy.OUT_OF_SYNC_ROW, UiCopy.UPDATE_CHESS_ROW, UiCopy.GAME_DELETED_ROW, UiCopy.SEAT_LOST)) {
-            val lines = wrap(line, room)
-            assertTrue(lines.size <= 2, "\"$line\" needs ${lines.size} Menu lines: $lines")
+        val most = mapOf(
+            UiCopy.OUT_OF_SYNC_ROW to 2, UiCopy.UPDATE_CHESS_ROW to 2, UiCopy.SEAT_LOST_ROW to 3, UiCopy.GAME_DELETED_ROW to 3,
+            UiCopy.removedIn(48 * 3_600_000L) to 1, UiCopy.removedIn(47 * 3_600_000L) to 1, UiCopy.removedIn(59 * 60_000L) to 1,
+            UiCopy.REMOVE_GAME to 1, UiCopy.REMOVE_CONFIRM to 1, UiCopy.REMOVE_GAME_NOTE to 1,
+        )
+        for ((line, lines) in most) {
+            val wrapped = wrap(line, room)
+            assertTrue(wrapped.size <= lines, "\"$line\" needs ${wrapped.size} Menu lines: $wrapped")
         }
     }
 

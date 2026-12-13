@@ -440,8 +440,10 @@ object UiCopy {
     const val UPDATE_CHESS = "Update Chess"
     const val UPDATE_CHESS_ROW = "Update Chess to continue this game"
     const val GAME_DELETED = "Game deleted"
-    const val GAME_DELETED_ROW = "This game was deleted. Hide it to free its place."
+    /** PV101: ChessFax stopped keeping the Game (C6). Never "deleted": the Public Log keeps every finished Game. */
+    const val GAME_DELETED_ROW = "ChessFax stopped keeping this game: it went 30 days without a move."
     const val SEAT_LOST = "Seat lost"
+    const val SEAT_LOST_ROW = "This phone lost its seat in this game. It can't be played here again."
 
     /** PV81: a Game cancelled before White's first Move. Never "deleted": it has no Result and is not in History. */
     const val GAME_CANCELLED = "Game cancelled"
@@ -476,8 +478,14 @@ object UiCopy {
     const val HIDE_GAME = "Hide game"
     const val HIDE_CONFIRM = "Tap again to hide"
 
-    /** Below "Tap again to hide" (PV96): a finished Game stays in History; one stopped before its end was never there. */
-    fun hideGameNote(over: Boolean) = if (over) "Takes it off Play online. History keeps it." else "Takes it off Play online."
+    /** Below "Tap again to hide" (PV96): only a finished Game is hidden, and History keeps it. */
+    const val HIDE_GAME_NOTE = "Takes it off Play online. History keeps it."
+
+    /** PV101 (owner's copy): a Game stopped before its end, under its reason line, in Time Left's units. */
+    fun removedIn(ms: Long) = "Removed in ${timeLeft(ms)}."
+    const val REMOVE_GAME = "Remove game"
+    const val REMOVE_CONFIRM = "Tap again to remove"
+    const val REMOVE_GAME_NOTE = "Removes it from Chess now."
     const val INVITE = "Invite"
     const val SAVE = "Save"
 
