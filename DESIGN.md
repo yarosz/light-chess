@@ -539,7 +539,7 @@ The Menu while a Game shows, top to bottom (`GameMenu`; only this board's action
 - "New game": the new-game page, its own screen over the Menu; "START GAME" in its bottom bar (LD2)
   returns to the board. The page scrolls by touch; the wheel stays with LightOS (PV80).
 
-Games, on Home, lists the finished Games, newest first, at most 50 (B7): "2026.09.28 · Level 3 · Won"
+History, on Home, lists every finished Game, newest first (PV97): "2026.09.28 · Level 3 · Won"
 (Won, Lost, Draw or Unfinished); "No finished Games yet" when empty. A tap opens the Game at its
 Result; the wheel reviews its Moves, and Back (the top bar's arrow or the system's) returns to the list.
 An In-person Game's row has "In person" where the Level goes and names the Result by colour (PV100):
@@ -676,6 +676,7 @@ set (`RelayConfig`, W8).
 | Stopped | "Out of sync", "Update Chess", "Game deleted" or "Seat lost" | the mark |
 | The Result | R4.13's copy, "You won on time", "You lost on time", "Draw: dead position" | Rematch, the mark |
 | Our rematch offer | "Rematch sent" | the mark |
+| Our rematch offer, declined (PV96) | "Rematch declined" | the mark |
 | Theirs | "Rematch?" | Accept, Decline, the mark |
 | For 5 s after a rollback or refusal | "Not yet", "Offer not sent", "ChessFax refused that move", or the Refusal's copy | the mark |
 | Review | "Review · 12 of 40" | Latest |
@@ -804,7 +805,7 @@ and EFGH will be cancelled.", "Your 3 invites will be cancelled.").
 - One Contact, titled with its name: "Invite to a game" (or "Invite sent · Expires in 47h", or
   "Invites you · 47h"), "Rename", `"Forget $name"`, then lightened `"First played $date"` in the Games
   list's date style ("First played 2026.12.08", the day the exchange was made). Forget works in place,
-  like Forget game: "Tap again to forget" with `"$name isn't told. Their invites stop reaching you.
+  like Hide game: "Tap again to forget" with `"$name isn't told. Their invites stop reaching you.
   Games you are playing go on."` under it. After a lapsed invite the page starts with `"$name didn't
   answer"`, lightened: showing the page clears it, and the line stays while the page does. After a NO
   to their invite, "Invite to a game" is the lightened `"$name's invite ends in 47h"` until it ends,

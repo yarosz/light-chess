@@ -195,8 +195,8 @@ _Avoid_: tip, suggestion, hint (alone)
 **In-person Game**:
 A Game two people play on one phone. White moves first. There is no clock, no Level, no Game Hint
 and no Seat. Either Side may take back the last Move. A resignation is the Side to move's, and a draw
-is agreed at once. It never connects, is never rated and never goes to the Public Log. Home's row is
-"Play in person".
+is agreed at once. It never connects, is never rated and never goes to the Public Log. Finished, it is
+kept in History. Home's row is "Play in person".
 _Avoid_: IRL Game, in real life, couch mode, hot seat, pass and play, over the board, local game
 
 ## Playing online
@@ -240,7 +240,7 @@ Tool, loses the Seat.
 _Avoid_: player, account
 
 **Cap of five**:
-At most five things in play on one phone at once (decision log E7, F9, PV77), each using one slot: a
+At most five things in play on one phone at once (decision log E7, F9, PV77), each holding one slot: a
 Correspondence Game not over, an open invite (an unused Invite Code or the user's rematch offer), a
 Seat being taken, and a waiting Ticket. Play online's title counts the slots in use ("Play online ·
 3 of 5"); the Relay's rate limits and the batched sync are sized for five. A slot is the cap's unit,
@@ -390,10 +390,17 @@ same Time Control. Each Game gets one offer, which the other Seat accepts or dec
 offer is that Game's answer: it offers no other.
 _Avoid_: return game, revenge
 
+**History**:
+Home's page of the finished Games this phone keeps, newest first: against the computer, in person and
+online (PV73). It is not the Public Log.
+_Avoid_: Games page (its name before PV73)
+
 **History file**:
 Where a finished Game is kept once nothing more can happen to it (PV97): `history.json` for online
-Games, `history-computer.json` for Games against the computer, one file per source, each written only
-when a Game finishes. History lists their rows without opening the Games.
+Games, `history-computer.json` for Games against the computer and `history-in-person.json` for
+In-person Games. An online Game moves there once its Games and their Contact exchange need nothing
+more; for the other two, every finished Game moves but the newest, which a Takeback can reopen.
+History lists their rows without opening the Games.
 _Avoid_: archive, log (the Public Log is another thing)
 
 **Hide game**:
@@ -429,17 +436,20 @@ A Game has at most one; it is sent again until the Relay stores it, or rolled ba
 moved on so that it no longer makes sense.
 _Avoid_: queued move, outbox
 
-**Stopped**:
-A Correspondence Game that nothing more is sent or accepted for: Out of Sync, waiting for the user to
-update Chess, deleted by the Relay, cancelled by the Opponent, or its Seat lost. It counts toward
-the five Games until the user forgets it, unless it was deleted or cancelled, which frees the slot at once.
-_Avoid_: frozen, broken
+**Stopped Game**:
+A Correspondence Game stopped before its end, which nothing more is sent or accepted for: Out of Sync,
+waiting for the user to update Chess, deleted by the Relay, cancelled by the Opponent, or its Seat lost.
+Only one stopped as "Update Chess" holds a slot, since an update lets it go on; any other stays until
+Remove game, or 48 h after it stopped, and holds no slot (PV101). A finished Game that the Relay
+deletes later stays a finished Game, under Hide game.
+_Avoid_: frozen, broken, forget (a Stopped Game)
 
 **Cancelled Game**:
 A Correspondence Game that either player called off before White's first Move (decision log PV81,
 protocol v3.5). It has no Result: nobody wins, loses or draws, it is never rated or in the Public
-Log, and it is not in History. Both phones free its slot; the canceller's phone drops it, and the
-Opponent's phone keeps it Stopped, saying it was cancelled, until the user forgets it. In a rated
+Log, and it is not in History. It holds no slot on either phone. The canceller's phone drops it, and
+the Opponent's phone keeps it as a Stopped Game, saying it was cancelled, until Remove game or 48 h
+after (PV101). In a rated
 Game only Black may cancel, once White has gone min(24 h, half the first-move time) without moving.
 _Avoid_: aborted game, deleted game (a deleted Game is one the Relay no longer has, C6)
 
@@ -478,7 +488,7 @@ _Avoid_: timeout warning, nag
 **Public Log**:
 The permanent public record of every finished v2 Correspondence Game with at least one Move,
 published one Log Day at a time and chained by day (ADR 0005).
-_Avoid_: ledger (LEDGER.md is the repo's ledger), history, archive
+_Avoid_: ledger (LEDGER.md is the repo's ledger), history (History is the phone's page of finished Games), archive
 
 **Log Day**:
 The UTC date a Game in the Public Log ended, or a later day if that date was already sealed when its

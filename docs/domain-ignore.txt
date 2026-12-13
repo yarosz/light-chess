@@ -546,9 +546,6 @@ ChessFax refused that move
 Settings
 SettingsEntry
 SettingsMenu
-# History (decision log PV73): Home's row and the title of its page of finished Games, UI wording
-# only. CONTEXT.md's _Avoid_ "history" is about the Public Log, which this page is not.
-History
 Your current Game will be saved to History as unfinished.
 # Play online's limit of five and the bottom bar (decision log PV77): the title's count (CONTEXT.md
 # "Cap of five" owns "slot"), the bar's corners and the page's model, UI vocabulary like OnlinePage,
@@ -710,7 +707,6 @@ OnboardingOffer
 Rematch declined
 Tap again to hide
 Takes it off Play online. History keeps it.
-This game was deleted. Hide it to free its place.
 
 # In-person Games (decision log PV98-PV100): the save file, its store and owner, the screen, its strip, Menu and view
 # model, and Facing, the Pass / Across the table / Fixed setting. Facing only decides how the board
