@@ -10,6 +10,7 @@ import com.yarosz.chess.games.InPersonGame
 import com.yarosz.chess.games.InPersonState
 import com.yarosz.chess.games.InPersonStore
 import com.yarosz.chess.games.PgnHistoryStore
+import com.yarosz.chess.games.SavedGame
 import com.yarosz.chess.rules.Game
 import com.yarosz.chess.rules.Resignation
 import com.yarosz.chess.rules.Side
@@ -85,7 +86,10 @@ class OwnerWriteRaceTest {
 
     @Test
     fun `a computer Game's action written across a move to History keeps the move's removal`() {
-        GameStore(dir).save((1..5).fold(GameData()) { d, n -> d.save(GameRecord(ended(n), Side.WHITE, level = 1, date = "2026.12.01", takebacks = n)) })
+        val saved = (1..5).fold(GameData()) { d, n -> d.save(GameRecord(ended(n), Side.WHITE, level = 1, date = "2026.12.01", takebacks = n)) }
+        // A Game whose PGN doesn't read has no record to move: it stays in games.json through the move and the write.
+        val unreadable = SavedGame("not a PGN")
+        GameStore(dir).save(saved.copy(finished = saved.finished.take(1) + unreadable + saved.finished.drop(1)))
         val writer = Held()
         val owner = GameOwner(dir, { error("no asset $it") }, EngineHost.shared, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), writer)
         GameOwnerTest.waitFor("games.json read") { owner.state.value != null }
@@ -93,11 +97,12 @@ class OwnerWriteRaceTest {
         owner.writing = hook
         owner.flip()
         owner.writing = null
-        assertEquals(5, seen[0], "the action read the state before the move")
+        assertEquals(6, seen[0], "the action read the state before the move")
         assertTrue(File(dir, PgnHistoryStore.COMPUTER_FILE).exists(), "the move ran inside the window")
-        assertEquals(1, owner.state.value!!.data.finished.size, "the moved Games stay out of the state")
+        val kept = listOf(saved.finished.first(), unreadable)
+        assertEquals(kept, owner.state.value!!.data.finished, "the moved Games stay out of the state, the unreadable one stays in")
         writer.runAll()
-        assertEquals(1, GameStore(dir).load()!!.finished.size, "and out of games.json")
+        assertEquals(kept, GameStore(dir).load()!!.finished, "and so in games.json")
     }
 
     @Test

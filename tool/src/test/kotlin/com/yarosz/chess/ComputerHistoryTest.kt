@@ -100,6 +100,8 @@ class ComputerHistoryTest {
         GameStore(dir).save(data)
         owner()
         waitFor("moved") { PgnHistoryStore(dir).load()?.games?.size == 2 }
+        // History's file is written first; games.json follows in the same job on the writer.
+        waitFor("games.json saved after the move") { GameStore(dir).load()!!.finished != data.finished }
         assertEquals(data.finished.take(2), GameStore(dir).load()!!.finished, "the newest, and the one with no record to move")
     }
 
