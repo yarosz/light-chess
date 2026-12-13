@@ -1,6 +1,7 @@
 package com.yarosz.chess
 
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import com.yarosz.chess.board.Motion
 import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.InPersonFlow
@@ -14,6 +15,7 @@ import java.io.File
 import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -37,8 +40,9 @@ class InPersonOwner(
     filesDir: File,
     /** The main thread; a test passes an unconfined scope. */
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    /** The one thread that writes the files; a test can hold its work. */
+    private val io: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
 ) {
-    private val io = Dispatchers.IO.limitedParallelism(1)
     private val store = InPersonStore(filesDir)
 
     /** `history-in-person.json` (PV97): every finished In-person Game but the newest, which a Takeback at the Result can reopen (PV100). */
@@ -153,9 +157,22 @@ class InPersonOwner(
         set(change(state))
     }
 
-    private fun set(next: InPersonState) {
-        val before = states.value
-        states.value = next
+    /** Test only: runs inside [set]'s update, between reading the state and writing it. */
+    @VisibleForTesting
+    internal var writing: ((InPersonState?) -> Unit)? = null
+
+    /**
+     * Writes [next], built from a state read earlier, through one atomic update that drops the Games
+     * History already holds: the move runs on [io] and removes them meanwhile, and a plain write would
+     * put them back (PV97).
+     */
+    private fun set(proposed: InPersonState) {
+        var before: InPersonState? = null
+        val next = states.updateAndGet { current ->
+            before = current
+            writing?.invoke(current)
+            unmoved(proposed)
+        }!!
         if (next.data != before?.data) {
             if (next.data.finished != before?.data?.finished) refreshHistory()
             scope.launch(io) {
@@ -193,6 +210,11 @@ class InPersonOwner(
         }
     }
 
+    private fun unmoved(state: InPersonState): InPersonState {
+        val finished = pgnHistory.unmoved(state.data.finished)
+        return if (finished === state.data.finished) state else state.copy(data = state.data.copy(finished = finished))
+    }
+
     /** Moves the finished Games but the newest to `history-in-person.json` ([PgnHistory], PV97). Runs on [io]; true when something moved. */
     private fun moveFinished(): Boolean {
         val gone = try {
@@ -202,7 +224,7 @@ class InPersonOwner(
             return false
         }
         if (gone.isEmpty()) return false
-        states.update { s -> s?.copy(data = s.data.copy(finished = s.data.finished.filterNot { it in gone })) }
+        states.update { s -> s?.let(::unmoved) }
         refreshHistory()
         return true
     }

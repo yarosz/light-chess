@@ -130,6 +130,18 @@ class PgnHistory(dir: File, name: String, private val kind: String) {
         return finished.mapNotNull { PgnRecord.of(it, kind) }.filter { it.id !in moved.ids } + moved.games
     }
 
+    /**
+     * [finished] without the Games this file holds, but the newest, which a Takeback can reopen. The
+     * owner applies it on every write of its state, inside the state's atomic update, so a write built
+     * from a state read before a move can't put a moved Game back (PV97).
+     */
+    fun unmoved(finished: List<SavedGame>): List<SavedGame> {
+        val moved = known ?: return finished
+        if (finished.size < 2 || moved.games.isEmpty()) return finished
+        val rest = finished.drop(1).filterNot { sha256Hex(it.pgn) in moved.ids }
+        return if (rest.size == finished.size - 1) finished else finished.take(1) + rest
+    }
+
     /** Writes every finished Game but the newest to the file; returns the ones its source can now drop. Throws IOException when the write fails. */
     fun move(finished: List<SavedGame>): Set<SavedGame> {
         val leaving = finished.drop(1).mapNotNull { saved -> PgnRecord.of(saved, kind)?.let { saved to it } }

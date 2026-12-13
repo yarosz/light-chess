@@ -2,6 +2,7 @@ package com.yarosz.chess
 
 import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import com.yarosz.chess.board.Motion
 import com.yarosz.chess.book.Book
 import com.yarosz.chess.engine.EngineHost
@@ -22,6 +23,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,6 +35,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -56,8 +59,9 @@ class GameOwner(
     private val host: EngineHost = EngineHost.shared,
     /** The main thread; a test passes an unconfined scope, as `FriendOwnerTest` does. */
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    /** The one thread that writes the files; a test can hold its work. */
+    private val io: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
 ) {
-    private val io = Dispatchers.IO.limitedParallelism(1)
     private val store = GameStore(filesDir)
 
     /** `history-computer.json` (PV97): every finished Game but the newest, which X1's Takeback can reopen. */
@@ -236,8 +240,7 @@ class GameOwner(
         paused = true
         stopThinking()
         stopHint()
-        val state = states.value?.let(GameFlow::dropHint) ?: return
-        states.value = state
+        val state = states.updateAndGet { it?.let(GameFlow::dropHint) } ?: return
         runCatching { store.save(state.data) }.onFailure { Log.w(TAG, "games.json save failed", it) }
     }
 
@@ -256,9 +259,22 @@ class GameOwner(
         set(change(state))
     }
 
-    private fun set(next: GameState) {
-        val before = states.value
-        states.value = next
+    /** Test only: runs inside [set]'s update, between reading the state and writing it. */
+    @VisibleForTesting
+    internal var writing: ((GameState?) -> Unit)? = null
+
+    /**
+     * Writes [next], built from a state read earlier, through one atomic update that drops the Games
+     * History already holds: the move runs on [io] and removes them meanwhile, and a plain write would
+     * put them back (PV97).
+     */
+    private fun set(proposed: GameState) {
+        var before: GameState? = null
+        val next = states.updateAndGet { current ->
+            before = current
+            writing?.invoke(current)
+            unmoved(proposed)
+        }!!
         if (next.data != before?.data) {
             if (next.data.finished != before?.data?.finished) refreshHistory()
             scope.launch(io) {
@@ -357,6 +373,11 @@ class GameOwner(
         }
     }
 
+    private fun unmoved(state: GameState): GameState {
+        val finished = pgnHistory.unmoved(state.data.finished)
+        return if (finished === state.data.finished) state else state.copy(data = state.data.copy(finished = finished))
+    }
+
     /** Moves the finished Games but the newest to `history-computer.json` ([PgnHistory], PV97). Runs on [io]; true when something moved. */
     private fun moveFinished(): Boolean {
         val gone = try {
@@ -366,7 +387,7 @@ class GameOwner(
             return false
         }
         if (gone.isEmpty()) return false
-        states.update { s -> s?.copy(data = s.data.copy(finished = s.data.finished.filterNot { it in gone })) }
+        states.update { s -> s?.let(::unmoved) }
         refreshHistory()
         return true
     }
