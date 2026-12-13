@@ -20,8 +20,10 @@ file written every Move: online ones to `history.json` once their chain is settl
 computer and in person (all but the newest) to `history-computer.json` and `history-in-person.json`.
 Rows come from stored fields. `Contacts.settle` is linear. The gate passed on the JVM and on
 LightPhone3-chess at 3650 Games per source: on the LP3 by extrapolation (x3.2 by engine speed),
-History opens in about 270 ms and the sync runs in about 90 ms; files are at most 3.5 MB. The caps of 50
-are lifted in every file. Stopped Games: PV101, item 20's PR.
+History opens in about 270 ms and the sync runs in about 90 ms; files are at most 3.5 MB. The Games page
+(lazy, its merge kept, Log codes on tap) draws its first frame in 35 ms cold and 16 ms warm on the
+emulator, about 110 ms and 50 ms on the LP3 (was about 430 and 380; the cold drop's cause is inferred,
+not profiled; PV97). The caps of 50 are lifted in every file. Stopped Games: PV101, item 20's PR.
 
 ## A declined rematch says so, one row per rematch, Hide game keeps History (up to 50), 2026-12-12 (decision log PV96; backlog 18, draft PR #144, branch fix/rematch-decline)
 
