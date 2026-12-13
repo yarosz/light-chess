@@ -1,5 +1,25 @@
 # Ledger
 
+## Domain pass after tonight's work, 2026-12-13 (#144, #146 to #150; AGENTS.md "Domain pass")
+
+domain-drift reported 0 unresolved before and after. The grilling pass, answered by an Opus agent from
+CONTEXT.md, the ADRs, the decision log and the code, found the glossary behind PV101 and PV97:
+- "Stopped" is now "Stopped Game". It holds a slot only when stopped as "Update Chess", and it stays
+  until Remove game or 48 h after the stop (PV101). Cancelled Game says the same. "forget" is an
+  _Avoid_ for a Stopped Game.
+- "History" is now a term: Home's page of finished Games (PV73). Its ignore entry is gone, and the Public
+  Log's _Avoid_ "history" points to it. "History file" lists `history-in-person.json` and when each
+  source's Games move. The In-person Game entry says it is kept in History.
+- A slot is "held": Cap of five says "each holding one slot", as Hide game and PV101 do.
+- DESIGN.md: History lists every finished Game (no cap of 50, PV97); "Rematch declined" is quoted;
+  "like Forget game" now says Hide game. An ignore line for copy #149 removed is gone.
+- Kept as they are: Facing (Pass, Across the table, Fixed) is UI vocabulary, quoted in DESIGN.md,
+  because it is not recorded with a Game (PV99). "settled" and `compact()` are implementation, which
+  "History file" covers. `stoppedAt` fits the term. No ADR: every change is wording.
+- Follow-ups for a code PR, not done here: `Correspondence.settled(chain, ...)` (PV97's move) shares its
+  name with `settled(next)` (PV70's Contacts.settle); rename the first `movesToHistory`.
+  `takesASlot` could read `holdsASlot`.
+
 ## Play in person, 2026-12-12 (decision log PV98-PV100; backlog 19; PR A docs, PR B feature stacked on it)
 
 Two people, one phone: the In-person Game (CONTEXT.md). PR A is the domain pass: the glossary term, Takeback and
