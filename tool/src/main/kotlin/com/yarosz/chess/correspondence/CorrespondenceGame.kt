@@ -214,7 +214,7 @@ data class CorrespondenceGame(
      * played, and a Game stopped as "Update Chess", which an update lets go on. Every other stop is final,
      * so the Game holds none, for its 48 h on the phone too (PV101).
      */
-    val takesASlot: Boolean
+    val holdsASlot: Boolean
         get() = !hidden && stage != Stage.OVER && (halt == null || halt.reason == HaltReason.NEEDS_UPDATE)
 
     /**

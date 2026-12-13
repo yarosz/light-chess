@@ -134,7 +134,7 @@ class CorrespondenceTest {
         val second = assertNotNull(done(a.createInvite(Side.WHITE)))
         a.weather = offline
         assertTrue(queued(a.c.cancelInvite(second.gameId)).invite!!.cancelling)
-        assertTrue(a.game(second.gameId).takesASlot)
+        assertTrue(a.game(second.gameId).holdsASlot)
         assertTrue(a.c.syncAll().retry)
         a.weather = Weather()
         assertFalse(a.c.syncAll().retry)

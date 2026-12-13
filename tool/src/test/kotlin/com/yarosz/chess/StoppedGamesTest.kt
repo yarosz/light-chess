@@ -162,7 +162,7 @@ class StoppedGamesTest {
         val final = listOf(HaltReason.OUT_OF_SYNC, HaltReason.SEAT_LOST, HaltReason.GONE, HaltReason.CANCELLED, HaltReason.OUT_OF_SYNC)
         assertEquals((HaltReason.entries - HaltReason.NEEDS_UPDATE).toSet(), final.toSet())
         val ids = fiveStopped(final)
-        for (id in ids) assertFalse(a.game(id).takesASlot, "${a.game(id).halt?.reason}")
+        for (id in ids) assertFalse(a.game(id).holdsASlot, "${a.game(id).halt?.reason}")
         assertEquals(0, Correspondence.slotsUsed(a.c.games, a.c.seats, a.c.ticket))
         assertEquals(5, rows().size, "all still listed for their 48 h")
         assertNotNull(done(a.createInvite(Side.WHITE, 3)), "a new Game starts")
@@ -171,7 +171,7 @@ class StoppedGamesTest {
     @Test
     fun `a Game stopped as Update Chess holds its slot, since an update lets it go on (PV101)`() = runBlocking<Unit> {
         val ids = fiveStopped(List(5) { HaltReason.NEEDS_UPDATE })
-        for (id in ids) assertTrue(a.game(id).takesASlot)
+        for (id in ids) assertTrue(a.game(id).holdsASlot)
         assertEquals(5, Correspondence.slotsUsed(a.c.games, a.c.seats, a.c.ticket))
         refused(a.createInvite(Side.WHITE, 3), Refusal.CAP_REACHED)
     }

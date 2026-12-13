@@ -48,7 +48,7 @@ class CancelGameTest {
         val game = game(id)
         assertEquals(Halt(HaltReason.CANCELLED, pendingDropped = pendingDropped, stoppedAt = c.serverNow()), game.halt)
         assertNull(game.pending)
-        assertFalse(game.takesASlot)
+        assertFalse(game.holdsASlot)
         assertEquals(0, slots())
         assertTrue(FinishedGames.merge(emptyList(), c.games).isEmpty(), "never in History")
         assertFalse(c.hasWork, "a cancelled Game is not read again")
