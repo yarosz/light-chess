@@ -60,6 +60,15 @@ data class Motion(val move: Move, val id: Int, val ms: Int = MS) {
 }
 
 /**
+ * How far [motion]'s piece has slid on this frame, from 0 (on its from square) to 1 (landed). [value]
+ * belongs to [playing], the Motion whose slide last started: a newer Motion's slide starts only once its
+ * effect runs, after the frame that first draws it, so that frame draws it at its start. Before, it
+ * drew the last slide's 1: the landed Position for one frame, then the slide.
+ */
+internal fun slideProgress(motion: Motion?, playing: Motion?, value: Float): Float =
+    if (motion != null && playing != motion) 0f else value
+
+/**
  * How the last Move is marked (A5, PV43): [PLAYED], the last-move shade and four corner marks; [UNSENT],
  * a Move of the user's in a Correspondence Game that the Relay hasn't stored yet (chosen, being sent,
  * or a Pending Entry), the corner marks alone over the squares' own shades.
@@ -98,11 +107,13 @@ fun PositionView(
 ) {
     val beat = if (swellTarget == null) null else rememberBeat()
     val slide = remember { Animatable(1f) }
+    var playing by remember { mutableStateOf<Motion?>(null) }
     LaunchedEffect(motion) {
         if (motion == null) {
             slide.snapTo(1f)
         } else {
             slide.snapTo(0f)
+            playing = motion
             slide.animateTo(1f, tween(motion.ms, easing = LinearOutSlowInEasing))
         }
     }
@@ -173,13 +184,14 @@ fun PositionView(
             )
         }
         val lifted = input?.dragFrom
-        val sliding = motion?.move?.takeIf { slide.value < 1f }
+        val progress = slideProgress(motion, playing, slide.value)
+        val sliding = motion?.move?.takeIf { progress < 1f }
         for ((square, piece) in position.pieces) {
             if (square == lifted) continue
             val at = topLeftOf(square, bottom, cell)
             if (sliding != null && square == sliding.to) {
                 val from = topLeftOf(sliding.from, bottom, cell)
-                drawPiece(painters[piece.ordinal], from + (at - from) * slide.value, cell)
+                drawPiece(painters[piece.ordinal], from + (at - from) * progress, cell)
             } else if (square == swellTarget && beat != null) {
                 scale(Swell.scale(beat.value, Swell.PIECE), pivot = centerOf(square, bottom, cell)) {
                     drawPiece(painters[piece.ordinal], at, cell)
