@@ -78,7 +78,7 @@ class GameOwner(
 
     private val histories = MutableStateFlow<List<PgnRecord>>(emptyList())
 
-    /** The finished Games that read, newest first (B7: the last 50), as History lists them, unread (PV97). */
+    /** The finished Games that read, newest first (all of them, PV97), as History lists them, unread (PV97). */
     val history: StateFlow<List<PgnRecord>> = histories
 
     private val awakeFlow = MutableStateFlow(false)
@@ -105,7 +105,7 @@ class GameOwner(
             }
             states.value = opened
             refreshHistory()
-            // Today's games.json, with up to 50 finished Games: all but the newest move at the first start (PV97).
+            // Today's games.json, with its finished Games: all but the newest move at the first start (PV97).
             scope.launch(io) { if (moveFinished()) states.value?.let { runCatching { store.save(it.data) } } }
             updateAwake()
             schedule()

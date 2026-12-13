@@ -41,7 +41,7 @@ class ComputerHistoryTest {
         dir.deleteRecursively()
     }
 
-    private fun finished(n: Int) = GameRecord(Game.of() + Resignation(if (n % 2 == 0) Side.BLACK else Side.WHITE), Side.WHITE, level = 1 + n % 8, date = "2026.01.%02d".format(n), takebacks = n)
+    private fun finished(n: Int) = GameRecord(Game.of() + Resignation(if (n % 2 == 0) Side.BLACK else Side.WHITE), Side.WHITE, level = 1 + n % 8, date = "2026.%02d.%02d".format(1 + (n - 1) / 28, 1 + (n - 1) % 28), takebacks = n)
 
     private fun owner(): GameOwner {
         val owner = GameOwner(dir, { error("no asset $it") }, host, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
@@ -151,9 +151,9 @@ class ComputerHistoryTest {
     }
 
     @Test
-    fun `History keeps 50 moved Games until the gate lifts the cap`() {
-        val records = (1..PgnHistoryData.CAP + 5).map { checkNotNull(PgnRecord.of(SavedGame(Pgn.write(finished(it))))) }
+    fun `History keeps every moved Game, newest first`() {
+        val records = (1..120).map { checkNotNull(PgnRecord.of(SavedGame(Pgn.write(finished(it))))) }
         val data = records.fold(PgnHistoryData()) { d, r -> d.with(listOf(r)) }
-        assertEquals(records.reversed().take(PgnHistoryData.CAP).map { it.id }, data.games.map { it.id })
+        assertEquals(records.reversed().map { it.id }, data.games.map { it.id })
     }
 }

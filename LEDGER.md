@@ -17,10 +17,11 @@ on, Home's seven rows overflow one screen by about 40 dp.
 
 The owner's goal "History keeps ALL Games" (PV96 follow-up, decision SPLIT). Finished Games leave the
 file written every Move: online ones to `history.json` once their chain is settled, those against the
-computer and in person (all but the newest) to `history-computer.json` and `history-in-person.json`. Rows come from stored fields. `Contacts.settle` is linear. JVM gate at 3650 Games per source:
-files 2.6 / 3.5 / 3.5 MB, a Move's save about 1 ms, History open 27 ms, sync 9 ms (was 116 MB, 825 ms,
-8 s). The caps of 50 hold until the emulator run passes (`mise run bench-history <serial>`, on the
-coordinator's grant); then they lift together. Stopped Games: PV101, item 20's PR.
+computer and in person (all but the newest) to `history-computer.json` and `history-in-person.json`.
+Rows come from stored fields. `Contacts.settle` is linear. The gate passed on the JVM and on
+LightPhone3-chess at 3650 Games per source: on the LP3 by extrapolation (x3.2 by engine speed),
+History opens in about 270 ms and the sync runs in about 90 ms; files are at most 3.5 MB. The caps of 50
+are lifted in every file. Stopped Games: PV101, item 20's PR.
 
 ## A declined rematch says so, one row per rematch, Hide game keeps History (up to 50), 2026-12-12 (decision log PV96; backlog 18, draft PR #144, branch fix/rematch-decline)
 

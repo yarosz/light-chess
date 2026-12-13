@@ -202,10 +202,10 @@ class HistoryCompactionTest {
     }
 
     @Test
-    fun `History keeps 50 moved Games, newest first, until the gate lifts the cap`() {
+    fun `History keeps every moved Game, newest first, once each`() {
         val record = HistoryRecord(id = "", v = "2.0", side = Side.WHITE, label = "ABCD", startedAt = 0, endedAt = 0, events = "e2e4 resign:black")
-        val data = HistoryData().with((1..HistoryData.CAP + 5).map { record.copy(id = "%064x".format(it), endedAt = it.toLong()) })
-        assertEquals((HistoryData.CAP + 5 downTo 6).map { it.toLong() }, data.games.map { it.endedAt })
+        val data = HistoryData().with((1..120).map { record.copy(id = "%064x".format(it), endedAt = it.toLong()) })
+        assertEquals((120 downTo 1).map { it.toLong() }, data.games.map { it.endedAt })
         assertEquals(data, data.with(data.games.take(3)), "a record already there is not added twice")
     }
 }

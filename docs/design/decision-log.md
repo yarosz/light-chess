@@ -3603,7 +3603,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   player sees when it goes, and can send it sooner.
 ## History in its own files, behind the gate (backlog coordinator, 2026-12-12)
 - PV97 RULING (main coordinator's decision SPLIT on PV96's follow-up, 2026-12-12; the owner's goal
-  "History keeps ALL Games"; AMENDS W5 and B7 in where finished Games are kept, not yet in how many):
+  "History keeps ALL Games"; AMENDS W5, B7 and PV96: where finished Games are kept, and that all of them are):
   a finished Game leaves the file written on every Move once nothing more can happen to it, into a
   History file that is written only when a Game finishes. History's rows come from that file's stored
   fields; a Game is replayed, or its PGN read, only when it is opened.
@@ -3629,8 +3629,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     and loses nothing.
   - `Contacts.settle`, which every save and every sync runs, looks Games up by chain and by id (lazy
     indexes on `CorrespondenceData`), in time linear in the Games; it was quadratic (PV96 follow-up).
-  - The caps of 50 hold in every History file (`HistoryData.CAP`, `PgnHistoryData.CAP`) until the gate
-    passes on an emulator; then they lift together, in one commit.
+  - No cap: every finished Game is kept, in every file (`correspondence.json`'s cap of 50, PV96, and
+    B7's in `games.json` are gone). The caps lifted together once the gate below passed on an emulator.
   - Stopped Games (never in History) are unchanged here: decided in PV101, built in item 20's PR.
   - The gate on the JVM (`mise run bench-history-jvm`, `HistoryBench`; Apple M3 Pro, JDK 17; 2 warm-up
     runs, then the median of 15). Each source at the size given, so 3650 is 10,950 Games in History.
@@ -3647,10 +3647,24 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     A Move's save no longer grows with History. `syncAll` runs against a Relay that never answers (one
     batched read of the live Games, refused), so it measures the phone's own work. Every file is under
     5 MB at 3650.
-  - Still to pass: the same run on an emulator (`mise run bench-history <serial>`, on the coordinator's
-    grant), extrapolated to the LP3 by the engine suite's nodes per second on that emulator against the
-    LP3's 558K (that ratio is for CPU work; saves also get a margin for flash). Aim at 3650: History
-    opens, and the hourly sync runs, within a few hundred ms on the LP3.
+  - The gate on an emulator (`mise run bench-history`, LightPhone3-chess on an Apple M3 Pro, 2026-12-13;
+    2 warm-ups, then 10 runs; median, P90 in brackets), and the LP3 by extrapolation:
+
+    | Games per source | a Move's save (online, computer) | save at a finish (slowest file) | History open, cold | opening one Game | syncAll, cold |
+    |---|---|---|---|---|---|
+    | 500 | 4.3, 1.8 ms | 8.3 ms | 22 ms | 1.4 ms | 12.5 ms |
+    | 2000 | 3.7, 1.7 ms | 24.7 ms | 52 ms | 2.2 ms | 20.7 ms |
+    | 3650 | 3.6 (5.0), 2.1 (3.1) ms | 51.5 (63.7) ms | 85 (86) ms | 1.5 ms | 28 (29) ms |
+    | 3650, LP3 (x3.2) | 12, 7 ms | 165 (204) ms | 270 (276) ms | 5 ms | 91 (92) ms |
+
+    The LP3 row multiplies the emulator's by 3.2: the engine suite on the same emulator in the same
+    session searched 1.79M nodes per second (P50; depth 14 in 223 ms) against the LP3's 558K (693 ms),
+    a ratio of 3.2 by speed and 3.1 by time. That ratio is CPU work. Saves also write to the LP3's flash,
+    which no run here measured; a guess of +70 ms for the largest file (3.5 MB at about 50 MB/s) keeps a
+    save at a finish under 300 ms, once per Game, off the main thread.
+  - Verdict: PASSES. At 3650 Games of each source on the LP3, History opens in about 270 ms and the
+    hourly sync runs in about 90 ms (the aim: a few hundred ms); every save on the emulator is under the
+    100 ms bar (64 ms at P90, at a finish); every file is under 5 MB (3.5 MB).
   - Code: `HistoryRecord`, `HistoryData`, `HistoryStore` (correspondence/History.kt),
     `Correspondence.compact`, `PgnRecord`, `PgnHistoryData`, `PgnHistoryStore` (games/PgnHistory.kt),
     `GameOwner.moveFinished`, `FinishedGames.merge`, `FinishedRow` (record built on first read),

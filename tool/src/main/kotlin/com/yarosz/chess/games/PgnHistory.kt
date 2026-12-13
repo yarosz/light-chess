@@ -68,20 +68,17 @@ data class PgnHistoryData(
 ) {
     val ids: Set<String> by lazy { games.mapTo(HashSet()) { it.id } }
 
-    /** [records], newest first, ahead of these (one already here is skipped), at most [CAP]. */
+    /** [records], newest first, ahead of these (one already here is skipped); all kept (PV97). */
     fun with(records: List<PgnRecord>): PgnHistoryData {
         val added = records.filter { it.id !in ids }
         if (added.isEmpty()) return this
-        return copy(games = (added + games).take(CAP))
+        return copy(games = added + games)
     }
 
     fun encode(): String = json.encodeToString(serializer(), this)
 
     companion object {
         const val SCHEMA_VERSION = 1
-
-        /** B7's cap of 50 holds here too until the gate in PV96's follow-up passes. */
-        const val CAP = GameData.FINISHED_CAP
 
         private val json = Json {
             ignoreUnknownKeys = true

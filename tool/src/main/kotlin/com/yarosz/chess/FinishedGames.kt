@@ -28,13 +28,12 @@ class FinishedRow(val text: String, internal val date: String, code: () -> Strin
 /**
  * The Games page's list (W5): the finished Games against the computer ([PgnRecord]s from
  * `history-computer.json` and the newest in `games.json`, newest first, unread until opened), the
- * finished In-person Games ([PgnRecord]s from `history-in-person.json` and the newest in `in-person.json`,
- * PV100) and the finished Correspondence Games, merged
- * newest first: the newer ones still in `correspondence.json`, and those moved to `history.json`
- * ([HistoryRecord], PV97), whose rows come from their stored fields with no replay. Each kind keeps
- * its own cap of 50 until the gate in PV96's follow-up passes. A Correspondence Game's row has its
- * Opponent Label where the Level goes: "2026.09.28 · ABCD · Won"; an In-person Game's has "In person":
- * "2026.12.12 · In person · White won".
+ * finished In-person Games ([PgnRecord]s from `history-in-person.json` and the newest in
+ * `in-person.json`, PV100) and the finished Correspondence Games, merged newest first: the newer ones
+ * still in `correspondence.json`, and those moved to `history.json` ([HistoryRecord], PV97), whose rows
+ * come from their stored fields with no replay. Every finished Game is kept (PV97). A Correspondence
+ * Game's row has its Opponent Label where the Level goes: "2026.09.28 · ABCD · Won"; an In-person
+ * Game's has "In person": "2026.12.12 · In person · White won".
  *
  * Games against the computer and In-person Games have only a date, so the merge goes by date, and on
  * the same date the Games against the computer come first, then the In-person Games (their files

@@ -12,7 +12,7 @@ import kotlinx.serialization.json.Json
  * `in-person.json`, the In-person Games' own save file (PV98; D6: one file per mode): the Game in
  * progress and the finished ones, each as PGN ([Pgn]), and the board's [facing] and Fixed's [flipped]
  * (PV99). [GameData]'s invariants hold here too: [current] is never over, and [finished] is newest
- * first and at most [FINISHED_CAP] long. A later schema only adds fields.
+ * first; all but the newest move to `history-in-person.json` (PV97). A later schema only adds fields.
  */
 @Serializable
 data class InPersonData(
@@ -26,12 +26,12 @@ data class InPersonData(
 ) {
     /** [inPerson] saved: in progress it is [current], with a FEN checkpoint; over, it goes to the front of [finished]. */
     fun save(inPerson: InPersonGame): InPersonData =
-        if (inPerson.game.isOver) copy(current = null, finished = (listOf(SavedGame(Pgn.write(inPerson))) + finished).take(FINISHED_CAP))
+        if (inPerson.game.isOver) copy(current = null, finished = listOf(SavedGame(Pgn.write(inPerson))) + finished)
         else copy(current = SavedGame(Pgn.write(inPerson), inPerson.game.position.fen))
 
     /** A new Game in place of [current], which goes to [finished] unfinished, Result "*" (LD4). */
     fun startNew(inPerson: InPersonGame): InPersonData {
-        val archived = current?.let { copy(current = null, finished = (listOf(SavedGame(it.pgn)) + finished).take(FINISHED_CAP)) } ?: this
+        val archived = current?.let { copy(current = null, finished = listOf(SavedGame(it.pgn)) + finished) } ?: this
         return archived.save(inPerson)
     }
 
@@ -64,7 +64,6 @@ data class InPersonData(
 
     companion object {
         const val SCHEMA_VERSION = 1
-        const val FINISHED_CAP = GameData.FINISHED_CAP
 
         private val json = Json {
             ignoreUnknownKeys = true

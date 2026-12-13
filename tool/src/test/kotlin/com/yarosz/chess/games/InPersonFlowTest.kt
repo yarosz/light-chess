@@ -185,10 +185,10 @@ class InPersonFlowTest {
     }
 
     @Test
-    fun `finished Games are newest first and capped`() {
+    fun `finished Games are newest first and none is dropped (PV97)`() {
         var state = started()
-        repeat(InPersonData.FINISHED_CAP + 3) { state = InPersonFlow.agreeDraw(started(from = state)) }
-        assertEquals(InPersonData.FINISHED_CAP, state.data.finished.size)
+        repeat(53) { state = InPersonFlow.agreeDraw(started(from = state)) }
+        assertEquals(54, state.data.finished.size, "53 draws and the first Game, left Unfinished")
     }
 
     @Test

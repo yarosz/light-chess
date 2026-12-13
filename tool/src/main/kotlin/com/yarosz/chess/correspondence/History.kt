@@ -103,20 +103,17 @@ data class HistoryData(
 ) {
     val ids: Set<String> by lazy { games.mapTo(HashSet()) { it.id } }
 
-    /** [records] added (one with an id already here is skipped), newest first, at most [CAP]. */
+    /** [records] added (one with an id already here is skipped), newest first; all kept (PV97). */
     fun with(records: List<HistoryRecord>): HistoryData {
         val added = records.filter { it.id !in ids }
         if (added.isEmpty()) return this
-        return copy(games = (games + added).sortedByDescending { it.endedAt }.take(CAP))
+        return copy(games = (games + added).sortedByDescending { it.endedAt })
     }
 
     fun encode(): String = json.encodeToString(serializer(), this)
 
     companion object {
         const val SCHEMA_VERSION = 1
-
-        /** The cap of 50 (W5) holds here too until the gate in PV96's follow-up passes. */
-        const val CAP = CorrespondenceData.OVER_CAP
 
         private val json = Json {
             ignoreUnknownKeys = true

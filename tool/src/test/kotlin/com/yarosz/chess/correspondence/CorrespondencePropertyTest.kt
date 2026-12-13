@@ -319,7 +319,7 @@ class CorrespondencePropertyTest {
 
     /**
      * A finished Game, once on [phone], stays there and so in History, through any step and any restart
-     * (PV96). A run holds far fewer than [CorrespondenceData.OVER_CAP], the only thing that drops one.
+     * (PV96, PV97).
      */
     /** [id] on [phone], live or moved to History (PV97): its Game, and the side that ran out of time if one did. */
     private class Kept(val game: Game, val ranOut: Side?) {
@@ -340,7 +340,6 @@ class CorrespondencePropertyTest {
         val seen = history.getValue(phone)
         // In History: still in `correspondence.json`, or moved to `history.json` (PV97).
         val now = phone.c.games.filter { it.stage == Stage.OVER }.map { it.gameId }.toSet() + phone.c.finished.map { it.id }
-        assertTrue(seen.size < CorrespondenceData.OVER_CAP, "below the cap")
         assertTrue(now.containsAll(seen), "${phone.name} dropped finished Games ${seen - now}")
         seen += now
     }
