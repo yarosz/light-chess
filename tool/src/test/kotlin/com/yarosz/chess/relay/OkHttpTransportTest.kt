@@ -1,6 +1,5 @@
 package com.yarosz.chess.relay
 
-import java.net.ServerSocket
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
@@ -13,7 +12,7 @@ import kotlinx.coroutines.runBlocking
  * connection, as a Relay or a network does with an idle one the phone still holds in its pool.
  */
 class OkHttpTransportTest {
-    private val server = ServerSocket(0)
+    private val server = loopbackServer()
     private val connections = AtomicInteger()
 
     init {

@@ -1,7 +1,6 @@
 package com.yarosz.chess.relay
 
 import java.net.InetAddress
-import java.net.ServerSocket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -106,7 +105,7 @@ class StagingAccessTest {
     private class HeaderServer {
         data class Seen(val path: String, val headers: Map<String, String>)
 
-        private val socket = ServerSocket(0)
+        private val socket = loopbackServer()
         val port = socket.localPort
         val requests = CopyOnWriteArrayList<Seen>()
 

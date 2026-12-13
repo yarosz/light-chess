@@ -1,7 +1,6 @@
 package com.yarosz.chess.relay
 
 import java.io.File
-import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -17,7 +16,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /** The real connector against a local server: one that never answers the upgrade (U5), and one that reads it and refuses it. */
 class OkHttpLiveConnectorTest {
-    private val server = ServerSocket(0)
+    private val server = loopbackServer()
     private val accepted = CountDownLatch(1)
 
     init {
@@ -64,7 +63,7 @@ class OkHttpLiveConnectorTest {
 
     @Test
     fun `the upgrade goes to GET v3 live, offering exactly the protocol and the ticket, with no Authorization`() {
-        val refusing = ServerSocket(0)
+        val refusing = loopbackServer()
         val head = mutableListOf<String>()
         thread(isDaemon = true) {
             runCatching {
