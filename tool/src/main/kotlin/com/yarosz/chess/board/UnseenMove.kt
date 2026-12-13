@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.platform.LocalWindowInfo
 import com.yarosz.chess.rules.Game
 import com.yarosz.chess.rules.Move
 import com.yarosz.chess.rules.Side
@@ -42,15 +43,19 @@ data class UnseenMove(val ply: Int, val move: Move, val holding: Boolean, val id
 }
 
 /**
- * Plays [unseenMove]'s hold, then its slide, and calls [slide] and [land] as each ends. With the phone's
- * animations off (an animator duration scale of 0), there is no hold and no slide: it lands at once.
+ * Plays [unseenMove]'s hold, then its slide, and calls [slide] and [land] as each ends. The hold counts
+ * from when the window has focus, so a return to Chess doesn't spend it while the window comes in. With
+ * the phone's animations off (an animator duration scale of 0), there is no hold and no slide: it lands
+ * at once.
  */
 @Composable
 fun UnseenMoveClock(unseenMove: UnseenMove?, slide: () -> Unit, land: () -> Unit) {
     val slides by rememberUpdatedState(slide)
     val lands by rememberUpdatedState(land)
-    LaunchedEffect(unseenMove) {
+    val focused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(unseenMove, focused) {
         val now = unseenMove ?: return@LaunchedEffect
+        if (!focused) return@LaunchedEffect
         val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
         if (scale == 0f) return@LaunchedEffect lands()
         if (now.holding) {
