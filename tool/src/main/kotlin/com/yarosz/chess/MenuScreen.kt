@@ -317,6 +317,7 @@ class MenuScreen(
         val whatsNewShows by whatsNew.shows.collectAsState()
         // Play a friend exists only once the Relay URL is set (W8).
         val friendState = friends?.state?.collectAsState()?.value
+        val betaOn by beta.on.collectAsState()
         val vm = viewModel
         val data = session?.data
         LightTheme(colors = themeColors) {
@@ -352,7 +353,7 @@ class MenuScreen(
                             MenuItems(PuzzlesPages.missed(data.missed, gone)) { id -> if (vm.replay(id)) done() }
                         }
                         MenuPage.PAST_PUZZLES -> if (data != null) MenuItems(PuzzlesPages.past(data.history)) {}
-                        MenuPage.SETTINGS -> MenuItems(SettingsMenu.of(pieceSet, friends?.notifications != null, whatsNewShows)) { entry ->
+                        MenuPage.SETTINGS -> MenuItems(SettingsMenu.of(pieceSet, friends?.notifications != null, whatsNewShows, betaFeedback = betaOn && friendState != null)) { entry ->
                             when (entry) {
                                 SettingsEntry.PIECES -> vm.nextPieceSet()
                                 SettingsEntry.NOTIFICATIONS -> {
@@ -364,6 +365,10 @@ class MenuScreen(
                                 SettingsEntry.HOW_TO_PLAY -> {
                                     vm.leaving()
                                     navigateTo({ OnboardingScreen(it) }) { goBack() }
+                                }
+                                SettingsEntry.BETA_FEEDBACK -> {
+                                    vm.leaving()
+                                    navigateTo({ BetaFeedbackScreen(it) })
                                 }
                                 SettingsEntry.ABOUT -> open(MenuPage.ABOUT)
                             }

@@ -66,7 +66,7 @@ object UiCopy {
     // The beta switch and Beta feedback (PV76).
 
     /** Seven taps on About's version line, with beta off. The owner's words (spec section 2). */
-    const val BETA_ON_QUESTION = "Turn on beta features? They may change or break, and you can send feedback from Home."
+    const val BETA_ON_QUESTION = "Turn on beta features? They may change or break, and you can send feedback from Settings."
 
     /** Seven taps with beta on, in the same voice. */
     const val BETA_OFF_QUESTION = "Turn off beta features?"
@@ -85,7 +85,7 @@ object UiCopy {
         else -> "Your ${names.size} invites will be cancelled."
     }
 
-    /** Home's row while beta is on, the page's title and the editor's. */
+    /** Settings' row while beta is on, the page's title and the editor's. */
     const val BETA_FEEDBACK = "Beta feedback"
 
     // How to play (PV82). The hints are italic on screen; the title and the caption are not.

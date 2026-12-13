@@ -52,14 +52,6 @@ object Rows {
     /** Home's `Heading` rows' padding above and below (LD1): Light's mock-up spaces them closer than 12 dp would. */
     val HOME_ROW_PADDING = 10.dp
 
-    /**
-     * Home's row padding for [rows] rows: LD1's 10 dp up to six; 7 dp for seven (beta on, with Play in
-     * person and Beta feedback, PV98), so Home still fits one screen until the owner rules.
-     */
-    fun homeRowPadding(rows: Int) = if (rows <= 6) HOME_ROW_PADDING else HOME_ROW_PADDING_SEVEN
-
-    val HOME_ROW_PADDING_SEVEN = 7.dp
-
     /** The Menu's section spacing: what sets the Pieces row apart from a board's actions (N17). */
     val GAP = 16.dp
 

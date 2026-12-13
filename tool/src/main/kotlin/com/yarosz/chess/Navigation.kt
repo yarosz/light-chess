@@ -21,7 +21,7 @@ import com.yarosz.chess.puzzles.PuzzleState
 import com.yarosz.chess.relay.EntryKind
 
 /** Home's rows (N1, N11, PV72, PV76), in their order. */
-enum class HomeEntry { PUZZLES, PLAY_COMPUTER, PLAY_IN_PERSON, PLAY_FRIEND, GAMES, BETA_FEEDBACK, SETTINGS }
+enum class HomeEntry { PUZZLES, PLAY_COMPUTER, PLAY_IN_PERSON, PLAY_FRIEND, GAMES, SETTINGS }
 
 /** One row of Home: its text ("Play online*" while a Game has Unseen News, LD1, PV62), its spoken label, and what it is. */
 data class HomeRow(val text: String, val entry: HomeEntry, val description: String = text)
@@ -34,13 +34,12 @@ data class HomeRow(val text: String, val entry: HomeEntry, val description: Stri
  * feedback, the last row before Settings, shows while [beta] is on and the Relay URL is set (PV76).
  */
 object HomeRows {
-    fun of(unseen: Boolean?, whatsNew: Boolean = false, beta: Boolean = false): List<HomeRow> = buildList {
+    fun of(unseen: Boolean?, whatsNew: Boolean = false): List<HomeRow> = buildList {
         add(HomeRow(UiCopy.PUZZLES, HomeEntry.PUZZLES))
         add(HomeRow(UiCopy.PLAY_COMPUTER, HomeEntry.PLAY_COMPUTER))
         add(HomeRow(UiCopy.PLAY_IN_PERSON, HomeEntry.PLAY_IN_PERSON))
         if (unseen != null) add(HomeRow(UiCopy.playOnline(unseen), HomeEntry.PLAY_FRIEND, UiCopy.playOnlineDescription(unseen)))
         add(HomeRow(UiCopy.HISTORY, HomeEntry.GAMES))
-        if (beta && unseen != null) add(HomeRow(UiCopy.BETA_FEEDBACK, HomeEntry.BETA_FEEDBACK))
         add(HomeRow(UiCopy.settings(whatsNew), HomeEntry.SETTINGS, UiCopy.settingsDescription(whatsNew)))
     }
 }
@@ -165,7 +164,7 @@ object PuzzlesPages {
  * Game's board, Notifications, What's new and About under Settings); and a detail over that (a board's Menu and
  * its pages).
  */
-enum class Place { HOME, PUZZLES, PUZZLE, COMPUTER, NEW_GAME, IN_PERSON, IN_PERSON_NEW_GAME, PLAY_FRIEND, PLAYER_RATING, MISSED, PAST_PUZZLES, GAMES, BETA_FEEDBACK, SETTINGS }
+enum class Place { HOME, PUZZLES, PUZZLE, COMPUTER, NEW_GAME, IN_PERSON, IN_PERSON_NEW_GAME, PLAY_FRIEND, PLAYER_RATING, MISSED, PAST_PUZZLES, GAMES, SETTINGS }
 
 /** Where Chess opens and where Home's rows lead (N1, N2, N11, N16), as pure data for `HomeTest`. */
 object Navigation {
@@ -192,7 +191,6 @@ object Navigation {
         HomeEntry.PLAY_IN_PERSON -> if (inPersonInProgress) Place.IN_PERSON else Place.IN_PERSON_NEW_GAME
         HomeEntry.PLAY_FRIEND -> Place.PLAY_FRIEND
         HomeEntry.GAMES -> Place.GAMES
-        HomeEntry.BETA_FEEDBACK -> Place.BETA_FEEDBACK
         HomeEntry.SETTINGS -> Place.SETTINGS
     }
 
@@ -263,20 +261,22 @@ data class MenuItem<A>(
 fun <A> piecesItem(set: PieceSet, entry: A, gap: Boolean = false) = MenuItem(UiCopy.piecesRow(set), entry, gap = gap, pieces = set)
 
 /** The Settings page's rows (PV72, PV75, PV82, PV88). */
-enum class SettingsEntry { PIECES, NOTIFICATIONS, WHATS_NEW, HOW_TO_PLAY, ABOUT }
+enum class SettingsEntry { PIECES, NOTIFICATIONS, WHATS_NEW, HOW_TO_PLAY, BETA_FEEDBACK, ABOUT }
 
 /**
  * The Settings page (PV72, PV75), a place under Home: Pieces (the board Menus' row, N17, N19),
  * Notifications (PV52), What's new ("What's new*" while [whatsNew], PV63), How to play (for everyone
- * since PV88, PV82) and About. [pieceSet] null (not read yet, M4) leaves Pieces out; [notifications] is false
- * without Play online or a [NotificationCenter], which leaves Notifications out.
+ * since PV88, PV82), Beta feedback (PV76, while [betaFeedback]: beta on, with Play online) and About.
+ * [pieceSet] null (not read yet, M4) leaves Pieces out; [notifications] is false without Play online
+ * or a [NotificationCenter], which leaves Notifications out.
  */
 object SettingsMenu {
-    fun of(pieceSet: PieceSet?, notifications: Boolean, whatsNew: Boolean = false): List<MenuItem<SettingsEntry>> = buildList {
+    fun of(pieceSet: PieceSet?, notifications: Boolean, whatsNew: Boolean = false, betaFeedback: Boolean = false): List<MenuItem<SettingsEntry>> = buildList {
         if (pieceSet != null) add(piecesItem(pieceSet, SettingsEntry.PIECES))
         if (notifications) add(MenuItem(UiCopy.NOTIFICATIONS, SettingsEntry.NOTIFICATIONS))
         add(MenuItem(UiCopy.whatsNew(whatsNew), SettingsEntry.WHATS_NEW))
         add(MenuItem(UiCopy.HOW_TO_PLAY, SettingsEntry.HOW_TO_PLAY))
+        if (betaFeedback) add(MenuItem(UiCopy.BETA_FEEDBACK, SettingsEntry.BETA_FEEDBACK))
         add(MenuItem(UiCopy.ABOUT, SettingsEntry.ABOUT))
     }
 }
