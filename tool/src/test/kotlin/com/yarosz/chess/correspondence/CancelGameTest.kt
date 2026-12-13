@@ -66,7 +66,7 @@ class CancelGameTest {
             assertTrue(relay.cancelled(id))
             other.c.syncAll()
             other.sawCancel(id)
-            assertTrue(FinishedGames.merge(emptyList(), other.c.games).none { it.record.game == other.log(id).game }, "never in History")
+            assertTrue(FinishedGames.merge(emptyList(), other.c.games).none { it.record?.game == other.log(id).game }, "never in History")
             done(other.c.remove(id))
             assertNull(other.c.game(id), "removed at once (PV101)")
         }

@@ -748,6 +748,10 @@ This phone lost its seat in this game. It can't be played here again.
 HistoryData
 HistoryRecord
 HistoryStore
+PgnHistory
 PgnHistoryData
 PgnHistoryStore
 PgnRecord
+
+# The benchmark build's hook for timing a screen as it opens (decision log PV97).
+ScreenTiming

@@ -16,8 +16,15 @@ import java.time.format.DateTimeFormatter
  * One row of the Games page (W5), the record its Review opens, and a finished v2 online Game's Log code
  * (PV39). The record is built when it is first read: a Game in History replays only when opened (PV97).
  */
-class FinishedRow(val text: String, internal val date: String, val logCode: String? = null, val inPerson: Boolean = false, open: () -> GameRecord) {
-    val record: GameRecord by lazy(open)
+class FinishedRow(val text: String, internal val date: String, code: () -> String? = { null }, val inPerson: Boolean = false, open: () -> GameRecord) {
+    /** The Game's Log code (PV39), worked out on first use: History lists thousands of rows and opens one. */
+    val logCode: String? by lazy(code)
+
+    /**
+     * The Game, read from its record on first use (PV97); null when it no longer reads (a record
+     * written by a newer Chess, say): its row stays, and a tap on it opens nothing.
+     */
+    val record: GameRecord? by lazy { runCatching(open).getOrNull() }
 }
 
 /**
@@ -43,6 +50,33 @@ object FinishedGames {
         inPerson: List<InPersonGame> = emptyList(),
         moved: List<HistoryRecord> = emptyList(),
     ): List<FinishedRow> {
+        // The page opens again and again on the same History: the last merge is kept while its inputs
+        // are the same lists (History's big ones by identity, the few live Games by value).
+        last?.let { m -> if (m.computer === computer && m.inPerson === inPerson && m.moved === moved && m.friends == friends && m.zone == zone && m.codes === codes) return m.rows }
+        return build(computer, friends, zone, codes, inPerson, moved).also { last = Merged(computer, friends, zone, codes, inPerson, moved, it) }
+    }
+
+    private class Merged(
+        val computer: List<PgnRecord>,
+        val friends: List<CorrespondenceGame>,
+        val zone: ZoneId,
+        val codes: LogCodes?,
+        val inPerson: List<InPersonGame>,
+        val moved: List<HistoryRecord>,
+        val rows: List<FinishedRow>,
+    )
+
+    @Volatile
+    private var last: Merged? = null
+
+    private fun build(
+        computer: List<PgnRecord>,
+        friends: List<CorrespondenceGame>,
+        zone: ZoneId,
+        codes: LogCodes?,
+        inPerson: List<InPersonGame>,
+        moved: List<HistoryRecord>,
+    ): List<FinishedRow> {
         val mine = computer.map { r -> FinishedRow(UiCopy.gamesRow(r.date, r.level, r.winner, r.unfinished, checkNotNull(r.side)), r.date) { r.record() } }
         val across = inPerson.map {
             val record = GameRecord(it.game, Side.WHITE, takebacks = it.takebacks, date = it.date)
@@ -54,10 +88,10 @@ object FinishedGames {
             live.map { game ->
                 val date = day(game.closedAt ?: game.serverTime, zone)
                 val record = GameRecord(checkNotNull(game.log).game, game.seat.side, date = date)
-                (game.closedAt ?: 0) to FinishedRow(UiCopy.friendGamesRow(date, game.label, record.game.result, game.seat.side), date, codes?.of(game)) { record }
+                (game.closedAt ?: 0) to FinishedRow(UiCopy.friendGamesRow(date, game.label, record.game.result, game.seat.side), date, { codes?.of(game) }) { record }
             } + moved.filter { it.id !in liveIds }.map { r ->
                 val date = day(r.endedAt, zone)
-                r.endedAt to FinishedRow(UiCopy.friendGamesRow(date, r.label, r.winner, r.side), date, codes?.of(r)) { GameRecord(r.game(), r.side, date = date) }
+                r.endedAt to FinishedRow(UiCopy.friendGamesRow(date, r.label, r.winner, r.side), date, { codes?.of(r) }) { GameRecord(r.game(), r.side, date = date) }
             }
             ).sortedByDescending { it.first }.map { it.second }
         return byDate(byDate(mine, across), theirs)

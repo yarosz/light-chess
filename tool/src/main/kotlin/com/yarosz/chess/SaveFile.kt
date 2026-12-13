@@ -29,6 +29,9 @@ class SaveFile<T : Any>(
     /** The main file, else the backup, else null (a first launch). Never throws. */
     fun load(): T? = read(main) ?: read(backup)
 
+    /** Whether a main file or a backup is there, read or not: [load]'s null is then a file that didn't read. */
+    fun exists(): Boolean = main.exists() || backup.exists()
+
     /** Throws IOException when a write or rename fails; a main file that decoded is then as it was. */
     @Synchronized
     fun save(data: T) {

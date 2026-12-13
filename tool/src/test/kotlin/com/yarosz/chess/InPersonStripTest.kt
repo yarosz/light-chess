@@ -69,13 +69,13 @@ class InPersonStripTest {
         fun reviewed(state: InPersonState): String {
             val row = FinishedGames.merge(emptyList(), emptyList(), inPerson = listOf(state.game!!)).single()
             assertTrue(row.inPerson)
-            return GameStrip.gamesReview(row.record, reviewPly = null, inPerson = row.inPerson).status
+            return GameStrip.gamesReview(row.record!!, reviewPly = null, inPerson = row.inPerson).status
         }
         val mated = listOf("f2f3", "e7e5", "g2g4", "d8h4").fold(started()) { s, uci -> InPersonFlow.play(s, s.game!!.game.position.moveFromUci(uci)!!) }
         assertEquals("Black won by checkmate", reviewed(mated))
         assertEquals("White resigned", reviewed(InPersonFlow.resign(InPersonFlow.resign(started()))))
         assertEquals("Draw agreed", reviewed(InPersonFlow.agreeDraw(started())))
         val computer = FinishedGames.merge(listOf(mated.game!!.let { checkNotNull(PgnRecord.of(SavedGame(Pgn.write(GameRecord(it.game, Side.WHITE))))) }), emptyList()).single()
-        assertEquals("You lost by checkmate", GameStrip.gamesReview(computer.record, null, computer.inPerson).status, "the computer's Review keeps its words")
+        assertEquals("You lost by checkmate", GameStrip.gamesReview(computer.record!!, null, computer.inPerson).status, "the computer's Review keeps its words")
     }
 }

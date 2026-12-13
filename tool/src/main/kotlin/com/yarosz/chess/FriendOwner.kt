@@ -255,6 +255,11 @@ class FriendOwner(
             if (game.cancelLost) shownCancelLost += game.gameId
         }
         schedule(afterUserAction = true)
+        // Off the caller's thread: today's settled Games move to History's file (PV97).
+        scope.launch {
+            correspondence.moveSettled()
+            publish()
+        }
         beta?.let { flow ->
             scope.launch {
                 flow.collect { on ->

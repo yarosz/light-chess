@@ -13,9 +13,9 @@ import com.yarosz.chess.rules.Resignation
 import com.yarosz.chess.rules.Result
 import com.yarosz.chess.rules.Side
 import com.yarosz.chess.rules.TimeoutClaim
+import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.File
 
 /**
  * A finished online Game that can no longer change, as History keeps it (PV97): no secrets, no wire
@@ -132,7 +132,11 @@ data class HistoryData(
 class HistoryStore(dir: File) {
     private val file = SaveFile(dir.also { it.mkdirs() }, FILE, HistoryData::encode, HistoryData::decode)
 
-    fun load(): HistoryData? = file.load()
+    /**
+     * The file's History, empty when there is none, or null when one is there but doesn't read: it is
+     * then kept as it is, never written over, and Games stay where they are until it reads (PV97).
+     */
+    fun load(): HistoryData? = file.load() ?: HistoryData().takeUnless { file.exists() }
 
     fun save(data: HistoryData) = file.save(data)
 

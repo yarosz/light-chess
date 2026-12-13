@@ -1,25 +1,25 @@
 package com.yarosz.chess.bench
 
-import com.yarosz.chess.games.SavedGame
-import com.yarosz.chess.games.PgnRecord
-import com.yarosz.chess.games.PgnHistoryStore
-import com.yarosz.chess.games.PgnHistoryData
-import com.yarosz.chess.games.Pgn
-import com.yarosz.chess.correspondence.HistoryStore
-import com.yarosz.chess.correspondence.HistoryRecord
-import com.yarosz.chess.correspondence.HistoryData
 import com.yarosz.chess.FinishedGames
 import com.yarosz.chess.correspondence.Correspondence
 import com.yarosz.chess.correspondence.CorrespondenceData
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.CorrespondenceStore
 import com.yarosz.chess.correspondence.GameLog
+import com.yarosz.chess.correspondence.HistoryData
+import com.yarosz.chess.correspondence.HistoryRecord
+import com.yarosz.chess.correspondence.HistoryStore
 import com.yarosz.chess.correspondence.Seat
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.correspondence.Verdict
 import com.yarosz.chess.games.GameData
 import com.yarosz.chess.games.GameRecord
 import com.yarosz.chess.games.GameStore
+import com.yarosz.chess.games.Pgn
+import com.yarosz.chess.games.PgnHistoryData
+import com.yarosz.chess.games.PgnHistoryStore
+import com.yarosz.chess.games.PgnRecord
+import com.yarosz.chess.games.SavedGame
 import com.yarosz.chess.relay.EntryKind
 import com.yarosz.chess.relay.LogEntry
 import com.yarosz.chess.relay.Major
@@ -65,6 +65,22 @@ object HistoryBench {
         val inPerson = List(n) { checkNotNull(PgnRecord.of(computerGame(random, it), kind = "inPerson")) }
         log("history games onlineRecordBytes=${HistoryData(games = online).encode().length / n} pgnRecordBytes=${PgnHistoryData(games = computer).encode().length / n}")
         for (size in sizes) at(File(dir, "n-$size").apply { deleteRecursively(); mkdirs() }, online.take(size), live, computer.take(size), inPerson.take(size), repeats, log)
+        log("done")
+    }
+
+    /**
+     * The Tool's own History files, written over with [n] Games of each source, for timing the Games page
+     * (PV97; `scripts/bench.sh -s games-page`): `history.json` with [n] online Games, and
+     * `history-computer.json` with [n] against the computer and [n] in person, which the page lists as
+     * the computer's until item 19 has its own file. Only on an emulator whose data is backed up.
+     */
+    fun seed(filesDir: File, n: Int, log: (String) -> Unit) {
+        val random = Random(97)
+        val online = HistoryData(games = List(n) { checkNotNull(HistoryRecord.of(onlineGame(random, it))) })
+        val pgns = PgnHistoryData(games = List(2 * n) { checkNotNull(PgnRecord.of(computerGame(random, it), kind = if (it < n) PgnRecord.COMPUTER else "inPerson")) })
+        HistoryStore(CorrespondenceStore.noBackupDir(filesDir)).save(online)
+        PgnHistoryStore(filesDir).save(pgns)
+        log("history seeded online=$n pgn=${2 * n}")
         log("done")
     }
 

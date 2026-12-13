@@ -171,8 +171,9 @@ class Correspondence(
 ) {
     private val mutex = Mutex()
 
+    /** `history.json` as read; null when there is no [history] or its file is there but doesn't read (kept as it is, PV97). */
     @Volatile
-    private var historyData: HistoryData = history?.load() ?: HistoryData()
+    private var historyData: HistoryData? = history?.load()
 
     /**
      * The saved Games, with every "Update Chess" stop lifted that another version of the Tool
@@ -190,12 +191,12 @@ class Correspondence(
         val stamped = saved.copy(games = saved.games.map { stamped(it, now) })
         if (stamped != saved) store.save(stamped)
         // A Game in both files was moved to History and the phone stopped before the second save (PV97).
-        val loaded = stamped.copy(games = stamped.games.filter { it.gameId !in historyData.ids }.map { if (it.halt?.let(::liftedHere) == true) it.copy(halt = null, hidden = false) else it })
+        val loaded = stamped.copy(games = stamped.games.filter { it.gameId !in historyData?.ids.orEmpty() }.map { if (it.halt?.let(::liftedHere) == true) it.copy(halt = null, hidden = false) else it })
         expired(loaded, now)
     }
 
     /** The finished online Games moved to History (PV97), newest first. */
-    val finished: List<HistoryRecord> get() = historyData.games
+    val finished: List<HistoryRecord> get() = historyData?.games.orEmpty()
 
     private fun liftedHere(halt: Halt): Boolean = halt.reason == HaltReason.NEEDS_UPDATE && halt.toolVersion != toolVersion
 
@@ -825,6 +826,18 @@ class Correspondence(
     }
 
     /**
+     * Moves the settled Games to History now (PV97), as [syncAll] does: the owner calls it in the
+     * background at start, so today's file from before History had its own moves at the first start.
+     * A failed write leaves both files as they were, or a Game in both, which the next start resolves.
+     */
+    suspend fun moveSettled() = mutex.withLock {
+        try {
+            compact()
+        } catch (e: IOException) {
+        }
+    }
+
+    /**
      * Moves every settled chain's Games to History (PV97): History's file is written first, then this
      * one without them, so a stop in between leaves a Game in both, never in neither. A chain is
      * settled when every Game of it is finished and needs nothing more: no entry waiting, no key of a
@@ -833,11 +846,14 @@ class Correspondence(
      */
     private fun compact() {
         val store = history ?: return
+        // A file that didn't read at start is read again here; while it doesn't, nothing moves and it stays as it is.
+        val known = historyData ?: store.load() ?: return
+        historyData = known
         val now = serverNow()
         val moving = data.games.groupBy(Contacts::chainOf).filter { (chain, games) -> settled(chain, games, now) }.values.flatten()
         if (moving.isEmpty()) return
         val records = moving.map { checkNotNull(HistoryRecord.of(it)) }
-        val next = historyData.with(records)
+        val next = known.with(records)
         store.save(next)
         historyData = next
         val ids = moving.mapTo(HashSet()) { it.gameId }
@@ -1710,11 +1726,6 @@ class Correspondence(
         val update = reason == HaltReason.NEEDS_UPDATE
         val stoppedAt = if (update) null else halt?.stoppedAt ?: serverNow()
         return copy(halt = Halt(reason, detail, toolVersion.takeIf { update }, pendingDropped, stoppedAt))
-    }
-
-    init {
-        // Today's file, from before History had its own: its settled Games move there at the first start (PV97).
-        compact()
     }
 
     companion object {

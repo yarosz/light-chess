@@ -1,10 +1,10 @@
 package com.yarosz.chess
 
-import com.yarosz.chess.correspondence.HistoryStore
-import com.yarosz.chess.correspondence.CorrespondenceStore
 import com.yarosz.chess.correspondence.ContactExchange
 import com.yarosz.chess.correspondence.Contacts
+import com.yarosz.chess.correspondence.CorrespondenceStore
 import com.yarosz.chess.correspondence.Delivery
+import com.yarosz.chess.correspondence.HistoryStore
 import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Correspondence
 import com.yarosz.chess.correspondence.CorrespondenceData

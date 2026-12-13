@@ -1,10 +1,5 @@
 package com.yarosz.chess
 
-import kotlinx.coroutines.flow.update
-import java.io.IOException
-import com.yarosz.chess.games.PgnRecord
-import com.yarosz.chess.games.PgnHistoryStore
-import com.yarosz.chess.games.PgnHistoryData
 import android.os.SystemClock
 import android.util.Log
 import com.yarosz.chess.board.Motion
@@ -16,9 +11,13 @@ import com.yarosz.chess.games.GameFlow
 import com.yarosz.chess.games.GameRecord
 import com.yarosz.chess.games.GameState
 import com.yarosz.chess.games.GameStore
+import com.yarosz.chess.games.PgnHistory
+import com.yarosz.chess.games.PgnHistoryStore
+import com.yarosz.chess.games.PgnRecord
 import com.yarosz.chess.games.Phase
 import com.yarosz.chess.rules.Move
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.random.Random
@@ -33,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -61,10 +61,8 @@ class GameOwner(
     private val store = GameStore(filesDir)
 
     /** `history-computer.json` (PV97): every finished Game but the newest, which X1's Takeback can reopen. */
-    private val pgnHistory = PgnHistoryStore(filesDir)
+    private val pgnHistory = PgnHistory(filesDir, PgnHistoryStore.COMPUTER_FILE, PgnRecord.COMPUTER)
 
-    @Volatile
-    private var moved = PgnHistoryData()
 
     private val states = MutableStateFlow<GameState?>(null)
 
@@ -102,7 +100,7 @@ class GameOwner(
     init {
         scope.launch {
             val opened = withContext(Dispatchers.Default) {
-                moved = pgnHistory.load() ?: PgnHistoryData()
+                pgnHistory.load()
                 GameFlow.open(store.load())
             }
             states.value = opened
@@ -355,31 +353,19 @@ class GameOwner(
     private fun refreshHistory() {
         val data = states.value?.data ?: return
         scope.launch {
-            histories.value = withContext(Dispatchers.Default) {
-                val history = moved
-                data.finished.mapNotNull { PgnRecord.of(it) }.filter { it.id !in history.ids } + history.games
-            }
+            histories.value = withContext(Dispatchers.Default) { pgnHistory.rows(data.finished) }
         }
     }
 
-    /**
-     * Every finished Game but the newest goes to `history-computer.json`, then out of `games.json`
-     * (PV97): History's file first, so a stop in between leaves a Game in both, which the next move
-     * resolves (its record is already there). Only the newest stays, for X1's Takeback. Runs on [io];
-     * true when something moved.
-     */
+    /** Moves the finished Games but the newest to `history-computer.json` ([PgnHistory], PV97). Runs on [io]; true when something moved. */
     private fun moveFinished(): Boolean {
-        val leaving = states.value?.data?.finished?.drop(1).orEmpty()
-        if (leaving.isEmpty()) return false
-        val next = moved.with(leaving.mapNotNull { PgnRecord.of(it) })
-        try {
-            if (next != moved) pgnHistory.save(next)
+        val gone = try {
+            pgnHistory.move(states.value?.data?.finished.orEmpty())
         } catch (e: IOException) {
             Log.w(TAG, "history-computer.json save failed", e)
             return false
         }
-        moved = next
-        val gone = leaving.toSet()
+        if (gone.isEmpty()) return false
         states.update { s -> s?.copy(data = s.data.copy(finished = s.data.finished.filterNot { it in gone })) }
         refreshHistory()
         return true

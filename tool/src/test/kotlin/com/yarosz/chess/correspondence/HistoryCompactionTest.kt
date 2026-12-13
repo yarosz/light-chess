@@ -5,7 +5,6 @@ import com.yarosz.chess.relay.FakeRelay
 import com.yarosz.chess.relay.Protocol
 import com.yarosz.chess.relay.Weather
 import com.yarosz.chess.rules.Side
-import kotlinx.coroutines.runBlocking
 import java.time.ZoneOffset
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -15,6 +14,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /** Finished online Games move to `history.json` once nothing more can happen to them (PV97). */
 class HistoryCompactionTest {
@@ -66,7 +66,7 @@ class HistoryCompactionTest {
         assertFalse(id in file(a, CorrespondenceStore.FILE))
         a.restart()
         assertEquals(listOf(row), rows(a).map { it.text })
-        assertEquals(game.events, rows(a).single().record.game.events, "opening it replays the same Game")
+        assertEquals(game.events, rows(a).single().record!!.game.events, "opening it replays the same Game")
         assertTrue(file(a, HistoryStore.FILE).length < 2_000, "a compact record, not the wire log")
     }
 
@@ -102,7 +102,7 @@ class HistoryCompactionTest {
         val broken = HistoryRecord(id = "%064x".format(1), v = "2.0", side = Side.WHITE, label = "ABCD", startedAt = 0, endedAt = 86_400_000L, winner = Side.BLACK, events = "e2e4 zz")
         val row = FinishedGames.merge(emptyList(), emptyList(), ZoneOffset.UTC, moved = listOf(broken)).single()
         assertEquals("1970.01.02 · ABCD · Lost", row.text)
-        assertFailsWith<IllegalStateException> { row.record }
+        assertNull(row.record, "a record that no longer reads opens nothing")
     }
 
     @Test
@@ -114,6 +114,38 @@ class HistoryCompactionTest {
         val calls = a.transport.delivered
         a.restart()
         assertEquals(calls, a.transport.delivered, "nothing asked of the Relay")
+        assertNull(a.c.game(id))
+        assertEquals(listOf(id), a.c.finished.map { it.id })
+    }
+
+    @Test
+    fun `a History file that doesn't read is kept as it is, and its Games stay where they are until it reads`() = runBlocking<Unit> {
+        val id = resigned()
+        settle()
+        val file = a.dir.resolve(HistoryStore.FILE)
+        file.writeText("not History")
+        a.restart()
+        a.c.syncAll()
+        assertEquals("not History", file.readText(), "never written over")
+        assertNotNull(a.c.game(id), "still in correspondence.json, so still in History")
+        assertEquals(1, rows(a).size)
+        file.writeText(HistoryData().encode())
+        a.c.moveSettled()
+        assertNull(a.c.game(id))
+        assertEquals(listOf(id), a.c.finished.map { it.id })
+    }
+
+    @Test
+    fun `a History write that fails at start throws nothing and moves nothing, and the next start moves it`() = runBlocking<Unit> {
+        val id = resigned()
+        settle()
+        // A directory where the temp file goes: the write fails as on a full disk.
+        val blocker = a.dir.resolve(HistoryStore.FILE + ".tmp").apply { mkdirs() }
+        a.restart()
+        assertNotNull(a.c.game(id))
+        assertEquals(emptyList(), a.c.finished)
+        blocker.delete()
+        a.restart()
         assertNull(a.c.game(id))
         assertEquals(listOf(id), a.c.finished.map { it.id })
     }

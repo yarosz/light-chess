@@ -58,8 +58,10 @@ class Phone(
         return made
     }
 
+    /** A new process: the files read again, and the owner's start in the background, which moves the settled Games (PV97). */
     fun restart() {
         c = open()
+        kotlinx.coroutines.runBlocking { c.moveSettled() }
     }
 
     var weather: Weather

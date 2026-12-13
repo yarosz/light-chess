@@ -225,7 +225,7 @@ class InPersonFlowTest {
             listOf("2026.12.12 · In person · Black won", "2026.12.11 · Level 2 · Unfinished", "2026.12.10 · In person · Draw"),
             rows.map { it.text },
         )
-        assertEquals(Side.WHITE, rows[0].record.userSide)
+        assertEquals(Side.WHITE, rows[0].record!!.userSide)
         val sameDay = FinishedGames.merge(listOf(computer), emptyList(), inPerson = listOf(newer.copy(date = "2026.12.11")))
         assertEquals("2026.12.11 · Level 2 · Unfinished", sameDay.first().text)
     }

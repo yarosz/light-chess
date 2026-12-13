@@ -73,6 +73,14 @@ arg "<serial>" help="adb serial of the device (required)"
 '''
 run = 'scripts/bench.sh -s history -n "$usage_runs" "$usage_serial"'
 
+[tasks.bench-games-page]
+description = "Opening the Games page with 3650 Games of each source in History (decision log PV97): an emulator only, its data backed up first (arg: adb serial; -n opens)"
+usage = '''
+flag "-n --runs <runs>" help="opens, cold and warm, after one left out" default="5"
+arg "<serial>" help="adb serial of the emulator (required)"
+'''
+run = 'scripts/bench.sh -s games-page -n "$usage_runs" "$usage_serial"'
+
 [tasks.bench-history-jvm]
 description = "What an uncapped History costs, on this machine's JVM (decision log PV96)"
 run = [

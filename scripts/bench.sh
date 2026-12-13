@@ -6,11 +6,15 @@
 # second and depth reached, the CPU cores and thread id of the searching thread, the heap limit, and the
 # thermal status before and after.
 #
-#   scripts/bench.sh [-n runs] [-d] [-s history] <adb serial>        (mise run bench <serial>)
+#   scripts/bench.sh [-n runs] [-d] [-s history|games-page] <adb serial>        (mise run bench <serial>)
 #
 #   -d  build the same APK debuggable (-Pbench.debuggable=true), to compare with the default build
 #   -s history  run HistoryBench instead (decision log PV96): what an uncapped History costs, with
 #       -n timed runs per measure after 2 warm-ups; prints its "history" lines
+#   -s games-page  write 3650 Games of each source into the Tool's History files (PV97; an emulator
+#       only, its data backed up: scripts/emulator/chess-data.sh), then open History from Home -n times,
+#       each in a fresh process ("cold") and again at once ("warm"), and print P50/P90 of the Games
+#       page's merge and of its first frame drawn, from when the page starts composing
 #
 # The serial is required: the benchmark never picks a device by itself. An emulator-* serial gets the
 # emulator build (scripts/emulator-build.sh), but only the phone's numbers mean anything. On the shared
@@ -29,7 +33,7 @@ set -euo pipefail
 runs=5
 debuggable=false
 suite=engine
-usage="usage: scripts/bench.sh [-n runs] [-d] [-s history] <adb serial>"
+usage="usage: scripts/bench.sh [-n runs] [-d] [-s history|games-page] <adb serial>"
 while getopts "n:ds:" opt; do
   case "$opt" in
     n) runs=$OPTARG ;;
@@ -43,7 +47,10 @@ shift $((OPTIND - 1))
 serial=$1
 die() { echo "bench: $1" >&2; exit 1; }
 [[ $runs =~ ^[1-9][0-9]?$ ]] && [ "$runs" -le 50 ] || die "-n wants 1-50 runs, got '$runs'"
-[ "$suite" = engine ] || [ "$suite" = history ] || die "-s wants history, got '$suite'"
+[ "$suite" = engine ] || [ "$suite" = history ] || [ "$suite" = games-page ] || die "-s wants history or games-page, got '$suite'"
+if [ "$suite" = games-page ]; then
+  [[ $serial =~ ^emulator-[0-9]+$ ]] || die "games-page writes over the Tool's History files: an emulator only, never a phone"
+fi
 
 cd "$(git rev-parse --show-toplevel)"
 adb="${BENCH_ADB:-${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb}"
@@ -110,7 +117,7 @@ echo "bench: running $runs runs (+1 warm-up) of $apk (debuggable=$debuggable) on
 
 # About 6 x (depth 14 + 3 s) per run; allow 60 s per run on a slow phone, plus a minute. History's
 # cold measures take seconds each at 3650 Games: allow 5 minutes per run.
-if [ "$suite" = history ]; then
+if [ "$suite" = history ] || [ "$suite" = games-page ]; then
   deadline=$(( $(date +%s) + 300 * (runs + 2) + 300 ))
 else
   deadline=$(( $(date +%s) + 60 * (runs + 1) + 60 ))
@@ -123,7 +130,7 @@ while :; do
   a logcat -d -s ChessBench:I >"$lines" || true
   grep -q 'ChessBench: failed' "$lines" && { cat "$lines" >&2; die "the suite failed on the device"; }
   grep -q 'ChessBench: done' "$lines" && break
-  if [ "$suite" = history ]; then
+  if [ "$suite" = history ] || [ "$suite" = games-page ]; then
     count=$(grep -c 'ChessBench: history ' "$lines" || true)
     if [ "$count" != "$seen" ]; then seen=$count; echo "bench: $count history lines"; fi
   else
@@ -134,6 +141,97 @@ while :; do
   sleep 5
 done
 echo "bench: thermal after: $(thermal)"
+
+# Home's History row, found by its text in a UI dump, tapped at its centre. Chess reopens on the place
+# last used (N2), so the first launch may show a board or a page: Back goes toward Home, and a Back
+# that leaves the Tool starts it again. A dump taken mid-update is retried, as .mise/tasks/ui does.
+history_bounds() {
+  local xml=""
+  for _ in 1 2 3 4 5; do
+    xml=$(a exec-out uiautomator dump /dev/tty 2>/dev/null | sed 's/UI hierchary dumped.*//' || true)
+    case "$xml" in *"<?xml"*) break ;; esac
+    sleep 0.5
+  done
+  printf '%s' "$xml" | grep -oE '<node[^>]*(text|content-desc)="History"[^>]*>' | grep -o 'bounds="[^"]*"' | head -1
+}
+
+tap_history() {
+  local bounds
+  for _ in 1 2 3 4 5; do
+    bounds=$(history_bounds)
+    if [ -n "$bounds" ]; then
+      read -r x1 y1 x2 y2 <<<"$(printf '%s' "$bounds" | tr -c '0-9' ' ')"
+      a shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+      return 0
+    fi
+    if a shell dumpsys window | grep -m1 mCurrentFocus | grep -q "$pkg"; then
+      a shell input keyevent KEYCODE_BACK
+    else
+      a shell am start -W -n "$activity" >/dev/null
+      sleep 4
+    fi
+    sleep 1.5
+  done
+  return 1
+}
+
+# Waits up to 30 s for the next "games" line, printed with [label].
+open_games() {
+  local label=$1 before after
+  before=$(a logcat -d -s ChessBench:I | grep -c 'ChessBench: games ' || true)
+  tap_history || die "no History row on screen ($label)"
+  for _ in $(seq 1 60); do
+    after=$(a logcat -d -s ChessBench:I | grep 'ChessBench: games ' || true)
+    if [ "$(printf '%s' "$after" | grep -c . || true)" -gt "$before" ]; then
+      echo "$label $(printf '%s\n' "$after" | tail -1 | sed 's/.*ChessBench: games //')"
+      return 0
+    fi
+    sleep 0.5
+  done
+  die "the Games page never reported ($label)"
+}
+
+if [ "$suite" = games-page ]; then
+  grep 'ChessBench: history seeded' "$lines" | sed 's/.*ChessBench: //'
+  opens=$work/opens
+  : >"$opens"
+  for i in $(seq 0 "$runs"); do
+    a shell am force-stop $pkg
+    a shell am start -W -n "$activity" >/dev/null
+    sleep 6 # the splash, and the History files read by their owners
+    open_games cold | tee -a "$opens"
+    a shell input keyevent KEYCODE_BACK
+    sleep 2
+    open_games warm | tee -a "$opens"
+    a shell input keyevent KEYCODE_BACK
+    sleep 1
+  done
+  echo
+  echo "Games page on $(a shell getprop ro.product.model | tr -d '\r') (debuggable=$debuggable), run 0 left out"
+  python3 - "$opens" <<'PY'
+import re, sys
+rows = {}
+lines = open(sys.argv[1]).read().split("\n")
+seen = {}
+for line in lines:
+    m = re.match(r"(cold|warm) games-page rows=(\d+) merge=([\d.]+) firstFrame=([\d.]+)", line)
+    if not m:
+        continue
+    kind = m.group(1)
+    seen[kind] = seen.get(kind, 0) + 1
+    if seen[kind] == 1:
+        continue
+    rows.setdefault(kind, []).append((int(m.group(2)), float(m.group(3)), float(m.group(4))))
+def q(v, p):
+    v = sorted(v)
+    return v[int((len(v) - 1) * p)]
+for kind, values in rows.items():
+    merge = [v[1] for v in values]
+    frame = [v[2] for v in values]
+    print(f"games-page {kind} rows={values[0][0]} merge p50={q(merge, .5):.1f} p90={q(merge, .9):.1f} firstFrame p50={q(frame, .5):.1f} p90={q(frame, .9):.1f} runs={len(values)}")
+PY
+  exit 0
+fi
 
 echo
 if [ "$suite" = history ]; then
