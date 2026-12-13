@@ -59,9 +59,12 @@ data class GameStrip(
          * end). The back arrow returns to the Games (N3); the Menu mark shows in Review too (N21), as
          * Games Review's Menu holds only Pieces, which acts on no Game.
          */
-        fun gamesReview(record: GameRecord, reviewPly: Int?): GameStrip =
-            if (reviewPly == null) result(record, emptyList(), menu = true)
-            else review(record, reviewPly, menu = true)
+        fun gamesReview(record: GameRecord, reviewPly: Int?, inPerson: Boolean = false): GameStrip = when {
+            reviewPly != null -> review(record, reviewPly, menu = true)
+            // An In-person Game's Result names the Side, never "you" (PV100).
+            inPerson -> GameStrip(UiCopy.inPersonResult(record.game.result), emptyList(), StripLayout.STATUS_MAX_LINES, menu = true)
+            else -> result(record, emptyList(), menu = true)
+        }
 
         /** The Result's action row: "Takeback · Next" when X1 allows a Takeback, else Next alone. */
         private fun resultButtons(state: GameState): List<GameButton> =

@@ -55,6 +55,8 @@ class GameReviewScreen(
     private val record: GameRecord,
     /** A finished v2 online Game's Log code, for its Menu (PV39); null for any other Game. */
     private val logCode: String? = null,
+    /** An In-person Game (PV100): its Result is worded by colour. */
+    private val inPerson: Boolean = false,
 ) : LightScreen<Unit, GameReviewViewModel>(sealedActivity) {
 
     override val viewModelClass: Class<GameReviewViewModel>
@@ -74,7 +76,7 @@ class GameReviewScreen(
         val vm = viewModel
         val positions = record.game.positions
         val shown = vm.review.ply ?: positions.lastIndex
-        val strip = GameStrip.gamesReview(record, vm.review.ply)
+        val strip = GameStrip.gamesReview(record, vm.review.ply, inPerson)
         val buttons = strip.buttons.map { button ->
             StripButton(button.label, button.description) {
                 if (button == GameButton.LATEST) vm.latest()

@@ -11,7 +11,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /** One row of the Games page (W5), the record its Review opens, and a finished v2 online Game's Log code (PV39). */
-data class FinishedRow(val text: String, val record: GameRecord, val logCode: String? = null)
+data class FinishedRow(val text: String, val record: GameRecord, val logCode: String? = null, val inPerson: Boolean = false)
 
 /**
  * The Games page's list (W5): the finished Games against the computer (`games.json`, newest first),
@@ -34,7 +34,7 @@ object FinishedGames {
     ): List<FinishedRow> {
         val mine = computer.map { FinishedRow(UiCopy.gamesRow(it.date, it.level, it.game.result, it.userSide), it) }
         val across = inPerson.map {
-            FinishedRow(UiCopy.inPersonGamesRow(it.date, it.game.result), GameRecord(it.game, Side.WHITE, takebacks = it.takebacks, date = it.date))
+            FinishedRow(UiCopy.inPersonGamesRow(it.date, it.game.result), GameRecord(it.game, Side.WHITE, takebacks = it.takebacks, date = it.date), inPerson = true)
         }
         val theirs = friends.filter { it.stage == Stage.OVER && it.log != null }
             .sortedByDescending { it.closedAt ?: 0 }

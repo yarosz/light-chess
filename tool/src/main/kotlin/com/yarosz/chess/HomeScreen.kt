@@ -115,6 +115,8 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
     private val navigator by lazy { HomeNavigator(modes::set, this::pushPlace) }
 
     private fun tap(entry: HomeEntry) {
+        // Before in-person.json is read, its Game in progress isn't known: the tap would open New game over it.
+        if (entry == HomeEntry.PLAY_IN_PERSON && inPerson.state.value == null) return
         owner.touched()
         navigator.open(Navigation.open(entry, gameInProgress = game.state.value?.inProgress == true, inPersonInProgress = inPerson.state.value?.inPlay == true))
     }

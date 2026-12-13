@@ -383,7 +383,7 @@ class MenuScreen(
                             for (row in rows) {
                                 MenuRow(row.text) {
                                     game.touched()
-                                    navigateTo({ GameReviewScreen(it, row.record, row.logCode) })
+                                    navigateTo({ GameReviewScreen(it, row.record, row.logCode, row.inPerson) })
                                 }
                             }
                         }

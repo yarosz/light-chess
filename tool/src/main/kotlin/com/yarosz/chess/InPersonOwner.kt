@@ -164,6 +164,9 @@ class InPersonOwner(
         }
     }
 
+    /** The latest History read; an older one still running would overwrite a newer one. */
+    private var historyRead: Job? = null
+
     private fun clearSlide() {
         slideEnd?.cancel()
         motions.value = null
@@ -171,7 +174,8 @@ class InPersonOwner(
 
     private fun refreshHistory() {
         val data = states.value?.data ?: return
-        scope.launch {
+        historyRead?.cancel()
+        historyRead = scope.launch {
             histories.value = withContext(Dispatchers.Default) { data.history() }
         }
     }
