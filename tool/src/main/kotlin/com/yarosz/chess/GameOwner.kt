@@ -90,7 +90,7 @@ class GameOwner(
 
     private var paused = true
 
-    /** The board is on screen (PV102): a reply that lands while it isn't (under its Menu) replays when it is. */
+    /** The board is on screen (PV103): a reply that lands while it isn't (under its Menu) replays when it is. */
     private var shown = false
     private var unseenReply: Int? = null
     private var thinking: Job? = null
@@ -245,12 +245,12 @@ class GameOwner(
         runCatching { store.save(state.data) }.onFailure { Log.w(TAG, "games.json save failed", it) }
     }
 
-    /** The board came on screen ([on]) or left it, for its Menu or a pause (PV102). */
+    /** The board came on screen ([on]) or left it, for its Menu or a pause (PV103). */
     fun shown(on: Boolean) {
         shown = on
     }
 
-    /** The Ply of the computer's reply that landed while the board was off screen, once, if it is still the latest (PV102). */
+    /** The Ply of the computer's reply that landed while the board was off screen, once, if it is still the latest (PV103). */
     fun unseenReply(): Int? {
         val ply = unseenReply
         unseenReply = null

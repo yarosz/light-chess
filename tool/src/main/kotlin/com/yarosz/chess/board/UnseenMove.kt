@@ -12,7 +12,7 @@ import kotlinx.coroutines.delay
 import kotlin.coroutines.coroutineContext
 
 /**
- * The opponent's Move this phone has not shown moving, played on the board (PV102): Ply [ply]'s
+ * The opponent's Move this phone has not shown moving, played on the board (PV103): Ply [ply]'s
  * [move]. While [holding], the board draws the Position before it for [HOLD_MS], then the Move slides
  * in; a Move that arrives while the board is watched slides at once, with no hold.
  */

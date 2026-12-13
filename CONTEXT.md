@@ -471,7 +471,7 @@ it shows without LightOS's permission to notify.
 _Avoid_: unread, badge
 
 **Unseen Move**:
-The opponent's last Move that this phone's board hasn't yet drawn moving (decision log PV102). When the
+The opponent's last Move that this phone's board hasn't yet drawn moving (decision log PV103). When the
 board shows it, the Position before it holds for a moment, then the Move slides in; a Move that arrives
 while the board is watched slides in at once. Once per Move. On Play online, and on Play the computer for
 a reply made while its Menu covered the board.

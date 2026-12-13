@@ -479,10 +479,10 @@ class FriendOwner(
         }
     }
 
-    /** The highest Ply [gameId]'s board has drawn at its latest Position (PV102), or null before this build drew it. */
+    /** The highest Ply [gameId]'s board has drawn at its latest Position (PV103), or null before this build drew it. */
     fun animatedPly(gameId: String): Int? = correspondence.animatedPly(gameId)
 
-    /** [gameId]'s board drew Ply [ply] at its latest Position (PV102). */
+    /** [gameId]'s board drew Ply [ply] at its latest Position (PV103). */
     fun animated(gameId: String, ply: Int) = run(null, notify = false) { correspondence.animated(gameId, ply) }
 
     /** [gameId] has Unseen News (PV62): read before its board attends, which clears it. */

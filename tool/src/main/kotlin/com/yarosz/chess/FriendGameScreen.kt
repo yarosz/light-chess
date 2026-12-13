@@ -86,7 +86,7 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
         return board.copy(ply = held.drawnPly, lastMove = board.game.moves.getOrNull(held.drawnPly - 1))
     }
 
-    /** The opponent's Move this phone hasn't shown moving, replaying (PV102), or null. */
+    /** The opponent's Move this phone hasn't shown moving, replaying (PV103), or null. */
     var unseenMove by mutableStateOf<UnseenMove?>(null)
         private set
     private var slides = 0
@@ -95,7 +95,7 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
     private var drawn: Int? = null
 
     /**
-     * The board shows its latest Position (PV102): an opponent's Move it hasn't drawn yet replays,
+     * The board shows its latest Position (PV103): an opponent's Move it hasn't drawn yet replays,
      * after a hold when the board has just come on screen ([holding]), at once when it arrives while
      * the board is watched. Either way, the Ply counts as drawn from now.
      */
@@ -122,13 +122,13 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
         unseenMove = null
     }
 
-    /** The board came on screen (PV102): read its Unseen News before attending clears it. */
+    /** The board came on screen (PV103): read its Unseen News before attending clears it. */
     fun arrived() = look(holding = true, unseen = friends.unseen(gameId))
 
-    /** A Move reached the board while it is on screen (PV102). */
+    /** A Move reached the board while it is on screen (PV103). */
     fun moved() = look(holding = false, unseen = false)
 
-    /** A Move arriving while the board is on screen slides in (PV102). */
+    /** A Move arriving while the board is on screen slides in (PV103). */
     suspend fun watch() {
         friends.state.map { it.game(gameId)?.log?.game?.ply }.distinctUntilChanged().collect { if (shown) moved() }
     }

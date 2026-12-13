@@ -183,7 +183,7 @@ Sizes are fractions of a square (39 dp), in `Marks` next to the shades.
   "The game moved on", `time_up`, the Referee's "ChessFax refused that move"), the board returns to
   the Relay's Position. A Stopped Game's board shows the Relay's Position. Review steps through the
   Relay's log; the latest Position shows the unsent Move again.
-- The opponent's Move slides in (PV102): on a Correspondence Game's board, the opponent's Move slides
+- The opponent's Move slides in (PV103): on a Correspondence Game's board, the opponent's Move slides
   in over 250 ms when it arrives while the board is watched. One the board hasn't drawn yet, an Unseen
   Move, plays when the board shows: on opening it, back from its Menu, back in Chess or with the screen
   back on, the Position before it holds 500 ms, then the Move slides in. Once per Move. A Game that Move
@@ -456,7 +456,7 @@ process-wide owner that runs the computer on `EngineHost.shared`, the clock and 
   Move made by tap-tap slides in over the same 200 ms, so it has ended before the computer's starts;
   a dropped Move lands at once (Z1). Each slide plays once and the next supersedes it. The board
   takes no Move while the computer thinks (contradiction 3); the wheel still reviews. A reply that
-  lands while the board's Menu covers it is an Unseen Move (PV102): back on the board, the Position
+  lands while the board's Menu covers it is an Unseen Move (PV103): back on the board, the Position
   before it holds 500 ms, then it slides in.
 - Game Hint: a Level 8 search at the default Think Time (3 s); the title reads "Finding a Game Hint"
   with the mark while it runs, and the board stays live (a Move stops the search, uncounted). Then the
