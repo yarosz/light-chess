@@ -1,5 +1,16 @@
 # Ledger
 
+## Play in person, 2026-12-12 (decision log PV98-PV100; backlog 19; PR A docs, PR B feature stacked on it)
+
+Two people, one phone: the In-person Game (CONTEXT.md). PR A is the domain pass: the glossary term, Takeback and
+Play online reworded, the ignore entries, a `domain-drift.sh` fix (a hyphenated term like "In-person" now
+matches `InPerson*` types) and Rematch's Avoid line moved back from Hide game. Light's SDK has no sensor
+API in v0.4.2 or v0.4.4, so there is no Gyroscope mode (PV98). Facing has three values (PV99, the
+owner: "ship both with a"): Pass (handed over, the default), Across the table (the drawing turned 180
+degrees for Black) and Fixed. Next: PR B's JVM steps
+(`InPersonGame`, `in-person.json`, `InPersonFlow`, History's third source, Home's row), then the emulator
+once granted, shots and a GIF, `light-build`, and a preview APK.
+
 ## A declined rematch says so, one row per rematch, Hide game keeps History (up to 50), 2026-12-12 (decision log PV96; backlog 18, draft PR #144, branch fix/rematch-decline)
 
 From the owner's report on two LP3s (0.7.7). The offering board says "Rematch declined" and offers no
