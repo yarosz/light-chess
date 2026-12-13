@@ -67,7 +67,7 @@ class InPersonStripTest {
     @Test
     fun `Review opened from History words an In-person Result by colour, never "you" (PV100)`() {
         fun reviewed(state: InPersonState): String {
-            val row = FinishedGames.merge(emptyList(), emptyList(), inPerson = listOf(state.game!!)).single()
+            val row = FinishedGames.merge(emptyList(), emptyList(), inPerson = listOfNotNull(PgnRecord.of(SavedGame(Pgn.write(state.game!!)), PgnRecord.IN_PERSON))).single()
             assertTrue(row.inPerson)
             return GameStrip.gamesReview(row.record!!, reviewPly = null, inPerson = row.inPerson).status
         }

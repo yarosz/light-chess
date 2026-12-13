@@ -4,11 +4,14 @@ import android.util.Log
 import com.yarosz.chess.board.Motion
 import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.InPersonFlow
-import com.yarosz.chess.games.InPersonGame
 import com.yarosz.chess.games.InPersonState
 import com.yarosz.chess.games.InPersonStore
+import com.yarosz.chess.games.PgnHistory
+import com.yarosz.chess.games.PgnHistoryStore
+import com.yarosz.chess.games.PgnRecord
 import com.yarosz.chess.rules.Move
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -37,6 +41,9 @@ class InPersonOwner(
     private val io = Dispatchers.IO.limitedParallelism(1)
     private val store = InPersonStore(filesDir)
 
+    /** `history-in-person.json` (PV97): every finished In-person Game but the newest, which a Takeback at the Result can reopen (PV100). */
+    private val pgnHistory = PgnHistory(filesDir, PgnHistoryStore.IN_PERSON_FILE, PgnRecord.IN_PERSON)
+
     private val states = MutableStateFlow<InPersonState?>(null)
 
     /** Null until `in-person.json` is read. */
@@ -49,10 +56,10 @@ class InPersonOwner(
     private var motionId = 0
     private var slideEnd: Job? = null
 
-    private val histories = MutableStateFlow<List<InPersonGame>>(emptyList())
+    private val histories = MutableStateFlow<List<PgnRecord>>(emptyList())
 
-    /** The finished In-person Games that read, newest first. */
-    val history: StateFlow<List<InPersonGame>> = histories
+    /** The finished In-person Games that read, newest first, as History lists them, unread (PV97). */
+    val history: StateFlow<List<PgnRecord>> = histories
 
     private val awakeFlow = MutableStateFlow(false)
 
@@ -64,8 +71,13 @@ class InPersonOwner(
 
     init {
         scope.launch {
-            states.value = withContext(Dispatchers.Default) { InPersonFlow.open(store.load()) }
+            states.value = withContext(Dispatchers.Default) {
+                pgnHistory.load()
+                InPersonFlow.open(store.load())
+            }
             refreshHistory()
+            // in-person.json with its finished Games: all but the newest move at the first start (PV97).
+            scope.launch(io) { if (moveFinished()) states.value?.let { runCatching { store.save(it.data) } } }
             updateAwake()
         }
     }
@@ -147,6 +159,7 @@ class InPersonOwner(
         if (next.data != before?.data) {
             if (next.data.finished != before?.data?.finished) refreshHistory()
             scope.launch(io) {
+                moveFinished()
                 val latest = states.value ?: return@launch
                 runCatching { store.save(latest.data) }.onFailure { Log.w(TAG, "in-person.json save failed", it) }
             }
@@ -176,8 +189,22 @@ class InPersonOwner(
         val data = states.value?.data ?: return
         historyRead?.cancel()
         historyRead = scope.launch {
-            histories.value = withContext(Dispatchers.Default) { data.history() }
+            histories.value = withContext(Dispatchers.Default) { pgnHistory.rows(data.finished) }
         }
+    }
+
+    /** Moves the finished Games but the newest to `history-in-person.json` ([PgnHistory], PV97). Runs on [io]; true when something moved. */
+    private fun moveFinished(): Boolean {
+        val gone = try {
+            pgnHistory.move(states.value?.data?.finished.orEmpty())
+        } catch (e: IOException) {
+            Log.w(TAG, "history-in-person.json save failed", e)
+            return false
+        }
+        if (gone.isEmpty()) return false
+        states.update { s -> s?.copy(data = s.data.copy(finished = s.data.finished.filterNot { it in gone })) }
+        refreshHistory()
+        return true
     }
 
     private fun updateAwake() {

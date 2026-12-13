@@ -220,13 +220,13 @@ class InPersonFlowTest {
         val older = InPersonGame(InPersonFlow.agreeDraw(started().move("e2e4")).game!!.game, date = "2026.12.10")
         val newer = InPersonGame(mated().game!!.game, date = "2026.12.12")
         val computer = checkNotNull(PgnRecord.of(SavedGame(Pgn.write(GameRecord(Game.of(), Side.BLACK, level = 2, date = "2026.12.11")))))
-        val rows = FinishedGames.merge(listOf(computer), emptyList(), inPerson = listOf(newer, older))
+        val rows = FinishedGames.merge(listOf(computer), emptyList(), inPerson = listOf(newer, older).map { checkNotNull(PgnRecord.of(SavedGame(Pgn.write(it)), PgnRecord.IN_PERSON)) })
         assertEquals(
             listOf("2026.12.12 · In person · Black won", "2026.12.11 · Level 2 · Unfinished", "2026.12.10 · In person · Draw"),
             rows.map { it.text },
         )
         assertEquals(Side.WHITE, rows[0].record!!.userSide)
-        val sameDay = FinishedGames.merge(listOf(computer), emptyList(), inPerson = listOf(newer.copy(date = "2026.12.11")))
+        val sameDay = FinishedGames.merge(listOf(computer), emptyList(), inPerson = listOfNotNull(PgnRecord.of(SavedGame(Pgn.write(newer.copy(date = "2026.12.11"))), PgnRecord.IN_PERSON)))
         assertEquals("2026.12.11 · Level 2 · Unfinished", sameDay.first().text)
     }
 }

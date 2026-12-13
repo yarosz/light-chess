@@ -3615,9 +3615,11 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     `CorrespondenceGame`), then saves `correspondence.json` without it. A chain moves whole.
   - Against the computer: `GameOwner` writes every finished Game but the newest (X1's Takeback can
     reopen that one) to `history-computer.json` as a `PgnRecord` (kind, id = the PGN's SHA-256, date,
-    side, winner, unfinished, Level, PGN), then saves `games.json` without it. In person (item 19) uses
-    the same record and store, as `history-in-person.json`; whichever of this and item 19's PR lands
-    second wires it in.
+    side, winner, unfinished, Level, PGN), then saves `games.json` without it.
+  - In person (PV98): `InPersonOwner` does the same with `history-in-person.json` and `in-person.json`
+    (the same `PgnRecord`, kind `inPerson`, no side), keeping the newest for PV100's Takeback at the
+    Result. Its row is built from the stored fields, by colour, and its Review opens with White at the
+    bottom and words the Result by Side, as before.
   - History's file is written first. A stop between the two saves leaves a Game in both, which is
     History's (the live copy goes at the next start or move); it is never in neither. Two Games
     against the computer with byte-identical PGNs (same date, Moves, Level, takebacks, hints, and no

@@ -17,8 +17,7 @@ on, Home's seven rows overflow one screen by about 40 dp.
 
 The owner's goal "History keeps ALL Games" (PV96 follow-up, decision SPLIT). Finished Games leave the
 file written every Move: online ones to `history.json` once their chain is settled, those against the
-computer (all but the newest) to `history-computer.json`; item 19's in-person Games will use the same
-record. Rows come from stored fields. `Contacts.settle` is linear. JVM gate at 3650 Games per source:
+computer and in person (all but the newest) to `history-computer.json` and `history-in-person.json`. Rows come from stored fields. `Contacts.settle` is linear. JVM gate at 3650 Games per source:
 files 2.6 / 3.5 / 3.5 MB, a Move's save about 1 ms, History open 27 ms, sync 9 ms (was 116 MB, 825 ms,
 8 s). The caps of 50 hold until the emulator run passes (`mise run bench-history <serial>`, on the
 coordinator's grant); then they lift together. Stopped Games: PV101, item 20's PR.

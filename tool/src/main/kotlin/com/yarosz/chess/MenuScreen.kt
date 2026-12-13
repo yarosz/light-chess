@@ -41,7 +41,6 @@ import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.engine.ThinkTime
 import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.GameChoices
-import com.yarosz.chess.games.InPersonGame
 import com.yarosz.chess.games.InPersonState
 import com.yarosz.chess.games.GameState
 import com.yarosz.chess.games.PgnRecord
@@ -414,7 +413,7 @@ class MenuScreen(
      * longer reads opens nothing.
      */
     @Composable
-    private fun ColumnScope.GamesPage(history: List<PgnRecord>, inPerson: List<InPersonGame>, friendState: FriendState?) {
+    private fun ColumnScope.GamesPage(history: List<PgnRecord>, inPerson: List<PgnRecord>, friendState: FriendState?) {
         val opened = remember { System.nanoTime() }
         val games = friendState?.games.orEmpty()
         val moved = friendState?.finished.orEmpty()

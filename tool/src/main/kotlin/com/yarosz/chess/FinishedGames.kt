@@ -5,9 +5,7 @@ import com.yarosz.chess.correspondence.HistoryRecord
 import com.yarosz.chess.correspondence.LogCodes
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.games.GameRecord
-import com.yarosz.chess.games.InPersonGame
 import com.yarosz.chess.games.PgnRecord
-import com.yarosz.chess.rules.Side
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -30,7 +28,8 @@ class FinishedRow(val text: String, internal val date: String, code: () -> Strin
 /**
  * The Games page's list (W5): the finished Games against the computer ([PgnRecord]s from
  * `history-computer.json` and the newest in `games.json`, newest first, unread until opened), the
- * finished In-person Games (`in-person.json`, PV100) and the finished Correspondence Games, merged
+ * finished In-person Games ([PgnRecord]s from `history-in-person.json` and the newest in `in-person.json`,
+ * PV100) and the finished Correspondence Games, merged
  * newest first: the newer ones still in `correspondence.json`, and those moved to `history.json`
  * ([HistoryRecord], PV97), whose rows come from their stored fields with no replay. Each kind keeps
  * its own cap of 50 until the gate in PV96's follow-up passes. A Correspondence Game's row has its
@@ -47,7 +46,7 @@ object FinishedGames {
         friends: List<CorrespondenceGame>,
         zone: ZoneId = ZoneId.systemDefault(),
         codes: LogCodes? = null,
-        inPerson: List<InPersonGame> = emptyList(),
+        inPerson: List<PgnRecord> = emptyList(),
         moved: List<HistoryRecord> = emptyList(),
     ): List<FinishedRow> {
         // The page opens again and again on the same History: the last merge is kept while its inputs
@@ -61,7 +60,7 @@ object FinishedGames {
         val friends: List<CorrespondenceGame>,
         val zone: ZoneId,
         val codes: LogCodes?,
-        val inPerson: List<InPersonGame>,
+        val inPerson: List<PgnRecord>,
         val moved: List<HistoryRecord>,
         val rows: List<FinishedRow>,
     )
@@ -74,14 +73,11 @@ object FinishedGames {
         friends: List<CorrespondenceGame>,
         zone: ZoneId,
         codes: LogCodes?,
-        inPerson: List<InPersonGame>,
+        inPerson: List<PgnRecord>,
         moved: List<HistoryRecord>,
     ): List<FinishedRow> {
         val mine = computer.map { r -> FinishedRow(UiCopy.gamesRow(r.date, r.level, r.winner, r.unfinished, checkNotNull(r.side)), r.date) { r.record() } }
-        val across = inPerson.map {
-            val record = GameRecord(it.game, Side.WHITE, takebacks = it.takebacks, date = it.date)
-            FinishedRow(UiCopy.inPersonGamesRow(it.date, it.game.result), it.date, inPerson = true) { record }
-        }
+        val across = inPerson.map { r -> FinishedRow(UiCopy.inPersonGamesRow(r.date, r.winner, r.unfinished), r.date, inPerson = true) { r.record() } }
         val live = friends.filter { it.stage == Stage.OVER && it.log != null }
         val liveIds = live.mapTo(HashSet()) { it.gameId }
         val theirs = (

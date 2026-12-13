@@ -15,6 +15,7 @@ import com.yarosz.chess.correspondence.Verdict
 import com.yarosz.chess.games.GameData
 import com.yarosz.chess.games.GameRecord
 import com.yarosz.chess.games.GameStore
+import com.yarosz.chess.games.InPersonGame
 import com.yarosz.chess.games.Pgn
 import com.yarosz.chess.games.PgnHistoryData
 import com.yarosz.chess.games.PgnHistoryStore
@@ -54,7 +55,6 @@ object HistoryBench {
     private const val LIVE = 3
     private const val DAY_MS = 24 * 3_600_000L
     private const val NOW = 1_800_000_000_000L
-    private const val IN_PERSON_FILE = "history-in-person.json"
 
     fun run(dir: File, repeats: Int, log: (String) -> Unit, sizes: List<Int> = SIZES) {
         val random = Random(96)
@@ -62,7 +62,7 @@ object HistoryBench {
         val online = List(n) { checkNotNull(HistoryRecord.of(onlineGame(random, it))) }
         val live = List(LIVE) { onlineGame(random, -1 - it) }
         val computer = List(n) { checkNotNull(PgnRecord.of(computerGame(random, it))) }
-        val inPerson = List(n) { checkNotNull(PgnRecord.of(computerGame(random, it), kind = "inPerson")) }
+        val inPerson = List(n) { checkNotNull(PgnRecord.of(inPersonGame(random), kind = PgnRecord.IN_PERSON)) }
         log("history games onlineRecordBytes=${HistoryData(games = online).encode().length / n} pgnRecordBytes=${PgnHistoryData(games = computer).encode().length / n}")
         for (size in sizes) at(File(dir, "n-$size").apply { deleteRecursively(); mkdirs() }, online.take(size), live, computer.take(size), inPerson.take(size), repeats, log)
         log("done")
@@ -70,17 +70,19 @@ object HistoryBench {
 
     /**
      * The Tool's own History files, written over with [n] Games of each source, for timing the Games page
-     * (PV97; `scripts/bench.sh -s games-page`): `history.json` with [n] online Games, and
-     * `history-computer.json` with [n] against the computer and [n] in person, which the page lists as
-     * the computer's until item 19 has its own file. Only on an emulator whose data is backed up.
+     * (PV97; `scripts/bench.sh -s games-page`): `history.json` with [n] online Games,
+     * `history-computer.json` with [n] against the computer and `history-in-person.json` with [n] in
+     * person. Only on an emulator whose data is backed up.
      */
     fun seed(filesDir: File, n: Int, log: (String) -> Unit) {
         val random = Random(97)
         val online = HistoryData(games = List(n) { checkNotNull(HistoryRecord.of(onlineGame(random, it))) })
-        val pgns = PgnHistoryData(games = List(2 * n) { checkNotNull(PgnRecord.of(computerGame(random, it), kind = if (it < n) PgnRecord.COMPUTER else "inPerson")) })
+        val computer = PgnHistoryData(games = List(n) { checkNotNull(PgnRecord.of(computerGame(random, it))) })
+        val inPerson = PgnHistoryData(games = List(n) { checkNotNull(PgnRecord.of(inPersonGame(random), PgnRecord.IN_PERSON)) })
         HistoryStore(CorrespondenceStore.noBackupDir(filesDir)).save(online)
-        PgnHistoryStore(filesDir).save(pgns)
-        log("history seeded online=$n pgn=${2 * n}")
+        PgnHistoryStore(filesDir).save(computer)
+        PgnHistoryStore(filesDir, PgnHistoryStore.IN_PERSON_FILE).save(inPerson)
+        log("history seeded online=$n computer=$n inPerson=$n")
         log("done")
     }
 
@@ -91,14 +93,14 @@ object HistoryBench {
         val inPersonData = PgnHistoryData(games = inPerson)
         val historyStore = HistoryStore(dir)
         val computerStore = PgnHistoryStore(dir)
-        val inPersonStore = PgnHistoryStore(dir, IN_PERSON_FILE)
+        val inPersonStore = PgnHistoryStore(dir, PgnHistoryStore.IN_PERSON_FILE)
         val liveStore = CorrespondenceStore(dir)
         val liveData = CorrespondenceData(games = live)
         val games = GameStore(dir)
         val inProgress = GameRecord(Game.of() + checkNotNull(Game.of().position.moveFromUci("e2e4")))
         val gameData = GameData(current = SavedGame(Pgn.write(inProgress), inProgress.game.position.fen), finished = listOf(computerGame(Random(2), 0)))
         historyStore.save(onlineData); computerStore.save(computerData); inPersonStore.save(inPersonData); liveStore.save(liveData); games.save(gameData)
-        log("history n=$n bytes online=${File(dir, HistoryStore.FILE).length()} computer=${File(dir, PgnHistoryStore.COMPUTER_FILE).length()} inPerson=${File(dir, IN_PERSON_FILE).length()} correspondence=${File(dir, CorrespondenceStore.FILE).length()} games=${File(dir, GameStore.FILE).length()}")
+        log("history n=$n bytes online=${File(dir, HistoryStore.FILE).length()} computer=${File(dir, PgnHistoryStore.COMPUTER_FILE).length()} inPerson=${File(dir, PgnHistoryStore.IN_PERSON_FILE).length()} correspondence=${File(dir, CorrespondenceStore.FILE).length()} games=${File(dir, GameStore.FILE).length()}")
         measure("n=$n online finish-save", repeats, log) { historyStore.save(onlineData) }
         measure("n=$n computer finish-save", repeats, log) { computerStore.save(computerData) }
         measure("n=$n inPerson finish-save", repeats, log) { inPersonStore.save(inPersonData) }
@@ -106,8 +108,7 @@ object HistoryBench {
         measure("n=$n computer move-save", repeats, log) { games.save(gameData) }
         measure("n=$n history-open-cold", repeats, log) {
             val moved = checkNotNull(historyStore.load()).games
-            val pgns = checkNotNull(computerStore.load()).games + checkNotNull(inPersonStore.load()).games
-            val rows = FinishedGames.merge(pgns, checkNotNull(liveStore.load()).games, moved = moved)
+            val rows = FinishedGames.merge(checkNotNull(computerStore.load()).games, checkNotNull(liveStore.load()).games, inPerson = checkNotNull(inPersonStore.load()).games, moved = moved)
             check(rows.size == 3 * n + live.size)
             rows.forEach { it.text.length }
         }
@@ -184,5 +185,9 @@ object HistoryBench {
         Pgn.write(
             GameRecord(randomGame(random).let { if (it.isOver) it else it + Resignation(it.position.sideToMove) }, if (random.nextBoolean()) Side.WHITE else Side.BLACK, level = 1 + index % 8, date = "2026.01.01"),
         ),
+    )
+
+    private fun inPersonGame(random: Random) = SavedGame(
+        Pgn.write(InPersonGame(randomGame(random).let { if (it.isOver) it else it + Resignation(it.position.sideToMove) }, date = "2026.01.01")),
     )
 }
