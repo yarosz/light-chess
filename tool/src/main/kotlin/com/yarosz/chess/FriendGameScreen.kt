@@ -25,8 +25,11 @@ import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeController
 import com.thelightphone.sdk.ui.LightThemeTokens
+import com.yarosz.chess.board.LastMoveMark
 import com.yarosz.chess.board.MoveInput
 import com.yarosz.chess.board.PositionView
+import com.yarosz.chess.board.UnseenMove
+import com.yarosz.chess.board.UnseenMoveClock
 import com.yarosz.chess.board.Review
 import com.yarosz.chess.board.ActionRow
 import com.yarosz.chess.board.BoardTopBar
@@ -36,6 +39,9 @@ import com.yarosz.chess.board.Wheel
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.Delivery
 import com.yarosz.chess.correspondence.ExchangeAsk
+import com.yarosz.chess.correspondence.Stage
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -75,7 +81,56 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
      */
     fun board(game: CorrespondenceGame, state: FriendState): FriendBoard {
         val ply = reviewPly(game)
-        return FriendBoard.of(game, state.chosen[gameId].takeIf { ply == null }, ply)
+        val board = FriendBoard.of(game, state.chosen[gameId].takeIf { ply == null }, ply)
+        val held = unseenMove?.takeIf { it.holding && it.ply == board.ply && board.mark == LastMoveMark.PLAYED } ?: return board
+        return board.copy(ply = held.drawnPly, lastMove = board.game.moves.getOrNull(held.drawnPly - 1))
+    }
+
+    /** The opponent's Move this phone hasn't shown moving, replaying (PV102), or null. */
+    var unseenMove by mutableStateOf<UnseenMove?>(null)
+        private set
+    private var slides = 0
+
+    /** The Ply the board last drew at its latest Position, before the file has it. */
+    private var drawn: Int? = null
+
+    /**
+     * The board shows its latest Position (PV102): an opponent's Move it hasn't drawn yet replays,
+     * after a hold when the board has just come on screen ([holding]), at once when it arrives while
+     * the board is watched. Either way, the Ply counts as drawn from now.
+     */
+    private fun look(holding: Boolean, unseen: Boolean) {
+        val state = friends.state.value
+        val game = state.game(gameId) ?: return
+        val played = game.log?.game ?: return
+        if (unseenMove?.ply == played.ply || review.active) return
+        val unsent = FriendBoard.of(game, state.chosen[gameId]).mark == LastMoveMark.UNSENT
+        val shown = listOfNotNull(friends.animatedPly(gameId), drawn).maxOrNull()
+        val missed = UnseenMove.missed(played, game.seat.side, shown, unseen).takeUnless { unsent }
+        if (missed != null) unseenMove = UnseenMove(played.ply, missed, holding, ++slides)
+        drawn = played.ply
+        friends.animated(gameId, played.ply)
+    }
+
+    /** The hold is over: the Move slides in. */
+    fun slide() {
+        unseenMove = unseenMove?.copy(holding = false)
+    }
+
+    /** The Unseen Move has landed, or was cancelled: the board is at its latest Position. */
+    fun land() {
+        unseenMove = null
+    }
+
+    /** The board came on screen (PV102): read its Unseen News before attending clears it. */
+    fun arrived() = look(holding = true, unseen = friends.unseen(gameId))
+
+    /** A Move reached the board while it is on screen (PV102). */
+    fun moved() = look(holding = false, unseen = false)
+
+    /** A Move arriving while the board is on screen slides in (PV102). */
+    suspend fun watch() {
+        friends.state.map { it.game(gameId)?.log?.game?.ply }.distinctUntilChanged().collect { if (shown) moved() }
     }
 
     /** The Ply Review shows, or null at the latest Position (a Review past the log's end counts as none). */
@@ -95,6 +150,7 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
 
     fun touch(touch: Touch, game: CorrespondenceGame, state: FriendState) {
         touched()
+        if (unseenMove != null) return land()
         if (review.active) {
             if (touch is Touch.Tap) review = Review()
             return
@@ -111,6 +167,11 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
 
     override fun onWheel(key: Wheel): Boolean {
         val log = friends.state.value.game(gameId)?.log ?: return false
+        if (unseenMove != null) {
+            touched()
+            land()
+            return true
+        }
         val next = review.wheel(key, log.game.ply) ?: return false
         touched()
         review = next
@@ -123,6 +184,7 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
 
     /** W7: a Correspondence Game coming on screen syncs, and opens its live socket (G3). */
     override fun onScreenShow(screen: SimpleLightScreen<FriendExit?>) {
+        arrived()
         shown = true
         touched()
         friends.watch(gameId)
@@ -133,6 +195,7 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
     /** Another screen over the board (its Menu, say): the socket stays a few seconds (U1). */
     override fun onScreenHide(screen: SimpleLightScreen<FriendExit?>) {
         shown = false
+        land()
         friends.attend(this, false)
         friends.unwatch(gameId, now = false)
     }
@@ -140,6 +203,7 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
     /** W7: the socket closes on pause. */
     override fun onAppPause() {
         shown = false
+        land()
         friends.pause()
     }
 
@@ -198,6 +262,7 @@ class FriendGameScreen(
             }
         }
         LaunchedEffect(Unit) { vm.poll() }
+        LaunchedEffect(Unit) { vm.watch() }
         LightTheme(colors = themeColors) {
             Box(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
                 AndroidView(factory = { View(it) }, modifier = Modifier.size(0.dp), update = { it.keepScreenOn = vm.awake })
@@ -247,15 +312,19 @@ class FriendGameScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top,
         ) {
-            BoardTopBar(strip.status, StripButton(UiCopy.BACK_DESCRIPTION) { leave() }, menu.takeIf { strip.menu })
+            // A Game the replayed Move ended shows its Result once the Move lands; it is spoken at once.
+            val unseenMove = vm.unseenMove
+            UnseenMoveClock(unseenMove, vm::slide, vm::land)
+            BoardTopBar(strip.status, StripButton(UiCopy.BACK_DESCRIPTION) { leave() }, menu.takeIf { strip.menu }, quiet = unseenMove != null && game.stage == Stage.OVER)
             PositionView(
                 position = board.position,
                 lastMove = board.lastMove,
-                input = if (reviewPly == null) vm.input(game, state) else null,
+                input = if (reviewPly == null && unseenMove == null) vm.input(game, state) else null,
                 bottom = game.seat.side,
                 onTouch = { vm.touch(it, game, state) },
                 description = UiCopy.BOARD_DESCRIPTION,
                 lastMoveMark = board.mark,
+                motion = unseenMove?.motion,
                 pieceSet = pieceSet,
             )
             // A Move not yet stored counts as shown (F11, PV43): its capture is in the row at once.

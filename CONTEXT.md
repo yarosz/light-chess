@@ -470,6 +470,13 @@ the Relay lists) hasn't been shown there: "Find an opponent* · Waiting" (decisi
 it shows without LightOS's permission to notify.
 _Avoid_: unread, badge
 
+**Unseen Move**:
+The opponent's last Move that this phone's board hasn't yet drawn moving (decision log PV102). When the
+board shows it, the Position before it holds for a moment, then the Move slides in; a Move that arrives
+while the board is watched slides in at once. Once per Move. On Play online, and on Play the computer for
+a reply made while its Menu covered the board.
+_Avoid_: missed Move (a Missed Puzzle is another thing)
+
 **Notification Group**:
 What one switch on Chess's Notifications page turns on or off: Moves (the opponent's Move, a code
 joined, Match found), Offers (a draw, a rematch, or a Switch Find an opponent hasn't shown), Game over, and Reminders (Deadline Reminders).

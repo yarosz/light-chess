@@ -8,6 +8,16 @@ friend: before, still "Expires in 48h" after 25 s; after, the board opens within
 this change: a friend who joins and cancels between two reads leaves the page saying "Rematch sent"; a declined
 rematch shows there only after a full sync; the Ticket's and the Sent page's reads can still queue on a slow network.
 
+## The opponent's Move plays on the board, 2026-12-13 (decision log PV102; backlog 14; draft PR, branch feat/replay-missed-move; KEEP UNMERGED until after the 0.7.9 cut)
+
+An online board now slides the opponent's Move in (250 ms) when it arrives while watched, and plays an
+Unseen Move (CONTEXT.md) when the board shows: the Position before it holds 500 ms, then the slide. Once
+per Move, kept per Game in `correspondence.json`'s `animatedPly`; after the update, a Game not drawn yet
+plays only with Unseen News. The computer's reply under its Menu plays the same way. A Game the Move
+ended shows its Result after it lands (spoken from the start). Animations off: no hold, no slide. JVM
+tests: `UnseenMoveOnlineTest`, `GameOwnerTest`. Still to do on the emulator: the v0.4.2 test build
+(onResume reaching `onScreenShow`), ci, shots and the GIF of the return case.
+
 ## Domain pass after tonight's work, 2026-12-13 (#144, #146 to #150; AGENTS.md "Domain pass")
 
 domain-drift reported 0 unresolved before and after. The grilling pass, answered by an Opus agent from

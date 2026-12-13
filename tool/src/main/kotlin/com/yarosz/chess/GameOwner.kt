@@ -93,6 +93,10 @@ class GameOwner(
     private var idle: Job? = null
 
     private var paused = true
+
+    /** The board is on screen (PV102): a reply that lands while it isn't (under its Menu) replays when it is. */
+    private var shown = false
+    private var unseenReply: Int? = null
     private var thinking: Job? = null
     private var hinting: Job? = null
     private var hintTimer: Job? = null
@@ -244,6 +248,18 @@ class GameOwner(
         runCatching { store.save(state.data) }.onFailure { Log.w(TAG, "games.json save failed", it) }
     }
 
+    /** The board came on screen ([on]) or left it, for its Menu or a pause (PV102). */
+    fun shown(on: Boolean) {
+        shown = on
+    }
+
+    /** The Ply of the computer's reply that landed while the board was off screen, once, if it is still the latest (PV102). */
+    fun unseenReply(): Int? {
+        val ply = unseenReply
+        unseenReply = null
+        return ply?.takeIf { it == states.value?.record?.game?.ply }
+    }
+
     /** The game mode is on screen again: the computer's search runs again if it was thinking (B6). */
     fun resume() {
         paused = false
@@ -275,6 +291,7 @@ class GameOwner(
             writing?.invoke(current)
             unmoved(proposed)
         }!!
+        if (next.record?.game != before?.record?.game) unseenReply = null
         if (next.data != before?.data) {
             if (next.data.finished != before?.data?.finished) refreshHistory()
             scope.launch(io) {
@@ -306,6 +323,7 @@ class GameOwner(
             if (next === now) return@launch
             next.record?.game?.moves?.lastOrNull()?.let(::slide)
             set(next)
+            if (!shown) unseenReply = next.record?.game?.ply
         }
         thinking = job
         job.invokeOnCompletion { if (thinking === job) thinking = null }
