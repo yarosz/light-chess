@@ -585,6 +585,15 @@ class Correspondence(
         Delivery.Done(null)
     }
 
+    /** The highest Ply [gameId]'s board has drawn at its latest Position (PV103), or null before this build drew it. */
+    fun animatedPly(gameId: String): Int? = data.animatedPly[gameId]
+
+    /** [gameId]'s board drew Ply [ply] at its latest Position (PV103): no Move up to it replays. */
+    suspend fun animated(gameId: String, ply: Int): Delivery = locked {
+        if (data.game(gameId) != null && (data.animatedPly[gameId] ?: -1) < ply) save(data.copy(animatedPly = data.animatedPly + (gameId to ply)))
+        Delivery.Done(null)
+    }
+
     /** [gameId]'s chain put its "Exchange fax numbers?" question [ask] to its player: no Game of the chain does again. */
     suspend fun exchangeAsked(gameId: String, ask: ExchangeAsk): Delivery = locked {
         val game = data.game(gameId) ?: return@locked Delivery.Refused(Refusal.NO_SUCH_GAME)
@@ -931,9 +940,12 @@ class Correspondence(
         }
     }
 
-    /** Every save runs [Contacts.settle], so the Contact rules hold in each file written (PV70). */
+    /**
+     * Every save runs [Contacts.settle], so the Contact rules hold in each file written (PV70), and
+     * keeps [CorrespondenceData.animatedPly] to the Games still held (PV103).
+     */
     private fun save(next: CorrespondenceData) {
-        val settled = settled(next)
+        val settled = settled(next).let { it.copy(animatedPly = it.animatedPly.filterKeys { id -> it.game(id) != null }) }
         store.save(settled)
         data = settled
     }

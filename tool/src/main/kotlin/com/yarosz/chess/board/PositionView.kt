@@ -168,7 +168,9 @@ fun PositionView(
             }
     ) {
         val cell = size.width / 8f
-        val checked = checkedKing(position)?.takeIf { checkRing }
+        val progress = slideProgress(motion, playing, slide.value)
+        // The check ring waits for the Move that gives check to land.
+        val checked = checkedKing(position)?.takeIf { checkRing && (motion == null || progress >= 1f) }
         drawSquares(lastMove, lastMoveMark, bottom, cell, measurer, markedSquares(position, lastMove, input, checked, hint, hintTarget))
         checked?.let { king ->
             drawCircle(
@@ -184,7 +186,6 @@ fun PositionView(
             )
         }
         val lifted = input?.dragFrom
-        val progress = slideProgress(motion, playing, slide.value)
         val sliding = motion?.move?.takeIf { progress < 1f }
         for ((square, piece) in position.pieces) {
             if (square == lifted) continue

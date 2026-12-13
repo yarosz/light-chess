@@ -162,7 +162,7 @@ class GameOwnerTest {
     }
 
     @Test
-    fun `the computer's Move slides in once, so a board back from its Menu doesn't replay it`() {
+    fun `the computer's Move slides in once, so a board back from its Menu doesn't unseenMove it`() {
         val game = owner()
         game.resume()
         // The user plays Black: the computer moves first, and Move now ends its search at once.
@@ -193,7 +193,7 @@ class GameOwnerTest {
         val own = assertNotNull(game.motion.value, "the user's slide")
         assertEquals(Motion(e7e5, computers.id + 1, Motion.ENGINE_MS), own)
         assertEquals(e7e5, game.now().record?.game?.moves?.lastOrNull())
-        // Once it has played, it is gone: a board back from its Menu doesn't replay it.
+        // Once it has played, it is gone: a board back from its Menu doesn't unseenMove it.
         waitFor("the user's slide to end") { game.motion.value == null }
         // The computer's reply waits longer than the slide takes, so it never cuts the slide short.
         assertTrue(Motion.ENGINE_MS < GameOwner.REPLY_MS)
@@ -234,6 +234,63 @@ class GameOwnerTest {
         val saved = GameStore(dir).load()!!
         assertEquals(game.now().record, saved.resume())
         assertTrue(saved.finished.isEmpty())
+    }
+
+    /** The user plays Black, so the computer moves first; [shown] says whether the board is on screen when its reply lands. */
+    private fun replyLanding(game: GameOwner, vm: GameViewModel, shown: Boolean) {
+        vm.arrived()
+        game.resume()
+        assertTrue(game.start(GameChoices(level = 1, side = SideChoice.BLACK)))
+        assertTrue(engine.searches.tryAcquire(5, TimeUnit.SECONDS), "the computer is thinking")
+        if (!shown) game.shown(false)
+        game.moveNow()
+        waitFor("the computer's reply") { game.now().record?.game?.ply == 1 }
+    }
+
+    @Test
+    fun `the computer's reply that lands under its Menu replays when the board shows again, once (PV103)`() {
+        val game = owner()
+        val vm = GameViewModel(game)
+        replyLanding(game, vm, shown = false)
+        vm.arrived()
+        val unseenMove = assertNotNull(vm.unseenMove)
+        assertTrue(unseenMove.holding, "the Position before it first")
+        assertEquals(0, unseenMove.drawnPly)
+        assertEquals("e2e4", unseenMove.move.uci)
+        vm.slide()
+        assertEquals("e2e4", vm.unseenMove?.motion?.move?.uci)
+        vm.land()
+        vm.arrived()
+        assertNull(vm.unseenMove, "once")
+        game.pause()
+    }
+
+    @Test
+    fun `a reply the board watched land, or one whose Game was replaced, doesn't unseenMove, and the wheel cancels a unseenMove (PV103)`() {
+        val watched = owner()
+        val board = GameViewModel(watched)
+        replyLanding(watched, board, shown = true)
+        board.arrived()
+        assertNull(board.unseenMove, "the board slid it in live")
+        watched.pause()
+
+        val hidden = owner()
+        val vm = GameViewModel(hidden)
+        replyLanding(hidden, vm, shown = false)
+        vm.arrived()
+        assertNotNull(vm.unseenMove)
+        assertTrue(vm.press(317), "the board takes the wheel")
+        assertNull(vm.unseenMove, "and lands the unseenMove at the latest Position")
+        assertEquals(1, hidden.now().record?.game?.ply, "without entering Review")
+        hidden.pause()
+
+        val replaced = owner()
+        val again = GameViewModel(replaced)
+        replyLanding(replaced, again, shown = false)
+        assertTrue(replaced.start(GameChoices(level = 1, side = SideChoice.WHITE)))
+        again.arrived()
+        assertNull(again.unseenMove, "a new Game from the Menu replaces the Game the reply was in")
+        replaced.pause()
     }
 
     @Test

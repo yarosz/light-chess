@@ -3601,6 +3601,57 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     back when lifted, listed, in its slot, the opponent's Move shown), `StripFitTest`.
   Why: a Game that can go on must never be out of sight, and one that can't should not linger: the
   player sees when it goes, and can send it sooner.
+## The Unseen Move: the opponent's Move plays on the board (owner and main coordinator, 2026-12-13)
+- PV103 OWNER RULING (owner, 2026-12-12, backlog item 14; decisions by the main coordinator,
+  2026-12-13, reported to the owner, who may overrule; for the release after 0.7.9). The owner: "should
+  we do that for all moves where a player is actually not there when the move plays ... they reopen the
+  app or go back to the board, and it 'replays' that last move for them to see, beyond just the solid
+  outline and dotted outline". Before this, an online board never slid the opponent's Move, watched or
+  not: the new Position simply appeared.
+  - The rule: when a board shows its latest Position and its last Move is the opponent's, a Move this
+    phone's board hasn't drawn there yet (an Unseen Move, CONTEXT.md), the board holds the Position before
+    it for 500 ms (`UnseenMove.HOLD_MS`, the owner may tune it), with the previous Move's marks, then
+    slides the Move in over 250 ms and leaves the usual last-Move marks. Once per Move.
+  - Where: `onScreenShow`, which light-sdk calls on opening the board, on its return from the Menu, on
+    the Tool's return and on the screen coming back on (`LightActivity.onResume` calls
+    `notifyWillShow`, the same in v0.4.2, which Light builds releases with, and v0.4.4, our pin: the
+    three files are byte-identical). So a Move that arrived while the screen was off plays when it is
+    back on (main: yes, the same rule).
+  - Live: a Move that arrives while the board is on screen slides at once, 250 ms, with no hold (main:
+    "the owner asked for the opponent's Move to be shown moving, and a jump while you watch is the same
+    miss").
+  - Kept: `correspondence.json`'s `animatedPly`, per Game the highest Ply its board has drawn at its
+    latest Position; a Game leaving the file takes its entry with it (every save). A Game this build
+    hasn't drawn yet (as after the update that brings this) replays only while it has Unseen News
+    (PV62): a Move seen on the build before doesn't play again.
+  - A Game the Move ended (checkmate, or a Result after it) plays that Move too, and its status shows
+    the Result once the Move lands. The status is still spoken from the start: only its drawing is
+    skipped, so TalkBack reads the same text with or without the hold. Not an alpha of 0: Compose leaves
+    a node of alpha 0 out of accessibility (the emulator's tree lost "You lost by
+    checkmate" mid-slide). The check ring of a
+    checking Move waits for it to land too.
+  - The wheel, a touch on the board, the Menu, leaving or a pause during the hold or the slide land it
+    at the latest Position; it counts as seen and never plays again. The wheel only lands it.
+  - Nothing plays in Review, nor over a Move of the user's not yet stored (PV43).
+  - With the phone's animations off (animator duration scale 0): no hold and no slide, the board is at
+    the latest Position at once.
+  - The hold counts from when the window has focus, so a return to Chess doesn't spend it while the
+    window comes in. On a return, the phone usually learns the Move from the sync the board starts
+    itself: that Move arrives on a watched board and slides with no hold, after the old Position has
+    shown for the sync's time (emulator, light-sdk v0.4.2 build). The hold plays when the phone already
+    held the Move: the background job, or the Play online list's sync before the board opens.
+  - Found with it on the emulator and shipped on its own in 0.7.9 (#154): a slide's first frame draws its
+    piece at its start; before, the landed Position showed for one frame before every slide.
+  - Play the computer: it slides its reply live (F11), and stops thinking when the board leaves or the
+    Tool pauses (B6). The one reply that lands unseen is the one under its own Menu (contradiction 3: it
+    thinks behind it): that reply plays the same way when the board shows again. Kept in memory only.
+  - Not affected: Puzzles (the setup Move already slides, A5), In-person Games (both players are there),
+    Games Review.
+  - Code: `board/UnseenMove.kt` (`UnseenMove.missed`, `UnseenMoveClock`), `FriendGameViewModel.arrived`,
+    `moved`, `CorrespondenceData.animatedPly`, `Correspondence.animated`, `FriendOwner.unseen`,
+    `GameOwner.shown`, `unseenReply`, `GameViewModel.arrived`, `BoardTopBar`'s `quiet`. Tests:
+    `UnseenMoveOnlineTest`, `GameOwnerTest`.
+
 ## History in its own files, behind the gate (backlog coordinator, 2026-12-12)
 - PV97 RULING (main coordinator's decision SPLIT on PV96's follow-up, 2026-12-12; the owner's goal
   "History keeps ALL Games"; AMENDS W5, B7 and PV96: where finished Games are kept, and that all of them are):

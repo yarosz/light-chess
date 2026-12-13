@@ -26,6 +26,8 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.yarosz.chess.board.MoveInput
 import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.board.PositionView
+import com.yarosz.chess.board.UnseenMove
+import com.yarosz.chess.board.UnseenMoveClock
 import com.yarosz.chess.board.Review
 import com.yarosz.chess.board.ActionRow
 import com.yarosz.chess.board.BoardTopBar
@@ -63,8 +65,24 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
         return if (reviewFor != record.seed || ply >= record.game.ply) Review() else review
     }
 
+    /** The computer's reply the board didn't show, replaying (PV103), or null. */
+    var unseenMove by mutableStateOf<UnseenMove?>(null)
+        private set
+    private var slides = 0
+
+    /** The hold is over: the reply slides in. */
+    fun slide() {
+        unseenMove = unseenMove?.copy(holding = false)
+    }
+
+    /** The Unseen Move has landed, or was cancelled: the board is at its latest Position. */
+    fun land() {
+        unseenMove = null
+    }
+
     fun touch(touch: Touch) {
         game.touched()
+        if (unseenMove != null) return land()
         val state = game.state.value ?: return
         if (review(state).active) {
             if (touch is Touch.Tap) review = Review()
@@ -83,6 +101,11 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
     override fun onWheel(key: Wheel): Boolean {
         val state = game.state.value ?: return false
         val record = state.record ?: return false
+        if (unseenMove != null) {
+            game.touched()
+            land()
+            return true
+        }
         val next = review(state).wheel(key, record.game.ply) ?: return false
         game.touched()
         review = next
@@ -91,9 +114,29 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
     }
 
     /** The board showing, or the Tool opening on it: the computer resumes if it was thinking (B6). */
-    override fun onScreenShow(screen: SimpleLightScreen<Unit>) = game.resume()
+    override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
+        arrived()
+        game.resume()
+    }
 
-    override fun onAppPause() = game.pause()
+    /** The board came on screen (PV103): the computer's reply that landed while it was off screen replays. */
+    fun arrived() {
+        game.shown(true)
+        val ply = game.unseenReply()
+        val move = ply?.let { game.state.value?.record?.game?.moves?.getOrNull(it - 1) }
+        if (ply != null && move != null) unseenMove = UnseenMove(ply, move, holding = true, id = ++slides)
+    }
+
+    override fun onScreenHide(screen: SimpleLightScreen<Unit>) {
+        game.shown(false)
+        land()
+    }
+
+    override fun onAppPause() {
+        game.shown(false)
+        land()
+        game.pause()
+    }
 }
 
 /**
@@ -145,7 +188,8 @@ class GameScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, GameVi
         val motion by game.motion.collectAsState()
         val review = vm.review(state)
         val positions = record.game.positions
-        val shown = review.ply ?: positions.lastIndex
+        val unseenMove = vm.unseenMove?.takeIf { review.ply == null && it.ply == positions.lastIndex }
+        val shown = review.ply ?: unseenMove?.drawnPly ?: positions.lastIndex
         val strip = GameStrip.of(state, review.ply)
         val buttons = strip.buttons.map { button ->
             StripButton(button.label, button.description) {
@@ -166,17 +210,19 @@ class GameScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, GameVi
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top,
         ) {
-            BoardTopBar(strip.status, StripButton(UiCopy.BACK_DESCRIPTION) { goBack() }, menu.takeIf { strip.menu })
+            // A Game the replayed reply ended shows its Result once the Move lands; it is spoken at once.
+            UnseenMoveClock(unseenMove, vm::slide, vm::land)
+            BoardTopBar(strip.status, StripButton(UiCopy.BACK_DESCRIPTION) { goBack() }, menu.takeIf { strip.menu }, quiet = unseenMove != null && record.game.result != null)
             PositionView(
                 position = positions[shown],
                 lastMove = record.game.moves.getOrNull(shown - 1),
-                input = if (live) vm.input(state) else null,
+                input = if (live && unseenMove == null) vm.input(state) else null,
                 bottom = state.bottom,
                 onTouch = vm::touch,
                 description = UiCopy.BOARD_DESCRIPTION,
                 hint = state.hint?.from.takeIf { live },
                 hintTarget = state.hint?.to.takeIf { live },
-                motion = motion.takeIf { live },
+                motion = unseenMove?.motion ?: motion.takeIf { live && unseenMove == null },
                 pieceSet = pieceSet,
             )
             ActionRow(buttons, Modifier.weight(1f), captured = rememberCapturedRow(record.game, shown, state.bottom, pieceSet))
