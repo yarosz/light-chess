@@ -185,10 +185,10 @@ class InPersonFlowTest {
     }
 
     @Test
-    fun `finished Games are newest first and capped`() {
+    fun `finished Games are newest first and none is dropped (PV97)`() {
         var state = started()
-        repeat(InPersonData.FINISHED_CAP + 3) { state = InPersonFlow.agreeDraw(started(from = state)) }
-        assertEquals(InPersonData.FINISHED_CAP, state.data.finished.size)
+        repeat(53) { state = InPersonFlow.agreeDraw(started(from = state)) }
+        assertEquals(54, state.data.finished.size, "53 draws and the first Game, left Unfinished")
     }
 
     @Test
@@ -219,14 +219,14 @@ class InPersonFlowTest {
     fun `History lists In-person Games by colour, merged by date, with White at the bottom in Review`() {
         val older = InPersonGame(InPersonFlow.agreeDraw(started().move("e2e4")).game!!.game, date = "2026.12.10")
         val newer = InPersonGame(mated().game!!.game, date = "2026.12.12")
-        val computer = GameRecord(Game.of(), Side.BLACK, level = 2, date = "2026.12.11")
-        val rows = FinishedGames.merge(listOf(computer), emptyList(), inPerson = listOf(newer, older))
+        val computer = checkNotNull(PgnRecord.of(SavedGame(Pgn.write(GameRecord(Game.of(), Side.BLACK, level = 2, date = "2026.12.11")))))
+        val rows = FinishedGames.merge(listOf(computer), emptyList(), inPerson = listOf(newer, older).map { checkNotNull(PgnRecord.of(SavedGame(Pgn.write(it)), PgnRecord.IN_PERSON)) })
         assertEquals(
             listOf("2026.12.12 · In person · Black won", "2026.12.11 · Level 2 · Unfinished", "2026.12.10 · In person · Draw"),
             rows.map { it.text },
         )
-        assertEquals(Side.WHITE, rows[0].record.userSide)
-        val sameDay = FinishedGames.merge(listOf(computer), emptyList(), inPerson = listOf(newer.copy(date = "2026.12.11")))
+        assertEquals(Side.WHITE, rows[0].record!!.userSide)
+        val sameDay = FinishedGames.merge(listOf(computer), emptyList(), inPerson = listOfNotNull(PgnRecord.of(SavedGame(Pgn.write(newer.copy(date = "2026.12.11"))), PgnRecord.IN_PERSON)))
         assertEquals("2026.12.11 · Level 2 · Unfinished", sameDay.first().text)
     }
 }

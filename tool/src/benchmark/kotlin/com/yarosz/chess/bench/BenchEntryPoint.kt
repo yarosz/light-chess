@@ -6,6 +6,7 @@ import com.thelightphone.sdk.EntryPoint
 import com.thelightphone.sdk.LightEntryPoint
 import com.thelightphone.sdk.shared.LightServerData
 import com.yarosz.chess.BuildConfig
+import com.yarosz.chess.ScreenTiming
 import com.yarosz.chess.engine.EngineHost
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -32,6 +33,8 @@ object BenchEntryPoint : LightEntryPoint {
     override suspend fun onToolCreate(serverData: StateFlow<LightServerData?>) {
         val id = BuildConfig.BENCH_ID
         if (id.isEmpty()) return
+        // Every start, not only the first: scripts/bench.sh opens the Games page in fresh processes.
+        if (BuildConfig.BENCH_SUITE == "games-page") ScreenTiming.report = { Log.i(TAG, "games $it") }
         val marker = DATA_DIRS.map(::File).firstOrNull { it.isDirectory }?.resolve("files/chess-bench-ran") ?: run {
             Log.e(TAG, "failed no data directory")
             return
@@ -47,6 +50,8 @@ object BenchEntryPoint : LightEntryPoint {
         try {
             if (BuildConfig.BENCH_SUITE == "history") {
                 HistoryBench.run(File(marker.parentFile, "history-bench"), BuildConfig.BENCH_RUNS, { Log.i(TAG, it) })
+            } else if (BuildConfig.BENCH_SUITE == "games-page") {
+                HistoryBench.seed(marker.parentFile!!, HistoryBench.SIZES.max(), { Log.i(TAG, it) })
             } else {
                 BenchSuite.run(EngineHost.shared, BuildConfig.BENCH_RUNS, { Log.i(TAG, it) }, ::currentCore, { Process.myTid().toLong() })
             }

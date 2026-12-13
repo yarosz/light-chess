@@ -39,6 +39,7 @@ class Phone(
     val transport = FlakyTransport(relay, Random(seed))
     var skew = 0L
     val store = CorrespondenceStore(dir)
+    val history = HistoryStore(dir)
 
     var faxNumbers = true
     var c = open()
@@ -46,19 +47,21 @@ class Phone(
 
     private fun open(): Correspondence {
         val base = olderChess?.let { OlderChess(it, relay) } ?: transport
-        return Correspondence(RelayClient(wrap?.invoke(base) ?: base), store, faxNumbers = { faxNumbers }, autoOffer = contactOffers) { relay.now + skew }
+        return Correspondence(RelayClient(wrap?.invoke(base) ?: base), store, faxNumbers = { faxNumbers }, autoOffer = contactOffers, history = history) { relay.now + skew }
     }
 
     /** A new invite: through [createsOn]'s Chess, after which the phone updates ([restart]), or through this Chess. */
     suspend fun createInvite(side: Side, days: Int = Protocol.DEFAULT_DAYS_PER_MOVE): Delivery {
         val older = createsOn ?: return c.createInvite(side, days)
-        val made = Correspondence(RelayClient(OlderChess(older, relay)), store, faxNumbers = { faxNumbers }, autoOffer = contactOffers) { relay.now + skew }.createInvite(side, days)
+        val made = Correspondence(RelayClient(OlderChess(older, relay)), store, faxNumbers = { faxNumbers }, autoOffer = contactOffers, history = history) { relay.now + skew }.createInvite(side, days)
         restart()
         return made
     }
 
+    /** A new process: the files read again, and the owner's start in the background, which moves the settled Games (PV97). */
     fun restart() {
         c = open()
+        kotlinx.coroutines.runBlocking { c.moveSettled() }
     }
 
     var weather: Weather

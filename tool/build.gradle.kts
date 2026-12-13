@@ -101,9 +101,10 @@ android {
             require(id.matches(Regex("[A-Za-z0-9_-]*"))) { "bench.id must be letters, digits, _ or -" }
             buildConfigField("int", "BENCH_RUNS", runs)
             buildConfigField("String", "BENCH_ID", "\"$id\"")
-            // Which suite the trigger runs: the engine's searches, or what History costs (HistoryBench, PV96).
+            // Which suite the trigger runs: the engine's searches, what History costs (HistoryBench, PV96), or
+            // History's files seeded for timing the Games page as it opens (games-page, PV97).
             val suite = providers.gradleProperty("bench.suite").orNull ?: "engine"
-            require(suite in setOf("engine", "history")) { "bench.suite must be engine or history, got $suite" }
+            require(suite in setOf("engine", "history", "games-page")) { "bench.suite must be engine, history or games-page, got $suite" }
             buildConfigField("String", "BENCH_SUITE", "\"$suite\"")
             // Not the build Light makes, so not production's Relay either (PV58).
             require(isTestRelay(stagingRelay))

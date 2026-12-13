@@ -3,17 +3,22 @@ package com.yarosz.chess
 import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.thelightphone.sdk.LightScreen
@@ -21,7 +26,9 @@ import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightBarButton
+import com.thelightphone.sdk.ui.LightGrid
 import com.thelightphone.sdk.ui.LightIcons
+import com.thelightphone.sdk.ui.LightLazyScrollView
 import com.thelightphone.sdk.ui.LightScrollView
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeController
@@ -36,6 +43,7 @@ import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.GameChoices
 import com.yarosz.chess.games.InPersonState
 import com.yarosz.chess.games.GameState
+import com.yarosz.chess.games.PgnRecord
 import com.yarosz.chess.games.Phase
 import com.yarosz.chess.games.SideChoice
 
@@ -319,7 +327,8 @@ class MenuScreen(
                     leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = { goBack() }, contentDescription = UiCopy.BACK_DESCRIPTION),
                     center = LightTopBarCenter.Text(page.title),
                 )
-                LightScrollView(Modifier.weight(1f).fillMaxWidth(), scrollState = rememberScrollState()) {
+                if (page == MenuPage.GAMES) GamesPage(history, inPersonHistory, friendState)
+                else LightScrollView(Modifier.weight(1f).fillMaxWidth(), scrollState = rememberScrollState()) {
                     when (page) {
                         MenuPage.MENU -> gameState?.takeIf { it.record != null }?.let { GameMenuRows(it, pieceSet) }
                         // The Puzzle on screen, a Missed replay's own (N18).
@@ -376,17 +385,7 @@ class MenuScreen(
                             for (line in release.lines) NoticeLine(line, lighten = !new)
                         }
                         MenuPage.NEW_GAME -> NewGame(gameState)
-                        MenuPage.GAMES -> {
-                            // W5: Games against the computer and finished Correspondence Games, newest first.
-                            val rows = FinishedGames.merge(history, friendState?.games.orEmpty(), codes = logCodes, inPerson = inPersonHistory)
-                            if (rows.isEmpty()) MenuLine(UiCopy.NO_GAMES, lighten = true)
-                            for (row in rows) {
-                                MenuRow(row.text) {
-                                    game.touched()
-                                    navigateTo({ GameReviewScreen(it, row.record, row.logCode, row.inPerson) })
-                                }
-                            }
-                        }
+                        MenuPage.GAMES -> Unit // GamesPage, above
                         MenuPage.MOVES -> gameState?.record?.let { MoveList(it.game) }
                         MenuPage.IN_PERSON_MENU -> inPersonState?.let { InPersonMenuRows(it, pieceSet) }
                         MenuPage.IN_PERSON_NEW_GAME -> {
@@ -402,6 +401,44 @@ class MenuScreen(
                 }
                 if (page == MenuPage.ABOUT && vm.betaOffer != null) {
                     ActionBar(listOf(StripButton(UiCopy.YES) { vm.answerBeta(true) }, StripButton(UiCopy.NO) { vm.answerBeta(false) }))
+                }
+            }
+        }
+    }
+
+    /**
+     * W5's Games page: Games against the computer and finished Correspondence Games, newest first, every
+     * one of them (PV97). A lazy list composes only the rows on screen, and the merge runs again only
+     * when one of its inputs changes, not at each of Play online's publishes. A row whose Game no
+     * longer reads opens nothing.
+     */
+    @Composable
+    private fun ColumnScope.GamesPage(history: List<PgnRecord>, inPerson: List<PgnRecord>, friendState: FriendState?) {
+        val opened = remember { System.nanoTime() }
+        val games = friendState?.games.orEmpty()
+        val moved = friendState?.finished.orEmpty()
+        val codes = logCodes
+        val rows = remember(history, inPerson, games, moved, codes) { FinishedGames.merge(history, games, codes = codes, inPerson = inPerson, moved = moved) }
+        val merged = remember { System.nanoTime() }
+        // The SDK's lazy list sizes its scroll bar from one row height, in grid units: a Menu row's.
+        val rowUnits = Rows.HEIGHT.value * LightGrid.WIDTH / LocalConfiguration.current.screenWidthDp
+        val timing = ScreenTiming.report?.let { report ->
+            val drawn = remember { booleanArrayOf(false) }
+            Modifier.drawWithContent {
+                drawContent()
+                if (!drawn[0]) {
+                    drawn[0] = true
+                    report(ScreenTiming.gamesPage(rows.size, opened, merged, System.nanoTime()))
+                }
+            }
+        } ?: Modifier
+        LightLazyScrollView(Modifier.weight(1f).fillMaxWidth().then(timing), uniformItemHeightGridUnits = rowUnits) {
+            if (rows.isEmpty()) item { MenuLine(UiCopy.NO_GAMES, lighten = true) }
+            items(rows) { row ->
+                MenuRow(row.text) {
+                    game.touched()
+                    val record = row.record ?: return@MenuRow
+                    navigateTo({ GameReviewScreen(it, record, row.logCode, row.inPerson) })
                 }
             }
         }

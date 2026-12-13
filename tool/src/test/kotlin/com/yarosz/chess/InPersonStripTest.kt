@@ -5,6 +5,9 @@ import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.GameRecord
 import com.yarosz.chess.games.InPersonFlow
 import com.yarosz.chess.games.InPersonState
+import com.yarosz.chess.games.Pgn
+import com.yarosz.chess.games.PgnRecord
+import com.yarosz.chess.games.SavedGame
 import com.yarosz.chess.rules.Side
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -64,15 +67,15 @@ class InPersonStripTest {
     @Test
     fun `Review opened from History words an In-person Result by colour, never "you" (PV100)`() {
         fun reviewed(state: InPersonState): String {
-            val row = FinishedGames.merge(emptyList(), emptyList(), inPerson = listOf(state.game!!)).single()
+            val row = FinishedGames.merge(emptyList(), emptyList(), inPerson = listOfNotNull(PgnRecord.of(SavedGame(Pgn.write(state.game!!)), PgnRecord.IN_PERSON))).single()
             assertTrue(row.inPerson)
-            return GameStrip.gamesReview(row.record, reviewPly = null, inPerson = row.inPerson).status
+            return GameStrip.gamesReview(row.record!!, reviewPly = null, inPerson = row.inPerson).status
         }
         val mated = listOf("f2f3", "e7e5", "g2g4", "d8h4").fold(started()) { s, uci -> InPersonFlow.play(s, s.game!!.game.position.moveFromUci(uci)!!) }
         assertEquals("Black won by checkmate", reviewed(mated))
         assertEquals("White resigned", reviewed(InPersonFlow.resign(InPersonFlow.resign(started()))))
         assertEquals("Draw agreed", reviewed(InPersonFlow.agreeDraw(started())))
-        val computer = FinishedGames.merge(listOf(mated.game!!.let { GameRecord(it.game, Side.WHITE) }), emptyList()).single()
-        assertEquals("You lost by checkmate", GameStrip.gamesReview(computer.record, null, computer.inPerson).status, "the computer's Review keeps its words")
+        val computer = FinishedGames.merge(listOf(mated.game!!.let { checkNotNull(PgnRecord.of(SavedGame(Pgn.write(GameRecord(it.game, Side.WHITE))))) }), emptyList()).single()
+        assertEquals("You lost by checkmate", GameStrip.gamesReview(computer.record!!, null, computer.inPerson).status, "the computer's Review keeps its words")
     }
 }

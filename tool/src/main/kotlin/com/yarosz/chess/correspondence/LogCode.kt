@@ -32,6 +32,13 @@ class LogCodes private constructor(private val words: List<String>) {
         return of(game.gameId)
     }
 
+    /** A Game in History's Log code (PV97), by the same rule: v2 or later, with at least one Move. */
+    fun of(record: HistoryRecord): String? {
+        if (Major.of(record.v) == Major.V1) return null
+        if (record.events.split(' ').none { it.isNotEmpty() && ':' !in it }) return null
+        return of(record.id)
+    }
+
     companion object {
         /** The word list, byte for byte as EFF publishes it (eff.org/dice, 2016). */
         const val ASSET = "logcode/eff_short_wordlist_1.txt"

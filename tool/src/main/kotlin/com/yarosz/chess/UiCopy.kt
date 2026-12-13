@@ -736,6 +736,10 @@ object UiCopy {
     fun friendGamesRow(date: String, label: String, result: Result?, userSide: Side): String =
         listOf(date, label, resultWord(result, userSide)).joinToString(" · ")
 
+    /** The same row for a finished Game in History (PV97), from its winner (null: a draw), with no replay. */
+    fun friendGamesRow(date: String, label: String, winner: Side?, userSide: Side): String =
+        listOf(date, label, outcomeWord(winner, userSide)).joinToString(" · ")
+
     /**
      * What each [com.yarosz.chess.correspondence.Refusal] says (W10), in the strip for 5 s or on the page
      * that asked. Enter code's errors are W6's. [Refusal.OFFLINE] reads by [reach] ([unreachable]).
@@ -819,13 +823,19 @@ object UiCopy {
         listOfNotNull(date, level?.let { "$LEVEL $it" }, resultWord(result, userSide)).joinToString(" · ")
 
     /** An In-person Game's History row (PV100): "In person" where the Level goes, the Result by colour. */
-    fun inPersonGamesRow(date: String, result: Result?): String = listOf(date, IN_PERSON, inPersonResultWord(result)).joinToString(" · ")
+    fun inPersonGamesRow(date: String, result: Result?): String = inPersonGamesRow(date, (result as? Result.Win)?.winner, result == null)
+
+    /** The same row from History's stored fields (PV97), with no PGN read. */
+    fun inPersonGamesRow(date: String, winner: Side?, unfinished: Boolean): String =
+        listOf(date, IN_PERSON, if (unfinished) UNFINISHED else inPersonOutcome(winner)).joinToString(" · ")
 
     /** White won, Black won, Draw or Unfinished: an In-person Game has no "you". */
-    fun inPersonResultWord(result: Result?): String = when (result) {
-        null -> UNFINISHED
-        is Result.Draw -> "Draw"
-        is Result.Win -> if (result.winner == Side.WHITE) "White won" else "Black won"
+    fun inPersonResultWord(result: Result?): String = if (result == null) UNFINISHED else inPersonOutcome((result as? Result.Win)?.winner)
+
+    private fun inPersonOutcome(winner: Side?): String = when (winner) {
+        null -> "Draw"
+        Side.WHITE -> "White won"
+        Side.BLACK -> "Black won"
     }
 
     const val IN_PERSON = "In person"
@@ -849,11 +859,22 @@ object UiCopy {
 
     const val FACING = "Board"
 
+    /** The same row from History's stored fields (PV97), with no PGN read. */
+    fun gamesRow(date: String, level: Int?, winner: Side?, unfinished: Boolean, userSide: Side): String =
+        listOfNotNull(date, level?.let { "$LEVEL $it" }, if (unfinished) UNFINISHED else outcomeWord(winner, userSide)).joinToString(" · ")
+
     /** Won, Lost, Draw or Unfinished, from the user's view. */
     fun resultWord(result: Result?, userSide: Side): String = when (result) {
         null -> UNFINISHED
-        is Result.Draw -> "Draw"
-        is Result.Win -> if (result.winner == userSide) "Won" else "Lost"
+        is Result.Draw -> outcomeWord(null, userSide)
+        is Result.Win -> outcomeWord(result.winner, userSide)
+    }
+
+    /** Won, Lost, or Draw when [winner] is null, from the user's view. */
+    private fun outcomeWord(winner: Side?, userSide: Side): String = when (winner) {
+        null -> "Draw"
+        userSide -> "Won"
+        else -> "Lost"
     }
 
     /** Level 8's Think Time: "3 s". */

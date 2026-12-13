@@ -37,8 +37,6 @@ class HistoryBenchJvmTest {
             dir.deleteRecursively()
         }
         assertEquals("done", lines.last())
-        assertEquals("history online n=3 syncCalls=0 keptAfterSync=3", lines.single { it.startsWith("history online n=3 syncCalls") })
-        val sample = lines.single { it.startsWith("history online sample ") }
-        println(sample)
+        assertEquals("history n=3 syncCallsPerRun=1 live=3 moved=3", lines.single { it.startsWith("history n=3 syncCalls") })
     }
 }

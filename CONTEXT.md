@@ -390,6 +390,12 @@ same Time Control. Each Game gets one offer, which the other Seat accepts or dec
 offer is that Game's answer: it offers no other.
 _Avoid_: return game, revenge
 
+**History file**:
+Where a finished Game is kept once nothing more can happen to it (PV97): `history.json` for online
+Games, `history-computer.json` for Games against the computer, one file per source, each written only
+when a Game finishes. History lists their rows without opening the Games.
+_Avoid_: archive, log (the Public Log is another thing)
+
 **Hide game**:
 Taking a finished Correspondence Game off Play online before it would leave by itself. The Game stays
 on the phone, so History keeps it; it holds no slot and is read for no rematch.

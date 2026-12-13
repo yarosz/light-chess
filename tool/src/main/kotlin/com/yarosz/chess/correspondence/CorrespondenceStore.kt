@@ -35,16 +35,23 @@ data class CorrespondenceData(
     /** The Relay's `/health` `protocol` at the last answer, or null before one: it gates Cancel game (PV81). */
     val relayProtocol: String? = null,
 ) {
-    fun game(gameId: String): CorrespondenceGame? = games.firstOrNull { it.gameId == gameId }
+    fun game(gameId: String): CorrespondenceGame? = byId[gameId]
+
+    /** [chain]'s Games, in file order (PV97: one lookup, so the Contact rules stay linear in the Games). */
+    fun chain(chain: String): List<CorrespondenceGame> = byChain[chain].orEmpty()
+
+    // Delegated, so not serialized; each copy builds its own on first use. The first Game with an id wins, as before.
+    private val byId: Map<String, CorrespondenceGame> by lazy { games.asReversed().associateBy { it.gameId } }
+    private val byChain: Map<String, List<CorrespondenceGame>> by lazy { games.groupBy(Contacts::chainOf) }
 
     /** [game] in place of the Game with its id, or added at the end. */
     fun with(game: CorrespondenceGame): CorrespondenceData {
         val i = games.indexOfFirst { it.gameId == game.gameId }
         val next = if (i < 0) games + game else games.toMutableList().also { it[i] = game }
-        return copy(games = pruned(next))
+        return copy(games = next)
     }
 
-    /** Drops [gameId] unless it is finished: only the cap ([OVER_CAP], in [with]) drops a finished Game (PV96). */
+    /** Drops [gameId] unless it is finished: a finished Game leaves only for History's file (PV96, PV97). */
     fun without(gameId: String): CorrespondenceData = copy(games = games.filterNot { it.gameId == gameId && it.stage != Stage.OVER })
 
     fun contact(id: String): Contact? = contacts.firstOrNull { it.id == id }
@@ -61,12 +68,6 @@ data class CorrespondenceData(
     companion object {
         const val SCHEMA_VERSION = 1
 
-        /**
-         * Finished Games kept, newest first by when they closed, hidden or not; the Games being played are
-         * never dropped. PV96 keeps it until History is compacted into its own file.
-         */
-        const val OVER_CAP = 50
-
         private val json = Json {
             ignoreUnknownKeys = true
             coerceInputValues = true
@@ -74,13 +75,6 @@ data class CorrespondenceData(
         }
 
         fun decode(text: String): CorrespondenceData? = runCatching { json.decodeFromString(serializer(), text) }.getOrNull()
-
-        private fun pruned(games: List<CorrespondenceGame>): List<CorrespondenceGame> {
-            val over = games.filter { it.stage == Stage.OVER }
-            if (over.size <= OVER_CAP) return games
-            val keep = over.sortedByDescending { it.closedAt ?: 0 }.take(OVER_CAP).map { it.gameId }.toSet()
-            return games.filter { it.stage != Stage.OVER || it.gameId in keep }
-        }
     }
 }
 

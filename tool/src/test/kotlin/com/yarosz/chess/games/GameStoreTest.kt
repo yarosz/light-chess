@@ -75,12 +75,12 @@ class GameStoreTest {
     }
 
     @Test
-    fun `the history keeps the last 50, newest first`() {
+    fun `games json keeps every finished Game it holds, newest first (PV97)`() {
         var data = GameData()
         for (n in 1..55) data = data.save(finished(n))
         GameStore(dir).save(data)
         val history = GameStore(dir).load()!!.history()
-        assertEquals((55 downTo 6).toList(), history.map { it.takebacks })
+        assertEquals((55 downTo 1).toList(), history.map { it.takebacks })
     }
 
     @Test

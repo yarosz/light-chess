@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 /**
- * History keeps every finished online Game up to the cap of 50 (PV96; uncapped once History is compacted):
+ * History keeps every finished online Game (PV96, PV97):
  * Hide game only takes one off Play online.
  */
 class HistoryKeepsTest {
@@ -42,7 +42,7 @@ class HistoryKeepsTest {
         return id
     }
 
-    private fun history(phone: Phone) = FinishedGames.merge(emptyList(), phone.c.games)
+    private fun history(phone: Phone) = FinishedGames.merge(emptyList(), phone.c.games, moved = phone.c.finished)
 
     private fun rows(phone: Phone) = FriendRows.of(phone.c.games, phone.c.seats, relay.now)
 
@@ -90,20 +90,18 @@ class HistoryKeepsTest {
     }
 
     @Test
-    fun `History keeps 50 finished Games, hidden or not, and the 51st drops the oldest (PV96, until compaction)`() = runBlocking<Unit> {
+    fun `correspondence json drops no finished Game, hidden or not, however many (PV97 lifts PV96's cap)`() = runBlocking<Unit> {
         val over = a.game(finished())
         fun numbered(n: Int) = "%064x".format(n).let { id -> over.copy(gameId = id, entries = over.entries.map { it.copy(gameId = id) }, closedAt = n.toLong(), hidden = n % 2 == 0) }
         var data = CorrespondenceData()
-        for (n in 1..CorrespondenceData.OVER_CAP) data = data.with(numbered(n))
+        for (n in 1..60) data = data.with(numbered(n))
         data = data.without("%064x".format(7))
-        assertEquals(CorrespondenceData.OVER_CAP, data.games.size, "nothing but the cap drops a finished Game")
-        data = data.with(numbered(CorrespondenceData.OVER_CAP + 1))
-        assertEquals((2..CorrespondenceData.OVER_CAP + 1).map { "%064x".format(it) }.toSet(), data.games.map { it.gameId }.toSet())
+        assertEquals((1..60).map { "%064x".format(it) }.toSet(), data.games.map { it.gameId }.toSet(), "only the move to History takes a finished Game out")
         val dir = Files.createTempDirectory("history-keeps").toFile()
         try {
             CorrespondenceStore(dir).save(data)
             val loaded = assertNotNull(CorrespondenceStore(dir).load())
-            assertEquals(CorrespondenceData.OVER_CAP, FinishedGames.merge(emptyList(), loaded.games).size)
+            assertEquals(60, FinishedGames.merge(emptyList(), loaded.games).size)
         } finally {
             dir.deleteRecursively()
         }

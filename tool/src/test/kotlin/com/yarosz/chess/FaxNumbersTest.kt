@@ -2,7 +2,9 @@ package com.yarosz.chess
 
 import com.yarosz.chess.correspondence.ContactExchange
 import com.yarosz.chess.correspondence.Contacts
+import com.yarosz.chess.correspondence.CorrespondenceStore
 import com.yarosz.chess.correspondence.Delivery
+import com.yarosz.chess.correspondence.HistoryStore
 import com.yarosz.chess.correspondence.Refusal
 import com.yarosz.chess.correspondence.Correspondence
 import com.yarosz.chess.correspondence.CorrespondenceData
@@ -713,10 +715,12 @@ class FaxNumbersTest {
         relay.now = end + Contacts.EXCHANGE_GRACE_MS
         assertNull(Exchange.menuItem(a.game(id), a.c.playAgain(id)), "the waiting line goes at the lapse, before any save")
         a.c.syncAll()
-        assertNull(a.game(id).exchange?.keys, "the private key is deleted")
-        assertNull(a.game(id).exchange?.otherKey)
+        // Lapsed, the chain is settled: the Game moves to History, with no key (PV97).
+        assertNull(a.c.game(id))
+        assertEquals(listOf(id), a.c.finished.map { it.id })
+        assertFalse("privateKey" in a.dir.resolve(CorrespondenceStore.FILE).readText(), "the private key is deleted")
+        assertFalse("Key" in a.dir.resolve(HistoryStore.FILE).readText())
         assertEquals(PlayAgain.NOT_AVAILABLE, a.c.playAgain(id))
-        assertNull(Exchange.menuItem(a.game(id), a.c.playAgain(id)), "nothing to do: one offer per chain (409)")
         val lapsed = readsOf(id)
         repeat(3) { a.c.syncAll() }
         assertEquals(lapsed, readsOf(id), "no more reads for that Game")

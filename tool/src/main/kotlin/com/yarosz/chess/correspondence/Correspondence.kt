@@ -165,9 +165,15 @@ class Correspondence(
     private val faxNumbers: () -> Boolean = { false },
     /** With fax numbers on, a code's Game offers a Contact once started (PV79); off in the tests of other Contact rules. */
     private val autoOffer: Boolean = true,
+    /** Where finished Games go once nothing more can happen to them (PV97); null keeps them all in [store]. */
+    private val history: HistoryStore? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
+
+    /** `history.json` as read; null when there is no [history] or its file is there but doesn't read (kept as it is, PV97). */
+    @Volatile
+    private var historyData: HistoryData? = history?.load()
 
     /**
      * The saved Games, with every "Update Chess" stop lifted that another version of the Tool
@@ -184,9 +190,13 @@ class Correspondence(
         val now = clock() + saved.clockOffset
         val stamped = saved.copy(games = saved.games.map { stamped(it, now) })
         if (stamped != saved) store.save(stamped)
-        val loaded = stamped.copy(games = stamped.games.map { if (it.halt?.let(::liftedHere) == true) it.copy(halt = null, hidden = false) else it })
+        // A Game in both files was moved to History and the phone stopped before the second save (PV97).
+        val loaded = stamped.copy(games = stamped.games.filter { it.gameId !in historyData?.ids.orEmpty() }.map { if (it.halt?.let(::liftedHere) == true) it.copy(halt = null, hidden = false) else it })
         expired(loaded, now)
     }
+
+    /** The finished online Games moved to History (PV97), newest first. */
+    val finished: List<HistoryRecord> get() = historyData?.games.orEmpty()
 
     private fun liftedHere(halt: Halt): Boolean = halt.reason == HaltReason.NEEDS_UPDATE && halt.toolVersion != toolVersion
 
@@ -801,6 +811,11 @@ class Correspondence(
         } catch (e: IOException) {
             retry = true
         }
+        try {
+            compact()
+        } catch (e: IOException) {
+            // Both files are as they were, or the Game is in both, which the next start resolves.
+        }
         val ids = (before.games.map { it.gameId } + data.games.map { it.gameId }).distinct()
         SyncReport(
             changed = ids.filter { before.game(it) != data.game(it) },
@@ -808,6 +823,51 @@ class Correspondence(
             waitingOnOpponent = data.games.any { it.waitingOnOpponent } || data.ticket?.open == true,
             yourMove = data.games.count { it.yourMove },
         )
+    }
+
+    /**
+     * Moves the settled Games to History now (PV97), as [syncAll] does: the owner calls it in the
+     * background at start, so today's file from before History had its own moves at the first start.
+     * A failed write leaves both files as they were, or a Game in both, which the next start resolves.
+     */
+    suspend fun moveSettled() = mutex.withLock {
+        try {
+            compact()
+        } catch (e: IOException) {
+        }
+    }
+
+    /**
+     * Moves every settled chain's Games to History (PV97): History's file is written first, then this
+     * one without them, so a stop in between leaves a Game in both, never in neither. A chain is
+     * settled when every Game of it is finished and needs nothing more: no entry waiting, no key of a
+     * Contact exchange held, no read for a rematch, no Seat of it being taken, and its deadline and the
+     * exchange's grace past. A chain moves whole: the Contact rules read a chain's Games together.
+     */
+    private fun compact() {
+        val store = history ?: return
+        // A file that didn't read at start is read again here; while it doesn't, nothing moves and it stays as it is.
+        val known = historyData ?: store.load() ?: return
+        historyData = known
+        val now = serverNow()
+        val moving = data.games.groupBy(Contacts::chainOf).filter { (chain, games) -> settled(chain, games, now) }.values.flatten()
+        if (moving.isEmpty()) return
+        val records = moving.map { checkNotNull(HistoryRecord.of(it)) }
+        val next = known.with(records)
+        store.save(next)
+        historyData = next
+        val ids = moving.mapTo(HashSet()) { it.gameId }
+        save(data.copy(games = data.games.filterNot { it.gameId in ids }))
+    }
+
+    private fun settled(chain: String, games: List<CorrespondenceGame>, now: Long): Boolean {
+        val deadline = Contacts.deadline(data, chain) ?: return false
+        if (now < deadline + Contacts.EXCHANGE_GRACE_MS) return false
+        if (data.seats.any { it.chain == chain || games.any { g -> g.gameId == it.rematchOf } }) return false
+        return games.all { game ->
+            game.stage == Stage.OVER && HistoryRecord.of(game) != null && game.pending == null && !game.cancelling &&
+                game.exchange?.keys == null && game.exchange?.otherKey == null && !needsRead(game)
+        }
     }
 
     /** Whether [syncAll] has anything to do: a Game to send or read, or a Seat being taken. With none, it sends nothing (W1). */
