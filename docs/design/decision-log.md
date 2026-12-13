@@ -3640,8 +3640,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     itself: that Move arrives on a watched board and slides with no hold, after the old Position has
     shown for the sync's time (emulator, light-sdk v0.4.2 build). The hold plays when the phone already
     held the Move: the background job, or the Play online list's sync before the board opens.
-  - A slide's first frame draws its piece at the start (`PositionView`): before, the landed Position
-    showed for one frame before every slide.
+  - Found with it on the emulator and shipped on its own in 0.7.9 (#154): a slide's first frame draws its
+    piece at its start; before, the landed Position showed for one frame before every slide.
   - Play the computer: it slides its reply live (F11), and stops thinking when the board leaves or the
     Tool pauses (B6). The one reply that lands unseen is the one under its own Menu (contradiction 3: it
     thinks behind it): that reply plays the same way when the board shows again. Kept in memory only.

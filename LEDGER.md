@@ -7,8 +7,9 @@ Unseen Move (CONTEXT.md) when the board shows: the Position before it holds 500 
 per Move, kept per Game in `correspondence.json`'s `animatedPly`; after the update, a Game not drawn yet
 plays only with Unseen News. The computer's reply under its Menu plays the same way. A Game the Move
 ended shows its Result after it lands (spoken from the start). Animations off: no hold, no slide. JVM
-tests: `UnseenMoveOnlineTest`, `GameOwnerTest`. Still to do on the emulator: the v0.4.2 test build
-(onResume reaching `onScreenShow`), ci, shots and the GIF of the return case.
+tests: `UnseenMoveOnlineTest`, `GameOwnerTest`. Emulator (chess-2, staging opponent): the light-sdk
+v0.4.2 build reached `onScreenShow` on a return and on screen on; shots and the return GIF are in the PR.
+The one-frame slide flash it found shipped alone in #154; this branch is rebased onto it.
 
 ## Domain pass after tonight's work, 2026-12-13 (#144, #146 to #150; AGENTS.md "Domain pass")
 
