@@ -137,7 +137,7 @@ object BarLayout {
  * status as its title: `Fine`, centred, at most 18 grid units wide as the SDK's title is, but on up to
  * [BarLayout.TITLE_MAX_LINES] lines (E3), which the SDK's one-line title can't. With [backSwell] the
  * arrow itself swells to the beat (How to play, PV87), in the SDK's place and target. A [quiet] status
- * is not drawn but still spoken: a Result waits for its replayed Move to land (PV102).
+ * is not drawn but still spoken: a Result waits for its replayed Move to land (PV103).
  */
 @Composable
 fun BoardTopBar(status: String, back: StripButton, menu: StripButton? = null, modifier: Modifier = Modifier, backSwell: State<Float>? = null, quiet: Boolean = false) {

@@ -248,7 +248,7 @@ class GameOwnerTest {
     }
 
     @Test
-    fun `the computer's reply that lands under its Menu replays when the board shows again, once (PV102)`() {
+    fun `the computer's reply that lands under its Menu replays when the board shows again, once (PV103)`() {
         val game = owner()
         val vm = GameViewModel(game)
         replyLanding(game, vm, shown = false)
@@ -266,7 +266,7 @@ class GameOwnerTest {
     }
 
     @Test
-    fun `a reply the board watched land, or one whose Game was replaced, doesn't unseenMove, and the wheel cancels a unseenMove (PV102)`() {
+    fun `a reply the board watched land, or one whose Game was replaced, doesn't unseenMove, and the wheel cancels a unseenMove (PV103)`() {
         val watched = owner()
         val board = GameViewModel(watched)
         replyLanding(watched, board, shown = true)

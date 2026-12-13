@@ -34,7 +34,7 @@ data class CorrespondenceData(
     val faxWithdrawn: Boolean = false,
     /** The Relay's `/health` `protocol` at the last answer, or null before one: it gates Cancel game (PV81). */
     val relayProtocol: String? = null,
-    /** Per Game, the highest Ply this phone's board has drawn at its latest Position (PV102): an opponent's Move after it replays. */
+    /** Per Game, the highest Ply this phone's board has drawn at its latest Position (PV103): an opponent's Move after it replays. */
     val animatedPly: Map<String, Int> = emptyMap(),
 ) {
     fun game(gameId: String): CorrespondenceGame? = byId[gameId]

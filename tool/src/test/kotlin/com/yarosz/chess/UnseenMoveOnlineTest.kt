@@ -26,7 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 
-/** PV102 on Play online: the opponent's Move this phone hasn't drawn moving replays, once per Move. */
+/** PV103 on Play online: the opponent's Move this phone hasn't drawn moving replays, once per Move. */
 class UnseenMoveOnlineTest {
     private val relay = FakeRelay()
     private val dir: File = Files.createTempDirectory("unseenMove-online").toFile()

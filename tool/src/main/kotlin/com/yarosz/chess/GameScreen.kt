@@ -65,7 +65,7 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
         return if (reviewFor != record.seed || ply >= record.game.ply) Review() else review
     }
 
-    /** The computer's reply the board didn't show, replaying (PV102), or null. */
+    /** The computer's reply the board didn't show, replaying (PV103), or null. */
     var unseenMove by mutableStateOf<UnseenMove?>(null)
         private set
     private var slides = 0
@@ -119,7 +119,7 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
         game.resume()
     }
 
-    /** The board came on screen (PV102): the computer's reply that landed while it was off screen replays. */
+    /** The board came on screen (PV103): the computer's reply that landed while it was off screen replays. */
     fun arrived() {
         game.shown(true)
         val ply = game.unseenReply()

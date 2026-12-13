@@ -10,6 +10,8 @@ rematch shows there only after a full sync; the Ticket's and the Sent page's rea
 
 ## The opponent's Move plays on the board, 2026-12-13 (decision log PV102; backlog 14; draft PR, branch feat/replay-missed-move; KEEP UNMERGED until after the 0.7.9 cut)
 
+## The opponent's Move plays on the board, 2026-12-13 (decision log PV103; backlog 14; draft PR, branch feat/replay-missed-move; KEEP UNMERGED until after the 0.7.9 cut)
+
 An online board now slides the opponent's Move in (250 ms) when it arrives while watched, and plays an
 Unseen Move (CONTEXT.md) when the board shows: the Position before it holds 500 ms, then the slide. Once
 per Move, kept per Game in `correspondence.json`'s `animatedPly`; after the update, a Game not drawn yet

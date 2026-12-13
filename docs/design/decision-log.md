@@ -3706,7 +3706,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   Why: a Game that can go on must never be out of sight, and one that can't should not linger: the
   player sees when it goes, and can send it sooner.
 ## The Unseen Move: the opponent's Move plays on the board (owner and main coordinator, 2026-12-13)
-- PV102 OWNER RULING (owner, 2026-12-12, backlog item 14; decisions by the main coordinator,
+- PV103 OWNER RULING (owner, 2026-12-12, backlog item 14; decisions by the main coordinator,
   2026-12-13, reported to the owner, who may overrule; for the release after 0.7.9). The owner: "should
   we do that for all moves where a player is actually not there when the move plays ... they reopen the
   app or go back to the board, and it 'replays' that last move for them to see, beyond just the solid
