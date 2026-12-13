@@ -551,6 +551,14 @@ table" (White at the bottom, the whole board drawing turned 180 degrees while Bl
 phone on the table; Light's bars stay put) and "Board · Fixed" (Flip board in the Menu). Each row,
 for example "Across the table", fits one Menu line.
 
+"Play in person", Home's row after Play the computer (PV98), returns to the In-person Game in progress,
+else opens its new-game page: the Facing row and "START GAME" in its bottom bar (LD2), no colour and no
+Level. Its board reads "White to move" or "Black to move", with Takeback in the action row once a Move
+is on the board (PV100); at a Result it names the Side ("White won by checkmate", "Black resigned",
+"Draw agreed", the other draws as against the computer), with Takeback where a Move made the Result,
+then Next. Its Menu: "Agree to a draw" and Resign while the Game goes on, Takeback, Flip board (Fixed
+only), the Facing row (a tap goes to the next Facing), Moves, New game, then Pieces.
+
 ## Play a friend (v3 PR 2)
 
 Rulings: decision log "v3 PR 2 (expert rulings)" (W1-W10), "v3 PR 2 (implementation)" and W12-W13.

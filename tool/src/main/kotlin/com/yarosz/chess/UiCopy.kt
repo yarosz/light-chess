@@ -826,6 +826,14 @@ object UiCopy {
     }
 
     const val IN_PERSON = "In person"
+    const val PLAY_IN_PERSON = "Play in person"
+    const val AGREE_DRAW = "Agree to a draw"
+
+    /** The In-person board's Result (PV100): it names the Side, as "White won by checkmate"; the draws read as against the computer. */
+    fun inPersonResult(result: Result?): String = when (result) {
+        is Result.Win -> if (result.by == WinReason.RESIGNATION) "${sideName(result.winner.opponent)} resigned" else "${sideName(result.winner)} won by checkmate"
+        else -> gameResult(result, Side.WHITE)
+    }
 
     /** The In-person Game's Facing row, on the new-game page and in the Menu (PV99): "Board · Across the table". */
     fun facingRow(facing: Facing) = "$FACING · ${facingName(facing)}"

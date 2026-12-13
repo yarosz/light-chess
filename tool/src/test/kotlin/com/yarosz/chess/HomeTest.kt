@@ -10,10 +10,10 @@ import kotlin.test.assertTrue
 class HomeTest {
 
     @Test
-    fun `Home lists its rows in N11's order, Beta feedback while beta is on, Settings last with its asterisk after an update (PV72, PV75, PV76)`() {
+    fun `Home lists its rows in N11's order, Beta feedback while beta is on, Settings last with its asterisk after an update (PV72, PV75, PV76, PV98)`() {
         val rows = HomeRows.of(unseen = true, whatsNew = true, beta = true)
         assertEquals(
-            listOf("Puzzles", "Play the computer", "Play online*", "History", "Beta feedback", "Settings*"),
+            listOf("Puzzles", "Play the computer", "Play in person", "Play online*", "History", "Beta feedback", "Settings*"),
             rows.map { it.text },
         )
         assertEquals(HomeEntry.entries, rows.map { it.entry }, "one row per entry, in the enum's order")
@@ -33,14 +33,15 @@ class HomeTest {
         assertTrue(UiCopy.PLAY_ONLINE in HomeRows.of(false).map { it.text })
         val off = HomeRows.of(null)
         assertTrue(off.none { it.entry == HomeEntry.PLAY_FRIEND })
-        assertEquals(4, off.size)
+        assertEquals(5, off.size)
         assertEquals(off.map { it.entry }, HomeRows.of(null, whatsNew = true).map { it.entry }, "What's new adds no row (PV75)")
         // Games and Settings are always there, Puzzles included (N1, PV72).
         assertTrue(off.any { it.entry == HomeEntry.GAMES } && off.any { it.entry == HomeEntry.SETTINGS })
     }
 
     /**
-     * N11 with N10's rule, at LD1's size: six rows ("Beta feedback" and "Settings*" included, PV75, PV76) under the top bar fit the LP3's app area. A `Heading` row is 38 design px at a line height of 1.35 (33.3 dp
+     * N11 with N10's rule, at LD1's size: six rows ("Play in person" and "Settings*" included, PV75, PV98) under the top bar fit the LP3's app area.
+     * Beta feedback's seventh (PV76) does not, by about 40 dp: Home then scrolls by touch (PV80). A `Heading` row is 38 design px at a line height of 1.35 (33.3 dp
      * on the LP3) and [Rows.HOME_ROW_PADDING] above and below, each on one line; the bar is
      * 40 dp and [Rows.HOME_TOP] sits above the first row.
      */
@@ -48,7 +49,7 @@ class HomeTest {
     fun `Home fits one screen on the LP3 (N11, N10, LD1)`() {
         val line = AkkuratProxy.size(38f) * 1.35f
         val room = 360f - 2 * 24f
-        val total = 40f + Rows.HOME_TOP.value + HomeRows.of(true, whatsNew = true, beta = true).sumOf { row ->
+        val total = 40f + Rows.HOME_TOP.value + HomeRows.of(true, whatsNew = true, beta = false).sumOf { row ->
             val lines = if (AkkuratProxy.width(row.text, 38f) <= room) 1 else 2
             (lines * line + 2 * Rows.HOME_ROW_PADDING.value).toDouble()
         }.toFloat()
@@ -60,6 +61,7 @@ class HomeTest {
         assertEquals(listOf(Place.HOME, Place.PUZZLES, Place.PUZZLE), Navigation.launch(Mode.PUZZLES, friendsOn = true))
         assertEquals(listOf(Place.HOME, Place.COMPUTER), Navigation.launch(Mode.GAME, friendsOn = true))
         assertEquals(listOf(Place.HOME, Place.PLAY_FRIEND), Navigation.launch(Mode.FRIEND, friendsOn = true))
+        assertEquals(listOf(Place.HOME, Place.IN_PERSON), Navigation.launch(Mode.IN_PERSON, friendsOn = false))
         // With the Relay URL empty the friend mode shows the Puzzle (Y6), over its page.
         assertEquals(listOf(Place.HOME, Place.PUZZLES, Place.PUZZLE), Navigation.launch(Mode.FRIEND, friendsOn = false))
     }
@@ -67,7 +69,7 @@ class HomeTest {
     @Test
     fun `the launch stack follows mode txt, and a missing file opens the Puzzle (R4 10)`() {
         val puzzle = listOf(Place.HOME, Place.PUZZLES, Place.PUZZLE)
-        for ((written, stack) in listOf(null to puzzle, "PUZZLES" to puzzle, "GAME" to listOf(Place.HOME, Place.COMPUTER), "FRIEND" to listOf(Place.HOME, Place.PLAY_FRIEND), "nonsense" to puzzle)) {
+        for ((written, stack) in listOf(null to puzzle, "PUZZLES" to puzzle, "GAME" to listOf(Place.HOME, Place.COMPUTER), "IN_PERSON" to listOf(Place.HOME, Place.IN_PERSON), "FRIEND" to listOf(Place.HOME, Place.PLAY_FRIEND), "nonsense" to puzzle)) {
             val dir = Files.createTempDirectory("mode").toFile()
             try {
                 if (written != null) dir.resolve(ModeOwner.FILE).writeText(written)
@@ -83,6 +85,8 @@ class HomeTest {
     fun `a Home row leads one step up, Puzzles to its page, Play the computer to the Game in progress or the new-game page (N11, R4 11)`() {
         assertEquals(Place.COMPUTER, Navigation.open(HomeEntry.PLAY_COMPUTER, gameInProgress = true))
         assertEquals(Place.NEW_GAME, Navigation.open(HomeEntry.PLAY_COMPUTER, gameInProgress = false))
+        assertEquals(Place.IN_PERSON, Navigation.open(HomeEntry.PLAY_IN_PERSON, gameInProgress = false, inPersonInProgress = true))
+        assertEquals(Place.IN_PERSON_NEW_GAME, Navigation.open(HomeEntry.PLAY_IN_PERSON, gameInProgress = true, inPersonInProgress = false))
         assertEquals(Place.PUZZLES, Navigation.open(HomeEntry.PUZZLES, false), "the page, not the board (N12)")
         assertEquals(Place.PLAY_FRIEND, Navigation.open(HomeEntry.PLAY_FRIEND, false))
         assertEquals(Place.GAMES, Navigation.open(HomeEntry.GAMES, false))
@@ -106,7 +110,8 @@ class HomeTest {
         assertEquals(Mode.PUZZLES, Navigation.mode(Place.PUZZLE))
         assertEquals(Mode.GAME, Navigation.mode(Place.COMPUTER))
         assertEquals(Mode.FRIEND, Navigation.mode(Place.PLAY_FRIEND))
-        for (page in listOf(Place.HOME, Place.NEW_GAME, Place.PLAYER_RATING, Place.MISSED, Place.PAST_PUZZLES, Place.GAMES, Place.SETTINGS)) {
+        assertEquals(Mode.IN_PERSON, Navigation.mode(Place.IN_PERSON))
+        for (page in listOf(Place.HOME, Place.NEW_GAME, Place.IN_PERSON_NEW_GAME, Place.PLAYER_RATING, Place.MISSED, Place.PAST_PUZZLES, Place.GAMES, Place.SETTINGS)) {
             assertNull(Navigation.mode(page), "$page")
         }
     }
@@ -177,6 +182,19 @@ class HomeTest {
     }
 
     @Test
+    fun `Start game on the In-person new-game page puts the In-person board in its place (N2, PV98)`() {
+        val stack = Stack()
+        stack.home.open(Navigation.open(HomeEntry.PLAY_IN_PERSON, gameInProgress = false, inPersonInProgress = false))
+        assertEquals(listOf(Place.HOME, Place.IN_PERSON_NEW_GAME), stack.places)
+        assertEquals(emptyList(), stack.modes, "the page writes no mode")
+        stack.done()
+        assertEquals(listOf(Place.HOME, Place.IN_PERSON), stack.places)
+        assertEquals(listOf(Mode.IN_PERSON), stack.modes)
+        stack.back()
+        assertEquals(listOf(Place.HOME), stack.places, "not back to the form")
+    }
+
+    @Test
     fun `from the Puzzles page, a Missed replay and Reset rating replace their page with the board (N16)`() {
         for (page in listOf(Place.MISSED, Place.PLAYER_RATING)) {
             val stack = Stack()
@@ -220,7 +238,7 @@ class HomeTest {
     @Test
     fun `a place opened from Home writes its mode, a page doesn't, and Games and Settings replace nothing (N2)`() {
         val stack = Stack()
-        for ((place, mode) in listOf(Place.PUZZLES to Mode.PUZZLES, Place.COMPUTER to Mode.GAME, Place.PLAY_FRIEND to Mode.FRIEND)) {
+        for ((place, mode) in listOf(Place.PUZZLES to Mode.PUZZLES, Place.COMPUTER to Mode.GAME, Place.IN_PERSON to Mode.IN_PERSON, Place.PLAY_FRIEND to Mode.FRIEND)) {
             stack.home.open(place)
             assertEquals(mode, stack.modes.last(), "$place")
             stack.back()
@@ -230,7 +248,7 @@ class HomeTest {
             stack.done()
             assertEquals(listOf(Place.HOME), stack.places, "$page goes back to Home")
         }
-        assertEquals(3, stack.modes.size, "only the three places wrote")
+        assertEquals(4, stack.modes.size, "only the four places wrote")
         stack.home.open(Place.HOME)
         assertEquals(listOf(Place.HOME), stack.places, "Home is never pushed over itself")
     }

@@ -8,6 +8,8 @@ import com.yarosz.chess.correspondence.STOPPED_KEPT_MS
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.games.Confirm
 import com.yarosz.chess.games.DrawResponse
+import com.yarosz.chess.games.Facing
+import com.yarosz.chess.games.InPersonState
 import com.yarosz.chess.games.GameState
 import com.yarosz.chess.games.Phase
 import com.yarosz.chess.puzzles.Attempt
@@ -19,14 +21,14 @@ import com.yarosz.chess.puzzles.PuzzleState
 import com.yarosz.chess.relay.EntryKind
 
 /** Home's rows (N1, N11, PV72, PV76), in their order. */
-enum class HomeEntry { PUZZLES, PLAY_COMPUTER, PLAY_FRIEND, GAMES, BETA_FEEDBACK, SETTINGS }
+enum class HomeEntry { PUZZLES, PLAY_COMPUTER, PLAY_IN_PERSON, PLAY_FRIEND, GAMES, BETA_FEEDBACK, SETTINGS }
 
 /** One row of Home: its text ("Play online*" while a Game has Unseen News, LD1, PV62), its spoken label, and what it is. */
 data class HomeRow(val text: String, val entry: HomeEntry, val description: String = text)
 
 /**
- * Home's rows (N11, PV72), as pure data so `HomeTest` checks their text and order: Puzzles, Play the
- * computer, Play online (only while the Relay URL is set, W8), History (PV73) and Settings, which reads
+ * Home's rows (N11, PV72, PV98), as pure data so `HomeTest` checks their text and order: Puzzles, Play the
+ * computer, Play in person, Play online (only while the Relay URL is set, W8), History (PV73) and Settings, which reads
  * "Settings*" after an update until What's new is opened ([whatsNew], PV75). Home shows no Player Rating (Q1): the Puzzles page
  * does. [unseen]: some row of Play online has Unseen News (PV62); null without the Relay URL. Beta
  * feedback, the last row before Settings, shows while [beta] is on and the Relay URL is set (PV76).
@@ -35,6 +37,7 @@ object HomeRows {
     fun of(unseen: Boolean?, whatsNew: Boolean = false, beta: Boolean = false): List<HomeRow> = buildList {
         add(HomeRow(UiCopy.PUZZLES, HomeEntry.PUZZLES))
         add(HomeRow(UiCopy.PLAY_COMPUTER, HomeEntry.PLAY_COMPUTER))
+        add(HomeRow(UiCopy.PLAY_IN_PERSON, HomeEntry.PLAY_IN_PERSON))
         if (unseen != null) add(HomeRow(UiCopy.playOnline(unseen), HomeEntry.PLAY_FRIEND, UiCopy.playOnlineDescription(unseen)))
         add(HomeRow(UiCopy.HISTORY, HomeEntry.GAMES))
         if (beta && unseen != null) add(HomeRow(UiCopy.BETA_FEEDBACK, HomeEntry.BETA_FEEDBACK))
@@ -162,7 +165,7 @@ object PuzzlesPages {
  * Game's board, Notifications, What's new and About under Settings); and a detail over that (a board's Menu and
  * its pages).
  */
-enum class Place { HOME, PUZZLES, PUZZLE, COMPUTER, NEW_GAME, PLAY_FRIEND, PLAYER_RATING, MISSED, PAST_PUZZLES, GAMES, BETA_FEEDBACK, SETTINGS }
+enum class Place { HOME, PUZZLES, PUZZLE, COMPUTER, NEW_GAME, IN_PERSON, IN_PERSON_NEW_GAME, PLAY_FRIEND, PLAYER_RATING, MISSED, PAST_PUZZLES, GAMES, BETA_FEEDBACK, SETTINGS }
 
 /** Where Chess opens and where Home's rows lead (N1, N2, N11, N16), as pure data for `HomeTest`. */
 object Navigation {
@@ -174,17 +177,19 @@ object Navigation {
      */
     fun launch(mode: Mode, friendsOn: Boolean): List<Place> = when {
         mode == Mode.GAME -> listOf(Place.HOME, Place.COMPUTER)
+        mode == Mode.IN_PERSON -> listOf(Place.HOME, Place.IN_PERSON)
         mode == Mode.FRIEND && friendsOn -> listOf(Place.HOME, Place.PLAY_FRIEND)
         else -> listOf(Place.HOME, Place.PUZZLES, Place.PUZZLE)
     }
 
     /**
      * Where a Home row leads (N11): Puzzles to its page, not the board. Play the computer returns to
-     * the Game in progress, else opens the new-game page (R4.11).
+     * the Game in progress, else opens the new-game page (R4.11); Play in person likewise with its own.
      */
-    fun open(entry: HomeEntry, gameInProgress: Boolean): Place = when (entry) {
+    fun open(entry: HomeEntry, gameInProgress: Boolean, inPersonInProgress: Boolean = false): Place = when (entry) {
         HomeEntry.PUZZLES -> Place.PUZZLES
         HomeEntry.PLAY_COMPUTER -> if (gameInProgress) Place.COMPUTER else Place.NEW_GAME
+        HomeEntry.PLAY_IN_PERSON -> if (inPersonInProgress) Place.IN_PERSON else Place.IN_PERSON_NEW_GAME
         HomeEntry.PLAY_FRIEND -> Place.PLAY_FRIEND
         HomeEntry.GAMES -> Place.GAMES
         HomeEntry.BETA_FEEDBACK -> Place.BETA_FEEDBACK
@@ -198,6 +203,7 @@ object Navigation {
     fun mode(place: Place): Mode? = when (place) {
         Place.PUZZLES, Place.PUZZLE -> Mode.PUZZLES
         Place.COMPUTER -> Mode.GAME
+        Place.IN_PERSON -> Mode.IN_PERSON
         Place.PLAY_FRIEND -> Mode.FRIEND
         else -> null
     }
@@ -209,6 +215,7 @@ object Navigation {
      */
     fun replacedBy(place: Place): Place? = when (place) {
         Place.NEW_GAME -> Place.COMPUTER
+        Place.IN_PERSON_NEW_GAME -> Place.IN_PERSON
         Place.PLAYER_RATING, Place.MISSED -> Place.PUZZLE
         else -> null
     }
@@ -338,6 +345,33 @@ object GameMenu {
 
     /** Level 8's Think Time for this Game: its own, else the new-game choice. */
     fun thinkTimeSeconds(state: GameState): Int = state.record?.thinkTimeSeconds ?: state.data.choices.thinkTimeSeconds
+}
+
+/** The In-person board's Menu rows (PV99, PV100). */
+enum class InPersonMenuEntry { AGREE_DRAW, RESIGN, TAKEBACK, FLIP, FACING, MOVES, NEW_GAME, PIECES }
+
+/**
+ * The In-person board's Menu (PV99, PV100, N17): Agree to a draw and Resign while the Game goes on,
+ * Takeback when allowed, Flip board only when the Facing is Fixed, the Facing row, Moves, New game,
+ * then Pieces last and set apart, as [GameMenu].
+ */
+object InPersonMenu {
+    fun of(state: InPersonState, pieceSet: PieceSet? = null): List<MenuItem<InPersonMenuEntry>> = buildList {
+        if (state.game == null) return@buildList
+        if (state.inPlay) {
+            add(MenuItem(UiCopy.AGREE_DRAW, InPersonMenuEntry.AGREE_DRAW))
+            add(MenuItem(if (state.confirming == Confirm.RESIGN) UiCopy.RESIGN_CONFIRM else UiCopy.RESIGN, InPersonMenuEntry.RESIGN))
+        }
+        if (state.canTakeBack) add(MenuItem(UiCopy.TAKEBACK, InPersonMenuEntry.TAKEBACK))
+        if (state.data.facing == Facing.FIXED) add(MenuItem(UiCopy.FLIP_BOARD, InPersonMenuEntry.FLIP))
+        add(MenuItem(UiCopy.facingRow(state.data.facing), InPersonMenuEntry.FACING))
+        add(MenuItem(UiCopy.MOVES, InPersonMenuEntry.MOVES))
+        add(MenuItem(UiCopy.NEW_GAME, InPersonMenuEntry.NEW_GAME))
+        if (pieceSet != null) add(piecesItem(pieceSet, InPersonMenuEntry.PIECES, gap = true))
+    }
+
+    /** The Facing a tap on its row goes to: Pass, Across the table, Fixed, then Pass again. */
+    fun next(facing: Facing): Facing = Facing.entries[(facing.ordinal + 1) % Facing.entries.size]
 }
 
 /** A Correspondence Game's Menu rows (N5, N17). */

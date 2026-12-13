@@ -56,6 +56,8 @@ fun SimpleLightScreen<*>.pushPlace(place: Place, onDone: (() -> Unit)?) {
         Place.PUZZLE -> navigateTo({ PuzzleScreen(it) }, done)
         Place.COMPUTER -> navigateTo({ GameScreen(it) }, done)
         Place.NEW_GAME -> page(MenuPage.NEW_GAME)
+        Place.IN_PERSON -> navigateTo({ InPersonScreen(it) }, done)
+        Place.IN_PERSON_NEW_GAME -> page(MenuPage.IN_PERSON_NEW_GAME)
         Place.PLAY_FRIEND -> navigateTo({ FriendListScreen(it) }, done)
         Place.PLAYER_RATING -> page(MenuPage.PLAYER_RATING)
         Place.MISSED -> page(MenuPage.MISSED)
@@ -83,6 +85,8 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
     private val owner: PuzzleOwner by lazy { PuzzleOwner.of(lightContext.filesDir, lightContext::readAsset) }
     private val game: GameOwner by lazy { GameOwner.of(lightContext.filesDir, lightContext::readAsset) }
     private val modes: ModeOwner by lazy { ModeOwner.of(lightContext.filesDir) }
+    /** Read as Home opens, so Play in person's row knows whether a Game is in progress. */
+    private val inPerson = InPersonOwner.of(lightContext.filesDir)
 
     /** Read each time: null while the Relay URL is empty (W8). */
     private val friends: FriendOwner? get() = FriendOwner.of(lightContext)
@@ -112,7 +116,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
 
     private fun tap(entry: HomeEntry) {
         owner.touched()
-        navigator.open(Navigation.open(entry, gameInProgress = game.state.value?.inProgress == true))
+        navigator.open(Navigation.open(entry, gameInProgress = game.state.value?.inProgress == true, inPersonInProgress = inPerson.state.value?.inPlay == true))
     }
 
     @Composable

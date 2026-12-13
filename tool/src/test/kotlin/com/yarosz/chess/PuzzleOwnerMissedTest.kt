@@ -34,6 +34,7 @@ import kotlinx.coroutines.SupervisorJob
  */
 class PuzzleOwnerMissedTest {
     private val dir: File = Files.createTempDirectory("puzzle-owner").toFile()
+    private val inPerson by lazy { InPersonOwner(dir, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)) }
     private val host = EngineHost { GameOwnerTest.HeldEngine() }
     private val owners = mutableListOf<PuzzleOwner>()
     private var game: GameOwner? = null
@@ -79,7 +80,7 @@ class PuzzleOwnerMissedTest {
         val game = game ?: GameOwner(dir, { error("no asset $it") }, host, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
             .also { game = it }
         waitFor("games.json read") { game.state.value != null }
-        return MenuViewModel(owner, game, modes, page, overGame = false, BetaOwner.of(dir))
+        return MenuViewModel(owner, game, modes, page, overGame = false, BetaOwner.of(dir), inPerson)
     }
 
     @Test

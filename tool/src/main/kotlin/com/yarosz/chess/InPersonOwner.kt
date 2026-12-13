@@ -1,0 +1,196 @@
+package com.yarosz.chess
+
+import android.util.Log
+import com.yarosz.chess.board.Motion
+import com.yarosz.chess.games.Facing
+import com.yarosz.chess.games.InPersonFlow
+import com.yarosz.chess.games.InPersonGame
+import com.yarosz.chess.games.InPersonState
+import com.yarosz.chess.games.InPersonStore
+import com.yarosz.chess.rules.Move
+import java.io.File
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * The one owner of In-person Games in this process (PV98): the [InPersonState] and `in-person.json`,
+ * as [GameOwner] is for the computer's, with no engine, Book, Hint or clock. Every change happens on
+ * the main thread and is written on [io] at once (a force-stop skips onAppPause); [pause] writes on
+ * the calling thread.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class InPersonOwner(
+    filesDir: File,
+    /** The main thread; a test passes an unconfined scope. */
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+) {
+    private val io = Dispatchers.IO.limitedParallelism(1)
+    private val store = InPersonStore(filesDir)
+
+    private val states = MutableStateFlow<InPersonState?>(null)
+
+    /** Null until `in-person.json` is read. */
+    val state: StateFlow<InPersonState?> = states
+
+    private val motions = MutableStateFlow<Motion?>(null)
+
+    /** A Move made by tap-tap, sliding in from its origin (Z1). */
+    val motion: StateFlow<Motion?> = motions
+    private var motionId = 0
+    private var slideEnd: Job? = null
+
+    private val histories = MutableStateFlow<List<InPersonGame>>(emptyList())
+
+    /** The finished In-person Games that read, newest first. */
+    val history: StateFlow<List<InPersonGame>> = histories
+
+    private val awakeFlow = MutableStateFlow(false)
+
+    /** Keep the screen on while the Game goes on and the last touch or wheel event was under 5 minutes ago (contradiction 4). */
+    val awake: StateFlow<Boolean> = awakeFlow
+    private var recentInput = true
+    private var idle: Job? = null
+    private var paused = true
+
+    init {
+        scope.launch {
+            states.value = withContext(Dispatchers.Default) { InPersonFlow.open(store.load()) }
+            refreshHistory()
+            updateAwake()
+        }
+    }
+
+    /** [move] for the Side to move; [slide]: made by tap-tap, so it slides in (Z1). */
+    fun play(move: Move, slide: Boolean = false) {
+        touched()
+        val before = states.value ?: return
+        val next = InPersonFlow.play(before, move)
+        if (next === before) return
+        if (slide) slide(move) else clearSlide()
+        set(next)
+    }
+
+    fun takeback() {
+        clearSlide()
+        act(InPersonFlow::takeback)
+    }
+
+    fun agreeDraw() = act(InPersonFlow::agreeDraw)
+
+    /** Resign's first tap asks for a second; returns true when the Game is over. */
+    fun resign(): Boolean {
+        act(InPersonFlow::resign)
+        return states.value?.over == true
+    }
+
+    fun cancelConfirm() {
+        states.value?.let { set(InPersonFlow.cancelConfirm(it)) }
+    }
+
+    fun setFacing(facing: Facing) = act { InPersonFlow.setFacing(it, facing) }
+
+    fun flip() = act(InPersonFlow::flip)
+
+    /** A new Game with [facing], one tap (LD4); false only when no state is loaded yet. */
+    fun start(facing: Facing): Boolean {
+        touched()
+        val before = states.value ?: return false
+        clearSlide()
+        set(InPersonFlow.start(before, facing, LocalDate.now().format(DATE)))
+        return true
+    }
+
+    /** A touch or a wheel event: restarts the five minutes (contradiction 4). */
+    fun touched() {
+        recentInput = true
+        idle?.cancel()
+        idle = scope.launch {
+            delay(PuzzleOwner.AWAKE_MS)
+            recentInput = false
+            updateAwake()
+        }
+        updateAwake()
+    }
+
+    /** onAppPause, or the board leaving: the file is written now, on this thread (PLATFORM.md). */
+    fun pause() {
+        paused = true
+        updateAwake()
+        val state = states.value ?: return
+        runCatching { store.save(state.data) }.onFailure { Log.w(TAG, "in-person.json save failed", it) }
+    }
+
+    fun resume() {
+        paused = false
+        touched()
+    }
+
+    private fun act(change: (InPersonState) -> InPersonState) {
+        touched()
+        val state = states.value ?: return
+        set(change(state))
+    }
+
+    private fun set(next: InPersonState) {
+        val before = states.value
+        states.value = next
+        if (next.data != before?.data) {
+            if (next.data.finished != before?.data?.finished) refreshHistory()
+            scope.launch(io) {
+                val latest = states.value ?: return@launch
+                runCatching { store.save(latest.data) }.onFailure { Log.w(TAG, "in-person.json save failed", it) }
+            }
+        }
+        updateAwake()
+    }
+
+    private fun slide(move: Move) {
+        val motion = Motion(move, ++motionId, Motion.ENGINE_MS)
+        motions.value = motion
+        slideEnd?.cancel()
+        slideEnd = scope.launch {
+            delay(GameOwner.SLIDE_KEPT_MS)
+            if (motions.value == motion) motions.value = null
+        }
+    }
+
+    private fun clearSlide() {
+        slideEnd?.cancel()
+        motions.value = null
+    }
+
+    private fun refreshHistory() {
+        val data = states.value?.data ?: return
+        scope.launch {
+            histories.value = withContext(Dispatchers.Default) { data.history() }
+        }
+    }
+
+    private fun updateAwake() {
+        awakeFlow.value = !paused && recentInput && states.value?.inPlay == true
+    }
+
+    companion object {
+        private const val TAG = "Chess"
+        private val DATE = DateTimeFormatter.ofPattern("yyyy.MM.dd")
+        private val owners = HashMap<String, InPersonOwner>()
+
+        /** The process's owner of [filesDir], made the first time it is asked for. */
+        fun of(filesDir: File): InPersonOwner = synchronized(owners) {
+            owners.getOrPut(filesDir.canonicalPath) {
+                WhatsNewOwner.of(filesDir) // before this store's first file: PV63
+                InPersonOwner(filesDir)
+            }
+        }
+    }
+}

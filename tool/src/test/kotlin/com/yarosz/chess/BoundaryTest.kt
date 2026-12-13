@@ -67,9 +67,9 @@ class BoundaryTest {
     }
 
     @Test
-    fun `Puzzles and Games against the computer never reach the network`() {
+    fun `Puzzles, Games against the computer and In-person Games never reach the network`() {
         val network = Regex("""\b(FriendOwner|OkHttpTransport|OkHttpLiveConnector|LiveConnector|LiveOwner|RelayClient|Correspondence|okhttp3)\b""")
-        for (path in listOf("PuzzleOwner.kt", "GameOwner.kt", "games", "puzzles", "engine", "book", "rules", "board")) {
+        for (path in listOf("PuzzleOwner.kt", "GameOwner.kt", "InPersonOwner.kt", "InPersonScreen.kt", "games", "puzzles", "engine", "book", "rules", "board")) {
             val root = File(main, path)
             val files = if (root.isDirectory) root.walkTopDown().filter { it.isFile }.toList() else listOf(root)
             for (file in files) for (line in lines(file)) assertFalse(network.containsMatchIn(line), "${file.relativeTo(main)}: $line")
