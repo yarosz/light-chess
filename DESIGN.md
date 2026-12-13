@@ -605,7 +605,7 @@ set (`RelayConfig`, W8).
   like a row: "Five is the most at once. Finish a game or cancel a code to start another." Every row
   still opens: an unused code or a rematch offer opens its invite page with Cancel, the waiting
   Ticket opens Find an opponent with Cancel. A row opens the Game's board, or its invite; an "ABCD ·
-  Game deleted" row opens the Game's Menu, which starts "ChessFax stopped keeping this game: it went 30
+  Expired" row opens the Game's Menu, which starts "ChessFax stopped keeping this game: it went 30
   days without a move.", then "Removed in 2d." (Time Left's units), and has "Remove game" (W13, PV101). The Notifications row moved to Settings (PV72).
 - Find an opponent (v2, `/v2/match`): "Days per move" (1, 3, 7), the note "You play whoever else
   asks for the same days per move.", and "FIND OPPONENT" alone in the bottom bar ("SENDING" while it
@@ -673,7 +673,7 @@ set (`RelayConfig`, W8).
 | Both Seats here, Live (G3, U2) | "Live · Your move", "Live · Their move" | the mark |
 | Their Deadline passed | "Time is up" | "Claim win" ("Claim win on time"), the mark |
 | Their draw offer | "Draw?" (N9) | Accept, Decline, the mark |
-| Stopped | "Out of sync", "Update Chess", "Game deleted" or "Seat lost" | the mark |
+| Stopped | "Out of sync", "Update Chess", "Expired" or "Seat lost" | the mark |
 | The Result | R4.13's copy, "You won on time", "You lost on time", "Draw: dead position" | Rematch, the mark |
 | Our rematch offer | "Rematch sent" | the mark |
 | Our rematch offer, declined (PV96) | "Rematch declined" | the mark |
@@ -684,7 +684,7 @@ set (`RelayConfig`, W8).
   With a Move chosen, the Menu holds "Send and offer draw". "Draw: dead position" replaces "Draw:
   insufficient material", which needs three lines next to Rematch and Menu. The list's row for a draw
   offer keeps "Draw offered".
-- The Refusals' copy: "Not allowed now", "Five is the most at once" (PV77), "Game deleted", "This game stopped",
+- The Refusals' copy: "Not allowed now", "Five is the most at once" (PV77), "Expired", "This game stopped",
   "Not a code", "No such code", "Code already used", "Your friend joined", "Try again in a minute",
   "Update Chess", "No connection" (or, by PV41, "ChessFax can't be reached", "Couldn't reach
   ChessFax"), "The game moved on", "ChessFax refused it" (the Referee, protocol 3.1;
