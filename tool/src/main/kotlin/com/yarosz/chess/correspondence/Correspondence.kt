@@ -850,7 +850,7 @@ class Correspondence(
         val known = historyData ?: store.load() ?: return
         historyData = known
         val now = serverNow()
-        val moving = data.games.groupBy(Contacts::chainOf).filter { (chain, games) -> settled(chain, games, now) }.values.flatten()
+        val moving = data.games.groupBy(Contacts::chainOf).filter { (chain, games) -> movesToHistory(chain, games, now) }.values.flatten()
         if (moving.isEmpty()) return
         val records = moving.map { checkNotNull(HistoryRecord.of(it)) }
         val next = known.with(records)
@@ -860,7 +860,7 @@ class Correspondence(
         save(data.copy(games = data.games.filterNot { it.gameId in ids }))
     }
 
-    private fun settled(chain: String, games: List<CorrespondenceGame>, now: Long): Boolean {
+    private fun movesToHistory(chain: String, games: List<CorrespondenceGame>, now: Long): Boolean {
         val deadline = Contacts.deadline(data, chain) ?: return false
         if (now < deadline + Contacts.EXCHANGE_GRACE_MS) return false
         if (data.seats.any { it.chain == chain || games.any { g -> g.gameId == it.rematchOf } }) return false
@@ -1739,7 +1739,7 @@ class Correspondence(
          * [MAX_GAMES], and Play online's title shows the same count.
          */
         fun slotsUsed(games: List<CorrespondenceGame>, seats: List<PendingSeat>, ticket: OpenTicket?, contacts: List<Contact> = emptyList()): Int =
-            games.count { it.takesASlot } + seats.count { !it.withdrawing } + (if (ticket?.open == true) 1 else 0) +
+            games.count { it.holdsASlot } + seats.count { !it.withdrawing } + (if (ticket?.open == true) 1 else 0) +
                 contacts.count { it.opening?.withdrawing == false }
 
         /** Send attempts per pending entry in one call, each after reading what displaced it. */
