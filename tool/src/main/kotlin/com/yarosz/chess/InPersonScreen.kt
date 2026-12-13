@@ -57,6 +57,10 @@ data class InPersonStrip(
                 else -> InPersonStrip(UiCopy.toMove(game.position.sideToMove), takeback)
             }
         }
+
+        /** A button's spoken description on this board: Takeback's names no "you" (PV100). */
+        fun description(button: GameButton): String =
+            if (button == GameButton.TAKEBACK) UiCopy.IN_PERSON_TAKEBACK_DESCRIPTION else button.description
     }
 }
 
@@ -165,7 +169,7 @@ class InPersonScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, In
         val shown = review.ply ?: positions.lastIndex
         val strip = InPersonStrip.of(state, review.ply)
         val buttons = strip.buttons.map { button ->
-            StripButton(button.label, button.description) {
+            StripButton(button.label, InPersonStrip.description(button)) {
                 when (button) {
                     GameButton.TAKEBACK -> inPerson.takeback()
                     GameButton.NEXT -> { inPerson.touched(); navigateTo({ MenuScreen(it, MenuPage.IN_PERSON_NEW_GAME, overGame = false) }) }

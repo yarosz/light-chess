@@ -59,8 +59,9 @@ places. No gestures. Rulings: decision log "Navigation D" and "Puzzles page and 
 - Every Menu page is its own screen (S3, N6): the computer's Moves and New game, a Correspondence
   Game's Moves and Rename. A second tap ("Tap again to resign") changes its row in place.
 - The wheel (PV80): every page leaves it with LightOS, for brightness, and scrolls by touch only.
-  Home's rows fit the LP3 (40 dp top bar, 16 dp, then up to five 53 dp `Heading` rows, LD1,
-  `HomeTest`), as do the Puzzles page, the Player Rating page, Settings (`SettingsTest`) and the
+  Home's rows fit the LP3 (40 dp top bar, 16 dp, then up to six 53 dp `Heading` rows, LD1,
+  `HomeTest`; with beta on, its seventh row, Beta feedback, sets every row's padding to 7 dp in place
+  of 10 dp, 47 dp rows, until the owner rules, PV98), as do the Puzzles page, the Player Rating page, Settings (`SettingsTest`) and the
   Puzzle board's and Games Review's Menus; Missed, Past Puzzles and the Game Menus may scroll.
 
 ## Layout (R1.8, layout E: E1-E3, E12-E14)
@@ -554,7 +555,7 @@ for example "Across the table", fits one Menu line.
 "Play in person", Home's row after Play the computer (PV98), returns to the In-person Game in progress,
 else opens its new-game page: the Facing row and "START GAME" in its bottom bar (LD2), no colour and no
 Level. Its board reads "White to move" or "Black to move", with Takeback in the action row once a Move
-is on the board (PV100); at a Result it names the Side ("White won by checkmate", "Black resigned",
+is on the board (PV100), spoken "Take back the last Move": two people share the phone, so no "you"; at a Result it names the Side ("White won by checkmate", "Black resigned",
 "Draw agreed", the other draws as against the computer), with Takeback where a Move made the Result,
 then Next. Its Menu: "Agree to a draw" and Resign while the Game goes on, Takeback, Flip board (Fixed
 only), the Facing row (a tap goes to the next Facing), Moves, New game, then Pieces.

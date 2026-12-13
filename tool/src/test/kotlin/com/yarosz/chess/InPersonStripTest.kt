@@ -48,4 +48,14 @@ class InPersonStripTest {
         assertTrue(strip.buttons.isEmpty())
         assertFalse(strip.menu)
     }
+
+    @Test
+    fun `every spoken description on the board names no "you", Takeback included (PV100)`() {
+        assertEquals("Take back the last Move", InPersonStrip.description(GameButton.TAKEBACK))
+        for (button in GameButton.entries) {
+            val spoken = InPersonStrip.description(button).lowercase()
+            assertFalse(Regex("""\byour?\b""").containsMatchIn(spoken), "$button: \"$spoken\"")
+        }
+        assertEquals("Take back your last Move", GameButton.TAKEBACK.description, "the computer's board keeps its own")
+    }
 }

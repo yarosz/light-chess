@@ -40,20 +40,26 @@ class HomeTest {
     }
 
     /**
-     * N11 with N10's rule, at LD1's size: six rows ("Play in person" and "Settings*" included, PV75, PV98) under the top bar fit the LP3's app area.
-     * Beta feedback's seventh (PV76) does not, by about 40 dp: Home then scrolls by touch (PV80). A `Heading` row is 38 design px at a line height of 1.35 (33.3 dp
-     * on the LP3) and [Rows.HOME_ROW_PADDING] above and below, each on one line; the bar is
-     * 40 dp and [Rows.HOME_TOP] sits above the first row.
+     * N11 with N10's rule, at LD1's size: Home's rows under the top bar fit the LP3's app area, with
+     * or without beta. Six rows ("Play in person" and "Settings*" included, PV75, PV98) keep LD1's
+     * [Rows.HOME_ROW_PADDING]; seven (Beta feedback, PV76) fit only at [Rows.HOME_ROW_PADDING_SEVEN].
+     * A `Heading` row is 38 design px at a line height of 1.35 (33.3 dp on the LP3) and its padding
+     * above and below, each on one line; the bar is 40 dp and [Rows.HOME_TOP] sits above the first row.
      */
     @Test
-    fun `Home fits one screen on the LP3 (N11, N10, LD1)`() {
+    fun `Home fits one screen on the LP3, beta on or off (N11, N10, LD1)`() {
         val line = AkkuratProxy.size(38f) * 1.35f
         val room = 360f - 2 * 24f
-        val total = 40f + Rows.HOME_TOP.value + HomeRows.of(true, whatsNew = true, beta = false).sumOf { row ->
+        fun height(rows: List<HomeRow>): Float = 40f + Rows.HOME_TOP.value + rows.sumOf { row ->
             val lines = if (AkkuratProxy.width(row.text, 38f) <= room) 1 else 2
-            (lines * line + 2 * Rows.HOME_ROW_PADDING.value).toDouble()
+            (lines * line + 2 * Rows.homeRowPadding(rows.size).value).toDouble()
         }.toFloat()
-        assertTrue(total <= 389f, "$total dp of 389")
+        for (beta in listOf(false, true)) {
+            val rows = HomeRows.of(true, whatsNew = true, beta = beta)
+            assertEquals(if (beta) 7 else 6, rows.size)
+            assertTrue(height(rows) <= 389f, "beta $beta: ${height(rows)} dp of 389")
+        }
+        assertEquals(Rows.HOME_ROW_PADDING, Rows.homeRowPadding(6), "six rows keep LD1's spacing")
     }
 
     @Test

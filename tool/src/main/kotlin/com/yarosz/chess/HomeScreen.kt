@@ -135,7 +135,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, HomeVi
                 LightTopBar(center = LightTopBarCenter.Text(UiCopy.HOME_TITLE))
                 LightScrollView(Modifier.weight(1f).fillMaxWidth(), scrollState = rememberScrollState()) {
                     Spacer(Modifier.height(Rows.HOME_TOP))
-                    for (row in rows) MenuRow(row.text, variant = LightTextVariant.Heading, vertical = Rows.HOME_ROW_PADDING, description = row.description) { tap(row.entry) }
+                    for (row in rows) MenuRow(row.text, variant = LightTextVariant.Heading, vertical = Rows.homeRowPadding(rows.size), description = row.description) { tap(row.entry) }
                 }
             }
         }

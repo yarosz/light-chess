@@ -218,6 +218,9 @@ object UiCopy {
     const val FINDING_HINT = "Finding a Game Hint"
     const val TAKEBACK = "Takeback"
     const val TAKEBACK_DESCRIPTION = "Take back your last Move"
+
+    /** In an In-person Game two people share the phone, so Takeback's spoken description names no "you" (PV100). */
+    const val IN_PERSON_TAKEBACK_DESCRIPTION = "Take back the last Move"
     const val GAME_HINT_DESCRIPTION = "Game Hint: show the computer's best Move"
     const val MOVE_NOW = "Move now"
     const val MOVE_NOW_DESCRIPTION = "Move now: the computer plays at once"
