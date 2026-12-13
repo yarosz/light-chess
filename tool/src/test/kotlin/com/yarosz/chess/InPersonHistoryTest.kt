@@ -6,6 +6,7 @@ import com.yarosz.chess.games.InPersonData
 import com.yarosz.chess.games.InPersonGame
 import com.yarosz.chess.games.InPersonStore
 import com.yarosz.chess.games.PgnHistoryStore
+import com.yarosz.chess.games.PgnRecord
 import com.yarosz.chess.rules.DrawAcceptance
 import com.yarosz.chess.rules.DrawOffer
 import com.yarosz.chess.rules.Game
@@ -110,10 +111,38 @@ class InPersonHistoryTest {
         assertTrue(owner.start(Facing.PASS))
         for (uci in listOf("f2f3", "e7e5", "g2g4", "d8h4")) owner.play(checkNotNull(owner.state.value!!.game!!.game.position.moveFromUci(uci)))
         assertTrue(owner.state.value!!.over)
-        waitFor("the mate in History, the older ones moved") { owner.history.value.size == 4 && InPersonStore(dir).load()!!.finished.size == 1 }
+        val mate = owner.state.value!!.data.finished.first()
+        // Wait for the mate's own save: in-person.json held one finished Game already, from the move at start.
+        waitFor("the mate saved, the older ones moved") {
+            InPersonStore(dir).load()!!.finished == listOf(mate) && PgnHistoryStore(dir, PgnHistoryStore.IN_PERSON_FILE).load()!!.games.size == 3
+        }
         owner.takeback()
         assertFalse(owner.state.value!!.over, "the mate is taken back")
         waitFor("History without it") { owner.history.value.size == 3 }
         assertEquals(3, PgnHistoryStore(dir, PgnHistoryStore.IN_PERSON_FILE).load()!!.games.size)
+        owner.play(checkNotNull(owner.state.value!!.game!!.game.position.moveFromUci("d8h4")))
+        waitFor("mated again") { owner.history.value.size == 4 }
+        assertEquals(4, owner.history.value.map { it.id }.toSet().size, "each Game listed once")
+    }
+
+    @Test
+    fun `a Takeback at the Result before the older Game's move runs lists every Game once and moves nothing twice`() {
+        InPersonStore(dir).save(stored((1..3).map(::finished)))
+        val owner = owner()
+        waitFor("moved") { InPersonStore(dir).load()!!.finished.size == 1 }
+        assertTrue(owner.start(Facing.PASS))
+        // No wait between the mate and its Takeback: whichever state the background move reads, Game 3 is kept and listed once.
+        for (uci in listOf("f2f3", "e7e5", "g2g4", "d8h4")) owner.play(checkNotNull(owner.state.value!!.game!!.game.position.moveFromUci(uci)))
+        owner.takeback()
+        waitFor("History without the mate") { owner.history.value.size == 3 }
+        fun onDisk(): List<String> =
+            PgnHistoryStore(dir, PgnHistoryStore.IN_PERSON_FILE).load()!!.games.map { it.id } +
+                InPersonStore(dir).load()!!.finished.mapNotNull { PgnRecord.of(it, PgnRecord.IN_PERSON)?.id }
+        // History's file is written first, so Game 3 may be in both for a moment; it is never in neither.
+        waitFor("the older Games kept") { onDisk().toSet().size == 3 }
+        assertEquals(3, owner.history.value.map { it.id }.toSet().size, "each listed once")
+        owner.play(checkNotNull(owner.state.value!!.game!!.game.position.moveFromUci("d8h4")))
+        waitFor("mated again") { owner.history.value.size == 4 }
+        assertEquals(4, owner.history.value.map { it.id }.toSet().size, "each Game listed once")
     }
 }
