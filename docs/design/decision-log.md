@@ -3729,10 +3729,10 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     hasn't drawn yet (as after the update that brings this) replays only while it has Unseen News
     (PV62): a Move seen on the build before doesn't play again.
   - A Game the Move ended (checkmate, or a Result after it) plays that Move too, and its status shows
-    the Result once the Move lands. The status is still spoken from the start: it is drawn transparent,
-    so TalkBack reads the same text with or without the hold. Drawn transparent, not given an alpha of
-    0: Compose leaves a node of alpha 0 out of accessibility (the emulator's tree lost "You lost by
-    checkmate" mid-slide), so the status is kept and only its drawing skipped. The check ring of a
+    the Result once the Move lands. The status is still spoken from the start: only its drawing is
+    skipped, so TalkBack reads the same text with or without the hold. Not an alpha of 0: Compose leaves
+    a node of alpha 0 out of accessibility (the emulator's tree lost "You lost by
+    checkmate" mid-slide). The check ring of a
     checking Move waits for it to land too.
   - The wheel, a touch on the board, the Menu, leaving or a pause during the hold or the slide land it
     at the latest Position; it counts as seen and never plays again. The wheel only lands it.
