@@ -751,3 +751,9 @@ PgnRecord
 
 # The benchmark build's hook for timing a screen as it opens (decision log PV97).
 ScreenTiming
+
+# Recovery design note (docs/design/recovery.md, 2026-12-14): working words for a design that is not
+# built. Each enters CONTEXT.md if recovery is built.
+Recovery words
+Restore from words
+Make new words
