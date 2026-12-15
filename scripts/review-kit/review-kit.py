@@ -35,6 +35,9 @@ LEASE_MINUTES = 2
 HOLDER = "review-kit"
 # Whisper writes "You" for a silent memo. The LP3's room noise peaks near -41 dBFS; speech near the phone is far louder.
 SILENCE_DBFS = -36
+SILENT = "(silence: the microphone heard no speech)"
+# A memo this short with no words is a stray hold: filed, logged, not announced.
+SHORT_MS = 1500
 
 
 def log(msg):
@@ -127,7 +130,7 @@ def peak_dbfs(wav):
 
 def transcribe(wav, out_dir):
     if peak_dbfs(wav) < SILENCE_DBFS:
-        text = "(silence: the microphone heard no speech)"
+        text = SILENT
         (out_dir / "transcript.txt").write_text(text + "\n")
         return text
     with tempfile.TemporaryDirectory() as tmp:
@@ -168,6 +171,10 @@ def finish(staged, out_root, block):
         (dest / "transcript.txt").write_text(text + "\n")
     if gif(dest / "frames", dest / "frames.gif"):
         shutil.rmtree(dest / "frames")
+    words = text != SILENT and any(c.isalpha() for c in text)
+    if item["durationMs"] < SHORT_MS and not words:
+        log(f"skipped {dest.name}: {item['durationMs']} ms with no words, likely a stray hold; kept in {dest}")
+        return
     spot = item["spot"]
     about = f" on '{item['review']['title']}'" if item.get("review") else ""
     quote = text if len(text) <= 160 else text[:157] + "..."

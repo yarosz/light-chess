@@ -33,7 +33,7 @@ Each memo lands in `<out>/<yyyyMMdd-HHmmss>/`. Keep `<out>` out of any public re
 | `trail.json` | Taps, drags, keys (the wheel by name) and screens over those 15 seconds. `atMs` counts from the hold |
 | `item.json` | The screen (its class), the spot in pixels and as a fraction, the length, the build and the review item |
 
-`--notify` sends one line per memo to a Rex block: the item, the screen, the spot, the length, the start of the transcript and the folder.
+`--notify` sends one line per memo to a Rex block: the item, the screen, the spot, the length, the start of the transcript and the folder. A memo under 1.5 s with no words is a stray hold: it is filed and logged but not announced.
 
 ## review.json
 
