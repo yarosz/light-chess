@@ -73,6 +73,9 @@ object Kit {
     /** One worker, so a stop always lands after its start and files are written in order. */
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
+    /** Starts and stops memos: it outlives any one screen. */
+    val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     private val trail = ArrayDeque<TrailEvent>()
     private val frames = ArrayDeque<Pair<Long, Bitmap>>()
 
@@ -119,7 +122,7 @@ object Kit {
     fun itemFor(screen: String): ReviewItem? =
         chosen ?: _list.value.items.firstOrNull { it.screen == screen && it.id !in _done.value }
 
-    private var memo: Memo? = null
+    @Volatile private var memo: Memo? = null
 
     private class Memo(val id: String, val at: Long, val screen: String, val spot: Spot, val shot: Bitmap?, val audio: AudioRecord) {
         val pcm = ByteArrayOutputStream()
@@ -128,8 +131,12 @@ object Kit {
             val buffer = ByteArray(4096)
             while (running) {
                 val n = audio.read(buffer, 0, buffer.size)
+                if (n < 0) running = false
                 if (n > 0) pcm.write(buffer, 0, n)
-                if (pcm.size() > RATE * 2 * MAX_MEMO_MS / 1000) running = false
+                if (pcm.size() > RATE * 2 * MAX_MEMO_MS / 1000) {
+                    running = false
+                    notice.value = "Let go to save"
+                }
             }
         }
     }
@@ -139,6 +146,7 @@ object Kit {
      * which is when RECORD_AUDIO isn't granted: the caller asks LightOS for it.
      */
     fun start(screen: String, spot: Spot, shot: Bitmap?): Boolean {
+        stop()
         val at = now()
         log("hold", "%.0f,%.0f".format(spot.x, spot.y))
         val audio = try {
@@ -170,29 +178,42 @@ object Kit {
         m.running = false
         val durationMs = now() - m.at
         val trailNow = trailSince(m.at)
-        val framesNow = framesSince(m.at).map { it.copy(Bitmap.Config.ARGB_8888, false) }
+        val framesNow = framesSince(m.at).mapNotNull { it.copy(Bitmap.Config.ARGB_8888, false) }
         val item = itemFor(m.screen)
         notice.value = "Saving"
         io.launch {
-            m.reader.join()
-            runCatching { m.audio.stop() }
-            m.audio.release()
-            val out = File(inbox, m.id)
-            out.mkdirs()
-            File(out, "memo.wav").writeBytes(wav(m.pcm.toByteArray()))
-            m.shot?.let { png(it, File(out, "shot.png")) }
-            val frameDir = File(out, "frames").apply { mkdirs() }
-            framesNow.forEachIndexed { i, b -> png(b, File(frameDir, "%02d.png".format(i))); b.recycle() }
-            val events = trailNow.map { it.copy(atMs = it.atMs - m.at) }
-            File(out, "trail.json").writeText(json.encodeToString(events))
-            val time = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).apply { timeZone = TimeZone.getDefault() }.format(Date())
-            val info = MemoInfo(m.id, time, m.screen, m.spot, durationMs, item, "${BuildConfig.APPLICATION_ID} ${BuildConfig.VERSION_NAME}", framesNow.size)
-            File(out, "item.json").writeText(json.encodeToString(info))
-            File(out, "ready").writeText("")
-            if (item != null && item.id !in _done.value) {
-                doneFile.appendText(item.id + "\n")
-                _done.value = _done.value + item.id
+            try {
+                save(m, durationMs, trailNow, framesNow, item)
+            } catch (e: Exception) {
+                notice.value = "Memo not saved"
+            } finally {
+                m.shot?.recycle()
+                framesNow.forEach { it.recycle() }
             }
+        }
+    }
+
+    private suspend fun save(m: Memo, durationMs: Long, trailNow: List<TrailEvent>, framesNow: List<Bitmap>, item: ReviewItem?) {
+        m.reader.join()
+        runCatching { m.audio.stop() }
+        m.audio.release()
+        val out = File(inbox, m.id)
+        out.mkdirs()
+        File(out, "memo.wav").writeBytes(wav(m.pcm.toByteArray()))
+        m.shot?.let { png(it, File(out, "shot.png")) }
+        val frameDir = File(out, "frames").apply { mkdirs() }
+        framesNow.forEachIndexed { i, b -> png(b, File(frameDir, "%02d.png".format(i))) }
+        val events = trailNow.map { it.copy(atMs = it.atMs - m.at) }
+        File(out, "trail.json").writeText(json.encodeToString(events))
+        val time = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).apply { timeZone = TimeZone.getDefault() }.format(Date())
+        val info = MemoInfo(m.id, time, m.screen, m.spot, durationMs, item, "${BuildConfig.APPLICATION_ID} ${BuildConfig.VERSION_NAME}", framesNow.size)
+        File(out, "item.json").writeText(json.encodeToString(info))
+        File(out, "ready").writeText("")
+        if (item != null && item.id !in _done.value) {
+            doneFile.appendText(item.id + "\n")
+            _done.value = _done.value + item.id
+        }
+        if (memo == null) {
             notice.value = "Memo saved"
             kotlinx.coroutines.delay(1500)
             if (notice.value == "Memo saved") notice.value = null
@@ -212,6 +233,7 @@ object Kit {
     private fun png(bitmap: Bitmap, file: File) {
         val soft = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
         file.outputStream().use { soft.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (soft !== bitmap) soft.recycle()
     }
 
     private fun wav(pcm: ByteArray): ByteArray {

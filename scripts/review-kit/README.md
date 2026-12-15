@@ -20,7 +20,7 @@ scripts/review-kit/review-push review.json
 scripts/review-kit/review-kit.py watch --out <private dir> --notify <rex block>
 ```
 
-The device is `LP3_SERIAL`, otherwise the one attached Light Phone III. Every adb call names it with `-s` and touches only `com.yarosz.chess.preview`. Installs, pulls and pushes take the LP3 lease (`~/.cache/lp3-lease`) for the few seconds they need. If someone else holds it, the watcher tries again next round. Listing the memos is one read-only `run-as ls` and needs no lease.
+The device is `LP3_SERIAL`, otherwise the one attached Light Phone III. Every adb call names it with `-s` and touches only `com.yarosz.chess.preview`. Installs, pulls and pushes take the LP3 lease through `lp3-lease.sh` (the lp3 plugin's lp3-device skill, or `LP3_LEASE_SH`) for the few seconds they need. While anyone else holds it, the watcher skips the round, listing included. `install` refuses an APK that isn't `com.yarosz.chess.preview`. A pulled memo stays in `<out>/.incoming` until it is filed, so a failure retries instead of losing it.
 
 Each memo lands in `<out>/<yyyyMMdd-HHmmss>/`. Keep `<out>` out of any public repo.
 

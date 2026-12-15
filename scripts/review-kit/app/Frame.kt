@@ -14,7 +14,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -45,7 +44,9 @@ import com.thelightphone.sdk.ui.LightColors
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /** How long a finger rests, without moving past touch slop, before a memo starts. Chess has no long-press of its own. */
@@ -78,7 +79,6 @@ private fun ReviewFrame(content: @Composable () -> Unit) {
     val name = screen?.let { it::class.simpleName } ?: "Unknown"
     val layer = rememberGraphicsLayer()
     val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
     val ask = rememberPermissionRequestLauncher(RECORD_AUDIO)
     val askNow by rememberUpdatedState(ask)
     val notice by Kit.notice.collectAsState()
@@ -99,9 +99,12 @@ private fun ReviewFrame(content: @Composable () -> Unit) {
             if (layer.size != IntSize.Zero) {
                 runCatching {
                     val full = layer.toImageBitmap().asAndroidBitmap()
-                    val soft = full.copy(Bitmap.Config.ARGB_8888, false)
-                    Kit.frame(Bitmap.createScaledBitmap(soft, soft.width / 3, soft.height / 3, true))
-                    soft.recycle()
+                    val small = withContext(Dispatchers.Default) {
+                        val soft = full.copy(Bitmap.Config.ARGB_8888, false)
+                        full.recycle()
+                        Bitmap.createScaledBitmap(soft, soft.width / 3, soft.height / 3, true).also { soft.recycle() }
+                    }
+                    Kit.frame(small)
                 }
             }
         }
@@ -152,7 +155,7 @@ private fun ReviewFrame(content: @Composable () -> Unit) {
                         return@awaitEachGesture
                     }
                     val spot = Spot(start.x, start.y, start.x / size.width, start.y / size.height, size.width, size.height)
-                    val started = scope.launch {
+                    val started = Kit.main.launch {
                         val shot = runCatching { layer.toImageBitmap().asAndroidBitmap() }.getOrNull()
                         if (Kit.start(name, spot, shot)) {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -161,15 +164,19 @@ private fun ReviewFrame(content: @Composable () -> Unit) {
                             askNow?.launch()
                         }
                     }
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        event.changes.forEach { it.consume() }
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                    }
-                    scope.launch {
-                        started.join()
-                        Kit.stop()
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            event.changes.forEach { it.consume() }
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                        }
+                    } finally {
+                        // In Kit's scope, so the memo ends even when this screen leaves mid-hold.
+                        Kit.main.launch {
+                            started.join()
+                            Kit.stop()
+                        }
                     }
                 }
             }
