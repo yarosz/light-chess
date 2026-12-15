@@ -47,7 +47,8 @@ out of type names.
     `-Pbench.debuggable=true` for a debuggable twin). Debug and release APKs carry none of it, and Light's
     builder never sees it.
 - `scripts/`: `ci.sh`, `light-build.sh`, `emulator-build.sh`, `preview-build.sh` ("Chess preview",
-  com.yarosz.chess.preview, a debug build that installs beside Chess; built from a throwaway copy),
+  com.yarosz.chess.preview, a debug build that installs beside Chess; built from a throwaway copy;
+  `--review` layers on `review-kit/`, hold-to-talk feedback for the owner, never in a release),
   `chess-emu.sh`, `domain-drift.sh`,
   `release-check.sh` with `release-drive.py` (RELEASING.md) and `release-check-test.sh` (its scan against
   throwaway repos), `vendor-pirarucu.py` (with
