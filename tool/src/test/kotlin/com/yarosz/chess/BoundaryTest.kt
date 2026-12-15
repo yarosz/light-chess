@@ -205,4 +205,17 @@ class BoundaryTest {
         assertTrue("relay.url" in debugBlock, "the override is read in the debug block only")
         assertFalse("relay.url" in build.substringAfter("release {"), "no other build type reads it")
     }
+
+    @Test
+    fun `the review kit reaches only Chess preview, never a build of the Tool's own sources`() {
+        // scripts/preview-build.sh --review copies it into a throwaway copy's src/debug; the repo's builds never see it.
+        val kit = File("../scripts/review-kit/app")
+        assertTrue(kit.isDirectory, "the kit lives outside the Tool")
+        val tool = File("src").walkTopDown().filter { it.isFile && it.extension == "kt" && !it.path.startsWith("src/test") }
+        tool.forEach { assertFalse("com.yarosz.chess.review" in it.readText(), "${it.path} reaches the review kit") }
+        assertFalse(File("src/debug/kotlin").exists(), "debug has resources only; the kit's sources arrive in preview copies")
+        val build = File("build.gradle.kts").readText()
+        assertFalse("viewmodel.compose" in build, "the kit's extra dependency is added in preview copies only")
+        assertFalse("RECORD_AUDIO" in File("lighttool.toml").readText())
+    }
 }

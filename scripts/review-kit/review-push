@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Copies a review list onto Chess preview (README.md). Usage: scripts/review-kit/review-push review.json
+exec "$(dirname "$0")/review-kit.py" push "$@"
