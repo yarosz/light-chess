@@ -1,8 +1,8 @@
 # Review kit
 
-The owner reviews work in Chess preview, the side-by-side debug build (`scripts/preview-build.sh`), by voice. They hold a finger on any screen for a second and talk. When they let go, the memo is saved with the spot they touched, a screenshot and the last 15 seconds of what they did. A watcher on the Mac pulls it, transcribes it and announces it. Nothing leaves the phone and the Mac.
+The owner reviews work in Chess preview, the side-by-side debug build (`scripts/preview-build.sh`), by voice. They hold a finger on any screen for a second and talk. When they let go, the memo is saved with the spot they touched, a screenshot and the last 15 seconds of what they did. A watcher on the Mac pulls it and transcribes it. With `--notify`, it sends the start of the transcript, the screen name and the memo's folder to a Claude session. Nothing leaves the phone and the Mac.
 
-The kit exists only in Chess preview. `scripts/preview-build.sh --review [REF]` layers it onto a throwaway copy of any ref. The ref does not need to contain the kit. Chess's release build, Light's builder and the repo's own debug build never compile it (`BoundaryTest`).
+The kit exists only in Chess preview. `scripts/preview-build.sh --review [REF]` layers it onto a throwaway copy of any ref that has Chess's `MenuRow`, `MenuLine` and `NoticeLine` rows. The ref does not need to contain the kit. Chess's release build, Light's builder and the repo's own debug build never compile it (`BoundaryTest`).
 
 ## On the phone
 

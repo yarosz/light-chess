@@ -216,6 +216,9 @@ class BoundaryTest {
         assertFalse(File("src/debug/kotlin").exists(), "debug has resources only; the kit's sources arrive in preview copies")
         val build = File("build.gradle.kts").readText()
         assertFalse("viewmodel.compose" in build, "the kit's extra dependency is added in preview copies only")
+        assertFalse("review-kit" in build, "the build script never reaches into the kit")
         assertFalse("RECORD_AUDIO" in File("lighttool.toml").readText())
+        File("src").listFiles().orEmpty().map { File(it, "AndroidManifest.xml") }.filter { it.isFile }
+            .forEach { assertFalse("RECORD_AUDIO" in it.readText(), "${it.path} asks for the microphone") }
     }
 }

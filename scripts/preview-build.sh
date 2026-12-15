@@ -12,7 +12,7 @@
 # Light's plugin derives the namespace from it, and the code imports com.yarosz.chess.BuildConfig.
 # --emulator also points the build at the LightOS emulator app, as scripts/emulator-build.sh does.
 # --review layers the review kit (scripts/review-kit/README.md) onto the copy, from this checkout, so it
-# fits any REF: its sources go into the copy's src/debug, every import of light-sdk's LightTheme points at
+# fits any REF whose Chess has MenuRow, MenuLine and NoticeLine: its sources go into the copy's src/debug, every import of light-sdk's LightTheme points at
 # the kit's, and RECORD_AUDIO joins the permissions. Release builds never see any of it.
 #
 # Prints the APK's path. Needs git and JDK 17; the Android SDK is ANDROID_HOME or ~/Library/Android/sdk.

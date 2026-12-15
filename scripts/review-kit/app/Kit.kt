@@ -100,7 +100,10 @@ object Kit {
     }
 
     @Synchronized
-    private fun trailSince(at: Long): List<TrailEvent> = trail.filter { at - it.atMs <= TRAIL_MS }
+    private fun trailSince(at: Long): List<TrailEvent> = trail.filter { it.atMs <= at && at - it.atMs <= TRAIL_MS }
+
+    @Synchronized
+    private fun duringHold(at: Long): List<TrailEvent> = trail.filter { it.atMs > at }
 
     @Synchronized
     fun frame(bitmap: Bitmap) {
@@ -124,7 +127,17 @@ object Kit {
 
     @Volatile private var memo: Memo? = null
 
-    private class Memo(val id: String, val at: Long, val screen: String, val spot: Spot, val shot: Bitmap?, val audio: AudioRecord) {
+    /** [before] and [frames] are taken as the hold starts: a long memo would otherwise push them out of the trail. */
+    private class Memo(
+        val id: String,
+        val at: Long,
+        val screen: String,
+        val spot: Spot,
+        val shot: Bitmap?,
+        val audio: AudioRecord,
+        val before: List<TrailEvent>,
+        val frames: List<Bitmap>,
+    ) {
         val pcm = ByteArrayOutputStream()
         @Volatile var running = true
         val reader = Thread {
@@ -135,6 +148,7 @@ object Kit {
                 if (n > 0) pcm.write(buffer, 0, n)
                 if (pcm.size() > RATE * 2 * MAX_MEMO_MS / 1000) {
                     running = false
+                    runCatching { audio.stop() }
                     notice.value = "Let go to save"
                 }
             }
@@ -166,7 +180,8 @@ object Kit {
             return false
         }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        memo = Memo(stamp, at, screen, spot, shot, audio).also { it.reader.start() }
+        val frames = framesSince(at).mapNotNull { it.copy(Bitmap.Config.ARGB_8888, false) }
+        memo = Memo(stamp, at, screen, spot, shot, audio, trailSince(at), frames).also { it.reader.start() }
         notice.value = LISTENING
         return true
     }
@@ -177,15 +192,16 @@ object Kit {
         memo = null
         m.running = false
         val durationMs = now() - m.at
-        val trailNow = trailSince(m.at)
-        val framesNow = framesSince(m.at).mapNotNull { it.copy(Bitmap.Config.ARGB_8888, false) }
+        val trailNow = m.before + duringHold(m.at)
+        val framesNow = m.frames
         val item = itemFor(m.screen)
         notice.value = "Saving"
         io.launch {
             try {
                 save(m, durationMs, trailNow, framesNow, item)
             } catch (e: Exception) {
-                notice.value = "Memo not saved"
+                File(inbox, m.id).deleteRecursively()
+                say("Memo not saved")
             } finally {
                 m.shot?.recycle()
                 framesNow.forEach { it.recycle() }
