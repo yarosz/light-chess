@@ -96,7 +96,7 @@ class Lease:
 
 
 def ready_memos(dev):
-    out = adb(dev, "shell", f"run-as {PACKAGE} sh -c 'cd {REMOTE}/inbox 2>/dev/null && ls */ready 2>/dev/null'", text=True).stdout
+    out = adb(dev, "shell", f"run-as {PACKAGE} sh -c 'cd {REMOTE}/inbox 2>/dev/null && ls */ready 2>/dev/null; true'", text=True).stdout
     return sorted(line.split("/")[0] for line in out.split() if line.endswith("/ready"))
 
 
@@ -173,8 +173,7 @@ def once(args):
     try:
         memos = ready_memos(dev)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
-        log(f"cannot list memos on {dev}: {e}")
-        return
+        raise RuntimeError(f"cannot list memos on {dev} (asleep or off adb?): {e}") from e
     if not memos:
         return
     with tempfile.TemporaryDirectory() as tmp:
@@ -195,13 +194,18 @@ def once(args):
 
 def watch(args):
     log(f"watching {PACKAGE}, out {args.out}, every {args.interval}s")
+    last = None
     while True:
         try:
             once(args)
+            problem = None
         except SystemExit as e:
-            log(str(e))
+            problem = str(e)
         except Exception as e:
-            log(f"round failed: {e}")
+            problem = f"round failed: {e}"
+        if problem and problem != last:
+            log(problem)
+        last = problem
         time.sleep(args.interval)
 
 
