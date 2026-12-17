@@ -7,13 +7,15 @@
 #   scripts/release-check.sh run            minified release on the Chess emulator: open, solve a Puzzle, About
 #   scripts/release-check.sh upgrade REF    REF's build with two solved Puzzles, then this release over it
 #   scripts/release-check.sh scan           public-content scan of the tracked files and of all history
+#   scripts/release-check.sh traffic        no network traffic for the Tool's uid on the emulator (`run`'s last step)
 #   scripts/release-check.sh all REF        all five
 #
 # `run` and `upgrade` uninstall the Tool from the Chess emulator (AVD $CHESS_AVD, found by name through
-# scripts/chess-emu.sh) and drive it with scripts/release-drive.py. Screenshots and JSON go to
-# $RELEASE_CHECK_OUT (default build/release-check). `scan` also reads extra patterns, one extended
-# regex per line, from the file named by $RELEASE_SCAN_PRIVATE: names, serials and hostnames that must
-# never be committed, kept outside the repo because listing them here would publish them.
+# scripts/chess-emu.sh, or the command in $RELEASE_CHECK_EMU) and drive it with scripts/release-drive.py.
+# Screenshots and JSON go to $RELEASE_CHECK_OUT (default build/release-check). `scan` also reads extra
+# patterns, one extended regex per line, from the file named by $RELEASE_SCAN_PRIVATE: names, serials
+# and hostnames that must never be committed, kept outside the repo because listing them here would
+# publish them.
 #
 # Each check prints "release-check: <check> OK ..." or fails with "release-check: FAIL ...".
 set -euo pipefail
@@ -26,7 +28,7 @@ mkdir -p "$out"
 android=${ANDROID_HOME:-$HOME/Library/Android/sdk}
 aapt=$(ls -d "$android"/build-tools/*/ | sort -V | tail -1)aapt
 drive() { python3 scripts/release-drive.py "$@"; }
-emu() { scripts/chess-emu.sh "$@"; }
+emu() { ${RELEASE_CHECK_EMU:-scripts/chess-emu.sh} "$@"; }
 die() { echo "release-check: FAIL $*" >&2; exit 1; }
 gradle=(./gradlew -q --console=plain)
 emulator_apk=tool/build/outputs/apk/release/tool-release.apk
@@ -144,7 +146,7 @@ check_run() {
   drive shot "$out/run-1-solved.png"
   drive about >"$out/run-about.txt"
   drive shot "$out/run-2-about.png"
-  local date uid traffic
+  local date
   date=$(python3 -c 'import json;print(json.load(open("tool/src/main/assets/pack/manifest.json"))["source"]["date"])')
   # About's privacy line follows the Relay URL (W8): v1's line while it's empty, v3's once it's set.
   local privacy="Nothing leaves this phone."
@@ -153,12 +155,20 @@ check_run() {
   fi
   grep -qF "$privacy" "$out/run-about.txt" || die "About lacks the privacy line \"$privacy\""
   grep -q "dump of $date" "$out/run-about.txt" || die "About lacks the dump date $date"
-  # The privacy line, measured: the Tool's uid has no row in the kernel's per-uid traffic counters.
-  uid=$(emu shell pm list packages -U "$pkg" | tr -d '\r' | grep -oE 'uid:[0-9]+' | cut -d: -f2)
-  traffic=$(emu shell dumpsys netstats detail | tr -d '\r' | sed -n '/^  mAppUidStatsMap:$/,/^  m/p' | awk -v u="$uid" '$1 == u')
-  [ -z "$traffic" ] || die "the Tool used the network: uid rx/tx $traffic"
+  check_traffic >/dev/null
   echo "release-check: run OK minified release solved $(cat "$out/run-solve.json"), About shows the dump date $date," \
     "no network traffic for the Tool's uid"
+}
+
+# The privacy line, measured: the Tool's uid has no row in the kernel's per-uid traffic counters.
+# `pm list packages -U` matches by substring, so it also lists com.yarosz.chess.test and .preview.
+check_traffic() {
+  local uid traffic
+  uid=$(emu shell pm list packages -U "$pkg" | tr -d '\r' | sed -nE "s/^package:${pkg//./\\.} uid:([0-9]+)$/\\1/p")
+  [[ "$uid" =~ ^[0-9]+$ ]] || die "$pkg is not installed on the emulator (one uid expected, got \"$uid\")"
+  traffic=$(emu shell dumpsys netstats detail | tr -d '\r' | sed -n '/^  mAppUidStatsMap:$/,/^  m/p' | awk -v u="$uid" '$1 == u')
+  [ -z "$traffic" ] || die "the Tool used the network: uid rx/tx $traffic"
+  echo "release-check: traffic OK no network traffic for $pkg (uid $uid)"
 }
 
 check_upgrade() {  # ref
@@ -253,8 +263,9 @@ case "${1:-}" in
   apk) check_apk "${2:-}" ;;
   relay) check_relay ;;
   run) check_run ;;
+  traffic) check_traffic ;;
   upgrade) [ -n "${2:-}" ] || die "usage: scripts/release-check.sh upgrade REF"; check_upgrade "$2" ;;
   scan) check_scan ;;
   all) [ -n "${2:-}" ] || die "usage: scripts/release-check.sh all REF"; check_scan; check_relay; check_apk; check_run; check_upgrade "$2" ;;
-  *) sed -n '2,16p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,18p' "$0" >&2; exit 2 ;;
 esac
