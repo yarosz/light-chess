@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks `scripts/release-check.sh scan` in throwaway git repos: every allowed shape passes alone, another
+# Checks `scripts/release-check.sh scan` in throwaway git repos: every allowed shape and Kotlin label passes alone, another
 # app's WorkManager job tag fails, and an address, a .local host or a private pattern on the same line as
 # an allowed shape still fails, in the tracked files and in history. The addresses are built at run time
 # so this file never holds one.
@@ -53,6 +53,19 @@ for line in "${allowed[@]}"; do
     ! scan "$(repo "$line $extra")" || fail "\"$extra\" passes next to: $line"
     grep -q 'FAIL tracked files' "$work/out" || fail "not a tracked-file failure: $line $extra"
   done
+done
+
+kotlin_labels=(
+  'Box(Modifier.drawWithContent { layer.record { this@drawWithContent.drawContent() } })'
+  'val outer = this@ChessScreen.state; super@BaseView.onDraw(canvas)'
+  'items.forEach { if (it.done) return@forEach.also { log(it) } }'
+)
+for line in "${kotlin_labels[@]}"; do
+  scan "$(repo "$line")" || fail "a Kotlin label fails: $line"
+  ! scan "$(repo "$line $address")" || fail "an address passes next to: $line"
+done
+for local_part in "x.this" "withthis" "my-return"; do
+  ! scan "$(repo "write to $local_part@""gmail.com")" || fail "an address whose local part holds a keyword passes: $local_part"
 done
 
 ! scan "$(repo '@androidx.work.systemjobscheduler@''com.other.app/x')" || fail "another app's job tag passes"
