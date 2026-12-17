@@ -1,5 +1,23 @@
 # Ledger
 
+## Release 0.7.9 (DRAFT), 2026-12-13 (versionCode 21; release PR draft, branch release/0.7.9; not tagged, not submitted)
+
+Draft for main's and the owner's review; the owner may call it 0.8.0. It carries, since v0.7.8: Play in
+person (PR 147, 148; PV98-PV100), History keeping every finished Game in its own files (PR 146, 150, 153,
+155; PV97), Stopped Games' Remove game and "Removed in ..." (PR 149; PV101), a declined rematch saying
+so and Hide game (PR 144; PV96), a slide's first frame drawn at its start (PR 154), and the domain pass
+(PR 151). `docs/release-notes/0.7.9.md` has three lines (221 characters), cut to fit What's new on one
+screen (`OnlinePagesFitTest`). versionCode 21: 0.7.8 is 20. light-sdk moves from v0.4.4 to v0.4.6,
+Light's newest tag, on 2026-12-17 (rebased on main after #160 and #162). v0.4.5 adds ICY titles for
+audio, which Chess doesn't play. In v0.4.6 (light-sdk #421), the generated manifest declares
+`android:configChanges` on LightActivity, so font size, display size, dark mode and the other listed
+changes no longer recreate it. It also fixes LightLazyScrollView's scroll bar after a resize. On the
+emulator's release build, font scale 1.3, night mode and density 560 each kept the same process, screen
+and Game. The board and Menu re-measured live, and the Menu's scroll bar reached its last row after a
+resize. At density 560 the board's bottom bars sit off the screen, the same on a cold start, so the
+cause is the density itself, not v0.4.6. Not in it: the Unseen Move (#152, PV103), held until after
+the cut.
+
 ## Domain pass after tonight's work, 2026-12-13 (#144, #146 to #150; AGENTS.md "Domain pass")
 
 domain-drift reported 0 unresolved before and after. The grilling pass, answered by an Opus agent from

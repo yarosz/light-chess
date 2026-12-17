@@ -537,6 +537,9 @@ Games is now History. Play online counts your games out of five.
 Settings now has How to play: finish Morphy's Opera Game, one guided move at a time.
 It shows the wheel too: turn it to step through the moves, click it for the latest.
 New players start with it.
+Play in person: two people share one phone, the board turning for each.
+History now keeps every finished game, in-person ones too.
+A declined rematch says so. A stopped online game says when it goes, or you can remove it.
 # The Referee's refusal (protocol 3.1), UI copy that DESIGN.md quotes. Listed here because the script
 # reads ChessFax's _Avoid_ word "Chessfax" without its case, so it flags the service's own name.
 ChessFax refused it

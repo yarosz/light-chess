@@ -154,6 +154,14 @@ object UiCopy {
      */
     val WHATS_NEW = listOf(
         ReleaseNotes(
+            "0.7.9",
+            listOf(
+                "Play in person: two people share one phone, the board turning for each.",
+                "History now keeps every finished game, in-person ones too.",
+                "A declined rematch says so. A stopped online game says when it goes, or you can remove it.",
+            ),
+        ),
+        ReleaseNotes(
             "0.7.8",
             listOf(
                 "Settings now has How to play: finish Morphy's Opera Game, one guided move at a time.",
@@ -256,7 +264,7 @@ object UiCopy {
     const val REPLACE_NOTE = "Your current Game will be saved to History as unfinished."
 
     /** The Tool's version; `ToolMetadataTest` holds it equal to `versionName` in `tool/lighttool.toml`. */
-    const val VERSION = "0.7.8"
+    const val VERSION = "0.7.9"
     const val SOURCE = "github.com/yarosz/light-chess"
 
     /**
