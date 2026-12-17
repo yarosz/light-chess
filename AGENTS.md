@@ -51,7 +51,7 @@ out of type names.
   `--review` layers on `review-kit/`, hold-to-talk feedback for the owner, never in a release),
   `chess-emu.sh`, `domain-drift.sh`,
   `release-check.sh` with `release-drive.py` (RELEASING.md) and `release-check-test.sh` (its scan against
-  throwaway repos), `vendor-pirarucu.py` (with
+  throwaway repos) and `release-check-traffic-test.sh` (its `traffic` step against a fake emulator), `vendor-pirarucu.py` (with
   `pirarucu-parity/`), `build-book.sh` (with `book-build/`) and `polyglot-random64.sh` (docs/book.md),
   `bench.sh`, `bench-report.py` and `bench-test.sh` (bench.sh against a fake adb);
   `battery-run.sh` (docs/battery-plan.md's six windows on the LP3, no person) with `battery-test.sh`

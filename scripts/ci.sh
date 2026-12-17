@@ -118,6 +118,8 @@ else
   note "battery run: battery-run.sh check passed"
   scripts/emulator/chess-data-test.sh >/dev/null || fail_ctx emulator "chess-data.sh check"
   note "emulator data: chess-data.sh check passed"
+  scripts/release-check-traffic-test.sh >/dev/null || fail_ctx emulator "release-check.sh traffic check"
+  note "release run: release-check.sh traffic check passed"
 
   lblog=$(mktemp)
   if ! scripts/light-build.sh >"$lblog" 2>&1; then

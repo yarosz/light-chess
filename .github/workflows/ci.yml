@@ -57,6 +57,8 @@ jobs:
         run: scripts/emulator/chess-data-test.sh
       - name: Release scan (release-check.sh scan against throwaway repos)
         run: scripts/release-check-test.sh
+      - name: Release run's traffic step (release-check.sh traffic against a fake emulator)
+        run: scripts/release-check-traffic-test.sh
       - name: Light-builder simulation (pinned SDK)
         run: scripts/light-build.sh
 
