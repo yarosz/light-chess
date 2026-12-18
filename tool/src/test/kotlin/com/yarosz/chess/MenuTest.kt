@@ -86,14 +86,16 @@ class MenuTest {
     }
 
     @Test
-    fun `the In-person Menu has Flip board only when Fixed, and its Facing row cycles Pass, Across the table, Fixed (PV99)`() {
+    fun `the In-person Menu has Flip board only when Fixed, just below the Board row, which stays put (PV99)`() {
         assertEquals("Board · Across the table", InPersonMenu.of(inPerson(Facing.ACROSS)).single { it.entry == InPersonMenuEntry.FACING }.text)
-        for (facing in Facing.entries) {
-            val entries = InPersonMenu.of(inPerson(facing)).mapNotNull { it.entry }
-            assertEquals(facing == Facing.FIXED, InPersonMenuEntry.FLIP in entries, "$facing")
-            if (facing == Facing.FIXED) assertEquals(entries.indexOf(InPersonMenuEntry.FACING) - 1, entries.indexOf(InPersonMenuEntry.FLIP), "Flip board just above the Facing")
+        for (ucis in listOf(emptyArray<String>(), arrayOf("e2e4"), arrayOf("f2f3", "e7e5", "g2g4", "d8h4"))) {
+            val rows = Facing.entries.associateWith { InPersonMenu.of(inPerson(it, *ucis)).mapNotNull { row -> row.entry } }
+            for ((facing, entries) in rows) {
+                assertEquals(facing == Facing.FIXED, InPersonMenuEntry.FLIP in entries, "$facing")
+                if (facing == Facing.FIXED) assertEquals(entries.indexOf(InPersonMenuEntry.FACING) + 1, entries.indexOf(InPersonMenuEntry.FLIP), "Flip board just below the Board row")
+            }
+            assertEquals(1, rows.values.map { it.indexOf(InPersonMenuEntry.FACING) }.toSet().size, "the Board row in one place for every Facing after ${ucis.toList()}")
         }
-        assertEquals(listOf(Facing.ACROSS, Facing.FIXED, Facing.PASS), Facing.entries.map(InPersonMenu::next))
     }
 
     @Test
