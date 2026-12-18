@@ -394,7 +394,7 @@ class MenuScreen(
                         MenuPage.IN_PERSON_MENU -> inPersonState?.let { InPersonMenuRows(it, pieceSet) }
                         MenuPage.IN_PERSON_NEW_GAME -> {
                             FacingChoices(newFacing(inPersonState), vm::chooseFacing)
-                            if (inPersonState?.inPlay == true) MenuLine(UiCopy.REPLACE_NOTE, lighten = true)
+                            if (inPersonState?.inPlay == true) NoticeLine(UiCopy.REPLACE_NOTE, lighten = true)
                         }
                         // A choice keeps the page: the mark moves, and Back shows the Menu's Board row changed.
                         MenuPage.IN_PERSON_FACING -> inPersonState?.let { FacingChoices(it.data.facing, inPerson::setFacing) }

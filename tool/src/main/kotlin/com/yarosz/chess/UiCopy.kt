@@ -852,7 +852,7 @@ object UiCopy {
     fun facingRow(facing: Facing) = "$FACING · ${facingName(facing)}"
 
     fun facingName(facing: Facing) = when (facing) {
-        Facing.PASS -> "Turn it around"
+        Facing.PASS -> "Pass to the next player"
         Facing.ACROSS -> "Slide it across"
         Facing.FIXED -> "Keep it still"
     }

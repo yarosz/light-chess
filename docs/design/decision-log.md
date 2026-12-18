@@ -3564,14 +3564,18 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   names, which should say what you do with the phone. "Across the table" covered two motions: turning
   the phone around, which is Pass, and sliding it across without turning it, which is Across.
   Contradiction: a name that fits two motions can't tell the players which Facing they want.
-  - The Facings are "Turn it around" (`Facing.PASS`), "Slide it across" (`Facing.ACROSS`) and "Keep it
-    still" (`Facing.FIXED`), in UI copy only. The enum and `in-person.json` keep PASS, ACROSS and FIXED,
+  - The Facings are "Pass to the next player" (`Facing.PASS`), "Slide it across" (`Facing.ACROSS`) and
+    "Keep it still" (`Facing.FIXED`), in UI copy only. The coordinator's first name for PASS, "Turn it
+    around", went to the owner on the preview, who renamed it "pass to next player" (2026-12-18; "the"
+    added for the sentence). The enum and `in-person.json` keep PASS, ACROSS and FIXED,
     so saved Facings read as before.
   - The notes say what the board does, since the name now says what the players do: "Your pieces are
     at the bottom.", "The board turns upside down for the player opposite." and "Flip board in the Menu
     turns it." The owner's drafts ran 3, 4 and 2 lines; over a Game in progress the page has room for
     4 note lines above Start game (`FacingPagesFitTest`), so each keeps the draft's board sentence and
     drops the motion sentence the name now carries (1, 2 and 1 lines).
+  - The replace note under them is set in the notes' closer lines (`NoticeLine`), not a `MenuLine`'s
+    looser ones, which read as a spacing slip under the Facings (coordinator, on the preview).
   - Code: `UiCopy.facingName`, `UiCopy.facingNote`. Tests: `StripFitTest`, `MenuTest`,
     `FacingPagesFitTest`.
   Why: the players choose by what they will do with the phone, so the name says that, and the note
