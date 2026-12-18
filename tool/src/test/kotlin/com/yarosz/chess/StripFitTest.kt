@@ -524,8 +524,8 @@ class StripFitTest {
     @Test
     fun theFacingRowNamesEveryFacingOnOneLine() {
         val room = MENU_WIDTH_DP - 2 * MENU_PADDING_DP
-        assertEquals("Board · Across the table", UiCopy.facingRow(Facing.ACROSS))
-        assertEquals(Facing.entries.size, Facing.entries.map(UiCopy::facingName).toSet().size, "every Facing has its own name")
+        assertEquals("Board · Slide it across", UiCopy.facingRow(Facing.ACROSS))
+        assertEquals(listOf("Turn it around", "Slide it across", "Keep it still"), Facing.entries.map(UiCopy::facingName), "each name says what you do with the phone")
         for (facing in Facing.entries) {
             val row = UiCopy.facingRow(facing)
             assertTrue(AkkuratProxy.width(row) <= room, "\"$row\" (${AkkuratProxy.width(row)} dp) in $room dp")

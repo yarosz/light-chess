@@ -848,19 +848,19 @@ object UiCopy {
         else -> gameResult(result, Side.WHITE)
     }
 
-    /** The In-person Menu's Facing row, which opens the Facing page (PV99): "Board · Across the table". */
+    /** The In-person Menu's Facing row, which opens the Facing page (PV99): "Board · Slide it across". */
     fun facingRow(facing: Facing) = "$FACING · ${facingName(facing)}"
 
     fun facingName(facing: Facing) = when (facing) {
-        Facing.PASS -> "Pass"
-        Facing.ACROSS -> "Across the table"
-        Facing.FIXED -> "Fixed"
+        Facing.PASS -> "Turn it around"
+        Facing.ACROSS -> "Slide it across"
+        Facing.FIXED -> "Keep it still"
     }
 
     /** The line under each Facing's name, on the new-game page and the Facing page (PV99). */
     fun facingNote(facing: Facing) = when (facing) {
-        Facing.PASS -> "Pass the phone after a Move."
-        Facing.ACROSS -> "Lay the phone between you. The board turns to each player."
+        Facing.PASS -> "Your pieces are at the bottom."
+        Facing.ACROSS -> "The board turns upside down for the player opposite."
         Facing.FIXED -> "Flip board in the Menu turns it."
     }
 

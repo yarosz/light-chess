@@ -353,7 +353,7 @@ enum class InPersonMenuEntry { AGREE_DRAW, RESIGN, TAKEBACK, FACING, FLIP, MOVES
 /**
  * The In-person board's Menu (PV99, PV100, N17): Agree to a draw and Resign while the Game goes on,
  * Takeback when allowed, the Facing row (it opens the Facing page) with Flip board below it only when
- * the Facing is Fixed, Moves, New game, then Pieces last and set apart, as [GameMenu]. Flip board
+ * the Facing is Keep it still, Moves, New game, then Pieces last and set apart, as [GameMenu]. Flip board
  * comes after the Facing row so that row stays put whatever the Facing.
  */
 object InPersonMenu {

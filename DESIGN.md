@@ -546,20 +546,21 @@ An In-person Game's row has "In person" where the Level goes and names the Resul
 "2026.12.12 · In person · White won" ("White won", "Black won", "Draw" or "Unfinished"). Its Review opens
 with White at the bottom.
 
-An In-person Game's board has a Facing (PV99, amended 2026-12-17): "Pass" (the default; the Side to
-move at the bottom, for a phone handed over), "Across the table" (White at the bottom, the whole board
-drawing turned 180 degrees while Black is to move, for a phone on the table; Light's bars stay put)
-and "Fixed" (Flip board in the Menu). The new-game page and the Facing page list all three, each name
-over a lightened line saying what it does:
-- "Pass": "Pass the phone after a Move."
-- "Across the table": "Lay the phone between you. The board turns to each player."
-- "Fixed": "Flip board in the Menu turns it."
+An In-person Game's board has a Facing (PV99, amended twice on 2026-12-17). Each name says what the
+players do with the phone: "Turn it around" (the default; the Side to move at the bottom, for a phone
+turned to face the next player), "Slide it across" (White at the bottom, the whole board drawing turned
+180 degrees while Black is to move, for a phone slid across the table unturned; Light's bars stay put)
+and "Keep it still" (Flip board in the Menu). The new-game page and the Facing page list all three,
+each name over a lightened line saying what the board does:
+- "Turn it around": "Your pieces are at the bottom."
+- "Slide it across": "The board turns upside down for the player opposite."
+- "Keep it still": "Flip board in the Menu turns it."
 
 The chosen name is underlined and the others lightened, as on the computer's new-game page; name and
 line are one tap target, and a tap changes only the marks. The line is `Copy` in the one-time pages'
 closer lines, so the three, and the replace note below them over a Game in progress, fit above
 "START GAME" (`FacingPagesFitTest`). The Menu shows the Facing as
-one row, "Board · Fixed", which opens the Facing page (titled "Board"); a tap there sets the Facing and
+one row, "Board · Keep it still", which opens the Facing page (titled "Board"); a tap there sets the Facing and
 the page stays.
 
 "Play in person", Home's row after Play the computer (PV98), returns to the In-person Game in progress,

@@ -3559,6 +3559,23 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     `MenuTest`, `FacingPagesFitTest`.
   Why: a choice the player can't read is no choice, and a row that moves under the finger takes the
   next tap somewhere else.
+- PV99 SECOND AMENDMENT, OWNER RULING (owner, on the same memos 20261217-082023 and 20261217-082206,
+  2026-12-17, through the coordinator; AMENDS the PV99 amendment's names and notes): the trouble is the
+  names, which should say what you do with the phone. "Across the table" covered two motions: turning
+  the phone around, which is Pass, and sliding it across without turning it, which is Across.
+  Contradiction: a name that fits two motions can't tell the players which Facing they want.
+  - The Facings are "Turn it around" (`Facing.PASS`), "Slide it across" (`Facing.ACROSS`) and "Keep it
+    still" (`Facing.FIXED`), in UI copy only. The enum and `in-person.json` keep PASS, ACROSS and FIXED,
+    so saved Facings read as before.
+  - The notes say what the board does, since the name now says what the players do: "Your pieces are
+    at the bottom.", "The board turns upside down for the player opposite." and "Flip board in the Menu
+    turns it." The owner's drafts ran 3, 4 and 2 lines; over a Game in progress the page has room for
+    4 note lines above Start game (`FacingPagesFitTest`), so each keeps the draft's board sentence and
+    drops the motion sentence the name now carries (1, 2 and 1 lines).
+  - Code: `UiCopy.facingName`, `UiCopy.facingNote`. Tests: `StripFitTest`, `MenuTest`,
+    `FacingPagesFitTest`.
+  Why: the players choose by what they will do with the phone, so the name says that, and the note
+  says what the board does in answer.
 - PV100 RULING (owner, grilling Q5, Q6 and Q4; backlog coordinator 2026-12-12; EXTENDS X1 and B5 to
   In-person Games):
   - Takeback takes back one Move, whichever Side played it, from the action row, with no asking. It

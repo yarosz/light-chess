@@ -121,7 +121,7 @@ class InPersonViewModel(private val owner: InPersonOwner) : BoardViewModel<Unit>
 
 /**
  * The In-person board (PV98-PV100), a place one step from Home laid out as the computer's (E1, E2).
- * Its Facing (PV99) sets the bottom Side and, Across the table, turns the board drawing alone 180
+ * Its Facing (PV99) sets the bottom Side and, for Slide it across, turns the board drawing alone 180
  * degrees: the bars and the action row stay put, and touch maps through the turn because
  * [PositionView] reads it in its own layout space. With no Game at all it goes back to Home.
  */

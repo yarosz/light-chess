@@ -71,7 +71,7 @@ class MenuTest {
     @Test
     fun `the In-person Menu holds Agree to a draw, Resign, Takeback, the Facing, Moves and New game, then Pieces (PV99, PV100)`() {
         val fresh = InPersonMenu.of(inPerson())
-        assertEquals(listOf("Agree to a draw", "Resign", "Board · Pass", "Moves", "New game"), fresh.map { it.text }, "no Takeback before a Move")
+        assertEquals(listOf("Agree to a draw", "Resign", "Board · Turn it around", "Moves", "New game"), fresh.map { it.text }, "no Takeback before a Move")
         val played = InPersonMenu.of(inPerson(Facing.PASS, "e2e4"))
         assertEquals(
             listOf(InPersonMenuEntry.AGREE_DRAW, InPersonMenuEntry.RESIGN, InPersonMenuEntry.TAKEBACK, InPersonMenuEntry.FACING, InPersonMenuEntry.MOVES, InPersonMenuEntry.NEW_GAME),
@@ -87,7 +87,7 @@ class MenuTest {
 
     @Test
     fun `the In-person Menu has Flip board only when Fixed, just below the Board row, which stays put (PV99)`() {
-        assertEquals("Board · Across the table", InPersonMenu.of(inPerson(Facing.ACROSS)).single { it.entry == InPersonMenuEntry.FACING }.text)
+        assertEquals("Board · Slide it across", InPersonMenu.of(inPerson(Facing.ACROSS)).single { it.entry == InPersonMenuEntry.FACING }.text)
         for (ucis in listOf(emptyArray<String>(), arrayOf("e2e4"), arrayOf("f2f3", "e7e5", "g2g4", "d8h4"))) {
             val rows = Facing.entries.associateWith { InPersonMenu.of(inPerson(it, *ucis)).mapNotNull { row -> row.entry } }
             for ((facing, entries) in rows) {
@@ -104,9 +104,9 @@ class MenuTest {
         assertEquals(MenuItem(UiCopy.RESIGN_CONFIRM, InPersonMenuEntry.RESIGN), confirming[1])
 
         val mated = InPersonMenu.of(inPerson(Facing.PASS, "f2f3", "e7e5", "g2g4", "d8h4"))
-        assertEquals(listOf("Takeback", "Board · Pass", "Moves", "New game"), mated.map { it.text }, "the mating Move can be taken back")
+        assertEquals(listOf("Takeback", "Board · Turn it around", "Moves", "New game"), mated.map { it.text }, "the mating Move can be taken back")
         val resigned = InPersonMenu.of(InPersonFlow.resign(InPersonFlow.resign(inPerson(Facing.PASS, "e2e4"))))
-        assertEquals(listOf("Board · Pass", "Moves", "New game"), resigned.map { it.text }, "no Takeback after a resignation")
+        assertEquals(listOf("Board · Turn it around", "Moves", "New game"), resigned.map { it.text }, "no Takeback after a resignation")
         assertTrue(InPersonMenu.of(InPersonFlow.open(null)).isEmpty(), "no Game, no Menu")
     }
 
