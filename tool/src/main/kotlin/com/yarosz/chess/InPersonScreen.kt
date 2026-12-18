@@ -15,7 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.thelightphone.sdk.LightScreen
@@ -121,9 +120,9 @@ class InPersonViewModel(private val owner: InPersonOwner) : BoardViewModel<Unit>
 
 /**
  * The In-person board (PV98-PV100), a place one step from Home laid out as the computer's (E1, E2).
- * Its Facing (PV99) sets the bottom Side and, Across the table, turns the board drawing alone 180
- * degrees: the bars and the action row stay put, and touch maps through the turn because
- * [PositionView] reads it in its own layout space. With no Game at all it goes back to Home.
+ * Its Facing (PV99) sets the bottom Side and, for Slide it across, which Side's pieces are drawn upside
+ * down to face the player across the table; the squares never move. With no Game at all it goes back
+ * to Home.
  */
 class InPersonScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, InPersonViewModel>(sealedActivity) {
 
@@ -193,7 +192,7 @@ class InPersonScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, In
                 input = if (live) vm.input(state) else null,
                 bottom = view.bottom,
                 onTouch = vm::touch,
-                modifier = if (view.turned) Modifier.graphicsLayer { rotationZ = 180f } else Modifier,
+                upsideDown = view.upsideDown,
                 description = UiCopy.BOARD_DESCRIPTION,
                 motion = motion.takeIf { live },
                 pieceSet = pieceSet,

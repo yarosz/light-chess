@@ -84,7 +84,7 @@ object InPersonFlow {
     /** The Menu's Facing (PV99). Going to Fixed keeps the board where it is drawn now. */
     fun setFacing(state: InPersonState, facing: Facing): InPersonState {
         if (facing == state.data.facing) return state
-        val flipped = if (facing == Facing.FIXED) state.view.let { (it.bottom == Side.BLACK) != it.turned } else state.data.flipped
+        val flipped = if (facing == Facing.FIXED) state.view.bottom == Side.BLACK else state.data.flipped
         return state.copy(data = state.data.copy(facing = facing, flipped = flipped), confirming = null)
     }
 
