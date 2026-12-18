@@ -3570,8 +3570,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     added for the sentence). The enum and `in-person.json` keep PASS, ACROSS and FIXED,
     so saved Facings read as before.
   - The notes say what the board does, since the name now says what the players do: "Your pieces are
-    at the bottom.", "The board turns upside down for the player opposite." and "Flip board in the Menu
-    turns it." The owner's drafts ran 3, 4 and 2 lines; over a Game in progress the page has room for
+    at the bottom.", "Each player's pieces face them." (from the third amendment) and "Flip board in
+    the Menu turns it." The owner's drafts ran 3, 4 and 2 lines; over a Game in progress the page has room for
     4 note lines above Start game (`FacingPagesFitTest`), so each keeps the draft's board sentence and
     drops the motion sentence the name now carries (1, 2 and 1 lines).
   - The replace note under them is set in the notes' closer lines (`NoticeLine`), not a `MenuLine`'s
@@ -3580,6 +3580,25 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     `FacingPagesFitTest`.
   Why: the players choose by what they will do with the phone, so the name says that, and the note
   says what the board does in answer.
+- PV99 THIRD AMENDMENT, COORDINATOR RULING FOR THE OWNER TO REVIEW (owner memo 20261217-082206, "Why
+  is across the table flipping the board?", and the owner's report on the 66b5522 preview, 2026-12-18,
+  through the coordinator; AMENDS PV99's Across and the first amendment's "Across the table draws as
+  PV99 says"): turning the whole drawing 180 degrees while Black is to move put Black's pieces at the
+  physical bottom, the White end, so Black had to reach over White's pieces. Contradiction: a Facing
+  for a phone that lies still between the players moved the board under them.
+  - Slide it across never moves the board. White is at the physical bottom whoever is to move. White's
+    pieces are upright, and Black's are each drawn turned 180 degrees on their own squares, so they
+    face Black at the top. Nothing changes between Moves.
+  - The squares stay put, so touch maps as for any board with White at the bottom. The lifted piece
+    of a drag shows one square beyond the finger as its player sees it: above for White, below for
+    Black. Black's promotion picker shows its pieces upside down too.
+  - The edge labels stay as White reads them, for now.
+  - Switching to Keep it still from Slide it across keeps White at the bottom.
+  - Note: "Each player's pieces face them."
+  - Code: `FacingView.upsideDown`, `Facing.view`, `PositionView`'s `upsideDown`. Tests:
+    `InPersonFlowTest`.
+  Why: two people across a table each read their own pieces from their own side, and a board that
+  never moves never makes either of them reach across.
 - PV100 RULING (owner, grilling Q5, Q6 and Q4; backlog coordinator 2026-12-12; EXTENDS X1 and B5 to
   In-person Games):
   - Takeback takes back one Move, whichever Side played it, from the action row, with no asking. It

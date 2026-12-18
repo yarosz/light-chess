@@ -546,14 +546,15 @@ An In-person Game's row has "In person" where the Level goes and names the Resul
 "2026.12.12 · In person · White won" ("White won", "Black won", "Draw" or "Unfinished"). Its Review opens
 with White at the bottom.
 
-An In-person Game's board has a Facing (PV99, amended twice on 2026-12-17). Each name says what the
-players do with the phone: "Pass to the next player" (the default; the Side to move at the bottom, for
-a phone handed or turned to face the next player), "Slide it across" (White at the bottom, the whole board drawing turned
-180 degrees while Black is to move, for a phone slid across the table unturned; Light's bars stay put)
-and "Keep it still" (Flip board in the Menu). The new-game page and the Facing page list all three,
+An In-person Game's board has a Facing (PV99, amended 2026-12-17 and 2026-12-18). Each name says what
+the players do with the phone: "Pass to the next player" (the default; the Side to move at the bottom,
+for a phone handed or turned to face the next player), "Slide it across" (for a phone slid across the
+table unturned: the board never moves, White is at the bottom, and Black's pieces are each drawn
+upside down on their squares to face the player across; the edge labels read as White reads them) and
+"Keep it still" (Flip board in the Menu). The new-game page and the Facing page list all three,
 each name over a lightened line saying what the board does:
 - "Pass to the next player": "Your pieces are at the bottom."
-- "Slide it across": "The board turns upside down for the player opposite."
+- "Slide it across": "Each player's pieces face them."
 - "Keep it still": "Flip board in the Menu turns it."
 
 The chosen name is underlined and the others lightened, as on the computer's new-game page; name and

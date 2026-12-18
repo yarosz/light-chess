@@ -860,7 +860,7 @@ object UiCopy {
     /** The line under each Facing's name, on the new-game page and the Facing page (PV99). */
     fun facingNote(facing: Facing) = when (facing) {
         Facing.PASS -> "Your pieces are at the bottom."
-        Facing.ACROSS -> "The board turns upside down for the player opposite."
+        Facing.ACROSS -> "Each player's pieces face them."
         Facing.FIXED -> "Flip board in the Menu turns it."
     }
 

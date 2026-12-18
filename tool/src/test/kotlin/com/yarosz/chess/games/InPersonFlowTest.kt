@@ -122,9 +122,11 @@ class InPersonFlowTest {
     }
 
     @Test
-    fun `Across the table keeps White at the bottom and turns the whole drawing while Black is to move`() {
-        assertEquals(FacingView(Side.WHITE, turned = false), Facing.ACROSS.view(Side.WHITE, flipped = false))
-        assertEquals(FacingView(Side.WHITE, turned = true), Facing.ACROSS.view(Side.BLACK, flipped = false))
+    fun `Slide it across never moves the board, White at the bottom and Black's pieces upside down whoever is to move`() {
+        for (toMove in Side.entries) {
+            assertEquals(FacingView(Side.WHITE, upsideDown = Side.BLACK), Facing.ACROSS.view(toMove, flipped = false), "$toMove to move")
+            assertEquals(FacingView(Side.WHITE, upsideDown = Side.BLACK), Facing.ACROSS.view(toMove, flipped = true), "$toMove to move, flipped")
+        }
     }
 
     @Test
@@ -144,15 +146,15 @@ class InPersonFlowTest {
     fun `Pass is the default, and the board is drawn from the latest Position`() {
         assertEquals(Facing.PASS, InPersonData().facing)
         assertEquals(FacingView(Side.BLACK), started().move("e2e4").view)
-        assertEquals(FacingView(Side.WHITE, turned = true), started(Facing.ACROSS).move("e2e4").view)
+        assertEquals(FacingView(Side.WHITE, upsideDown = Side.BLACK), started(Facing.ACROSS).move("e2e4").view)
     }
 
     @Test
-    fun `switching to Fixed keeps Black at the bottom, from Pass and from Across the table`() {
-        for (facing in listOf(Facing.PASS, Facing.ACROSS)) {
+    fun `switching to Fixed keeps the board where it is drawn, from Pass and from Slide it across`() {
+        for ((facing, bottom) in listOf(Facing.PASS to Side.BLACK, Facing.ACROSS to Side.WHITE)) {
             val fixed = InPersonFlow.setFacing(started(facing).move("e2e4"), Facing.FIXED)
             assertEquals(Facing.FIXED, fixed.data.facing)
-            assertEquals(FacingView(Side.BLACK), fixed.view, "from $facing")
+            assertEquals(FacingView(bottom), fixed.view, "from $facing")
         }
     }
 

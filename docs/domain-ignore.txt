@@ -725,14 +725,14 @@ FacingView
 $FACING · ${facingName(facing)}
 
 # The Facings' names and notes (decision log PV99 second amendment, 2026-12-17): the owner's copy,
-# tightened to fit. "board" is the drawing on screen, as in Flip board; "the player opposite" is the
-# person at the table, not a Seat; "pieces" are the player's own. FacingChoicesLayout is the Facing
+# tightened to fit. "board" is the drawing on screen, as in Flip board; "player" is the person at the
+# table, not a Seat; "pieces" are the player's own. FacingChoicesLayout is the Facing
 # list's measures, UI vocabulary.
 Pass to the next player
 Slide it across
 Keep it still
 Your pieces are at the bottom.
-The board turns upside down for the player opposite.
+Each player's pieces face them.
 Flip board in the Menu turns it.
 FacingChoicesLayout
 InPersonMenu
