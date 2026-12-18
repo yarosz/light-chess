@@ -859,9 +859,9 @@ object UiCopy {
 
     /** The line under each Facing's name, on the new-game page and the Facing page (PV99). */
     fun facingNote(facing: Facing) = when (facing) {
-        Facing.PASS -> "Hand the phone over after each Move."
-        Facing.ACROSS -> "Lay the phone between you. The board turns to face the player to move."
-        Facing.FIXED -> "The board stays put. Turn it with Flip board in the Menu."
+        Facing.PASS -> "Pass the phone after a Move."
+        Facing.ACROSS -> "Lay the phone between you. The board turns to each player."
+        Facing.FIXED -> "Flip board in the Menu turns it."
     }
 
     const val FACING = "Board"

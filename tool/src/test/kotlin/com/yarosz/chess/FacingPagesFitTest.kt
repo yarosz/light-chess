@@ -43,6 +43,13 @@ class FacingPagesFitTest {
         assertTrue(facings <= aboveActionBar, "the Facings take $facings dp, in $aboveActionBar dp")
     }
 
+    /** Over a Game in play, the page also says the Game will be saved as unfinished (LD4), a lightened [MenuLine]. */
+    @Test
+    fun `the new-game page's three Facings and the replace note fit above Start game`() {
+        val note = AkkuratProxy.wrap(UiCopy.REPLACE_NOTE, room, NoticeLayout.DESIGN_PX).size * copyLine + 2 * NoticeLayout.PADDING_V.value
+        assertTrue(facings + note <= aboveActionBar, "the Facings and the note take ${facings + note} dp, in $aboveActionBar dp")
+    }
+
     @Test
     fun `the Facing page's three Facings fit under the top bar`() {
         assertTrue(facings <= underTopBar, "the Facings take $facings dp, in $underTopBar dp")

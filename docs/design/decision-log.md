@@ -3547,8 +3547,9 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   pass flip could be something that doesn't move"). Contradictions: PV99 named three Facings but never
   said what each does, and its Menu row moved under the finger.
   - The new-game page shows the three Facings as rows, each with one line saying what it does
-    ("Hand the phone over after each Move.", "Lay the phone between you. The board turns to face the
-    player to move.", "The board stays put. Turn it with Flip board in the Menu."). The chosen one is
+    ("Pass the phone after a Move.", "Lay the phone between you. The board turns to each player.",
+    "Flip board in the Menu turns it."), worded to fit one screen above Start game even with the note
+    that replaces a Game in progress (1, 2 and 1 lines; longer drafts scrolled). The chosen one is
     marked as the computer's new-game choices are: its name underlined, the others lightened.
   - The Menu's Board row opens the same list on its own page instead of cycling. A tap there sets the
     Facing and the page stays; Back shows the Menu with the new Facing.

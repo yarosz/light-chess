@@ -551,14 +551,14 @@ move at the bottom, for a phone handed over), "Across the table" (White at the b
 drawing turned 180 degrees while Black is to move, for a phone on the table; Light's bars stay put)
 and "Fixed" (Flip board in the Menu). The new-game page and the Facing page list all three, each name
 over a lightened line saying what it does:
-- "Pass": "Hand the phone over after each Move."
-- "Across the table": "Lay the phone between you. The board turns to face the player to move."
-- "Fixed": "The board stays put. Turn it with Flip board in the Menu."
+- "Pass": "Pass the phone after a Move."
+- "Across the table": "Lay the phone between you. The board turns to each player."
+- "Fixed": "Flip board in the Menu turns it."
 
 The chosen name is underlined and the others lightened, as on the computer's new-game page; name and
 line are one tap target, and a tap changes only the marks. The line is `Copy` in the one-time pages'
-closer lines, so the three fit above "START GAME" (`FacingPagesFitTest`); with a Game in progress,
-the replace note below them takes the page past one screen. The Menu shows the Facing as
+closer lines, so the three, and the replace note below them over a Game in progress, fit above
+"START GAME" (`FacingPagesFitTest`). The Menu shows the Facing as
 one row, "Board · Fixed", which opens the Facing page (titled "Board"); a tap there sets the Facing and
 the page stays.
 
