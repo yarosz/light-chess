@@ -546,19 +546,30 @@ An In-person Game's row has "In person" where the Level goes and names the Resul
 "2026.12.12 · In person · White won" ("White won", "Black won", "Draw" or "Unfinished"). Its Review opens
 with White at the bottom.
 
-An In-person Game's board has a Facing (PV99), a row on its new-game page and in its Menu: "Board ·
-Pass" (the default; the Side to move at the bottom, for a phone handed over), "Board · Across the
-table" (White at the bottom, the whole board drawing turned 180 degrees while Black is to move, for a
-phone on the table; Light's bars stay put) and "Board · Fixed" (Flip board in the Menu). Each row,
-for example "Across the table", fits one Menu line.
+An In-person Game's board has a Facing (PV99, amended 2026-12-17): "Pass" (the default; the Side to
+move at the bottom, for a phone handed over), "Across the table" (White at the bottom, the whole board
+drawing turned 180 degrees while Black is to move, for a phone on the table; Light's bars stay put)
+and "Fixed" (Flip board in the Menu). The new-game page and the Facing page list all three, each name
+over a lightened line saying what it does:
+- "Pass": "Hand the phone over after each Move."
+- "Across the table": "Lay the phone between you. The board turns to face the player to move."
+- "Fixed": "The board stays put. Turn it with Flip board in the Menu."
+
+The chosen name is underlined and the others lightened, as on the computer's new-game page; name and
+line are one tap target, and a tap changes only the marks. The line is `Copy` in the one-time pages'
+closer lines, so the three fit above "START GAME" (`FacingPagesFitTest`); with a Game in progress,
+the replace note below them takes the page past one screen. The Menu shows the Facing as
+one row, "Board · Fixed", which opens the Facing page (titled "Board"); a tap there sets the Facing and
+the page stays.
 
 "Play in person", Home's row after Play the computer (PV98), returns to the In-person Game in progress,
-else opens its new-game page: the Facing row and "START GAME" in its bottom bar (LD2), no colour and no
+else opens its new-game page: the three Facings and "START GAME" in its bottom bar (LD2), no colour and no
 Level. Its board reads "White to move" or "Black to move", with Takeback in the action row once a Move
 is on the board (PV100), spoken "Take back the last Move": two people share the phone, so no "you"; at a Result it names the Side ("White won by checkmate", "Black resigned",
 "Draw agreed", the other draws as against the computer), with Takeback where a Move made the Result,
-then Next. Its Menu: "Agree to a draw" and Resign while the Game goes on, Takeback, Flip board (Fixed
-only), the Facing row (a tap goes to the next Facing), Moves, New game, then Pieces.
+then Next. Its Menu: "Agree to a draw" and Resign while the Game goes on, Takeback, the Board row (it opens the
+Facing page), Flip board just below it (Fixed only, so the Board row never moves), Moves, New game,
+then Pieces.
 
 ## Play a friend (v3 PR 2)
 

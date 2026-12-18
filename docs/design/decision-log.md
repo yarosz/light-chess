@@ -3539,6 +3539,25 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     table (Pass or Fixed) reads as it was, and an unknown value reads as Pass.
   Why: a phone handed over and a phone on the table are both how two people play one phone; Fixed
   serves two players who would rather read one board.
+- PV99 AMENDMENT, OWNER RULING (owner, voice memos 20261217-082023, 20261217-082206 and
+  20261217-082301 on the 0.7.9 preview, 2026-12-17, through the coordinator; AMENDS PV99's new-game row
+  and Menu row): the owner was "perplexed on what board pass means" and asked for "a better
+  descriptor", asked "Why is across the table flipping the board?", and found that cycling the Menu's
+  Board row to Fixed put Flip board above it, so the next tap landed on Flip board ("the board fixed
+  pass flip could be something that doesn't move"). Contradictions: PV99 named three Facings but never
+  said what each does, and its Menu row moved under the finger.
+  - The new-game page shows the three Facings as rows, each with one line saying what it does
+    ("Hand the phone over after each Move.", "Lay the phone between you. The board turns to face the
+    player to move.", "The board stays put. Turn it with Flip board in the Menu."). The chosen one is
+    marked as the computer's new-game choices are: its name underlined, the others lightened.
+  - The Menu's Board row opens the same list on its own page instead of cycling. A tap there sets the
+    Facing and the page stays; Back shows the Menu with the new Facing.
+  - Flip board (Fixed only) sits below the Board row, so nothing moves under the finger.
+  - Across the table draws as PV99 says; a redesign is a separate owner question.
+  - Code: `UiCopy.facingNote`, `FacingChoices`, `MenuPage.IN_PERSON_FACING`, `InPersonMenu.of`. Tests:
+    `MenuTest`, `FacingPagesFitTest`.
+  Why: a choice the player can't read is no choice, and a row that moves under the finger takes the
+  next tap somewhere else.
 - PV100 RULING (owner, grilling Q5, Q6 and Q4; backlog coordinator 2026-12-12; EXTENDS X1 and B5 to
   In-person Games):
   - Takeback takes back one Move, whichever Side played it, from the action row, with no asking. It

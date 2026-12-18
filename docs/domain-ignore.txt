@@ -723,6 +723,13 @@ Facing
 Game in person
 FacingView
 $FACING · ${facingName(facing)}
+
+# The Facings' notes (decision log PV99 amendment, 2026-12-17): the coordinator's copy for the owner's
+# memos. "board" is the drawing on screen, as in Flip board; "the player to move" is the person at the
+# table, not a Seat. FacingChoicesLayout is the Facing list's measures, UI vocabulary.
+Lay the phone between you. The board turns to face the player to move.
+The board stays put. Turn it with Flip board in the Menu.
+FacingChoicesLayout
 InPersonMenu
 InPersonMenuEntry
 InPersonStrip
