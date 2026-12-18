@@ -912,6 +912,21 @@ object AkkuratProxy {
     fun width(text: String, designPx: Float): Float =
         text.sumOf { c -> requireNotNull(WIDTHS[c]) { "no width for '$c' in \"$text\"" } } / 1000f * size(designPx) * SCALE
 
+    /** Greedy word wrap in [room] dp at [designPx], as Android breaks a line without hyphens. */
+    fun wrap(text: String, room: Float, designPx: Float): List<String> {
+        val lines = mutableListOf<String>()
+        var line = ""
+        for (word in text.split(' ')) {
+            require(width(word, designPx) <= room) { "\"$word\" is wider than a line" }
+            val longer = if (line.isEmpty()) word else "$line $word"
+            if (line.isEmpty() || width(longer, designPx) <= room) line = longer else {
+                lines += line
+                line = word
+            }
+        }
+        return lines + line
+    }
+
     /** LightOS scales design px by screenHeightDp / 600 (light-sdk `designVerticalPxToSp`); sp = dp at font scale 1. */
     fun size(designPx: Float): Float = designPx * LP3_SCREEN_HEIGHT_DP / 600f
 }

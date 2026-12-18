@@ -848,13 +848,20 @@ object UiCopy {
         else -> gameResult(result, Side.WHITE)
     }
 
-    /** The In-person Game's Facing row, on the new-game page and in the Menu (PV99): "Board · Across the table". */
+    /** The In-person Menu's Facing row, which opens the Facing page (PV99): "Board · Across the table". */
     fun facingRow(facing: Facing) = "$FACING · ${facingName(facing)}"
 
     fun facingName(facing: Facing) = when (facing) {
         Facing.PASS -> "Pass"
         Facing.ACROSS -> "Across the table"
         Facing.FIXED -> "Fixed"
+    }
+
+    /** The line under each Facing's name, on the new-game page and the Facing page (PV99). */
+    fun facingNote(facing: Facing) = when (facing) {
+        Facing.PASS -> "Hand the phone over after each Move."
+        Facing.ACROSS -> "Lay the phone between you. The board turns to face the player to move."
+        Facing.FIXED -> "The board stays put. Turn it with Flip board in the Menu."
     }
 
     const val FACING = "Board"

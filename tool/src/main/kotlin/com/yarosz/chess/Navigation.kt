@@ -352,9 +352,9 @@ enum class InPersonMenuEntry { AGREE_DRAW, RESIGN, TAKEBACK, FACING, FLIP, MOVES
 
 /**
  * The In-person board's Menu (PV99, PV100, N17): Agree to a draw and Resign while the Game goes on,
- * Takeback when allowed, the Facing row with Flip board below it only when the Facing is Fixed, Moves,
- * New game, then Pieces last and set apart, as [GameMenu]. Flip board comes after the Facing row so
- * that row stays put whatever the Facing.
+ * Takeback when allowed, the Facing row (it opens the Facing page) with Flip board below it only when
+ * the Facing is Fixed, Moves, New game, then Pieces last and set apart, as [GameMenu]. Flip board
+ * comes after the Facing row so that row stays put whatever the Facing.
  */
 object InPersonMenu {
     fun of(state: InPersonState, pieceSet: PieceSet? = null): List<MenuItem<InPersonMenuEntry>> = buildList {
@@ -370,9 +370,6 @@ object InPersonMenu {
         add(MenuItem(UiCopy.NEW_GAME, InPersonMenuEntry.NEW_GAME))
         if (pieceSet != null) add(piecesItem(pieceSet, InPersonMenuEntry.PIECES, gap = true))
     }
-
-    /** The Facing a tap on its row goes to: Pass, Across the table, Fixed, then Pass again. */
-    fun next(facing: Facing): Facing = Facing.entries[(facing.ordinal + 1) % Facing.entries.size]
 }
 
 /** A Correspondence Game's Menu rows (N5, N17). */

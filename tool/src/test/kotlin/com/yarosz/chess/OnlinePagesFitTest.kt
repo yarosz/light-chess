@@ -30,20 +30,7 @@ class OnlinePagesFitTest {
     private val room = width - 2 * NoticeLayout.PADDING_H.value
     private val lineHeight = AkkuratProxy.size(NoticeLayout.DESIGN_PX * NoticeLayout.LINE_HEIGHT)
 
-    /** Greedy word wrap at [designPx] (the notice's size by default), as Android breaks a line without hyphens. */
-    private fun wrap(text: String, designPx: Float = NoticeLayout.DESIGN_PX): List<String> {
-        val lines = mutableListOf<String>()
-        var line = ""
-        for (word in text.split(' ')) {
-            require(AkkuratProxy.width(word, designPx) <= room) { "\"$word\" is wider than a line" }
-            val longer = if (line.isEmpty()) word else "$line $word"
-            if (line.isEmpty() || AkkuratProxy.width(longer, designPx) <= room) line = longer else {
-                lines += line
-                line = word
-            }
-        }
-        return lines + line
-    }
+    private fun wrap(text: String, designPx: Float = NoticeLayout.DESIGN_PX): List<String> = AkkuratProxy.wrap(text, room, designPx)
 
     /** A [NoticeLine]'s height in dp. */
     private fun height(text: String): Float = wrap(text).size * lineHeight + 2 * NoticeLayout.PADDING_V.value
