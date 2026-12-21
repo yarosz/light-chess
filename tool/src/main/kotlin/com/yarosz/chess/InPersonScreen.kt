@@ -120,9 +120,9 @@ class InPersonViewModel(private val owner: InPersonOwner) : BoardViewModel<Unit>
 
 /**
  * The In-person board (PV98-PV100), a place one step from Home laid out as the computer's (E1, E2).
- * Its Facing (PV99) sets the bottom Side and, for Slide it across, which Side's pieces are drawn upside
- * down to face the player across the table; the squares never move. With no Game at all it goes back
- * to Home.
+ * Its Facing (PV99) sets the bottom Side and, for Slide it across, whether the pieces are drawn upside
+ * down to face Black, the player across the table; the squares never move. With no Game at all it goes
+ * back to Home.
  */
 class InPersonScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, InPersonViewModel>(sealedActivity) {
 

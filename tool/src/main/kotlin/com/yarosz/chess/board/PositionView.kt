@@ -87,9 +87,9 @@ enum class LastMoveMark { PLAYED, UNSENT }
  * a target mark on the Game Hint's destination; [motion] slides the piece that just moved.
  * How to play passes [checkRing] false at every step (PV95), and [swellTarget], the
  * selected piece's one target drawn (PV90): its dot swells, or for a capture the piece to take swells,
- * with no ring. [upsideDown]'s pieces are each drawn turned 180 degrees on their squares, for the
- * player across the table (an In-person Game's Slide it across, PV99); the squares stay where [bottom]
- * puts them.
+ * with no ring. [upsideDown] draws every piece turned 180 degrees on its square, for the player
+ * across the table (an In-person Game's Slide it across, PV99); the squares stay where [bottom] puts
+ * them.
  */
 @Composable
 fun PositionView(
@@ -107,7 +107,7 @@ fun PositionView(
     pieceSet: PieceSet = PieceSet.DEFAULT,
     checkRing: Boolean = true,
     swellTarget: Square? = null,
-    upsideDown: Side? = null,
+    upsideDown: Boolean = false,
 ) {
     val beat = if (swellTarget == null) null else rememberBeat()
     val slide = remember { Animatable(1f) }
@@ -195,13 +195,13 @@ fun PositionView(
             val at = topLeftOf(square, bottom, cell)
             if (sliding != null && square == sliding.to) {
                 val from = topLeftOf(sliding.from, bottom, cell)
-                drawPiece(painters[piece.ordinal], from + (at - from) * progress, cell, piece.side == upsideDown)
+                drawPiece(painters[piece.ordinal], from + (at - from) * progress, cell, upsideDown)
             } else if (square == swellTarget && beat != null) {
                 scale(Swell.scale(beat.value, Swell.PIECE), pivot = centerOf(square, bottom, cell)) {
-                    drawPiece(painters[piece.ordinal], at, cell, piece.side == upsideDown)
+                    drawPiece(painters[piece.ordinal], at, cell, upsideDown)
                 }
             } else {
-                drawPiece(painters[piece.ordinal], at, cell, piece.side == upsideDown)
+                drawPiece(painters[piece.ordinal], at, cell, upsideDown)
             }
         }
         hint?.let { square ->
@@ -247,11 +247,10 @@ fun PositionView(
             val piece = lifted?.let { position.pieceAt(it) }
             if (at != null && piece != null) {
                 // One square beyond the finger as its player sees it, so the finger doesn't hide it (R1.6).
-                val turned = piece.side == upsideDown
-                val top = if (turned) (at.y + cell * 0.5f).coerceAtMost(size.height - cell) else (at.y - cell * 1.5f).coerceAtLeast(0f)
-                drawPiece(painters[piece.ordinal], Offset(at.x - cell / 2, top), cell, turned)
+                val top = if (upsideDown) (at.y + cell * 0.5f).coerceAtMost(size.height - cell) else (at.y - cell * 1.5f).coerceAtLeast(0f)
+                drawPiece(painters[piece.ordinal], Offset(at.x - cell / 2, top), cell, upsideDown)
             }
-            input.promotion?.let { drawPicker(it, painters, bottom, cell, it.side == upsideDown) }
+            input.promotion?.let { drawPicker(it, painters, bottom, cell, upsideDown) }
         }
     }
 }
@@ -345,7 +344,7 @@ private fun DrawScope.drawCorners(topLeft: Offset, cell: Float) {
     }
 }
 
-private fun DrawScope.drawPiece(painter: VectorPainter, topLeft: Offset, cell: Float, upsideDown: Boolean = false) {
+private fun DrawScope.drawPiece(painter: VectorPainter, topLeft: Offset, cell: Float, upsideDown: Boolean) {
     val inset = cell * Marks.PIECE_INSET
     rotate(if (upsideDown) 180f else 0f, pivot = topLeft + Offset(cell / 2, cell / 2)) {
         translate(topLeft.x + inset, topLeft.y + inset) {

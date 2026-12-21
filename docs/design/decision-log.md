@@ -3570,8 +3570,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     added for the sentence). The enum and `in-person.json` keep PASS, ACROSS and FIXED,
     so saved Facings read as before.
   - The notes say what the board does, since the name now says what the players do: "Your pieces are
-    at the bottom.", "Each player's pieces face them." (from the third amendment) and "Flip board in
-    the Menu turns it." The owner's drafts ran 3, 4 and 2 lines; over a Game in progress the page has room for
+    at the bottom.", "The pieces turn to face the player to move." (from the fourth amendment) and "Flip
+    board in the Menu turns it." The owner's drafts ran 3, 4 and 2 lines; over a Game in progress the page has room for
     4 note lines above Start game (`FacingPagesFitTest`), so each keeps the draft's board sentence and
     drops the motion sentence the name now carries (1, 2 and 1 lines).
   - The replace note under them is set in the notes' closer lines (`NoticeLine`), not a `MenuLine`'s
@@ -3599,6 +3599,20 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     `InPersonFlowTest`.
   Why: two people across a table each read their own pieces from their own side, and a board that
   never moves never makes either of them reach across.
+- PV99 FOURTH AMENDMENT, OWNER RULING (owner, on a top-down mock of the Facings, 2026-12-21, through the
+  coordinator; AMENDS the third amendment's pieces and note): with each Side's pieces always facing
+  their own player, it "looks very odd when viewing the opponent's pieces during their turn".
+  Contradiction: the player to move reads the whole Position, and half of it was upside down.
+  - In Slide it across every piece faces the player to move: upright while White is to move, each turned
+    180 degrees on its own square while Black is. They turn as the Move is played or taken back.
+  - The board and squares still never move, White at the physical bottom, so touch maps as before, and
+    the edge labels stay as White reads them.
+  - The lifted piece of a drag and the promotion picker face the Side to move, as the other pieces do.
+  - Review stepping back keeps the latest Position's Side to move, as PV99 says for the board.
+  - Note: "The pieces turn to face the player to move."
+  - Code: `FacingView.upsideDown` and `PositionView`'s `upsideDown` are now true or false for every
+    piece, no longer a Side. Tests: `InPersonFlowTest`, `FacingPagesFitTest`.
+  Why: the player to move is the one who has to read the board, all of it.
 - PV100 RULING (owner, grilling Q5, Q6 and Q4; backlog coordinator 2026-12-12; EXTENDS X1 and B5 to
   In-person Games):
   - Takeback takes back one Move, whichever Side played it, from the action row, with no asking. It

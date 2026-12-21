@@ -122,11 +122,19 @@ class InPersonFlowTest {
     }
 
     @Test
-    fun `Slide it across never moves the board, White at the bottom and Black's pieces upside down whoever is to move`() {
-        for (toMove in Side.entries) {
-            assertEquals(FacingView(Side.WHITE, upsideDown = Side.BLACK), Facing.ACROSS.view(toMove, flipped = false), "$toMove to move")
-            assertEquals(FacingView(Side.WHITE, upsideDown = Side.BLACK), Facing.ACROSS.view(toMove, flipped = true), "$toMove to move, flipped")
+    fun `Slide it across keeps White at the bottom, the pieces upright for White to move and upside down for Black`() {
+        for (flipped in listOf(false, true)) {
+            assertEquals(FacingView(Side.WHITE, upsideDown = false), Facing.ACROSS.view(Side.WHITE, flipped), "White to move, flipped $flipped")
+            assertEquals(FacingView(Side.WHITE, upsideDown = true), Facing.ACROSS.view(Side.BLACK, flipped), "Black to move, flipped $flipped")
         }
+    }
+
+    @Test
+    fun `Slide it across turns the pieces with every Move and Takeback`() {
+        val e4 = started(Facing.ACROSS).move("e2e4")
+        assertEquals(FacingView(Side.WHITE, upsideDown = true), e4.view)
+        assertEquals(FacingView(Side.WHITE, upsideDown = false), e4.move("e7e5").view)
+        assertEquals(FacingView(Side.WHITE, upsideDown = false), InPersonFlow.takeback(e4).view)
     }
 
     @Test
@@ -146,7 +154,6 @@ class InPersonFlowTest {
     fun `Pass is the default, and the board is drawn from the latest Position`() {
         assertEquals(Facing.PASS, InPersonData().facing)
         assertEquals(FacingView(Side.BLACK), started().move("e2e4").view)
-        assertEquals(FacingView(Side.WHITE, upsideDown = Side.BLACK), started(Facing.ACROSS).move("e2e4").view)
     }
 
     @Test

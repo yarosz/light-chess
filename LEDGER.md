@@ -20,6 +20,13 @@ CONTEXT.md, the ADRs, the decision log and the code, found the glossary behind P
   name with `settled(next)` (PV70's Contacts.settle); rename the first `movesToHistory`.
   `takesASlot` could read `holdsASlot`.
 
+## Play in person: the Facings, 2026-12-21 (decision log PV99, four amendments; draft PR #165, branch ui/facing-choice)
+
+The Facings are named for what the players do with the phone (Pass to the next player, Slide it across,
+Keep it still), each with a note, on the new-game page and on the page the Menu's Board row opens. Slide it
+across never moves the board; every piece faces the player to move (fourth amendment, the owner on a
+mock). Open for the owner: Slide it across on the phone, from the review-kit preview.
+
 ## Play in person, 2026-12-12 (decision log PV98-PV100; backlog 19; PR A docs, PR B feature stacked on it)
 
 Two people, one phone: the In-person Game (CONTEXT.md). PR A is the domain pass: the glossary term, Takeback and
