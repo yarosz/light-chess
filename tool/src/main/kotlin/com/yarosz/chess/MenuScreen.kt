@@ -55,7 +55,7 @@ import com.yarosz.chess.games.SideChoice
  * on the page: New game opens from Home and from the board (see [MenuScreen]'s overGame). No page
  * takes the wheel, a board's Menu included: the board isn't in view, so LightOS keeps it (PV80).
  */
-enum class MenuPage(val title: String) {
+enum class MenuPage(val title: String, val ofInPersonGame: Boolean = false) {
     /** The computer's Menu: this board's actions, then Pieces (N5, N17). */
     MENU(UiCopy.MENU_TITLE),
 
@@ -85,12 +85,12 @@ enum class MenuPage(val title: String) {
 
     /**
      * The In-person board's Menu, its new-game page (the Facings, no colour or Level), the Facing page
-     * its Board row opens, and its Moves (PV98, PV99).
+     * its Phone row opens, and its Moves (PV98, PV99). They turn with the board ([turned]).
      */
-    IN_PERSON_MENU(UiCopy.MENU_TITLE),
-    IN_PERSON_NEW_GAME(UiCopy.NEW_GAME),
-    IN_PERSON_FACING(UiCopy.FACING),
-    IN_PERSON_MOVES(UiCopy.MOVES),
+    IN_PERSON_MENU(UiCopy.MENU_TITLE, ofInPersonGame = true),
+    IN_PERSON_NEW_GAME(UiCopy.NEW_GAME, ofInPersonGame = true),
+    IN_PERSON_FACING(UiCopy.FACING, ofInPersonGame = true),
+    IN_PERSON_MOVES(UiCopy.MOVES, ofInPersonGame = true),
 }
 
 /**
@@ -324,7 +324,7 @@ class MenuScreen(
         val vm = viewModel
         val data = session?.data
         LightTheme(colors = themeColors) {
-            Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
+            Column(Modifier.fillMaxSize().turned(page.turned(inPersonState)).background(LightThemeTokens.colors.background)) {
                 // The computer may be thinking behind a page over its board: keep the screen on for it too (contradiction 4).
                 AndroidView(factory = { View(it) }, modifier = Modifier.size(0.dp), update = { it.keepScreenOn = overGame && gameAwake })
                 LightTopBar(
@@ -396,7 +396,7 @@ class MenuScreen(
                             FacingChoices(newFacing(inPersonState), vm::chooseFacing)
                             if (inPersonState?.inPlay == true) NoticeLine(UiCopy.REPLACE_NOTE, lighten = true)
                         }
-                        // A choice keeps the page: the mark moves, and Back shows the Menu's Board row changed.
+                        // A choice keeps the page: the mark moves, and Back shows the Menu's Phone row changed.
                         MenuPage.IN_PERSON_FACING -> inPersonState?.let { FacingChoices(it.data.facing, inPerson::setFacing) }
                         MenuPage.IN_PERSON_MOVES -> inPersonState?.game?.let { MoveList(it.game) }
                     }
@@ -503,10 +503,6 @@ class MenuScreen(
                 InPersonMenuEntry.RESIGN -> if (inPerson.resign()) goBack()
                 InPersonMenuEntry.TAKEBACK -> {
                     inPerson.takeback()
-                    goBack()
-                }
-                InPersonMenuEntry.FLIP -> {
-                    inPerson.flip()
                     goBack()
                 }
                 InPersonMenuEntry.FACING -> open(MenuPage.IN_PERSON_FACING)

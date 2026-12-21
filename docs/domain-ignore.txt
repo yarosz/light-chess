@@ -709,7 +709,7 @@ Tap again to hide
 Takes it off Play online. History keeps it.
 
 # In-person Games (decision log PV98-PV100): the save file, its store and owner, the screen, its strip, Menu and view
-# model, and Facing, the Pass to the next player / Slide it across / Keep it still setting (PASS / ACROSS / FIXED). Facing only decides how the board
+# model, and Facing, the Hand it over / Slide it across setting (PASS / ACROSS). Facing only decides how the screen
 # is drawn (like Flip board) and is not recorded with the Game, so it is UI vocabulary. "Game in person" is the PGN Event
 # tag, as "Game against the computer" is.
 InPersonData
@@ -724,16 +724,15 @@ Game in person
 FacingView
 $FACING · ${facingName(facing)}
 
-# The Facings' names and notes (decision log PV99 second amendment, 2026-12-17): the owner's copy,
-# tightened to fit. "board" is the drawing on screen, as in Flip board; "player" is the person at the
-# table, not a Seat; "Your pieces" are the player's own, "The pieces" are both Sides'. FacingChoicesLayout is the Facing
+# The Facings' names and notes (decision log PV99 fifth amendment, 2026-12-21): the owner's copy,
+# tightened to fit. "screen" is the phone's; "player" is the person at the table, not a Seat; "Your
+# pieces" are the player's own. "Phone" is the Menu row and page that choose one. FacingChoicesLayout is the Facing
 # list's measures, UI vocabulary.
-Pass to the next player
+Hand it over
 Slide it across
-Keep it still
+Phone
 Your pieces are at the bottom.
-The pieces turn to face the player to move.
-Flip board in the Menu turns it.
+The screen turns to face the player to move.
 FacingChoicesLayout
 InPersonMenu
 InPersonMenuEntry

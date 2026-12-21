@@ -17,6 +17,13 @@ class ReviewTest {
     }
 
     @Test
+    fun aTurnedScreenSwapsTheWheelsDirectionsAndKeepsItsClick() {
+        assertEquals(listOf(Wheel.FORWARD, Wheel.BACK, Wheel.CLICK), listOf(Wheel.BACK, Wheel.FORWARD, Wheel.CLICK).map { it.turned(true) })
+        for (key in Wheel.entries) assertEquals(key, key.turned(false))
+        assertEquals(Review(4), live.wheel(Wheel.of(318)!!.turned(true), latestPly = 5), "Black's back is the wheel's other way")
+    }
+
+    @Test
     fun backEntersReviewOnePlyBeforeTheLatest() {
         assertEquals(Review(4), live.wheel(Wheel.BACK, latestPly = 5))
     }

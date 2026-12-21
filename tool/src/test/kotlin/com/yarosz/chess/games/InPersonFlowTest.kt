@@ -107,76 +107,96 @@ class InPersonFlowTest {
     @Test
     fun `a new Game files the one in progress as unfinished and remembers the Facing`() {
         val first = started().move("e2e4")
-        val second = started(Facing.FIXED, first)
+        val second = started(Facing.ACROSS, first)
         assertEquals(0, second.game!!.game.ply)
-        assertEquals(Facing.FIXED, second.data.facing)
+        assertEquals(Facing.ACROSS, second.data.facing)
         val filed = second.data.history().single()
         assertNull(filed.game.result)
         assertEquals(1, filed.game.ply)
     }
 
     @Test
-    fun `Pass puts the Side to move at the bottom, pieces upright`() {
-        assertEquals(FacingView(Side.WHITE), Facing.PASS.view(Side.WHITE, flipped = false))
-        assertEquals(FacingView(Side.BLACK), Facing.PASS.view(Side.BLACK, flipped = false))
-    }
-
-    @Test
-    fun `Slide it across keeps White at the bottom, the pieces upright for White to move and upside down for Black`() {
-        for (flipped in listOf(false, true)) {
-            assertEquals(FacingView(Side.WHITE, upsideDown = false), Facing.ACROSS.view(Side.WHITE, flipped), "White to move, flipped $flipped")
-            assertEquals(FacingView(Side.WHITE, upsideDown = true), Facing.ACROSS.view(Side.BLACK, flipped), "Black to move, flipped $flipped")
+    fun `Pass puts the Side to move at the bottom and never turns the screen`() {
+        for (over in listOf(false, true)) for (toMove in Side.entries) {
+            assertEquals(FacingView(toMove, turned = false), Facing.PASS.view(toMove, over), "$toMove to move, over $over")
         }
+        assertEquals(Facing.PASS, InPersonData().facing, "the default")
+    }
+
+    private val upright = FacingView(Side.WHITE, turned = false)
+    private val turned = FacingView(Side.BLACK, turned = true)
+
+    @Test
+    fun `Slide it across turns the screen on Black's Move, and back with every Move and Takeback`() {
+        val fresh = started(Facing.ACROSS)
+        assertEquals(upright, fresh.view, "a new Game")
+        val e4 = fresh.move("e2e4")
+        assertEquals(turned, e4.view)
+        assertEquals(upright, e4.move("e7e5").view)
+        assertEquals(upright, InPersonFlow.takeback(e4).view)
+        assertEquals(turned, InPersonFlow.takeback(e4.move("e7e5")).view)
     }
 
     @Test
-    fun `Slide it across turns the pieces with every Move and Takeback`() {
-        val e4 = started(Facing.ACROSS).move("e2e4")
-        assertEquals(FacingView(Side.WHITE, upsideDown = true), e4.view)
-        assertEquals(FacingView(Side.WHITE, upsideDown = false), e4.move("e7e5").view)
-        assertEquals(FacingView(Side.WHITE, upsideDown = false), InPersonFlow.takeback(e4).view)
+    fun `Slide it across is upright for a new Game started on Black's Move`() {
+        assertEquals(upright, started(Facing.ACROSS, started(Facing.ACROSS).move("e2e4")).view)
     }
 
     @Test
-    fun `Fixed stays put whoever is to move, and only Flip board turns it`() {
-        for (toMove in Side.entries) {
-            assertEquals(FacingView(Side.WHITE), Facing.FIXED.view(toMove, flipped = false))
-            assertEquals(FacingView(Side.BLACK), Facing.FIXED.view(toMove, flipped = true))
+    fun `switching the Facing on Black's Move turns the screen, or puts it upright, at once`() {
+        val across = started(Facing.ACROSS).move("e2e4")
+        val pass = InPersonFlow.setFacing(across, Facing.PASS)
+        assertEquals(FacingView(Side.BLACK, turned = false), pass.view)
+        assertEquals(turned, InPersonFlow.setFacing(pass, Facing.ACROSS).view)
+    }
+
+    @Test
+    fun `Slide it across is upright once the Game ends on Black's Move, however it ends`() {
+        val black = started(Facing.ACROSS).move("e2e4")
+        val ends = mapOf(
+            "resignation" to InPersonFlow.resign(InPersonFlow.resign(black)),
+            "draw agreed" to InPersonFlow.agreeDraw(black),
+            "checkmate" to started(Facing.ACROSS).move("e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"),
+            "stalemate" to started(Facing.ACROSS).move(
+                "e2e3", "a7a5", "d1h5", "a8a6", "h5a5", "h7h5", "h2h4", "a6h6", "a5c7", "f7f6",
+                "c7d7", "e8f7", "d7b7", "d8d3", "b7b8", "d3h7", "b8c8", "f7g6", "c8e6",
+            ),
+        )
+        for ((how, over) in ends) {
+            assertTrue(over.over, how)
+            assertEquals(Side.BLACK, over.game!!.game.position.sideToMove, how)
+            assertEquals(upright, over.view, how)
         }
-        assertEquals(Side.BLACK, InPersonFlow.flip(started(Facing.FIXED)).view.bottom)
-        for (facing in listOf(Facing.PASS, Facing.ACROSS)) {
-            val state = started(facing)
-            assertSame(state, InPersonFlow.flip(state), "$facing has no Flip board")
+        assertEquals(turned, InPersonFlow.resign(black).view, "the first tap only asks")
+    }
+
+    @Test
+    fun `a Takeback that reopens the Game turns the screen for the Side to move`() {
+        val mated = started(Facing.ACROSS).move("f2f3", "e7e5", "g2g4", "d8h4")
+        assertEquals(upright, mated.view)
+        assertEquals(turned, InPersonFlow.takeback(mated).view)
+    }
+
+    @Test
+    fun `a Game resumed on Black's Move is turned again`() {
+        val saved = started(Facing.ACROSS).move("e2e4").data
+        assertEquals(turned, InPersonFlow.open(InPersonData.decode(saved.encode())).view)
+    }
+
+    @Test
+    fun `a save file with the removed Fixed, or an unknown Facing, reads as Pass and keeps its Game`() {
+        val saved = started(Facing.ACROSS).move("e2e4").data
+        for (removed in listOf("FIXED", "SPINNING")) {
+            val old = saved.encode().replace("\"ACROSS\"", "\"$removed\"").replaceFirst("{", "{\"flipped\":true,")
+            assertTrue(removed in old)
+            assertEquals(saved.copy(facing = Facing.PASS), InPersonData.decode(old), removed)
         }
-    }
-
-    @Test
-    fun `Pass is the default, and the board is drawn from the latest Position`() {
-        assertEquals(Facing.PASS, InPersonData().facing)
-        assertEquals(FacingView(Side.BLACK), started().move("e2e4").view)
-    }
-
-    @Test
-    fun `switching to Fixed keeps the board where it is drawn, from Pass and from Slide it across`() {
-        for ((facing, bottom) in listOf(Facing.PASS to Side.BLACK, Facing.ACROSS to Side.WHITE)) {
-            val fixed = InPersonFlow.setFacing(started(facing).move("e2e4"), Facing.FIXED)
-            assertEquals(Facing.FIXED, fixed.data.facing)
-            assertEquals(FacingView(bottom), fixed.view, "from $facing")
-        }
-    }
-
-    @Test
-    fun `a save file from before Across the table reads, and an unknown Facing reads as Pass`() {
-        val old = """{"schemaVersion":1,"current":null,"finished":[],"facing":"FIXED","flipped":true}"""
-        assertEquals(InPersonData(facing = Facing.FIXED, flipped = true), InPersonData.decode(old))
-        val later = """{"schemaVersion":2,"facing":"SPINNING","flipped":false}"""
-        assertEquals(Facing.PASS, assertNotNull(InPersonData.decode(later)).facing)
-        assertEquals(Facing.ACROSS, InPersonData.decode(InPersonData(facing = Facing.ACROSS).encode())!!.facing)
+        assertEquals(Facing.ACROSS, InPersonData.decode(saved.encode())!!.facing)
     }
 
     @Test
     fun `the save file round-trips, resumes the Game in progress and reads an unknown field`() {
-        val state = started(Facing.FIXED).move("e2e4", "c7c5")
+        val state = started(Facing.ACROSS).move("e2e4", "c7c5")
         val decoded = assertNotNull(InPersonData.decode(state.data.encode()))
         assertEquals(state.data, decoded)
         assertEquals(state.game, InPersonFlow.open(decoded).game)

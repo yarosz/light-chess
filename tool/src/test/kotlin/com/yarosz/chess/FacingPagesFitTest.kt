@@ -9,8 +9,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The three Facings, each a [FacingChoices] block, fit the LP3 without scrolling (owner, 2026-12-17,
- * PV99): on the In-person new-game page above Start game, and on the Facing page the Menu's Board row
+ * The Facings, each a [FacingChoices] block, fit the LP3 without scrolling (owner, 2026-12-17,
+ * PV99): on the In-person new-game page above Start game, and on the Facing page the Menu's Phone row
  * opens. Measured with [AkkuratProxy] as `OnlinePagesFitTest` measures: a line count here is at least
  * the phone's.
  */
@@ -39,19 +39,19 @@ class FacingPagesFitTest {
     }
 
     @Test
-    fun `the new-game page's three Facings fit above Start game`() {
+    fun `the new-game page's Facings fit above Start game`() {
         assertTrue(facings <= aboveActionBar, "the Facings take $facings dp, in $aboveActionBar dp")
     }
 
     /** Over a Game in play, the page also says the Game will be saved as unfinished (LD4), a lightened [NoticeLine] spaced as the notes. */
     @Test
-    fun `the new-game page's three Facings and the replace note fit above Start game`() {
+    fun `the new-game page's Facings and the replace note fit above Start game`() {
         val note = AkkuratProxy.wrap(UiCopy.REPLACE_NOTE, room, NoticeLayout.DESIGN_PX).size * noteLine + 2 * NoticeLayout.PADDING_V.value
         assertTrue(facings + note <= aboveActionBar, "the Facings and the note take ${facings + note} dp, in $aboveActionBar dp")
     }
 
     @Test
-    fun `the Facing page's three Facings fit under the top bar`() {
+    fun `the Facing page's Facings fit under the top bar`() {
         assertTrue(facings <= underTopBar, "the Facings take $facings dp, in $underTopBar dp")
     }
 

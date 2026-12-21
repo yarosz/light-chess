@@ -520,12 +520,12 @@ class StripFitTest {
         assertEquals(PieceSet.GEOMETRIC, PieceSet.DEFAULT)
     }
 
-    /** The In-person Game's Facing row (PV99): "Board · <Facing>" for every Facing, each on one Menu line. */
+    /** The In-person Game's Facing row (PV99): "Phone · <Facing>" for every Facing, each on one Menu line. */
     @Test
     fun theFacingRowNamesEveryFacingOnOneLine() {
         val room = MENU_WIDTH_DP - 2 * MENU_PADDING_DP
-        assertEquals("Board · Slide it across", UiCopy.facingRow(Facing.ACROSS))
-        assertEquals(listOf("Pass to the next player", "Slide it across", "Keep it still"), Facing.entries.map(UiCopy::facingName), "each name says what you do with the phone")
+        assertEquals("Phone · Slide it across", UiCopy.facingRow(Facing.ACROSS))
+        assertEquals(listOf("Hand it over", "Slide it across"), Facing.entries.map(UiCopy::facingName), "each name says what you do with the phone")
         for (facing in Facing.entries) {
             val row = UiCopy.facingRow(facing)
             assertTrue(AkkuratProxy.width(row) <= room, "\"$row\" (${AkkuratProxy.width(row)} dp) in $room dp")
@@ -702,6 +702,24 @@ class StripFitTest {
     private fun labelInk(captured: Boolean): Pair<Float, Float> {
         val baseline = labelBaseline(captured)
         return baseline - BarLayout.BUTTON_INK_ASCENT * buttonEm to baseline + BarLayout.BUTTON_INK_DESCENT * buttonEm
+    }
+
+    /**
+     * PV99: Slide it across turns the whole app area 180 degrees about its centre, so the board's top and
+     * bottom edges must swap exactly, on the LP3 (1168 px) and the emulator (1240 px). The top bar's two
+     * title lines and the action row still fit around it.
+     */
+    @Test
+    fun slideItAcrossKeepsEverySquareInPlaceWhenTheScreenTurns() {
+        for (px in listOf(AkkuratProxy.LP3_APP_HEIGHT_PX, 1240f)) {
+            val height = px / LP3_PX_PER_DP
+            val top = BarLayout.centredBoardTop(height.dp).value
+            assertEquals(top, height - (top + POSITION_VIEW_SIZE.value), 0.01f, "$px px")
+            val title = AkkuratProxy.size(BarLayout.TITLE_DESIGN_PX * BarLayout.TITLE_LINE_HEIGHT) * BarLayout.TITLE_MAX_LINES
+            assertTrue(title <= top, "two title lines take $title dp of $top dp")
+            assertTrue(BarLayout.unit(LP3_WIDTH_DP.dp).value * LightBarButtonDefaults.ICON_SIZE_UNITS <= top)
+            assertTrue(height - top - POSITION_VIEW_SIZE.value >= actionRowHeight, "the action row is no shorter than on the other boards")
+        }
     }
 
     /**

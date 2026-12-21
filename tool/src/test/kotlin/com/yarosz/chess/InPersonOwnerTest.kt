@@ -41,16 +41,14 @@ class InPersonOwnerTest {
     @Test
     fun `every Move is on disk without a pause, and a new owner resumes the Game with its Facing`() {
         val owner = owner()
-        assertTrue(owner.start(Facing.ACROSS))
+        assertTrue(owner.start(Facing.PASS))
         owner.play("e2e4", "e7e5")
         waitFor("both Moves saved") { saved()?.resume()?.game?.ply == 2 }
-        owner.setFacing(Facing.FIXED)
-        owner.flip()
+        owner.setFacing(Facing.ACROSS)
         owner.pause()
         val again = owner().state.value!!
         assertEquals(2, again.game!!.game.ply)
-        assertEquals(Facing.FIXED, again.data.facing)
-        assertEquals(Side.BLACK, again.view.bottom, "Flip board kept")
+        assertEquals(Facing.ACROSS, again.data.facing)
     }
 
     @Test

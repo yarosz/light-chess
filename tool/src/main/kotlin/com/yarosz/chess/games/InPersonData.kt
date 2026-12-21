@@ -10,7 +10,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * `in-person.json`, the In-person Games' own save file (PV98; D6: one file per mode): the Game in
- * progress and the finished ones, each as PGN ([Pgn]), and the board's [facing] and Fixed's [flipped]
+ * progress and the finished ones, each as PGN ([Pgn]), and the board's [facing]
  * (PV99). [GameData]'s invariants hold here too: [current] is never over, and [finished] is newest
  * first; all but the newest move to `history-in-person.json` (PV97). A later schema only adds fields.
  */
@@ -21,8 +21,6 @@ data class InPersonData(
     val finished: List<SavedGame> = emptyList(),
     /** The new-game page's choice, remembered (PV99). */
     val facing: Facing = Facing.PASS,
-    /** Fixed's Flip board: Black at the bottom. Not [GameData.flipped], which is the computer's (D10). */
-    val flipped: Boolean = false,
 ) {
     /** [inPerson] saved: in progress it is [current], with a FEN checkpoint; over, it goes to the front of [finished]. */
     fun save(inPerson: InPersonGame): InPersonData =
@@ -71,7 +69,7 @@ data class InPersonData(
             encodeDefaults = true
         }
 
-        /** Leniently: unknown fields, an unknown Facing and a newer schemaVersion are fine. Null when it doesn't parse. */
+        /** Leniently: unknown fields, an unknown Facing (read as Pass, as the removed FIXED is, PV99) and a newer schemaVersion are fine. Null when it doesn't parse. */
         fun decode(text: String): InPersonData? = runCatching { json.decodeFromString(serializer(), text) }.getOrNull()
     }
 }

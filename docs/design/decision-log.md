@@ -3613,6 +3613,35 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - Code: `FacingView.upsideDown` and `PositionView`'s `upsideDown` are now true or false for every
     piece, no longer a Side. Tests: `InPersonFlowTest`, `FacingPagesFitTest`.
   Why: the player to move is the one who has to read the board, all of it.
+- PV99 FIFTH AMENDMENT, OWNER RULING (owner, 2026-12-21, through the coordinator, after the
+  whole-screen probe; AMENDS PV99's three Facings and the earlier amendments' names, notes and Menu rows;
+  SUPERSEDES the third and fourth amendments' drawing of Slide it across): turning pieces on a still
+  board left the status, the buttons, the Menu and the edge labels upside down for Black.
+  Contradiction: a screen that faces the player to move only in part.
+  - There are two Facings. "Keep it still" (`Facing.FIXED`) and the In-person Menu's Flip board are
+    removed. A saved FIXED reads as PASS, as any unknown Facing does, and `flipped` is ignored. The
+    computer's Flip board (D10) stays.
+  - PASS is "Hand it over", noted "Your pieces are at the bottom." ACROSS stays "Slide it across", noted
+    "The screen turns to face the player to move." The Menu row reads "Phone · <name>" and opens the
+    page titled "Phone".
+  - Slide it across turns the whole screen 180 degrees while Black is to move, Light's bars included, and
+    draws the board as Hand it over does. It is one `graphicsLayer` at the root of our screen. Light's
+    plugin refuses `requestedOrientation`.
+  - The board is centred in the app area for both Sides to move, so no square moves on the glass. On
+    the LP3 the board's top is then at 38.67 dp, and the top bar gives up 1.33 of its 40 dp.
+  - The board, the Menu and every page under it (Phone, Moves, New game) follow the Side to move in the
+    latest Position, so Back from a page to the Menu stays turned, and Review and Moves never turn
+    anything. Home and every page outside the Game is upright; the board opened again on Black's Move is
+    turned.
+  - The screen is upright for a new Game, at once on switching to Hand it over, and once the Game ends
+    (checkmate, stalemate, resignation or draw), with White at the bottom. A Takeback follows the new Side
+    to move, also when it reopens an ended Game.
+  - While the screen is turned the wheel's directions swap, so back in Review feels the same to both
+    players. On the Menu's pages the wheel stays LightOS's, for brightness (PV80).
+  - Code: `Facing.view`, `FacingView.turned`, `Modifier.turned`, `MenuPage.turned`, `Wheel.turned`,
+    `BarLayout.centredBoardTop`. Tests: `InPersonFlowTest`, `MenuTest`, `ReviewTest`, `StripFitTest`,
+    `FacingPagesFitTest`.
+  Why: the player to move reads and touches the whole screen, not only the pieces.
 - PV100 RULING (owner, grilling Q5, Q6 and Q4; backlog coordinator 2026-12-12; EXTENDS X1 and B5 to
   In-person Games):
   - Takeback takes back one Move, whichever Side played it, from the action row, with no asking. It

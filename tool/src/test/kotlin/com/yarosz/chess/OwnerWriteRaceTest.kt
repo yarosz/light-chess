@@ -1,6 +1,7 @@
 package com.yarosz.chess
 
 import com.yarosz.chess.engine.EngineHost
+import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.GameData
 import com.yarosz.chess.games.GameRecord
 import com.yarosz.chess.games.GameState
@@ -75,7 +76,7 @@ class OwnerWriteRaceTest {
         GameOwnerTest.waitFor("in-person.json read") { owner.state.value != null }
         val (hook, seen) = window<InPersonState>(writer) { it.data.finished.size }
         owner.writing = hook
-        owner.flip()
+        owner.setFacing(Facing.ACROSS)
         owner.writing = null
         assertEquals(5, seen[0], "the action read the state before the move")
         assertTrue(File(dir, PgnHistoryStore.IN_PERSON_FILE).exists(), "the move ran inside the window")

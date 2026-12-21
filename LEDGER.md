@@ -20,12 +20,14 @@ CONTEXT.md, the ADRs, the decision log and the code, found the glossary behind P
   name with `settled(next)` (PV70's Contacts.settle); rename the first `movesToHistory`.
   `takesASlot` could read `holdsASlot`.
 
-## Play in person: the Facings, 2026-12-21 (decision log PV99, four amendments; draft PR #165, branch ui/facing-choice)
+## Play in person: the Facings, 2026-12-21 (decision log PV99, five amendments; draft PR #165, branch ui/facing-choice)
 
-The Facings are named for what the players do with the phone (Pass to the next player, Slide it across,
-Keep it still), each with a note, on the new-game page and on the page the Menu's Board row opens. Slide it
-across never moves the board; every piece faces the player to move (fourth amendment, the owner on a
-mock). Open for the owner: Slide it across on the phone, from the review-kit preview.
+Two Facings, named for what the players do with the phone: Hand it over and Slide it across. Keep it still
+and the In-person Flip board are gone; a saved FIXED reads as Hand it over. Slide it across turns the whole
+screen for Black's Move, Light's bars included, with one `graphicsLayer` at the root of the board and of its
+Menu's pages (`Turned.kt`; proven on the local branch probe/whole-screen-flip). The board is centred from the
+real app height, because the LP3's app area (1168 px) is shorter than the emulator's (1240 px). Open, on the
+LP3: the wheel's swapped directions, LightOS's own overlays, and that the squares stay put.
 
 ## Play in person, 2026-12-12 (decision log PV98-PV100; backlog 19; PR A docs, PR B feature stacked on it)
 

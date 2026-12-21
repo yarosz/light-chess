@@ -115,8 +115,6 @@ class InPersonOwner(
 
     fun setFacing(facing: Facing) = act { InPersonFlow.setFacing(it, facing) }
 
-    fun flip() = act(InPersonFlow::flip)
-
     /** A new Game with [facing], one tap (LD4); false only when no state is loaded yet. */
     fun start(facing: Facing): Boolean {
         touched()

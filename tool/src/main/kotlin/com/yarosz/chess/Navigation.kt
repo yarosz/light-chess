@@ -8,7 +8,6 @@ import com.yarosz.chess.correspondence.STOPPED_KEPT_MS
 import com.yarosz.chess.correspondence.Stage
 import com.yarosz.chess.games.Confirm
 import com.yarosz.chess.games.DrawResponse
-import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.InPersonState
 import com.yarosz.chess.games.GameState
 import com.yarosz.chess.games.Phase
@@ -348,13 +347,12 @@ object GameMenu {
 }
 
 /** The In-person board's Menu rows (PV99, PV100). */
-enum class InPersonMenuEntry { AGREE_DRAW, RESIGN, TAKEBACK, FACING, FLIP, MOVES, NEW_GAME, PIECES }
+enum class InPersonMenuEntry { AGREE_DRAW, RESIGN, TAKEBACK, FACING, MOVES, NEW_GAME, PIECES }
 
 /**
  * The In-person board's Menu (PV99, PV100, N17): Agree to a draw and Resign while the Game goes on,
- * Takeback when allowed, the Facing row (it opens the Facing page) with Flip board below it only when
- * the Facing is Keep it still, Moves, New game, then Pieces last and set apart, as [GameMenu]. Flip board
- * comes after the Facing row so that row stays put whatever the Facing.
+ * Takeback when allowed, the Facing row (it opens the Facing page), Moves, New game, then Pieces last and
+ * set apart, as [GameMenu]. No Flip board (PV99).
  */
 object InPersonMenu {
     fun of(state: InPersonState, pieceSet: PieceSet? = null): List<MenuItem<InPersonMenuEntry>> = buildList {
@@ -365,7 +363,6 @@ object InPersonMenu {
         }
         if (state.canTakeBack) add(MenuItem(UiCopy.TAKEBACK, InPersonMenuEntry.TAKEBACK))
         add(MenuItem(UiCopy.facingRow(state.data.facing), InPersonMenuEntry.FACING))
-        if (state.data.facing == Facing.FIXED) add(MenuItem(UiCopy.FLIP_BOARD, InPersonMenuEntry.FLIP))
         add(MenuItem(UiCopy.MOVES, InPersonMenuEntry.MOVES))
         add(MenuItem(UiCopy.NEW_GAME, InPersonMenuEntry.NEW_GAME))
         if (pieceSet != null) add(piecesItem(pieceSet, InPersonMenuEntry.PIECES, gap = true))

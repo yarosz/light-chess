@@ -18,8 +18,8 @@ data class InPersonState(
 ) {
     val over: Boolean get() = game?.game?.isOver == true
 
-    /** How the board is drawn now (PV99), from the latest Position whatever Review shows. */
-    val view: FacingView get() = data.facing.view(game?.game?.position?.sideToMove ?: Side.WHITE, data.flipped)
+    /** How the Game's screens are drawn now (PV99), from the latest Position whatever Review shows. */
+    val view: FacingView get() = data.facing.view(game?.game?.position?.sideToMove ?: Side.WHITE, over)
 
     /** A Takeback is possible: a Move while the Game goes on, or the Move that ended the Game that ended last (PV100). */
     val canTakeBack: Boolean
@@ -81,16 +81,11 @@ object InPersonFlow {
 
     fun cancelConfirm(state: InPersonState): InPersonState = if (state.confirming == null) state else state.copy(confirming = null)
 
-    /** The Menu's Facing (PV99). Going to Fixed keeps the board where it is drawn now. */
+    /** The Menu's Facing (PV99). */
     fun setFacing(state: InPersonState, facing: Facing): InPersonState {
         if (facing == state.data.facing) return state
-        val flipped = if (facing == Facing.FIXED) state.view.bottom == Side.BLACK else state.data.flipped
-        return state.copy(data = state.data.copy(facing = facing, flipped = flipped), confirming = null)
+        return state.copy(data = state.data.copy(facing = facing), confirming = null)
     }
-
-    /** Fixed's Flip board; Pass has none. */
-    fun flip(state: InPersonState): InPersonState =
-        if (state.data.facing != Facing.FIXED) state else state.copy(data = state.data.copy(flipped = !state.data.flipped))
 
     private fun saved(state: InPersonState, game: InPersonGame): InPersonState =
         state.copy(data = state.data.save(game), game = game, confirming = null)

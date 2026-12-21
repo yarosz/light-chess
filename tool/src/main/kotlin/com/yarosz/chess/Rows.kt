@@ -278,7 +278,7 @@ fun FacingChoices(chosen: Facing, onChoose: (Facing) -> Unit) {
 
 /** [FacingChoices]' measures: the name a `Copy` line, the note in [NoticeLayout]'s closer lines. */
 object FacingChoicesLayout {
-    /** Above and below each Facing: what lets the new-game page's three fit above Start game (`FacingPagesFitTest`). */
+    /** Above and below each Facing: what lets the new-game page's Facings fit above Start game (`FacingPagesFitTest`). */
     val PADDING_V: Dp = 6.dp
 }
 
