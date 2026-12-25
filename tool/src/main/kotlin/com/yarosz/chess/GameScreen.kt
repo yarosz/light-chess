@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
@@ -26,7 +28,10 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.yarosz.chess.board.MoveInput
 import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.board.PositionView
+import com.yarosz.chess.board.LatestMove
+import com.yarosz.chess.board.Motion
 import com.yarosz.chess.board.UnseenMove
+import com.yarosz.chess.board.UnseenMoves
 import com.yarosz.chess.board.UnseenMoveClock
 import com.yarosz.chess.board.Review
 import com.yarosz.chess.board.ActionRow
@@ -65,28 +70,53 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
         return if (reviewFor != record.seed || ply >= record.game.ply) Review() else review
     }
 
-    /** The computer's reply the board didn't show, replaying (PV103), or null. */
-    var unseenMove by mutableStateOf<UnseenMove?>(null)
-        private set
-    private var slides = 0
+    /**
+     * The computer's Move as the board plays it (PV103): live, it slides in over its 200 ms (F11); a reply
+     * that landed under the board's Menu holds, then slides, when the board shows again.
+     */
+    private val unseen = UnseenMoves(liveMs = Motion.ENGINE_MS)
 
-    /** The hold is over: the reply slides in. */
-    fun slide() {
-        unseenMove = unseenMove?.copy(holding = false)
+    /** What the board plays of the computer's latest Move now, or null. */
+    val unseenMove: UnseenMove? get() = unseen.now
+
+    private fun latest(state: GameState): LatestMove? {
+        val record = state.record ?: return null
+        val played = record.game
+        val theirs = played.ply > 0 && played.positions[played.ply - 1].sideToMove != record.userSide
+        return LatestMove(played.ply, played.moves.lastOrNull(), theirs, record.seed ?: 0)
     }
 
-    /** The Unseen Move has landed, or was cancelled: the board is at its latest Position. */
-    fun land() {
-        unseenMove = null
+    /** The Game or Review changed: the board's Unseen Move follows (PV103). */
+    fun moved() {
+        val state = game.state.value ?: return
+        latest(state)?.let { unseen.moved(it, review(state).active) }
+    }
+
+    /** Follows the Game while the board is composed, so the computer's reply slides in live. */
+    suspend fun follow() {
+        game.state.map { it?.let(::latest) }.distinctUntilChanged().collect { moved() }
+    }
+
+    /** The hold is over: the reply slides in. */
+    fun slide() = unseen.holdOver()
+
+    /** The slide has landed. */
+    fun land() = unseen.landed()
+
+    /** A button on the visible board: what plays lands first, and counts as seen. */
+    fun cut() {
+        moved()
+        unseen.cut()
     }
 
     fun touch(touch: Touch) {
         game.touched()
-        if (unseenMove != null) return land()
+        moved()
+        if (unseen.cut()) return
         val state = game.state.value ?: return
         if (review(state).active) {
             if (touch is Touch.Tap) review = Review()
-            return
+            return moved()
         }
         val step = input(state)?.touch(touch) ?: return
         input = step.input
@@ -96,20 +126,22 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
     fun leaveReview() {
         game.touched()
         review = Review()
+        moved()
     }
 
     override fun onWheel(key: Wheel): Boolean {
         val state = game.state.value ?: return false
         val record = state.record ?: return false
-        if (unseenMove != null) {
+        moved()
+        if (unseen.cut()) {
             game.touched()
-            land()
             return true
         }
         val next = review(state).wheel(key, record.game.ply) ?: return false
         game.touched()
         review = next
         reviewFor = record.seed
+        moved()
         return true
     }
 
@@ -119,27 +151,19 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
         game.resume()
     }
 
-    /**
-     * The board came on screen (PV103): the computer's reply that landed while it was off screen
-     * replays, unless Review shows an earlier Position, as on Play online.
-     */
+    /** The board came on screen (PV103): a reply that landed while it was covered plays. */
     fun arrived() {
-        game.shown(true)
-        val ply = game.unseenReply()
-        val state = game.state.value ?: return
-        if (review(state).active) return
-        val move = ply?.let { state.record?.game?.moves?.getOrNull(it - 1) }
-        if (ply != null && move != null) unseenMove = UnseenMove(ply, move, holding = true, id = ++slides)
+        val state = game.state.value
+        unseen.show(state?.let(::latest) ?: LatestMove(0, null, theirs = false), state != null && review(state).active)
     }
 
-    override fun onScreenHide(screen: SimpleLightScreen<Unit>) {
-        game.shown(false)
-        land()
-    }
+    override fun onScreenHide(screen: SimpleLightScreen<Unit>) = covered()
+
+    /** Another screen covers the board (its Menu): nothing plays under it, nor counts as seen. */
+    fun covered() = unseen.hide()
 
     override fun onAppPause() {
-        game.shown(false)
-        land()
+        unseen.hide()
         game.pause()
     }
 }
@@ -181,6 +205,7 @@ class GameScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, GameVi
                     LaunchedEffect(Unit) { goBack() }
                     return@Box
                 }
+                LaunchedEffect(Unit) { viewModel.follow() }
                 GameView(state, set)
             }
         }
@@ -193,11 +218,12 @@ class GameScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, GameVi
         val motion by game.motion.collectAsState()
         val review = vm.review(state)
         val positions = record.game.positions
-        val unseenMove = vm.unseenMove?.takeIf { review.ply == null && it.ply == positions.lastIndex }
+        val unseenMove = vm.unseenMove
         val shown = review.ply ?: unseenMove?.drawnPly ?: positions.lastIndex
         val strip = GameStrip.of(state, review.ply)
         val buttons = strip.buttons.map { button ->
             StripButton(button.label, button.description) {
+                vm.cut()
                 when (button) {
                     GameButton.HINT -> game.hint()
                     GameButton.MOVE_NOW -> game.moveNow()
@@ -207,7 +233,7 @@ class GameScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, GameVi
                 }
             }
         }
-        val menu = StripButton(UiCopy.MENU_DESCRIPTION) { game.touched(); navigateTo({ MenuScreen(it, MenuPage.MENU, overGame = true) }) }
+        val menu = StripButton(UiCopy.MENU_DESCRIPTION) { vm.cut(); game.touched(); navigateTo({ MenuScreen(it, MenuPage.MENU, overGame = true) }) }
         val live = review.ply == null
         // E1, E2: the top bar (the arrow, the status, the Menu mark), the board, then the action row.
         Column(
@@ -217,7 +243,7 @@ class GameScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, GameVi
         ) {
             // A Game the replayed reply ended shows its Result once the Move lands; it is spoken at once.
             UnseenMoveClock(unseenMove, vm::slide, vm::land)
-            BoardTopBar(strip.status, StripButton(UiCopy.BACK_DESCRIPTION) { goBack() }, menu.takeIf { strip.menu }, quiet = unseenMove != null && record.game.result != null)
+            BoardTopBar(strip.status, StripButton(UiCopy.BACK_DESCRIPTION) { vm.cut(); goBack() }, menu.takeIf { strip.menu }, quiet = unseenMove != null && record.game.result != null)
             PositionView(
                 position = positions[shown],
                 lastMove = record.game.moves.getOrNull(shown - 1),

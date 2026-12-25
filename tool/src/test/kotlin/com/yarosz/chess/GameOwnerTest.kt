@@ -165,43 +165,46 @@ class GameOwnerTest {
     }
 
     @Test
-    fun `the computer's Move slides in once, so a board back from its Menu doesn't unseenMove it`() {
+    fun `the computer's Move slides in once on the board, so a board back from its Menu doesn't replay it`() {
         val game = owner()
-        game.shown(true)
+        val vm = GameViewModel(game)
+        vm.arrived()
         game.resume()
         // The user plays Black: the computer moves first, and Move now ends its search at once.
         assertTrue(game.start(GameChoices(level = 1, side = SideChoice.BLACK)))
         assertTrue(engine.searches.tryAcquire(5, TimeUnit.SECONDS), "the computer is thinking")
         game.moveNow()
-        waitFor("the computer's slide") { game.motion.value != null }
-        val slid = game.motion.value?.move
-        waitFor("the computer's Move on the board") { game.now().record?.game?.moves?.lastOrNull() != null }
-        assertEquals(game.now().record?.game?.moves?.lastOrNull(), slid)
-        // Once it has played, it is gone: a board composed again (back from its Menu) finds no slide.
-        waitFor("the slide to end") { game.motion.value == null }
+        waitFor("the computer's Move on the board") { game.now().record?.game?.ply == 1 }
+        vm.moved()
+        val sliding = assertNotNull(vm.unseenMove, "the board slides it in")
+        assertFalse(sliding.holding, "live, with no hold")
+        assertEquals(Motion.ENGINE_MS, sliding.motion?.ms, "over the computer's 200 ms (F11)")
+        assertEquals(game.now().record?.game?.moves?.lastOrNull(), sliding.move)
+        assertNull(game.motion.value, "the owner slides only the user's Moves")
+        vm.land()
+        vm.covered()
+        vm.arrived()
+        assertNull(vm.unseenMove, "back from its Menu, the Move is where it landed")
         game.pause()
     }
 
     @Test
-    fun `the user's Move made by tap-tap slides in over the computer's slide, then is gone (Z1)`() {
+    fun `the user's Move made by tap-tap slides in, then is gone (Z1)`() {
         val game = owner()
-        game.shown(true)
         game.resume()
         assertTrue(game.start(GameChoices(level = 1, side = SideChoice.BLACK)))
         assertTrue(engine.searches.tryAcquire(5, TimeUnit.SECONDS), "the computer is thinking")
         game.moveNow()
         waitFor("the computer's Move on the board") { game.now().record?.game?.moves?.size == 1 }
-        val computers = assertNotNull(game.motion.value, "the computer's slide")
 
         val e7e5 = Move(sq("e7"), sq("e5"))
         game.play(e7e5, slide = true)
         val own = assertNotNull(game.motion.value, "the user's slide")
-        assertEquals(Motion(e7e5, computers.id + 1, Motion.ENGINE_MS), own)
+        assertEquals(e7e5, own.move)
+        assertEquals(Motion.ENGINE_MS, own.ms)
         assertEquals(e7e5, game.now().record?.game?.moves?.lastOrNull())
-        // Once it has played, it is gone: a board back from its Menu doesn't unseenMove it.
+        // Once it has played, it is gone: a board back from its Menu doesn't slide it again.
         waitFor("the user's slide to end") { game.motion.value == null }
-        // The computer's reply waits longer than the slide takes, so it never cuts the slide short.
-        assertTrue(Motion.ENGINE_MS < GameOwner.REPLY_MS)
         game.pause()
     }
 
@@ -247,9 +250,14 @@ class GameOwnerTest {
         game.resume()
         assertTrue(game.start(GameChoices(level = 1, side = SideChoice.BLACK)))
         assertTrue(engine.searches.tryAcquire(5, TimeUnit.SECONDS), "the computer is thinking")
-        if (!shown) game.shown(false)
+        if (!shown) vm.covered()
         game.moveNow()
         waitFor("the computer's reply") { game.now().record?.game?.ply == 1 }
+        if (shown) {
+            vm.moved()
+            assertFalse(assertNotNull(vm.unseenMove, "the watched board slides it in").holding)
+            vm.land()
+        }
     }
 
     @Test
@@ -271,7 +279,7 @@ class GameOwnerTest {
     }
 
     @Test
-    fun `a reply the board watched land, or one whose Game was replaced, doesn't unseenMove, and the wheel cancels a unseenMove (PV103)`() {
+    fun `a reply the board watched land, or one whose Game was replaced, doesn't replay, and the wheel cancels a replay (PV103)`() {
         val watched = owner()
         val board = GameViewModel(watched)
         replyLanding(watched, board, shown = true)
@@ -285,7 +293,7 @@ class GameOwnerTest {
         vm.arrived()
         assertNotNull(vm.unseenMove)
         assertTrue(vm.press(317), "the board takes the wheel")
-        assertNull(vm.unseenMove, "and lands the unseenMove at the latest Position")
+        assertNull(vm.unseenMove, "and lands the Move at the latest Position")
         assertEquals(1, hidden.now().record?.game?.ply, "without entering Review")
         hidden.pause()
 
@@ -319,7 +327,7 @@ class GameOwnerTest {
         assertTrue(engine.searches.tryAcquire(5, TimeUnit.SECONDS), "the computer is thinking")
         assertTrue(vm.press(317))
         assertEquals(1, vm.review(game.now()).ply, "Review shows the Position before Black's Move")
-        game.shown(false)
+        vm.covered()
         engine.best = "g1f3"
         game.moveNow()
         waitFor("the computer's reply") { game.now().record?.game?.ply == 3 }
@@ -327,6 +335,26 @@ class GameOwnerTest {
         assertNull(vm.unseenMove, "Review shows an earlier Position: nothing replays")
         assertTrue(vm.press(317))
         assertEquals(0, vm.review(game.now()).ply, "the wheel steps Review back")
+        game.pause()
+    }
+
+    @Test
+    fun `Takeback during the hold ends it, so the next wheel press reaches Review (PV103)`() {
+        val game = owner()
+        val vm = GameViewModel(game)
+        replyLanding(game, vm, shown = true)
+        game.play(Move(sq("e7"), sq("e5")), slide = false)
+        assertTrue(engine.searches.tryAcquire(5, TimeUnit.SECONDS), "the computer is thinking")
+        vm.covered()
+        engine.best = "g1f3"
+        game.moveNow()
+        waitFor("the computer's reply") { game.now().record?.game?.ply == 3 }
+        vm.arrived()
+        assertTrue(assertNotNull(vm.unseenMove).holding)
+        game.takeback()
+        assertEquals(1, game.now().record?.game?.ply)
+        assertTrue(vm.press(317))
+        assertEquals(0, vm.review(game.now()).ply, "the wheel enters Review")
         game.pause()
     }
 

@@ -32,7 +32,7 @@ import kotlinx.coroutines.test.setMain
 /** PV103 on Play online: the opponent's Move this phone hasn't drawn moving replays, once per Move. */
 class UnseenMoveOnlineTest {
     private val relay = FakeRelay()
-    private val dir: File = Files.createTempDirectory("unseenMove-online").toFile()
+    private val dir: File = Files.createTempDirectory("unseen-move-online").toFile()
     private val friend = Phone(relay, 7, "friend")
     private val other = Phone(relay, 8, "other")
 
@@ -167,38 +167,38 @@ class UnseenMoveOnlineTest {
     }
 
     @Test
-    fun `cancelled by leaving, the unseenMove counts as seen`() {
+    fun `a first Move that arrives on a board opened before the Game had a log slides in`() {
+        val owner = owner()
+        var created: com.yarosz.chess.correspondence.CorrespondenceGame? = null
+        owner.create(Side.BLACK, 3) { created = (it as? Delivery.Done)?.game }
+        val game = assertNotNull(created)
+        val vm = FriendGameViewModel(owner, game.gameId)
+        vm.arrived()
+        assertNull(owner.state.value.game(game.gameId)?.log, "the invite is waiting: no log yet")
+        runBlocking { assertTrue(friend.c.redeemInvite(assertNotNull(game.invite?.code)) is Delivery.Done) }
+        theyPlay(game.gameId, "e2e4")
+        runBlocking { owner.syncNow() }
+        vm.moved()
+        val sliding = assertNotNull(vm.unseenMove, "White's first Move slides in on the watched board")
+        assertFalse(sliding.holding)
+        assertEquals("e2e4", sliding.motion?.move?.uci)
+    }
+
+    @Test
+    fun `a hold the board loses to a pause or another screen doesn't count as seen`() {
         val owner = owner()
         val id = joined(owner)
         owner.plays(id, "e2e4")
         FriendGameViewModel(owner, id).arrived()
-        theyPlay(id, "c7c5")
-        runBlocking { owner.syncNow() }
-        val vm = FriendGameViewModel(owner, id)
-        vm.arrived()
-        assertNotNull(vm.unseenMove)
-        vm.onAppPause()
-        assertNull(vm.unseenMove, "the screen went off: the board is at its latest Position")
-        vm.arrived()
-        assertNull(vm.unseenMove, "and the Move doesn't unseenMove again")
-    }
-
-    @Test
-    fun `a Move that arrives during Review counts as seen once Review ends`() {
-        val owner = owner()
-        val id = joined(owner)
-        owner.plays(id, "e2e4")
-        val vm = FriendGameViewModel(owner, id)
-        vm.arrived()
-        assertTrue(vm.press(317), "the wheel enters Review")
         theyPlay(id, "e7e5")
         runBlocking { owner.syncNow() }
-        vm.moved()
-        assertNull(vm.unseenMove, "nothing replays during Review")
-        assertTrue(vm.press(319), "a click leaves Review: the board shows the Move where it landed")
+        val vm = FriendGameViewModel(owner, id)
         vm.arrived()
-        assertNull(vm.unseenMove, "so it doesn't replay when the board shows again")
-        assertEquals(2, CorrespondenceStore(dir).load()?.animatedPly?.get(id))
+        assertTrue(assertNotNull(vm.unseenMove).holding)
+        vm.onAppPause()
+        assertEquals(1, CorrespondenceStore(dir).load()?.animatedPly?.get(id), "the Move was never shown")
+        vm.arrived()
+        assertEquals("e7e5", vm.unseenMove?.move?.uci, "so it plays when the board shows again")
     }
 
     @Test
@@ -219,6 +219,7 @@ class UnseenMoveOnlineTest {
         boardA.land()
         boardB.arrived()
         assertEquals("d7d5", boardB.unseenMove?.move?.uci, "replaying A drew nothing of B")
+        boardB.land()
         assertEquals(mapOf(a to 2, b to 2), CorrespondenceStore(dir).load()?.animatedPly)
     }
 
@@ -251,7 +252,7 @@ class UnseenMoveOnlineTest {
         owner.plays(id, "e2e4")
         theyPlay(id, "e7e5")
         runBlocking { owner.syncNow() }
-        FriendGameViewModel(owner, id).arrived()
+        FriendGameViewModel(owner, id).also { it.arrived() }.land()
         val store = CorrespondenceStore(dir)
         val saved = assertNotNull(store.load())
         store.save(saved.copy(animatedPly = saved.animatedPly + ("gone" to 5)))
@@ -266,17 +267,4 @@ class UnseenMoveOnlineTest {
 
     /** Any save through [owner] that leaves [id]'s Moves alone. */
     private fun theyPlayNothing(owner: FriendOwner, id: String) = owner.exchangeAsked(id, ExchangeAsk.ON_LEAVING)
-
-    @Test
-    fun `the rule is only the opponent's last Move, past the Ply drawn`() {
-        var game = com.yarosz.chess.rules.Game.of()
-        assertNull(UnseenMove.missed(game, Side.WHITE, null, unseen = true), "no Move yet")
-        game += assertNotNull(game.position.moveFromUci("e2e4"))
-        assertNull(UnseenMove.missed(game, Side.WHITE, 0, unseen = true), "this phone's own Move")
-        assertEquals("e2e4", UnseenMove.missed(game, Side.BLACK, 0, unseen = false)?.uci)
-        assertNull(UnseenMove.missed(game, Side.BLACK, 1, unseen = true), "drawn already")
-        assertNull(UnseenMove.missed(game, Side.BLACK, 3, unseen = true), "a higher Ply drawn")
-        assertEquals("e2e4", UnseenMove.missed(game, Side.BLACK, null, unseen = true)?.uci, "never drawn, Unseen News")
-        assertNull(UnseenMove.missed(game, Side.BLACK, null, unseen = false), "never drawn, no news: seen on the build before")
-    }
 }

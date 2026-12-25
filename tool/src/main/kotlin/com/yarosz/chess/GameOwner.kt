@@ -75,7 +75,7 @@ class GameOwner(
 
     private val motions = MutableStateFlow<Motion?>(null)
 
-    /** The Move sliding in over 200 ms as it lands: the computer's (F11), or the user's (Z1). */
+    /** The user's Move made by tap-tap, sliding in over 200 ms as it lands (Z1); the board slides the computer's (F11, PV103). */
     val motion: StateFlow<Motion?> = motions
     private var motionId = 0
     private var slideEnd: Job? = null
@@ -94,9 +94,6 @@ class GameOwner(
 
     private var paused = true
 
-    /** The board is on screen (PV103): a reply that lands while it isn't (under its Menu) replays when it is. */
-    private var shown = false
-    private var unseenReply: Int? = null
     private var thinking: Job? = null
     private var hinting: Job? = null
     private var hintTimer: Job? = null
@@ -248,18 +245,6 @@ class GameOwner(
         runCatching { store.save(state.data) }.onFailure { Log.w(TAG, "games.json save failed", it) }
     }
 
-    /** The board came on screen ([on]) or left it, for its Menu or a pause (PV103). */
-    fun shown(on: Boolean) {
-        shown = on
-    }
-
-    /** The Ply of the computer's reply that landed while the board was off screen, once, if it is still the latest (PV103). */
-    fun unseenReply(): Int? {
-        val ply = unseenReply
-        unseenReply = null
-        return ply?.takeIf { it == states.value?.record?.game?.ply }
-    }
-
     /** The game mode is on screen again: the computer's search runs again if it was thinking (B6). */
     fun resume() {
         paused = false
@@ -284,9 +269,7 @@ class GameOwner(
      * History already holds: the move runs on [io] and removes them meanwhile, and a plain write would
      * put them back (PV97).
      */
-    private fun set(proposed: GameState, unseen: Int? = null) {
-        // Before the write: a reader that sees the new Game also sees its unseen reply.
-        if (proposed.record?.game != states.value?.record?.game) unseenReply = unseen
+    private fun set(proposed: GameState) {
         var before: GameState? = null
         val next = states.updateAndGet { current ->
             before = current
@@ -322,9 +305,9 @@ class GameOwner(
             val next = GameFlow.computerMoved(now, turn, uci, score)
             thinking = null
             if (next === now) return@launch
-            // Under the Menu nothing slides: the board replays the reply when it shows (PV103).
-            next.record?.game?.moves?.lastOrNull()?.let { if (shown) slide(it) else clearSlide() }
-            set(next, unseen = next.record?.game?.ply.takeIf { !shown })
+            // The board slides the reply itself, live or when it next shows (PV103).
+            clearSlide()
+            set(next)
         }
         thinking = job
         job.invokeOnCompletion { if (thinking === job) thinking = null }
@@ -358,8 +341,8 @@ class GameOwner(
     }
 
     /**
-     * Slides [move] in: the computer's, or the user's made by tap-tap (Z1). A new slide supersedes
-     * the one before. Once it has played, the slide is over: a board that comes back (from its
+     * Slides [move] in: the user's made by tap-tap (Z1); the board slides the computer's (PV103). A new
+     * slide supersedes the one before. Once it has played, the slide is over: a board that comes back (from its
      * Menu, or a Menu action) shows the Move where it landed, as Puzzles do.
      */
     private fun slide(move: Move) {

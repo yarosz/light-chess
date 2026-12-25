@@ -3734,8 +3734,15 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     a node of alpha 0 out of accessibility (the emulator's tree lost "You lost by
     checkmate" mid-slide). The check ring of a
     checking Move waits for it to land too.
-  - The wheel, a touch on the board, the Menu, leaving or a pause during the hold or the slide land it
-    at the latest Position; it counts as seen and never plays again. The wheel only lands it.
+  - The wheel, a touch on the board or any of its buttons (the Menu and the arrow included) during the
+    hold or the slide land it at the latest Position; it counts as seen and never plays again. The
+    wheel only lands it. A Ply counts as seen only when the board shows it: the slide lands, the user
+    cuts it, or the board shows its latest Position with nothing to play. A pause, the screen going
+    off, or a page Chess opens over the board by itself (the fax-number ask) stops it unseen, and it
+    plays again when the board shows (amended 2026-12-25, after #152's second review).
+  - One state machine per board holds it (`UnseenMoves`: none, holding, sliding, landed), derived from
+    the latest Move, the Ply drawn, Review and whether the board is visible; the board draws only what
+    it says, and its input asks it first. Play the computer's live reply slides through it too.
   - Nothing plays in Review, nor over a Move of the user's not yet stored (PV43). A Move that arrives
     during Review counts as seen: leaving Review shows it where it landed, and it never plays later.
   - With the phone's animations off (animator duration scale 0): no hold and no slide, the board is at
