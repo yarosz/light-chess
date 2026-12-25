@@ -164,6 +164,7 @@ kotlin {
 dependencies {
     implementation(project(":sdk:client"))
     testImplementation(libs.kotlin.test)
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }
 
 // Light's sdk:ui declares ML Kit and CameraX only for LightQrCodeScanner, which Chess never shows; ML

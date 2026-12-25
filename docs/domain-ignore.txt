@@ -762,3 +762,6 @@ PgnRecord
 
 # The benchmark build's hook for timing a screen as it opens (decision log PV97).
 ScreenTiming
+
+# The board's latest Ply as its Unseen Move machine reads it (decision log PV103).
+LatestMove

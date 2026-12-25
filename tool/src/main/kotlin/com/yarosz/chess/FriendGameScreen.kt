@@ -25,8 +25,13 @@ import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeController
 import com.thelightphone.sdk.ui.LightThemeTokens
+import com.yarosz.chess.board.LastMoveMark
 import com.yarosz.chess.board.MoveInput
 import com.yarosz.chess.board.PositionView
+import com.yarosz.chess.board.LatestMove
+import com.yarosz.chess.board.UnseenMove
+import com.yarosz.chess.board.UnseenMoves
+import com.yarosz.chess.board.UnseenMoveClock
 import com.yarosz.chess.board.Review
 import com.yarosz.chess.board.ActionRow
 import com.yarosz.chess.board.BoardTopBar
@@ -36,6 +41,9 @@ import com.yarosz.chess.board.Wheel
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.Delivery
 import com.yarosz.chess.correspondence.ExchangeAsk
+import com.yarosz.chess.correspondence.Stage
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -75,7 +83,61 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
      */
     fun board(game: CorrespondenceGame, state: FriendState): FriendBoard {
         val ply = reviewPly(game)
-        return FriendBoard.of(game, state.chosen[gameId].takeIf { ply == null }, ply)
+        val board = FriendBoard.of(game, state.chosen[gameId].takeIf { ply == null }, ply)
+        val held = unseenMove?.takeIf { it.holding } ?: return board
+        return board.copy(ply = held.drawnPly, lastMove = board.game.moves.getOrNull(held.drawnPly - 1))
+    }
+
+    /**
+     * The opponent's Move as the board plays it (PV103). The Ply drawn is kept in the file, so a Move
+     * plays once, across relaunches; it is written only when it rises.
+     */
+    private val unseen = UnseenMoves(
+        known = { friends.animatedPly(gameId) },
+        moveUnseen = { friends.moveUnseen(gameId) },
+        drew = { _, ply -> if (ply > (friends.animatedPly(gameId) ?: -1)) friends.animated(gameId, ply) },
+    )
+
+    /** What the board plays of the opponent's latest Move now, or null: only while its Ply is still the log's latest. */
+    val unseenMove: UnseenMove? get() = unseen.now?.takeIf { it.ply == friends.state.value.game(gameId)?.log?.game?.ply }
+
+    /** The log's latest Move; a Game still waiting has none. A Move of the user's not yet stored isn't theirs (PV43). */
+    private fun latest(game: CorrespondenceGame, state: FriendState): LatestMove {
+        val played = game.log?.game ?: return LatestMove(0, null, theirs = false)
+        val unsent = FriendBoard.of(game, state.chosen[gameId]).mark == LastMoveMark.UNSENT
+        val theirs = played.ply > 0 && played.positions[played.ply - 1].sideToMove != game.seat.side && !unsent
+        return LatestMove(played.ply, played.moves.lastOrNull(), theirs)
+    }
+
+    /** The hold of the Unseen Move [id] is over: the Move slides in. */
+    fun slide(id: Int) = unseen.holdOver(id)
+
+    /** The Unseen Move [id] has landed. */
+    fun land(id: Int) = unseen.landed(id)
+
+    /** A button on the visible board: what plays lands first, and counts as seen. */
+    fun cut() {
+        moved()
+        unseen.cut()
+    }
+
+    /** The board came on screen (PV103): read its Unseen News before attending clears it. */
+    fun arrived() {
+        val state = friends.state.value
+        val game = state.game(gameId)
+        unseen.show(game?.let { latest(it, state) }, game != null && reviewPly(game) != null)
+    }
+
+    /** The Game or Review changed: the board's Unseen Move follows (PV103). */
+    fun moved() {
+        val state = friends.state.value
+        val game = state.game(gameId)
+        unseen.moved(game?.let { latest(it, state) }, game != null && reviewPly(game) != null)
+    }
+
+    /** A Move arriving while the board is on screen slides in (PV103). */
+    suspend fun watch() {
+        friends.state.map { state -> state.game(gameId)?.let { latest(it, state) } }.distinctUntilChanged().collect { moved() }
     }
 
     /** The Ply Review shows, or null at the latest Position (a Review past the log's end counts as none). */
@@ -95,8 +157,10 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
 
     fun touch(touch: Touch, game: CorrespondenceGame, state: FriendState) {
         touched()
+        moved()
+        if (unseen.cut()) return
         if (review.active) {
-            if (touch is Touch.Tap) review = Review()
+            if (touch is Touch.Tap) reviewTo(Review())
             return
         }
         val step = input(game, state)?.touch(touch) ?: return
@@ -106,14 +170,24 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
 
     fun leaveReview() {
         touched()
-        review = Review()
+        reviewTo(Review())
+    }
+
+    private fun reviewTo(next: Review) {
+        review = next
+        moved()
     }
 
     override fun onWheel(key: Wheel): Boolean {
         val log = friends.state.value.game(gameId)?.log ?: return false
+        moved()
+        if (unseen.cut()) {
+            touched()
+            return true
+        }
         val next = review.wheel(key, log.game.ply) ?: return false
         touched()
-        review = next
+        reviewTo(next)
         return true
     }
 
@@ -123,6 +197,7 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
 
     /** W7: a Correspondence Game coming on screen syncs, and opens its live socket (G3). */
     override fun onScreenShow(screen: SimpleLightScreen<FriendExit?>) {
+        arrived()
         shown = true
         touched()
         friends.watch(gameId)
@@ -133,6 +208,7 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
     /** Another screen over the board (its Menu, say): the socket stays a few seconds (U1). */
     override fun onScreenHide(screen: SimpleLightScreen<FriendExit?>) {
         shown = false
+        unseen.hide()
         friends.attend(this, false)
         friends.unwatch(gameId, now = false)
     }
@@ -140,6 +216,7 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
     /** W7: the socket closes on pause. */
     override fun onAppPause() {
         shown = false
+        unseen.hide()
         friends.pause()
     }
 
@@ -198,6 +275,7 @@ class FriendGameScreen(
             }
         }
         LaunchedEffect(Unit) { vm.poll() }
+        LaunchedEffect(Unit) { vm.watch() }
         LightTheme(colors = themeColors) {
             Box(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
                 AndroidView(factory = { View(it) }, modifier = Modifier.size(0.dp), update = { it.keepScreenOn = vm.awake })
@@ -218,6 +296,7 @@ class FriendGameScreen(
         val buttons = strip.buttons.map { button ->
             StripButton(button.label, button.description) {
                 vm.touched()
+                vm.cut()
                 when (button) {
                     FriendButton.SEND -> friends.send(gameId)
                     FriendButton.UNDO -> friends.undo(gameId)
@@ -239,6 +318,7 @@ class FriendGameScreen(
         }
         val menu = StripButton(UiCopy.MENU_DESCRIPTION) {
             vm.touched()
+            vm.cut()
             navigateTo({ FriendScreen(it, FriendPage.MENU, gameId, overBoard = true) }) { exit -> if (exit != null) goBack(exit) }
         }
         // E1, E2: the top bar (the arrow, the status, the Menu mark), the board, then the action row.
@@ -247,15 +327,19 @@ class FriendGameScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top,
         ) {
-            BoardTopBar(strip.status, StripButton(UiCopy.BACK_DESCRIPTION) { leave() }, menu.takeIf { strip.menu })
+            // A Game the replayed Move ended shows its Result once the Move lands; it is spoken at once.
+            val unseenMove = vm.unseenMove
+            UnseenMoveClock(unseenMove, vm::slide, vm::land)
+            BoardTopBar(strip.status, StripButton(UiCopy.BACK_DESCRIPTION) { vm.cut(); leave() }, menu.takeIf { strip.menu }, quiet = unseenMove != null && game.stage == Stage.OVER)
             PositionView(
                 position = board.position,
                 lastMove = board.lastMove,
-                input = if (reviewPly == null) vm.input(game, state) else null,
+                input = if (reviewPly == null && unseenMove == null) vm.input(game, state) else null,
                 bottom = game.seat.side,
                 onTouch = { vm.touch(it, game, state) },
                 description = UiCopy.BOARD_DESCRIPTION,
                 lastMoveMark = board.mark,
+                motion = unseenMove?.motion,
                 pieceSet = pieceSet,
             )
             // A Move not yet stored counts as shown (F11, PV43): its capture is in the row at once.

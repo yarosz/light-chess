@@ -75,7 +75,7 @@ class GameOwner(
 
     private val motions = MutableStateFlow<Motion?>(null)
 
-    /** The Move sliding in over 200 ms as it lands: the computer's (F11), or the user's (Z1). */
+    /** The user's Move made by tap-tap, sliding in over 200 ms as it lands (Z1); the board slides the computer's (F11, PV103). */
     val motion: StateFlow<Motion?> = motions
     private var motionId = 0
     private var slideEnd: Job? = null
@@ -93,6 +93,10 @@ class GameOwner(
     private var idle: Job? = null
 
     private var paused = true
+
+    /** The Ply the board has drawn of the Game with this seed (PV103): kept here for the process, so it outlives the board. */
+    private var drawn: Pair<Long, Int>? = null
+
     private var thinking: Job? = null
     private var hinting: Job? = null
     private var hintTimer: Job? = null
@@ -244,6 +248,14 @@ class GameOwner(
         runCatching { store.save(state.data) }.onFailure { Log.w(TAG, "games.json save failed", it) }
     }
 
+    /** The Ply the board has drawn of the Game with [seed], or null if it hasn't drawn that Game (PV103). */
+    fun drawnPly(seed: Long): Int? = drawn?.takeIf { it.first == seed }?.second
+
+    /** The board drew Ply [ply] of the Game with [seed] (PV103). */
+    fun drew(seed: Long, ply: Int) {
+        drawn = seed to ply
+    }
+
     /** The game mode is on screen again: the computer's search runs again if it was thinking (B6). */
     fun resume() {
         paused = false
@@ -304,7 +316,8 @@ class GameOwner(
             val next = GameFlow.computerMoved(now, turn, uci, score)
             thinking = null
             if (next === now) return@launch
-            next.record?.game?.moves?.lastOrNull()?.let(::slide)
+            // The board slides the reply itself, live or when it next shows (PV103).
+            clearSlide()
             set(next)
         }
         thinking = job
@@ -339,8 +352,8 @@ class GameOwner(
     }
 
     /**
-     * Slides [move] in: the computer's, or the user's made by tap-tap (Z1). A new slide supersedes
-     * the one before. Once it has played, the slide is over: a board that comes back (from its
+     * Slides [move] in: the user's made by tap-tap (Z1); the board slides the computer's (PV103). A new
+     * slide supersedes the one before. Once it has played, the slide is over: a board that comes back (from its
      * Menu, or a Menu action) shows the Move where it landed, as Puzzles do.
      */
     private fun slide(move: Move) {

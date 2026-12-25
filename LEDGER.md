@@ -8,6 +8,20 @@ friend: before, still "Expires in 48h" after 25 s; after, the board opens within
 this change: a friend who joins and cancels between two reads leaves the page saying "Rematch sent"; a declined
 rematch shows there only after a full sync; the Ticket's and the Sent page's reads can still queue on a slow network.
 
+## The opponent's Move plays on the board, 2026-12-13, redesigned 2026-12-25 (decision log PV103; backlog 14; draft PR #152, branch feat/replay-missed-move)
+
+An online board now slides the opponent's Move in (250 ms) when it arrives while watched, and plays an
+Unseen Move (CONTEXT.md) when the board shows: the Position before it holds 500 ms, then the slide. Once
+per Move, kept per Game in `correspondence.json`'s `animatedPly`; after the update, a Game not drawn yet
+plays only with Unseen News. The computer's reply under its Menu plays the same way. A Game the Move
+ended shows its Result after it lands (spoken from the start). Animations off: no hold, no slide. JVM
+tests: `UnseenMoveOnlineTest`, `GameOwnerTest`. Emulator (chess-2, staging opponent): the light-sdk
+v0.4.2 build reached `onScreenShow` on a return and on screen on; shots and the return GIF are in the PR.
+The one-frame slide flash it found shipped alone in #154; this branch is rebased onto it.
+2026-12-25: the owner approved it in Chess preview on lp3-b. Two code reviews found six bugs with one
+premise (the state in two places, counted as drawn at its start); `UnseenMoves` is now each board's one
+state machine, and a Ply counts as drawn only once shown. Next: `mise run ci` on the emulator, then merge.
+
 ## Domain pass after tonight's work, 2026-12-13 (#144, #146 to #150; AGENTS.md "Domain pass")
 
 domain-drift reported 0 unresolved before and after. The grilling pass, answered by an Opus agent from
