@@ -159,7 +159,7 @@ echo "domain-drift: candidates since $(git describe --tags --always "$base" 2>/d
 while IFS=$'\t' read -r kind name path; do
   [ -z "$kind" ] && continue
   grep -qxF -- "$kind	$name" <<<"$before" && continue
-  grep -qxF -- "$name" <<<"$ignored" && continue
+  grep -qxF -- "${name//\\\"/\"}" <<<"$ignored" && continue  # a Kotlin string's \" is the copy's "
   IFS=$'\t' read -r match avoid_for <<<"$(glossary "$name")"
   [ "$match" = term ] && continue
   if [ "$match" = avoid ]; then

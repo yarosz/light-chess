@@ -1,5 +1,22 @@
 # Ledger
 
+## Release 0.8.0, 2026-12-25 (versionCode 21; draft release PR #158, branch release/0.7.9; not tagged, not submitted)
+
+The owner named it 0.8.0, not 0.7.9 (2026-12-25). Since v0.7.8 it carries: Play in person (PR 147, 148)
+with its two Facings, Hand it over and Slide it across, which turns the whole screen (PR 165; PV98-PV100),
+History keeping every finished Game (PR 146, 150, 153, 155; PV97), Stopped Games' Remove game and "Removed
+in ..." (PR 149; PV101), a declined rematch saying so and Hide game (PR 144; PV96), a slide's first frame
+drawn at its start (PR 154), the domain pass (PR 151), release-check fixes (PR 159, 163, 164), the
+opponent's Move playing on the board, live or Unseen (PR 152; PV103), the invite page opening the board
+when the friend joins (PR 166; PV104), and the wheel's steps gliding the pieces (PR 167; PV105).
+`docs/release-notes/0.8.0.md` has the owner's three lines (252 characters). `OnlinePagesFitTest`'s proxy
+wraps them to 11 lines, one more than a screen; the emulator draws 8 with room, so the test pins 0.8.0's
+measured 8, as the notice test pins its 11, and checks the proxy never counts fewer. versionCode 21: 0.7.8
+is 20, and 0.7.9 was never tagged. light-sdk moves from v0.4.4 to v0.4.8, Light's newest tag: v0.4.6
+declares `android:configChanges` on LightActivity (light-sdk #421), v0.4.7 adds Bluetooth settings, v0.4.5
+and v0.4.8 change audio, which Chess doesn't play. No allowlist, permission or SDK level changed.
+The owner added #152 on 2026-12-25 after trying it on lp3-b; the release was rebased on main 6cc3968.
+
 ## The wheel's steps glide the pieces, 2026-12-25 (decision log PV105; branch feat/wheel-glide, for 0.8.0)
 
 A one-Ply step of Review glides the moved piece in 120 ms on every board that takes the wheel, by the rules

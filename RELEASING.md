@@ -18,7 +18,7 @@ tagged commit on `main`, not an APK we build.
     0.6.0 is `9`, 0.6.1 is `10`, 0.6.2 is `11`, 0.7.0 is `12`, 0.7.1 is `13`,
     0.7.2 is `14`, 0.7.3 is `15`, 0.7.4 is `16`,
     0.7.5 is `17` (tagged, never submitted), 0.7.6 is `18`, 0.7.7 is `19`,
-    0.7.8 is `20`.
+    0.7.8 is `20`, 0.8.0 is `21`.
 - The Tool id `com.yarosz.chess` is permanent from the first published build. Never change it.
 - Tag the merged release commit `vX.Y.Z`. The GitHub Release carries notes only, no APK.
 - Release notes users see are the changelog entered on Light's dashboard: one to three lines, in the
