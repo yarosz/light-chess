@@ -4,8 +4,10 @@ import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,7 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.thelightphone.sdk.LightScreen
@@ -25,6 +27,7 @@ import com.thelightphone.sdk.ui.LightTheme
 import com.thelightphone.sdk.ui.LightThemeController
 import com.thelightphone.sdk.ui.LightThemeTokens
 import com.yarosz.chess.board.ActionRow
+import com.yarosz.chess.board.BarLayout
 import com.yarosz.chess.board.BoardTopBar
 import com.yarosz.chess.board.MoveInput
 import com.yarosz.chess.board.PieceSet
@@ -34,6 +37,7 @@ import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.board.StripLayout
 import com.yarosz.chess.board.Touch
 import com.yarosz.chess.board.Wheel
+import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.InPersonState
 
 /**
@@ -105,10 +109,11 @@ class InPersonViewModel(private val owner: InPersonOwner) : BoardViewModel<Unit>
         review = Review()
     }
 
+    /** Reversed while the screen is turned (PV99), so the wheel feels the same to the player across the table. */
     override fun onWheel(key: Wheel): Boolean {
         val state = owner.state.value ?: return false
         val game = state.game ?: return false
-        val next = review(state).wheel(key, game.game.ply) ?: return false
+        val next = review(state).wheel(key.turned(state.view.turned), game.game.ply) ?: return false
         owner.touched()
         review = next
         return true
@@ -121,9 +126,9 @@ class InPersonViewModel(private val owner: InPersonOwner) : BoardViewModel<Unit>
 
 /**
  * The In-person board (PV98-PV100), a place one step from Home laid out as the computer's (E1, E2).
- * Its Facing (PV99) sets the bottom Side and, Across the table, turns the board drawing alone 180
- * degrees: the bars and the action row stay put, and touch maps through the turn because
- * [PositionView] reads it in its own layout space. With no Game at all it goes back to Home.
+ * Its Facing (PV99) sets the bottom Side and, for Slide it across, whether the whole screen is turned to
+ * face Black, the player across the table; the board is centred for it, so the squares never move. With
+ * no Game at all it goes back to Home.
  */
 class InPersonScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, InPersonViewModel>(sealedActivity) {
 
@@ -154,13 +159,15 @@ class InPersonScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, In
                     LaunchedEffect(Unit) { goBack() }
                     return@Box
                 }
-                Board(state, set)
+                BoxWithConstraints(Modifier.fillMaxSize().turned(state.view.turned)) {
+                    Board(state, set, if (state.data.facing == Facing.ACROSS) BarLayout.centredBoardTop(maxHeight) else BarLayout.topBarHeight(maxWidth))
+                }
             }
         }
     }
 
     @Composable
-    private fun Board(state: InPersonState, pieceSet: PieceSet) {
+    private fun Board(state: InPersonState, pieceSet: PieceSet, boardTop: Dp) {
         val vm = viewModel
         val game = state.game?.game ?: return
         val motion by inPerson.motion.collectAsState()
@@ -186,14 +193,15 @@ class InPersonScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, In
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top,
         ) {
-            BoardTopBar(strip.status, StripButton(UiCopy.BACK_DESCRIPTION) { goBack() }, menu.takeIf { strip.menu })
+            Box(Modifier.height(boardTop)) {
+                BoardTopBar(strip.status, StripButton(UiCopy.BACK_DESCRIPTION) { goBack() }, menu.takeIf { strip.menu })
+            }
             PositionView(
                 position = positions[shown],
                 lastMove = game.moves.getOrNull(shown - 1),
                 input = if (live) vm.input(state) else null,
                 bottom = view.bottom,
                 onTouch = vm::touch,
-                modifier = if (view.turned) Modifier.graphicsLayer { rotationZ = 180f } else Modifier,
                 description = UiCopy.BOARD_DESCRIPTION,
                 motion = motion.takeIf { live },
                 pieceSet = pieceSet,

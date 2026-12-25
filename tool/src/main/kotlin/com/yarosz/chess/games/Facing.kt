@@ -3,23 +3,23 @@ package com.yarosz.chess.games
 import com.yarosz.chess.rules.Side
 
 /**
- * How an In-person Game's board faces the players (PV99): [PASS], the phone handed over (the default);
- * [ACROSS], the phone on the table between them; [FIXED], the board stays where Flip board puts it.
+ * How an In-person Game faces the players (PV99): [PASS], the phone handed over (the default); [ACROSS],
+ * the phone slid across the table unturned, so the screen turns instead.
  */
-enum class Facing { PASS, ACROSS, FIXED }
+enum class Facing { PASS, ACROSS }
 
 /**
- * How the board is drawn: [bottom]'s first rank at the bottom, and the whole drawing, pieces included,
- * turned 180 degrees when [turned], for the player across the table.
+ * How the In-person screens are drawn: [bottom]'s first rank at the bottom of the board, and, when
+ * [turned], the whole screen turned 180 degrees, Light's bars included, for the player across the table.
  */
 data class FacingView(val bottom: Side, val turned: Boolean = false)
 
 /**
  * The one place a Facing becomes a drawing (PV99). [toMove] is the Side to move in the latest Position,
- * so Review keeps the board where the Game is. [flipped] is Fixed's Flip board.
+ * so Review never turns anything; once the Game is [over], ACROSS is upright. White's end of the board
+ * stays at the phone's physical bottom throughout ACROSS, so no square moves on the glass.
  */
-fun Facing.view(toMove: Side, flipped: Boolean): FacingView = when (this) {
+fun Facing.view(toMove: Side, over: Boolean): FacingView = when (this) {
     Facing.PASS -> FacingView(toMove)
-    Facing.ACROSS -> FacingView(Side.WHITE, turned = toMove == Side.BLACK)
-    Facing.FIXED -> FacingView(if (flipped) Side.BLACK else Side.WHITE)
+    Facing.ACROSS -> if (over) FacingView(Side.WHITE) else FacingView(toMove, turned = toMove == Side.BLACK)
 }

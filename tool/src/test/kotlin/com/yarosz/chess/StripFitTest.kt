@@ -520,12 +520,12 @@ class StripFitTest {
         assertEquals(PieceSet.GEOMETRIC, PieceSet.DEFAULT)
     }
 
-    /** The In-person Game's Facing row (PV99): "Board · <Facing>" for every Facing, each on one Menu line. */
+    /** The In-person Game's Facing row (PV99): "Phone · <Facing>" for every Facing, each on one Menu line. */
     @Test
     fun theFacingRowNamesEveryFacingOnOneLine() {
         val room = MENU_WIDTH_DP - 2 * MENU_PADDING_DP
-        assertEquals("Board · Across the table", UiCopy.facingRow(Facing.ACROSS))
-        assertEquals(Facing.entries.size, Facing.entries.map(UiCopy::facingName).toSet().size, "every Facing has its own name")
+        assertEquals("Phone · Slide it across", UiCopy.facingRow(Facing.ACROSS))
+        assertEquals(listOf("Hand it over", "Slide it across"), Facing.entries.map(UiCopy::facingName), "each name says what you do with the phone")
         for (facing in Facing.entries) {
             val row = UiCopy.facingRow(facing)
             assertTrue(AkkuratProxy.width(row) <= room, "\"$row\" (${AkkuratProxy.width(row)} dp) in $room dp")
@@ -705,6 +705,25 @@ class StripFitTest {
     }
 
     /**
+     * PV99: Slide it across turns the whole app area 180 degrees about its centre, so the board's top and
+     * bottom edges must swap exactly: at 1240 px, the app window measured on lp3-b and on the emulator
+     * (2026-12-21), and at the 1168 px app area the other fit tests assume. The top bar's two title lines
+     * and the action row still fit around it.
+     */
+    @Test
+    fun slideItAcrossKeepsEverySquareInPlaceWhenTheScreenTurns() {
+        for (px in listOf(AkkuratProxy.LP3_B_WINDOW_PX, AkkuratProxy.LP3_APP_HEIGHT_PX)) {
+            val height = px / LP3_PX_PER_DP
+            val top = BarLayout.centredBoardTop(height.dp).value
+            assertEquals(top, height - (top + POSITION_VIEW_SIZE.value), 0.01f, "$px px")
+            val title = AkkuratProxy.size(BarLayout.TITLE_DESIGN_PX * BarLayout.TITLE_LINE_HEIGHT) * BarLayout.TITLE_MAX_LINES
+            assertTrue(title <= top, "two title lines take $title dp of $top dp")
+            assertTrue(BarLayout.unit(LP3_WIDTH_DP.dp).value * LightBarButtonDefaults.ICON_SIZE_UNITS <= top)
+            assertTrue(height - top - POSITION_VIEW_SIZE.value >= actionRowHeight, "the action row is no shorter than on the other boards")
+        }
+    }
+
+    /**
      * PV87 (backlog 9): How to play's Latest never reaches its caption. On the LP3, 0.7.7's oval round
      * Latest crossed "Paul Morphy, Paris, 1858". Now the caption takes the row's top line (`Fine`, 18.64
      * dp in the stand-in) and Latest's label, plain as on every board, sits in the room below it: its
@@ -873,6 +892,9 @@ object AkkuratProxy {
     /** The app area's height in px: 389.33 dp, which the board's Column fills (E2's row, E13). */
     const val LP3_APP_HEIGHT_PX = 1168f
 
+    /** lp3-b's app window with a Tool in front, measured 2026-12-21: the full 1080 x 1240 px screen. */
+    const val LP3_B_WINDOW_PX = 1240f
+
     /**
      * Akkurat against Helvetica (with [NARROW] widened), with margin: every measured string clears its
      * LP3 width by at least 1 dp at this scale (proxyIsNeverNarrowerThanTheLp3). Wider would wrap
@@ -911,6 +933,21 @@ object AkkuratProxy {
     /** The same at another LightOS size, in design px (Superfine is 16: the captured-pieces row's lead, P3). */
     fun width(text: String, designPx: Float): Float =
         text.sumOf { c -> requireNotNull(WIDTHS[c]) { "no width for '$c' in \"$text\"" } } / 1000f * size(designPx) * SCALE
+
+    /** Greedy word wrap in [room] dp at [designPx], as Android breaks a line without hyphens. */
+    fun wrap(text: String, room: Float, designPx: Float): List<String> {
+        val lines = mutableListOf<String>()
+        var line = ""
+        for (word in text.split(' ')) {
+            require(width(word, designPx) <= room) { "\"$word\" is wider than a line" }
+            val longer = if (line.isEmpty()) word else "$line $word"
+            if (line.isEmpty() || width(longer, designPx) <= room) line = longer else {
+                lines += line
+                line = word
+            }
+        }
+        return lines + line
+    }
 
     /** LightOS scales design px by screenHeightDp / 600 (light-sdk `designVerticalPxToSp`); sp = dp at font scale 1. */
     fun size(designPx: Float): Float = designPx * LP3_SCREEN_HEIGHT_DP / 600f

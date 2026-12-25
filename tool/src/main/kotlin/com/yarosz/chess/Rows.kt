@@ -3,6 +3,7 @@ package com.yarosz.chess
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row as HorizontalRow
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +34,7 @@ import com.yarosz.chess.board.PieceSet
 import com.yarosz.chess.board.PieceVectors
 import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.board.StripLayout
+import com.yarosz.chess.games.Facing
 import com.yarosz.chess.rules.Game
 import com.yarosz.chess.rules.Piece
 import com.yarosz.chess.rules.Side
@@ -242,6 +244,42 @@ fun MenuChoices(labels: List<String>, chosen: Int, onChoose: (Int) -> Unit) {
             )
         }
     }
+}
+
+/**
+ * The In-person Game's Facings (PV99), each its name over its lightened note, one target per Facing:
+ * the chosen name marked as [MenuChoices] marks a choice. A choice changes only colour and underline,
+ * so nothing moves under the finger.
+ */
+@Composable
+fun FacingChoices(chosen: Facing, onChoose: (Facing) -> Unit) {
+    for (facing in Facing.entries) {
+        val name = UiCopy.facingName(facing)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .lightClickable(onClickLabel = name, role = Role.Button) { onChoose(facing) }
+                .semantics {
+                    contentDescription = name
+                    selected = facing == chosen
+                }
+                .padding(horizontal = NoticeLayout.PADDING_H, vertical = FacingChoicesLayout.PADDING_V),
+        ) {
+            LightText(text = name, variant = LightTextVariant.Copy, lighten = facing != chosen, underline = facing == chosen)
+            LightText(
+                text = UiCopy.facingNote(facing),
+                variant = LightTextVariant.Copy,
+                lighten = true,
+                lineHeight = (NoticeLayout.DESIGN_PX * NoticeLayout.LINE_HEIGHT).designVerticalPxToSp(),
+            )
+        }
+    }
+}
+
+/** [FacingChoices]' measures: the name a `Copy` line, the note in [NoticeLayout]'s closer lines. */
+object FacingChoicesLayout {
+    /** Above and below each Facing: what lets the new-game page's Facings fit above Start game (`FacingPagesFitTest`). */
+    val PADDING_V: Dp = 6.dp
 }
 
 /** The Moves page (F11): SAN in two columns, one row per Move number, scrolled by the wheel. */

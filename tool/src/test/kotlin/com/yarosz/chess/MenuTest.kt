@@ -71,7 +71,7 @@ class MenuTest {
     @Test
     fun `the In-person Menu holds Agree to a draw, Resign, Takeback, the Facing, Moves and New game, then Pieces (PV99, PV100)`() {
         val fresh = InPersonMenu.of(inPerson())
-        assertEquals(listOf("Agree to a draw", "Resign", "Board · Pass", "Moves", "New game"), fresh.map { it.text }, "no Takeback before a Move")
+        assertEquals(listOf("Agree to a draw", "Resign", "Phone · Hand it over", "Moves", "New game"), fresh.map { it.text }, "no Takeback before a Move")
         val played = InPersonMenu.of(inPerson(Facing.PASS, "e2e4"))
         assertEquals(
             listOf(InPersonMenuEntry.AGREE_DRAW, InPersonMenuEntry.RESIGN, InPersonMenuEntry.TAKEBACK, InPersonMenuEntry.FACING, InPersonMenuEntry.MOVES, InPersonMenuEntry.NEW_GAME),
@@ -86,14 +86,23 @@ class MenuTest {
     }
 
     @Test
-    fun `the In-person Menu has Flip board only when Fixed, and its Facing row cycles Pass, Across the table, Fixed (PV99)`() {
-        assertEquals("Board · Across the table", InPersonMenu.of(inPerson(Facing.ACROSS)).single { it.entry == InPersonMenuEntry.FACING }.text)
-        for (facing in Facing.entries) {
-            val entries = InPersonMenu.of(inPerson(facing)).mapNotNull { it.entry }
-            assertEquals(facing == Facing.FIXED, InPersonMenuEntry.FLIP in entries, "$facing")
-            if (facing == Facing.FIXED) assertEquals(entries.indexOf(InPersonMenuEntry.FACING) - 1, entries.indexOf(InPersonMenuEntry.FLIP), "Flip board just above the Facing")
+    fun `the In-person Menu's Phone row stays in one place for every Facing (PV99)`() {
+        assertEquals("Phone · Slide it across", InPersonMenu.of(inPerson(Facing.ACROSS)).single { it.entry == InPersonMenuEntry.FACING }.text)
+        for (ucis in listOf(emptyArray<String>(), arrayOf("e2e4"), arrayOf("f2f3", "e7e5", "g2g4", "d8h4"))) {
+            val rows = Facing.entries.map { InPersonMenu.of(inPerson(it, *ucis)).map { row -> row.entry } }
+            assertEquals(1, rows.toSet().size, "the same rows after ${ucis.toList()}")
         }
-        assertEquals(listOf(Facing.ACROSS, Facing.FIXED, Facing.PASS), Facing.entries.map(InPersonMenu::next))
+    }
+
+    @Test
+    fun `Slide it across turns the In-person Menu and every page under it, and no other page (PV99)`() {
+        val inPersonPages = setOf(MenuPage.IN_PERSON_MENU, MenuPage.IN_PERSON_NEW_GAME, MenuPage.IN_PERSON_FACING, MenuPage.IN_PERSON_MOVES)
+        val black = inPerson(Facing.ACROSS, "e2e4")
+        val resigned = InPersonFlow.resign(InPersonFlow.resign(black))
+        for (page in MenuPage.entries) {
+            assertEquals(page in inPersonPages, page.turned(black), "$page on Black's Move")
+            for (state in listOf(inPerson(Facing.ACROSS), inPerson(Facing.PASS, "e2e4"), resigned, null)) assertFalse(page.turned(state), "$page")
+        }
     }
 
     @Test
@@ -102,9 +111,9 @@ class MenuTest {
         assertEquals(MenuItem(UiCopy.RESIGN_CONFIRM, InPersonMenuEntry.RESIGN), confirming[1])
 
         val mated = InPersonMenu.of(inPerson(Facing.PASS, "f2f3", "e7e5", "g2g4", "d8h4"))
-        assertEquals(listOf("Takeback", "Board · Pass", "Moves", "New game"), mated.map { it.text }, "the mating Move can be taken back")
+        assertEquals(listOf("Takeback", "Phone · Hand it over", "Moves", "New game"), mated.map { it.text }, "the mating Move can be taken back")
         val resigned = InPersonMenu.of(InPersonFlow.resign(InPersonFlow.resign(inPerson(Facing.PASS, "e2e4"))))
-        assertEquals(listOf("Board · Pass", "Moves", "New game"), resigned.map { it.text }, "no Takeback after a resignation")
+        assertEquals(listOf("Phone · Hand it over", "Moves", "New game"), resigned.map { it.text }, "no Takeback after a resignation")
         assertTrue(InPersonMenu.of(InPersonFlow.open(null)).isEmpty(), "no Game, no Menu")
     }
 

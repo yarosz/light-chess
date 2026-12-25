@@ -20,6 +20,17 @@ CONTEXT.md, the ADRs, the decision log and the code, found the glossary behind P
   name with `settled(next)` (PV70's Contacts.settle); rename the first `movesToHistory`.
   `takesASlot` could read `holdsASlot`.
 
+## Play in person: the Facings, 2026-12-21 (decision log PV99, five amendments; draft PR #165, branch ui/facing-choice)
+
+Two Facings, named for what the players do with the phone: Hand it over and Slide it across. Keep it still
+and the In-person Flip board are gone; a saved FIXED reads as Hand it over. Slide it across turns the whole
+screen for Black's Move, Light's bars included, with one `graphicsLayer` at the root of the board and of its
+Menu's pages (`Turned.kt`; proven on the local branch probe/whole-screen-flip). The board is centred from the
+app window's real height: 1240 px on lp3-b, as on the emulator (measured 2026-12-21), where the squares stay on
+the same pixels for both Sides. Open, on the LP3: turning the physical wheel for each Side, and LightOS's volume,
+notification and call overlays (brightness draws none). DESIGN.md and the other fit tests still assume a 1168 px
+app area; that figure was not seen on lp3-b and is worth rechecking.
+
 ## Play in person, 2026-12-12 (decision log PV98-PV100; backlog 19; PR A docs, PR B feature stacked on it)
 
 Two people, one phone: the In-person Game (CONTEXT.md). PR A is the domain pass: the glossary term, Takeback and

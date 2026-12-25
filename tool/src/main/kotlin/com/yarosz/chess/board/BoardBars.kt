@@ -100,6 +100,13 @@ object BarLayout {
 
     fun titleMaxWidth(screenWidth: Dp): Dp = unit(screenWidth) * TITLE_MAX_WIDTH_UNITS
 
+    /**
+     * The board's top edge when the board is centred in an app area [appHeight] tall (PV99): turned 180
+     * degrees, the board covers the same glass, so no square moves between Moves. lp3-b's window is
+     * 1240 px, as the emulator's, so the board's top is at 50.67 dp, 10.67 dp below the top bar.
+     */
+    fun centredBoardTop(appHeight: Dp): Dp = (appHeight - POSITION_VIEW_SIZE) / 2
+
     /** The board's left edge, where the top Side's Captured Pieces start (P3, E12, J1). */
     fun boardSide(screenWidth: Dp): Dp = (screenWidth - POSITION_VIEW_SIZE) / 2
 

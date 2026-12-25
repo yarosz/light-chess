@@ -4,6 +4,14 @@ package com.yarosz.chess.board
 enum class Wheel {
     BACK, FORWARD, CLICK;
 
+    /** The same turn as the player across the table sees it, while the screen is turned (PV99): the wheel's directions swap. */
+    fun turned(turned: Boolean): Wheel = when {
+        !turned -> this
+        this == BACK -> FORWARD
+        this == FORWARD -> BACK
+        else -> this
+    }
+
     companion object {
         fun of(keyCode: Int): Wheel? = when (keyCode) {
             317 -> BACK

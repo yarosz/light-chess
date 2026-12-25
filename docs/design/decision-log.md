@@ -3539,6 +3539,110 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     table (Pass or Fixed) reads as it was, and an unknown value reads as Pass.
   Why: a phone handed over and a phone on the table are both how two people play one phone; Fixed
   serves two players who would rather read one board.
+- PV99 AMENDMENT, OWNER RULING (owner, voice memos 20261217-082023, 20261217-082206 and
+  20261217-082301 on the 0.7.9 preview, 2026-12-17, through the coordinator; AMENDS PV99's new-game row
+  and Menu row): the owner was "perplexed on what board pass means" and asked for "a better
+  descriptor", asked "Why is across the table flipping the board?", and found that cycling the Menu's
+  Board row to Fixed put Flip board above it, so the next tap landed on Flip board ("the board fixed
+  pass flip could be something that doesn't move"). Contradictions: PV99 named three Facings but never
+  said what each does, and its Menu row moved under the finger.
+  - The new-game page shows the three Facings as rows, each with one line saying what it does
+    ("Pass the phone after a Move.", "Lay the phone between you. The board turns to each player.",
+    "Flip board in the Menu turns it."), worded to fit one screen above Start game even with the note
+    that replaces a Game in progress (1, 2 and 1 lines; longer drafts scrolled). The chosen one is
+    marked as the computer's new-game choices are: its name underlined, the others lightened.
+  - The Menu's Board row opens the same list on its own page instead of cycling. A tap there sets the
+    Facing and the page stays; Back shows the Menu with the new Facing.
+  - Flip board (Fixed only) sits below the Board row, so nothing moves under the finger.
+  - Across the table draws as PV99 says; a redesign is a separate owner question.
+  - Code: `UiCopy.facingNote`, `FacingChoices`, `MenuPage.IN_PERSON_FACING`, `InPersonMenu.of`. Tests:
+    `MenuTest`, `FacingPagesFitTest`.
+  Why: a choice the player can't read is no choice, and a row that moves under the finger takes the
+  next tap somewhere else.
+- PV99 SECOND AMENDMENT, OWNER RULING (owner, on the same memos 20261217-082023 and 20261217-082206,
+  2026-12-17, through the coordinator; AMENDS the PV99 amendment's names and notes): the trouble is the
+  names, which should say what you do with the phone. "Across the table" covered two motions: turning
+  the phone around, which is Pass, and sliding it across without turning it, which is Across.
+  Contradiction: a name that fits two motions can't tell the players which Facing they want.
+  - The Facings are "Pass to the next player" (`Facing.PASS`), "Slide it across" (`Facing.ACROSS`) and
+    "Keep it still" (`Facing.FIXED`), in UI copy only. The coordinator's first name for PASS, "Turn it
+    around", went to the owner on the preview, who renamed it "pass to next player" (2026-12-18; "the"
+    added for the sentence). The enum and `in-person.json` keep PASS, ACROSS and FIXED,
+    so saved Facings read as before.
+  - The notes say what the board does, since the name now says what the players do: "Your pieces are
+    at the bottom.", "The pieces turn to face the player to move." (from the fourth amendment) and "Flip
+    board in the Menu turns it." The owner's drafts ran 3, 4 and 2 lines; over a Game in progress the page has room for
+    4 note lines above Start game (`FacingPagesFitTest`), so each keeps the draft's board sentence and
+    drops the motion sentence the name now carries (1, 2 and 1 lines).
+  - The replace note under them is set in the notes' closer lines (`NoticeLine`), not a `MenuLine`'s
+    looser ones, which read as a spacing slip under the Facings (coordinator, on the preview).
+  - Code: `UiCopy.facingName`, `UiCopy.facingNote`. Tests: `StripFitTest`, `MenuTest`,
+    `FacingPagesFitTest`.
+  Why: the players choose by what they will do with the phone, so the name says that, and the note
+  says what the board does in answer.
+- PV99 THIRD AMENDMENT, COORDINATOR RULING FOR THE OWNER TO REVIEW (owner memo 20261217-082206, "Why
+  is across the table flipping the board?", and the owner's report on the 66b5522 preview, 2026-12-18,
+  through the coordinator; AMENDS PV99's Across and the first amendment's "Across the table draws as
+  PV99 says"): turning the whole drawing 180 degrees while Black is to move put Black's pieces at the
+  physical bottom, the White end, so Black had to reach over White's pieces. Contradiction: a Facing
+  for a phone that lies still between the players moved the board under them.
+  - Slide it across never moves the board. White is at the physical bottom whoever is to move. White's
+    pieces are upright, and Black's are each drawn turned 180 degrees on their own squares, so they
+    face Black at the top. Nothing changes between Moves.
+  - The squares stay put, so touch maps as for any board with White at the bottom. The lifted piece
+    of a drag shows one square beyond the finger as its player sees it: above for White, below for
+    Black. Black's promotion picker shows its pieces upside down too.
+  - The edge labels stay as White reads them, for now.
+  - Switching to Keep it still from Slide it across keeps White at the bottom.
+  - Note: "Each player's pieces face them."
+  - Code: `FacingView.upsideDown`, `Facing.view`, `PositionView`'s `upsideDown`. Tests:
+    `InPersonFlowTest`.
+  Why: two people across a table each read their own pieces from their own side, and a board that
+  never moves never makes either of them reach across.
+- PV99 FOURTH AMENDMENT, OWNER RULING (owner, on a top-down mock of the Facings, 2026-12-21, through the
+  coordinator; AMENDS the third amendment's pieces and note): with each Side's pieces always facing
+  their own player, it "looks very odd when viewing the opponent's pieces during their turn".
+  Contradiction: the player to move reads the whole Position, and half of it was upside down.
+  - In Slide it across every piece faces the player to move: upright while White is to move, each turned
+    180 degrees on its own square while Black is. They turn as the Move is played or taken back.
+  - The board and squares still never move, White at the physical bottom, so touch maps as before, and
+    the edge labels stay as White reads them.
+  - The lifted piece of a drag and the promotion picker face the Side to move, as the other pieces do.
+  - Review stepping back keeps the latest Position's Side to move, as PV99 says for the board.
+  - Note: "The pieces turn to face the player to move."
+  - Code: `FacingView.upsideDown` and `PositionView`'s `upsideDown` are now true or false for every
+    piece, no longer a Side. Tests: `InPersonFlowTest`, `FacingPagesFitTest`.
+  Why: the player to move is the one who has to read the board, all of it.
+- PV99 FIFTH AMENDMENT, OWNER RULING (owner, 2026-12-21, through the coordinator, after the
+  whole-screen probe; AMENDS PV99's three Facings and the earlier amendments' names, notes and Menu rows;
+  SUPERSEDES the third and fourth amendments' drawing of Slide it across): turning pieces on a still
+  board left the status, the buttons, the Menu and the edge labels upside down for Black.
+  Contradiction: a screen that faces the player to move only in part.
+  - There are two Facings. "Keep it still" (`Facing.FIXED`) and the In-person Menu's Flip board are
+    removed. A saved FIXED reads as PASS, as any unknown Facing does, and `flipped` is ignored. The
+    computer's Flip board (D10) stays.
+  - PASS is "Hand it over", noted "Your pieces are at the bottom." ACROSS stays "Slide it across", noted
+    "The screen rotates to face the player to move." (owner, 2026-12-25; first "turns"). The Menu row reads "Phone · <name>" and opens the
+    page titled "Phone".
+  - Slide it across turns the whole screen 180 degrees while Black is to move, Light's bars included, and
+    draws the board as Hand it over does. It is one `graphicsLayer` at the root of our screen. Light's
+    plugin refuses `requestedOrientation`.
+  - The board is centred in the app area for both Sides to move, so no square moves on the glass. On
+    lp3-b the app window is the full 1080 x 1240 px, as on the emulator (measured 2026-12-21), so the
+    board's top is at 152 px, 50.67 dp: 10.67 dp below the 40 dp top bar.
+  - The board, the Menu and every page under it (Phone, Moves, New game) follow the Side to move in the
+    latest Position, so Back from a page to the Menu stays turned, and Review and Moves never turn
+    anything. Home and every page outside the Game is upright; the board opened again on Black's Move is
+    turned.
+  - The screen is upright for a new Game, at once on switching to Hand it over, and once the Game ends
+    (checkmate, stalemate, resignation or draw), with White at the bottom. A Takeback follows the new Side
+    to move, also when it reopens an ended Game.
+  - While the screen is turned the wheel's directions swap, so back in Review feels the same to both
+    players. On the Menu's pages the wheel stays LightOS's, for brightness (PV80).
+  - Code: `Facing.view`, `FacingView.turned`, `Modifier.turned`, `MenuPage.turned`, `Wheel.turned`,
+    `BarLayout.centredBoardTop`. Tests: `InPersonFlowTest`, `MenuTest`, `ReviewTest`, `StripFitTest`,
+    `FacingPagesFitTest`.
+  Why: the player to move reads and touches the whole screen, not only the pieces.
 - PV100 RULING (owner, grilling Q5, Q6 and Q4; backlog coordinator 2026-12-12; EXTENDS X1 and B5 to
   In-person Games):
   - Takeback takes back one Move, whichever Side played it, from the action row, with no asking. It

@@ -546,19 +546,39 @@ An In-person Game's row has "In person" where the Level goes and names the Resul
 "2026.12.12 · In person · White won" ("White won", "Black won", "Draw" or "Unfinished"). Its Review opens
 with White at the bottom.
 
-An In-person Game's board has a Facing (PV99), a row on its new-game page and in its Menu: "Board ·
-Pass" (the default; the Side to move at the bottom, for a phone handed over), "Board · Across the
-table" (White at the bottom, the whole board drawing turned 180 degrees while Black is to move, for a
-phone on the table; Light's bars stay put) and "Board · Fixed" (Flip board in the Menu). Each row,
-for example "Across the table", fits one Menu line.
+An In-person Game has a Facing (PV99, amended five times, last on 2026-12-21). Each name says what the
+players do with the phone:
+- "Hand it over" (the default): the Side to move is at the bottom, for a phone handed or turned to face
+  the next player.
+- "Slide it across": for a phone slid across the table unturned. While Black is to move, the whole screen
+  is turned 180 degrees, Light's bars included, and drawn as in Hand it over. The board is centred in the
+  app area, so its squares never move on the glass.
+
+Slide it across turns the board, its Menu and every page under it (Phone, Moves, New game) for the Side to
+move in the latest Position; Review never turns anything. The screen is upright once the Game ends, for a
+new Game, and at once on switching to Hand it over. Home and everything outside the Game is never turned.
+While the screen is turned, the wheel's directions swap in Review; on the Menu's pages the wheel is
+LightOS's (PV80) and does not swap.
+
+The new-game page and the Facing page list both, each name over a lightened line saying what the screen
+does:
+- "Hand it over": "Your pieces are at the bottom."
+- "Slide it across": "The screen rotates to face the player to move."
+
+The chosen name is underlined and the other lightened, as on the computer's new-game page; name and
+line are one tap target, and a tap changes only the marks. The line is `Copy` in the one-time pages'
+closer lines, as is the replace note below them over a Game in progress, so all of it fits above
+"START GAME" (`FacingPagesFitTest`). The Menu shows the Facing as
+one row, "Phone · Hand it over", which opens the Facing page (titled "Phone"); a tap there sets the Facing and
+the page stays.
 
 "Play in person", Home's row after Play the computer (PV98), returns to the In-person Game in progress,
-else opens its new-game page: the Facing row and "START GAME" in its bottom bar (LD2), no colour and no
+else opens its new-game page: the two Facings and "START GAME" in its bottom bar (LD2), no colour and no
 Level. Its board reads "White to move" or "Black to move", with Takeback in the action row once a Move
 is on the board (PV100), spoken "Take back the last Move": two people share the phone, so no "you"; at a Result it names the Side ("White won by checkmate", "Black resigned",
 "Draw agreed", the other draws as against the computer), with Takeback where a Move made the Result,
-then Next. Its Menu: "Agree to a draw" and Resign while the Game goes on, Takeback, Flip board (Fixed
-only), the Facing row (a tap goes to the next Facing), Moves, New game, then Pieces.
+then Next. Its Menu: "Agree to a draw" and Resign while the Game goes on, Takeback, the Phone row (it opens the
+Facing page), Moves, New game, then Pieces. It has no Flip board.
 
 ## Play a friend (v3 PR 2)
 
