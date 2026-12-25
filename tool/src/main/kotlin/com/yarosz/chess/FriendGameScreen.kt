@@ -152,7 +152,7 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
         touched()
         if (unseenMove != null) return land()
         if (review.active) {
-            if (touch is Touch.Tap) review = Review()
+            if (touch is Touch.Tap) reviewTo(Review())
             return
         }
         val step = input(game, state)?.touch(touch) ?: return
@@ -162,7 +162,17 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
 
     fun leaveReview() {
         touched()
-        review = Review()
+        reviewTo(Review())
+    }
+
+    /** Leaving Review shows the latest Position: a Move that arrived during it counts as drawn (PV103). */
+    private fun reviewTo(next: Review) {
+        val ended = review.active && !next.active
+        review = next
+        if (!ended) return
+        val ply = friends.state.value.game(gameId)?.log?.game?.ply ?: return
+        drawn = ply
+        friends.animated(gameId, ply)
     }
 
     override fun onWheel(key: Wheel): Boolean {
@@ -174,7 +184,7 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
         }
         val next = review.wheel(key, log.game.ply) ?: return false
         touched()
-        review = next
+        reviewTo(next)
         return true
     }
 

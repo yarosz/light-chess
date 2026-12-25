@@ -322,7 +322,8 @@ class GameOwner(
             val next = GameFlow.computerMoved(now, turn, uci, score)
             thinking = null
             if (next === now) return@launch
-            next.record?.game?.moves?.lastOrNull()?.let(::slide)
+            // Under the Menu nothing slides: the board replays the reply when it shows (PV103).
+            next.record?.game?.moves?.lastOrNull()?.let { if (shown) slide(it) else clearSlide() }
             set(next, unseen = next.record?.game?.ply.takeIf { !shown })
         }
         thinking = job

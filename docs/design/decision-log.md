@@ -3736,7 +3736,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     checking Move waits for it to land too.
   - The wheel, a touch on the board, the Menu, leaving or a pause during the hold or the slide land it
     at the latest Position; it counts as seen and never plays again. The wheel only lands it.
-  - Nothing plays in Review, nor over a Move of the user's not yet stored (PV43).
+  - Nothing plays in Review, nor over a Move of the user's not yet stored (PV43). A Move that arrives
+    during Review counts as seen: leaving Review shows it where it landed, and it never plays later.
   - With the phone's animations off (animator duration scale 0): no hold and no slide, the board is at
     the latest Position at once.
   - The hold counts from when the window has focus, so a return to Chess doesn't spend it while the
@@ -3748,7 +3749,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     piece at its start; before, the landed Position showed for one frame before every slide.
   - Play the computer: it slides its reply live (F11), and stops thinking when the board leaves or the
     Tool pauses (B6). The one reply that lands unseen is the one under its own Menu (contradiction 3: it
-    thinks behind it): that reply plays the same way when the board shows again. Kept in memory only.
+    thinks behind it): that reply plays the same way when the board shows again, and only then: nothing
+    slides under the Menu. Kept in memory only.
   - Not affected: Puzzles (the setup Move already slides, A5), In-person Games (both players are there),
     Games Review.
   - Code: `board/UnseenMove.kt` (`UnseenMove.missed`, `UnseenMoveClock`), `FriendGameViewModel.arrived`,

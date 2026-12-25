@@ -119,11 +119,16 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
         game.resume()
     }
 
-    /** The board came on screen (PV103): the computer's reply that landed while it was off screen replays. */
+    /**
+     * The board came on screen (PV103): the computer's reply that landed while it was off screen
+     * replays, unless Review shows an earlier Position, as on Play online.
+     */
     fun arrived() {
         game.shown(true)
         val ply = game.unseenReply()
-        val move = ply?.let { game.state.value?.record?.game?.moves?.getOrNull(it - 1) }
+        val state = game.state.value ?: return
+        if (review(state).active) return
+        val move = ply?.let { state.record?.game?.moves?.getOrNull(it - 1) }
         if (ply != null && move != null) unseenMove = UnseenMove(ply, move, holding = true, id = ++slides)
     }
 

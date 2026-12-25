@@ -15,6 +15,7 @@ import com.yarosz.chess.rules.Side
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -25,6 +26,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 
 /** PV103 on Play online: the opponent's Move this phone hasn't drawn moving replays, once per Move. */
 class UnseenMoveOnlineTest {
@@ -44,8 +47,13 @@ class UnseenMoveOnlineTest {
         override fun cancel() {}
     }
 
+    /** The board's wake timer runs on the main dispatcher, which a JVM test doesn't have. */
+    @BeforeTest
+    fun main() = Dispatchers.setMain(Dispatchers.Unconfined)
+
     @AfterTest
     fun clean() {
+        Dispatchers.resetMain()
         dir.deleteRecursively()
         friend.clean()
         other.clean()
@@ -173,6 +181,24 @@ class UnseenMoveOnlineTest {
         assertNull(vm.unseenMove, "the screen went off: the board is at its latest Position")
         vm.arrived()
         assertNull(vm.unseenMove, "and the Move doesn't unseenMove again")
+    }
+
+    @Test
+    fun `a Move that arrives during Review counts as seen once Review ends`() {
+        val owner = owner()
+        val id = joined(owner)
+        owner.plays(id, "e2e4")
+        val vm = FriendGameViewModel(owner, id)
+        vm.arrived()
+        assertTrue(vm.press(317), "the wheel enters Review")
+        theyPlay(id, "e7e5")
+        runBlocking { owner.syncNow() }
+        vm.moved()
+        assertNull(vm.unseenMove, "nothing replays during Review")
+        assertTrue(vm.press(319), "a click leaves Review: the board shows the Move where it landed")
+        vm.arrived()
+        assertNull(vm.unseenMove, "so it doesn't replay when the board shows again")
+        assertEquals(2, CorrespondenceStore(dir).load()?.animatedPly?.get(id))
     }
 
     @Test

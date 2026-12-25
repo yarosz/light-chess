@@ -44,11 +44,14 @@ class GameOwnerTest {
     class HeldEngine : Engine {
         val searches = Semaphore(0)
 
+        /** The Move every search answers. */
+        @Volatile var best = "e2e4"
+
         override fun search(request: SearchRequest, handle: StopHandle, progress: (SearchProgress) -> Unit): SearchResult {
             searches.release()
             val deadline = System.currentTimeMillis() + 10_000
             while (!handle.stopped && System.currentTimeMillis() < deadline) Thread.sleep(2)
-            return SearchResult("e2e4", 0, 1, 1, 0, fallback = false)
+            return SearchResult(best, 0, 1, 1, 0, fallback = false)
         }
 
         override fun stop(handle: StopHandle) {
@@ -164,6 +167,7 @@ class GameOwnerTest {
     @Test
     fun `the computer's Move slides in once, so a board back from its Menu doesn't unseenMove it`() {
         val game = owner()
+        game.shown(true)
         game.resume()
         // The user plays Black: the computer moves first, and Move now ends its search at once.
         assertTrue(game.start(GameChoices(level = 1, side = SideChoice.BLACK)))
@@ -181,6 +185,7 @@ class GameOwnerTest {
     @Test
     fun `the user's Move made by tap-tap slides in over the computer's slide, then is gone (Z1)`() {
         val game = owner()
+        game.shown(true)
         game.resume()
         assertTrue(game.start(GameChoices(level = 1, side = SideChoice.BLACK)))
         assertTrue(engine.searches.tryAcquire(5, TimeUnit.SECONDS), "the computer is thinking")
@@ -291,6 +296,38 @@ class GameOwnerTest {
         again.arrived()
         assertNull(again.unseenMove, "a new Game from the Menu replaces the Game the reply was in")
         replaced.pause()
+    }
+
+    @Test
+    fun `a reply that lands under the Menu slides nothing there, so it can't slide again when the board shows (PV103)`() {
+        val game = owner()
+        val vm = GameViewModel(game)
+        replyLanding(game, vm, shown = false)
+        assertNull(game.motion.value, "no slide played under the Menu")
+        vm.arrived()
+        vm.land()
+        assertNull(game.motion.value, "landing early leaves no slide behind it")
+        game.pause()
+    }
+
+    @Test
+    fun `a reply that lands under the Menu while Review shows doesn't replay, and the wheel still steps Review (PV103)`() {
+        val game = owner()
+        val vm = GameViewModel(game)
+        replyLanding(game, vm, shown = true)
+        game.play(Move(sq("e7"), sq("e5")), slide = false)
+        assertTrue(engine.searches.tryAcquire(5, TimeUnit.SECONDS), "the computer is thinking")
+        assertTrue(vm.press(317))
+        assertEquals(1, vm.review(game.now()).ply, "Review shows the Position before Black's Move")
+        game.shown(false)
+        engine.best = "g1f3"
+        game.moveNow()
+        waitFor("the computer's reply") { game.now().record?.game?.ply == 3 }
+        vm.arrived()
+        assertNull(vm.unseenMove, "Review shows an earlier Position: nothing replays")
+        assertTrue(vm.press(317))
+        assertEquals(0, vm.review(game.now()).ply, "the wheel steps Review back")
+        game.pause()
     }
 
     @Test
