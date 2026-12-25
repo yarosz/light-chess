@@ -4019,3 +4019,20 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     `Route.GAME_CANCEL`, `ErrorCode.MOVE_PLAYED`, `CANCEL_TOO_EARLY`, `CANCEL_NOT_ALLOWED`,
     `Correspondence.cancelServed`, `Protocol.atLeast`, `CorrespondenceGame.cancelLost`. Tests:
     `CancelGameTest`, `MenuTest`, `RequestsV3Test`.
+
+## The invite page opens the board (owner, 2026-12-25)
+- PV104 RULING (owner, 2026-12-25): "If someone joins while the invite screen is up, it should allow them
+  to jump right in." AMENDS W6 and N6. The invite page was meant to open the board once the friend took the
+  Seat, but nothing read the Relay while it stayed on screen. A friend who joined was seen only at the next
+  sync (another screen, a resume, the background job), so the page kept waiting.
+  - The invite page reads its invite alone every 15 seconds, by PV28's rule and as the Sent page does
+    (PV79): on screen, the Tool in front, and 5 minutes from the last touch at most (contradiction 4). One read
+    at a time: a slow one is not joined by the next, so Cancel waits for one at most. A rematch offer's invite page does the same.
+  - Once the read finds the Game started, the board opens by itself, at the user's Move if they have White.
+    Back from it goes to Play online.
+  - A player who left the page is taken nowhere: the page's reads stop, and the Game is a row on Play online.
+    An invite that ended meanwhile (48 hours) closes its page, as before.
+    Under the invite's Menu the reads stop too; back on the page, it reads at once and opens the board.
+  - An invite whose cancel waits to send isn't read by the page: the sync sends the cancel (V12).
+  - No socket: U6 and ADR 0004 rule 2 stand, an invite opens none.
+  - Code: `FriendViewModel.joined`, `poll`, `FriendOwner.readInvite`. Tests: `FriendOwnerTest`.

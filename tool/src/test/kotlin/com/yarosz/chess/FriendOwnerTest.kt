@@ -36,6 +36,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -76,11 +77,15 @@ class FriendOwnerTest {
         var offline = false
         var cancelled = false
 
+        /** While set, a request waits for it, as on a stalled network. */
+        var stall: CompletableDeferred<Unit>? = null
+
         /** A response that stands in for every answer while set: a 5xx, Cloudflare's own 429 page. */
         var outage: RelayResponse? = null
         override suspend fun exchange(request: RelayRequest): RelayResponse {
             calls++
             if (cancelled) throw CancellationException("the job was stopped")
+            stall?.await()
             if (offline) throw IOException("offline")
             outage?.let { return it }
             return relay.handle(request)
@@ -769,6 +774,33 @@ class FriendOwnerTest {
         owner.cancelInvite(page.gameId!!)
         transport.offline = false
         assertEquals(0, reads(), "the sync sends the cancel; the page doesn't read past it")
+    }
+
+    @Test
+    fun `on a stalled network the invite page's reads don't queue ahead of the player's Cancel (PV104)`() {
+        val owner = owner()
+        val page = invitePage(owner)
+        val stall = CompletableDeferred<Unit>()
+        transport.stall = stall
+        transport.calls = 0
+        repeat(3) { page.pollOnce() }
+        owner.cancelInvite(page.gameId!!)
+        transport.stall = null
+        stall.complete(Unit)
+        assertEquals(2, transport.calls, "one read, then the cancel")
+        assertNull(owner.state.value.game(page.gameId!!))
+    }
+
+    @Test
+    fun `the invite page's reads leave the send job alone while something else waits to send (PV104)`() {
+        val owner = owner()
+        val page = invitePage(owner)
+        transport.offline = true
+        owner.findOpponent(3)
+        assertTrue("soon" in jobs.calls)
+        jobs.calls.clear()
+        page.pollOnce()
+        assertFalse("soon" in jobs.calls, "enqueueing it again would replace a running one")
     }
 
     @Test
