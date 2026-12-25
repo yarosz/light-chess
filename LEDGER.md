@@ -1,5 +1,13 @@
 # Ledger
 
+## The invite page opens the board when the friend joins, 2026-12-25 (decision log PV104; branch fix/invite-join, for 0.8.0)
+
+The owner stayed on the Invite Code and never saw the friend join: nothing read the Relay while the page was up.
+It now reads its invite every 15 s by PV28's rule, and the board opens. Seen on staging with a script as the
+friend: before, still "Expires in 48h" after 25 s; after, the board opens within one read. Open, all older than
+this change: a friend who joins and cancels between two reads leaves the page saying "Rematch sent"; a declined
+rematch shows there only after a full sync; the Ticket's and the Sent page's reads can still queue on a slow network.
+
 ## Domain pass after tonight's work, 2026-12-13 (#144, #146 to #150; AGENTS.md "Domain pass")
 
 domain-drift reported 0 unresolved before and after. The grilling pass, answered by an Opus agent from
