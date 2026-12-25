@@ -284,14 +284,15 @@ class GameOwner(
      * History already holds: the move runs on [io] and removes them meanwhile, and a plain write would
      * put them back (PV97).
      */
-    private fun set(proposed: GameState) {
+    private fun set(proposed: GameState, unseen: Int? = null) {
+        // Before the write: a reader that sees the new Game also sees its unseen reply.
+        if (proposed.record?.game != states.value?.record?.game) unseenReply = unseen
         var before: GameState? = null
         val next = states.updateAndGet { current ->
             before = current
             writing?.invoke(current)
             unmoved(proposed)
         }!!
-        if (next.record?.game != before?.record?.game) unseenReply = null
         if (next.data != before?.data) {
             if (next.data.finished != before?.data?.finished) refreshHistory()
             scope.launch(io) {
@@ -322,8 +323,7 @@ class GameOwner(
             thinking = null
             if (next === now) return@launch
             next.record?.game?.moves?.lastOrNull()?.let(::slide)
-            set(next)
-            if (!shown) unseenReply = next.record?.game?.ply
+            set(next, unseen = next.record?.game?.ply.takeIf { !shown })
         }
         thinking = job
         job.invokeOnCompletion { if (thinking === job) thinking = null }
