@@ -42,7 +42,7 @@ data class LatestMove(val ply: Int, val move: Move?, val theirs: Boolean, val ga
  *
  * The Ply drawn is unknown until the board's first loaded state, which seeds it without playing:
  * from its owner's [known] Ply, else (a Game this build hasn't drawn) one short of the latest only
- * while it has [unseenNews], else the latest. A new Game in the same board has drawn nothing (Ply 0).
+ * while its Unseen News is that Move itself ([moveUnseen]), else the latest. A new Game in the same board has drawn nothing (Ply 0).
  * It then counts as drawn (and the owner is told at once, through [drew]) only when the board shows
  * it at its latest Position: the slide lands, the user cuts the hold or the slide on the visible
  * board, Review ends on it, or there is nothing to play. A board covered or paused mid-hold has drawn
@@ -52,7 +52,7 @@ data class LatestMove(val ply: Int, val move: Move?, val theirs: Boolean, val ga
 class UnseenMoves(
     private val liveMs: Int = Motion.MS,
     private val known: (game: Long) -> Int? = { null },
-    private val unseenNews: () -> Boolean = { false },
+    private val moveUnseen: () -> Boolean = { false },
     private val drew: (game: Long, ply: Int) -> Unit = { _, _ -> },
 ) {
     /** What the board plays now: null, or the Unseen Move holding or sliding. */
@@ -118,7 +118,7 @@ class UnseenMoves(
             told = owned != null
             drawn = owned ?: when {
                 before != null -> 0
-                unseenNews() && next.theirs -> next.ply - 1
+                moveUnseen() && next.theirs -> next.ply - 1
                 else -> next.ply
             }
             now = null

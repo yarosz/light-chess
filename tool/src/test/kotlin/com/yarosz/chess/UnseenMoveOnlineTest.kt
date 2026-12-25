@@ -318,6 +318,27 @@ class UnseenMoveOnlineTest {
     }
 
     @Test
+    fun `after the update, Unseen News that isn't the opponent's Move itself doesn't replay it`() {
+        val owner = owner()
+        val id = joined(owner)
+        owner.plays(id, "e2e4")
+        theyPlay(id, "e7e5")
+        runBlocking { owner.syncNow(fromJob = true) }
+        // The Move was seen on the build before: its board cleared the asterisk.
+        owner.attend(this, true, id)
+        owner.attend(this, false)
+        assertFalse(owner.unseen(id))
+        runBlocking {
+            friend.c.syncAll()
+            friend.c.offerDraw(id)
+            owner.syncNow(fromJob = true)
+        }
+        assertTrue(owner.unseen(id), "the draw offer is Unseen News")
+        assertNull(CorrespondenceStore(dir).load()?.animatedPly?.get(id), "no Ply drawn yet: as after the update")
+        assertNull(FriendGameViewModel(owner, id).also { it.arrived() }.unseenMove, "the Move may have been seen on the build before")
+    }
+
+    @Test
     fun `the Ply drawn leaves the file with its Game, and a file from before reads as none drawn`() {
         val owner = owner()
         val id = joined(owner)

@@ -513,6 +513,9 @@ class FriendOwner(
     /** [gameId] has Unseen News (PV62): read before its board attends, which clears it. */
     fun unseen(gameId: String): Boolean = notifications?.data?.value?.unseenGames?.contains(gameId) == true
 
+    /** [gameId]'s Unseen News includes the opponent's Move, not only an offer, an ask or a Reminder after it (PV103). */
+    fun moveUnseen(gameId: String): Boolean = notifications?.data?.value?.moveGames?.contains(gameId) == true
+
     /** The one-time notice was shown (PV1). */
     fun noticeSeen() = run(null, notify = false) { correspondence.noticeSeen() }
 

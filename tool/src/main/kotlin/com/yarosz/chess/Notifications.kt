@@ -93,6 +93,12 @@ data class NotificationData(
     val unseenGames: Set<String> = unseen.keys,
     /** The Games in [unseenGames] only for a fax-number ask: beta off takes their asterisk (PV79), and no other. */
     val faxOnlyGames: Set<String> = emptySet(),
+    /**
+     * The Games in [unseenGames] whose news includes an opponent's Move: one that arrived after the
+     * board last showed, so the board plays it (PV103). Missing from a file from before: the Games
+     * whose notification tells of a Move.
+     */
+    val moveGames: Set<String> = unseen.filterValues { it.kind == NotificationKind.MOVE }.keys,
     val reminded: Map<String, Reminded> = emptyMap(),
     /** The switches the user changed from their [NotificationGroup.on]. */
     val switches: Map<NotificationGroup, Boolean> = emptyMap(),
@@ -180,6 +186,10 @@ object NotificationRules {
         }
         return out
     }
+
+    /** An opponent's Move arrived in [game] since [before] (null: a Game that wasn't there). */
+    fun moved(before: CorrespondenceGame?, game: CorrespondenceGame): Boolean =
+        game.entries.drop(before?.entries?.size ?: 0).any { it.side == game.seat.side.opponent && it.entryKind == EntryKind.MOVE }
 
     /**
      * The Games whose ask to exchange fax numbers lapsed unanswered between [before] and [after]: the other
@@ -407,6 +417,7 @@ class NotificationCenter(
             .filterValues { faxNumbers || it.kind !in FAX_KINDS }
         val news = allNews.filterValues { data.isOn(it.kind.group) }
         val lapsedAsks = NotificationRules.lapsedAsks(previous, games)
+        val moved = games.filter { game -> NotificationRules.moved(previous.firstOrNull { it.gameId == game.gameId }, game) }.map { it.gameId }
         previous = games
         previousTicket = ticket
         previousContacts = contacts
@@ -446,7 +457,7 @@ class NotificationCenter(
         unseenGames.removeAll(attending.values.filterNotNull().toSet())
         if (attending.isNotEmpty()) unseen.clear()
         faxOnly.retainAll(unseenGames)
-        save(data.copy(unseen = unseen, unseenGames = unseenGames, faxOnlyGames = faxOnly, reminded = reminded))
+        save(data.copy(unseen = unseen, unseenGames = unseenGames, faxOnlyGames = faxOnly, moveGames = (data.moveGames + moved).intersect(unseenGames), reminded = reminded))
     }
 
     /**
@@ -485,7 +496,7 @@ class NotificationCenter(
         attending[key] = gameId
         val data = datas.value
         if (data.posted != null) notifier.cancel()
-        save(data.copy(unseen = emptyMap(), unseenGames = if (gameId == null) data.unseenGames else data.unseenGames - gameId, posted = null))
+        save(data.copy(unseen = emptyMap(), unseenGames = if (gameId == null) data.unseenGames else data.unseenGames - gameId, moveGames = data.moveGames - setOfNotNull(gameId), posted = null))
     }
 
     /** The Tool left the screen: nothing of Play online shows any more. */

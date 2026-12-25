@@ -3726,8 +3726,9 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     miss").
   - Kept: `correspondence.json`'s `animatedPly`, per Game the highest Ply its board has drawn at its
     latest Position; a Game leaving the file takes its entry with it (every save). A Game this build
-    hasn't drawn yet (as after the update that brings this) replays only while it has Unseen News
-    (PV62): a Move seen on the build before doesn't play again.
+    hasn't drawn yet (as after the update that brings this) replays only while its Unseen News (PV62)
+    includes that Move (`NotificationData.moveGames`): a Move seen on the build before doesn't play
+    again, even when an offer, a fax-number ask, a Result or a Reminder that came after it is unseen.
   - A Game the Move ended (checkmate, or a Result after it) plays that Move too, and its status shows
     the Result once the Move lands. The status is still spoken from the start: only its drawing is
     skipped, so TalkBack reads the same text with or without the hold. Not an alpha of 0: Compose leaves
@@ -3768,7 +3769,7 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     `FriendOwner.unseen`, `BoardTopBar`'s `quiet`. Tests: `UnseenMovesTest`, `UnseenMoveOnlineTest`,
     `GameOwnerTest`.
   - The Ply drawn is unknown until the board's first loaded state, which seeds it without playing
-    (from the owner's Ply, else one short of the latest only with Unseen News, else the latest; a new
+    (from the owner's Ply, else one short of the latest only while the Unseen News includes that Move, else the latest; a new
     Game in the same board starts at Ply 0). The owner keeps it in memory at once and the file catches
     up, so a reopen during a slow sync knows it (amended 2026-12-25, after #152's third review).
 

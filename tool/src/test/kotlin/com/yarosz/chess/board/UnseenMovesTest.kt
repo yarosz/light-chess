@@ -89,13 +89,13 @@ class UnseenMovesTest {
     }
 
     @Test
-    fun `never drawn before (after the update), it plays only with Unseen News`() {
+    fun `never drawn before (after the update), it plays only while its Unseen News is that Move`() {
         UnseenMoves(drew = { _, ply -> drawn += ply }).apply {
             show(theirs(2), reviewing = false)
             assertNull(now)
         }
         assertEquals(listOf(2), drawn)
-        UnseenMoves(unseenNews = { true }).apply {
+        UnseenMoves(moveUnseen = { true }).apply {
             show(theirs(2), reviewing = false)
             assertEquals(2, now?.ply)
         }

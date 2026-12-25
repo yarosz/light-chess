@@ -94,7 +94,7 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
      */
     private val unseen = UnseenMoves(
         known = { friends.animatedPly(gameId) },
-        unseenNews = { friends.unseen(gameId) },
+        moveUnseen = { friends.moveUnseen(gameId) },
         drew = { _, ply -> if (ply > (friends.animatedPly(gameId) ?: -1)) friends.animated(gameId, ply) },
     )
 

@@ -355,6 +355,12 @@ class NotificationsTest {
         assertEquals(emptySet(), NotificationData.decode("""{"unseen":{"g1":{"kind":"MOVE","title":"t","text":"x"}},"unseenGames":[]}""")?.unseenGames)
     }
 
+    @Test
+    fun `a file from before this build counts as Move news only the Games its notification tells of a Move (PV103)`() {
+        val old = """{"unseen":{"g1":{"kind":"MOVE","title":"t","text":"x"},"g2":{"kind":"DRAW_OFFER","title":"t","text":"x"}},"unseenGames":["g1","g2","g3"]}"""
+        assertEquals(setOf("g1"), NotificationData.decode(old)?.moveGames)
+    }
+
     // ---- An offer Find an opponent hasn't shown (PV61, owner 2026-12-08) --------------------------
 
     /** Find an opponent's row on Play online as the user sees it. */
