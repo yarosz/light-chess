@@ -139,6 +139,10 @@ class FriendViewModel(
         return state.games.firstOrNull { it.seat.secret == secret }?.gameId
     }
 
+    /** The Game to open because the friend took the Seat while this page shows its invite (W6, PV104), or null. */
+    fun joined(state: FriendState): String? =
+        gameId?.takeIf { onScreen && page == FriendPage.INVITE && (state.game(it)?.stage ?: Stage.WAITING) != Stage.WAITING }
+
     /** A refused request's words, an unanswered one's by what the last request came to (PV41). */
     private fun refused(delivery: Delivery): String? =
         (delivery as? Delivery.Refused)?.let { UiCopy.refusal(it.reason, friends.state.value.reach) }
@@ -557,7 +561,8 @@ class FriendScreen(
                 value = friends.serverNow()
             }
         }
-        LaunchedEffect(game.stage) { if (game.stage != Stage.WAITING) goBack(FriendExit(game.gameId)) }
+        val joined = vm.joined(state)
+        LaunchedEffect(joined) { if (joined != null) goBack(FriendExit(joined)) }
         val code = game.invite?.code
         val strip = FriendStrip.invite(game, now, vm.confirming == FriendConfirm.CANCEL, state.notices[game.gameId]?.text, state.reach)
         Column(Modifier.fillMaxSize()) {
