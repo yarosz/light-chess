@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class UnseenMovesTest {
     private val move = Move(assertNotNull(Square.parse("e7")), assertNotNull(Square.parse("e5")))
     private val drawn = mutableListOf<Int>()
-    private val unseen = UnseenMoves(liveMs = 200) { drawn += it }
+    private val unseen = UnseenMoves(liveMs = 200, drew = { _, ply -> drawn += ply })
 
     private fun theirs(ply: Int) = LatestMove(ply, move, theirs = true)
     private fun mine(ply: Int) = LatestMove(ply, move, theirs = false)
@@ -90,18 +90,40 @@ class UnseenMovesTest {
 
     @Test
     fun `never drawn before (after the update), it plays only with Unseen News`() {
-        UnseenMoves { drawn += it }.apply {
-            show(theirs(2), reviewing = false, known = null, unseenNews = false)
+        UnseenMoves(drew = { _, ply -> drawn += ply }).apply {
+            show(theirs(2), reviewing = false)
             assertNull(now)
         }
         assertEquals(listOf(2), drawn)
-        UnseenMoves().apply {
-            show(theirs(2), reviewing = false, known = null, unseenNews = true)
+        UnseenMoves(unseenNews = { true }).apply {
+            show(theirs(2), reviewing = false)
             assertEquals(2, now?.ply)
         }
-        UnseenMoves().apply {
-            show(theirs(2), reviewing = false, known = 1, unseenNews = false)
-            assertEquals(2, now?.ply, "a Ply kept from before decides")
+        UnseenMoves(known = { 1 }).apply {
+            show(theirs(2), reviewing = false)
+            assertEquals(2, now?.ply, "the owner's Ply decides")
         }
+    }
+
+    @Test
+    fun `before the board's state loads nothing is drawn, and the first loaded state seeds it without playing`() {
+        unseen.show(null, reviewing = false)
+        assertNull(unseen.now)
+        assertEquals(emptyList(), drawn, "unknown, never Ply 0")
+        unseen.moved(theirs(30), reviewing = false)
+        assertNull(unseen.now, "an old Move from the file doesn't slide in")
+        assertEquals(listOf(30), drawn)
+    }
+
+    @Test
+    fun `a new Game in the same board has drawn nothing of it, and what the owner knows wins`() {
+        unseen.show(LatestMove(4, move, theirs = false, game = 1), reviewing = false)
+        unseen.hide()
+        unseen.show(LatestMove(1, move, theirs = true, game = 2), reviewing = false)
+        assertTrue(assertNotNull(unseen.now).holding, "the new Game's first Move, made under the Menu, holds")
+        val knows = UnseenMoves(known = { game -> 5.takeIf { game == 2L } })
+        knows.show(LatestMove(4, move, theirs = false, game = 1), reviewing = false)
+        knows.show(LatestMove(5, move, theirs = true, game = 2), reviewing = false)
+        assertNull(knows.now, "Ply 5 of Game 2 was drawn already")
     }
 }

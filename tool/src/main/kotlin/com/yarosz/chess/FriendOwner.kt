@@ -217,6 +217,9 @@ class FriendOwner(
     /** The beta switch (PV79): each change shows or hides the fax numbers at once. */
     beta: StateFlow<Boolean>? = null,
 ) {
+    /** Each board's Ply drawn, known at once; the file catches up behind the sync's lock (PV103). */
+    private val drawn = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
     private val states = MutableStateFlow(
         FriendState(
             correspondence.games, correspondence.seats, ticket = correspondence.ticket, noticeShown = correspondence.noticeShown,
@@ -499,10 +502,13 @@ class FriendOwner(
     }
 
     /** The highest Ply [gameId]'s board has drawn at its latest Position (PV103), or null before this build drew it. */
-    fun animatedPly(gameId: String): Int? = correspondence.animatedPly(gameId)
+    fun animatedPly(gameId: String): Int? = listOfNotNull(drawn[gameId], correspondence.animatedPly(gameId)).maxOrNull()
 
     /** [gameId]'s board drew Ply [ply] at its latest Position (PV103). */
-    fun animated(gameId: String, ply: Int) = run(null, notify = false) { correspondence.animated(gameId, ply) }
+    fun animated(gameId: String, ply: Int) {
+        drawn.merge(gameId, ply, ::maxOf)
+        run(null, notify = false) { correspondence.animated(gameId, ply) }
+    }
 
     /** [gameId] has Unseen News (PV62): read before its board attends, which clears it. */
     fun unseen(gameId: String): Boolean = notifications?.data?.value?.unseenGames?.contains(gameId) == true

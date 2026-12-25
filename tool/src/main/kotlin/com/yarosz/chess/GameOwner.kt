@@ -94,6 +94,9 @@ class GameOwner(
 
     private var paused = true
 
+    /** The Ply the board has drawn of the Game with this seed (PV103): kept here for the process, so it outlives the board. */
+    private var drawn: Pair<Long, Int>? = null
+
     private var thinking: Job? = null
     private var hinting: Job? = null
     private var hintTimer: Job? = null
@@ -243,6 +246,14 @@ class GameOwner(
         stopHint()
         val state = states.updateAndGet { it?.let(GameFlow::dropHint) } ?: return
         runCatching { store.save(state.data) }.onFailure { Log.w(TAG, "games.json save failed", it) }
+    }
+
+    /** The Ply the board has drawn of the Game with [seed], or null if it hasn't drawn that Game (PV103). */
+    fun drawnPly(seed: Long): Int? = drawn?.takeIf { it.first == seed }?.second
+
+    /** The board drew Ply [ply] of the Game with [seed] (PV103). */
+    fun drew(seed: Long, ply: Int) {
+        drawn = seed to ply
     }
 
     /** The game mode is on screen again: the computer's search runs again if it was thinking (B6). */

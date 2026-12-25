@@ -59,9 +59,17 @@ class UnseenMoveOnlineTest {
         other.clean()
     }
 
+    /** This phone's Games; each request to the Relay waits for [gate] when there is one. */
+    private fun correspondence(gate: java.util.concurrent.Semaphore? = null): Correspondence {
+        val transport = RelayTransport { request ->
+            gate?.let { it.acquire(); it.release() }
+            relay.exchange(request)
+        }
+        return Correspondence(RelayClient(transport), CorrespondenceStore(dir)) { relay.now }
+    }
+
     /** This phone's owner as the process makes it, reading [dir]: a second call is a relaunch. */
-    private fun owner(): FriendOwner {
-        val correspondence = Correspondence(RelayClient(RelayTransport(relay::exchange)), CorrespondenceStore(dir)) { relay.now }
+    private fun owner(correspondence: Correspondence = correspondence()): FriendOwner {
         return FriendOwner(
             correspondence, jobs, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), Dispatchers.Unconfined,
             clock = { relay.now }, liveTickMs = null, notifier = notifier, notificationStore = NotificationStore(dir),
@@ -199,6 +207,55 @@ class UnseenMoveOnlineTest {
         assertEquals(1, CorrespondenceStore(dir).load()?.animatedPly?.get(id), "the Move was never shown")
         vm.arrived()
         assertEquals("e7e5", vm.unseenMove?.move?.uci, "so it plays when the board shows again")
+    }
+
+    @Test
+    fun `a board that shows before its Game is published still plays the Moves that arrive after`() {
+        val correspondence = correspondence()
+        val owner = owner(correspondence)
+        val created = assertNotNull(runBlocking { correspondence.createInvite(Side.BLACK, 3) as Delivery.Done }.game)
+        val vm = FriendGameViewModel(owner, created.gameId)
+        assertNull(owner.state.value.game(created.gameId), "the owner hasn't published the Game yet")
+        vm.arrived()
+        runBlocking { owner.syncNow() }
+        vm.moved()
+        runBlocking { assertTrue(friend.c.redeemInvite(assertNotNull(created.invite?.code)) is Delivery.Done) }
+        theyPlay(created.gameId, "e2e4")
+        runBlocking { owner.syncNow() }
+        vm.moved()
+        assertEquals("e2e4", vm.unseenMove?.motion?.move?.uci, "the watched board slides it in")
+    }
+
+    @Test
+    fun `a Move that landed doesn't play again on a reopen while a slow sync holds the file`() {
+        val gate = java.util.concurrent.Semaphore(1)
+        val correspondence = correspondence(gate)
+        val owner = owner(correspondence)
+        val id = joined(owner)
+        owner.plays(id, "e2e4")
+        FriendGameViewModel(owner, id).arrived()
+        theyPlay(id, "e7e5")
+        runBlocking { owner.syncNow() }
+        val vm = FriendGameViewModel(owner, id)
+        vm.arrived()
+        assertNotNull(vm.unseenMove)
+        gate.acquire()
+        val sync = kotlin.concurrent.thread { runBlocking { owner.syncNow() } }
+        waitUntil { gate.queueLength > 0 }
+        vm.land()
+        val reopened = FriendGameViewModel(owner, id)
+        reopened.arrived()
+        gate.release()
+        sync.join(5_000)
+        assertNull(reopened.unseenMove, "the Move landed: a reopen during the sync doesn't play it again")
+    }
+
+    private fun waitUntil(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!condition()) {
+            check(System.currentTimeMillis() < deadline) { "timed out" }
+            Thread.sleep(5)
+        }
     }
 
     @Test

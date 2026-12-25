@@ -3760,10 +3760,16 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     slides under the Menu. Kept in memory only.
   - Not affected: Puzzles (the setup Move already slides, A5), In-person Games (both players are there),
     Games Review.
-  - Code: `board/UnseenMove.kt` (`UnseenMove.missed`, `UnseenMoveClock`), `FriendGameViewModel.arrived`,
-    `moved`, `CorrespondenceData.animatedPly`, `Correspondence.animated`, `FriendOwner.unseen`,
-    `GameOwner.shown`, `unseenReply`, `GameViewModel.arrived`, `BoardTopBar`'s `quiet`. Tests:
-    `UnseenMoveOnlineTest`, `GameOwnerTest`.
+  - Code: `board/UnseenMove.kt` (`UnseenMoves`, the state machine; `UnseenMove`, `LatestMove`,
+    `UnseenMoveClock`), `FriendGameViewModel` and `GameViewModel` (`arrived`, `moved`, `cut`),
+    `FriendOwner.animatedPly` and `animated` (in memory at once, then `Correspondence.animated` to
+    `CorrespondenceData.animatedPly`), `GameOwner.drawnPly` and `drew` (in memory, per Game seed),
+    `FriendOwner.unseen`, `BoardTopBar`'s `quiet`. Tests: `UnseenMovesTest`, `UnseenMoveOnlineTest`,
+    `GameOwnerTest`.
+  - The Ply drawn is unknown until the board's first loaded state, which seeds it without playing
+    (from the owner's Ply, else one short of the latest only with Unseen News, else the latest; a new
+    Game in the same board starts at Ply 0). The owner keeps it in memory at once and the file catches
+    up, so a reopen during a slow sync knows it (amended 2026-12-25, after #152's third review).
 
 ## History in its own files, behind the gate (backlog coordinator, 2026-12-12)
 - PV97 RULING (main coordinator's decision SPLIT on PV96's follow-up, 2026-12-12; the owner's goal

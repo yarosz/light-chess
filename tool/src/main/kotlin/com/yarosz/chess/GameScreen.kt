@@ -74,13 +74,13 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
      * The computer's Move as the board plays it (PV103): live, it slides in over its 200 ms (F11); a reply
      * that landed under the board's Menu holds, then slides, when the board shows again.
      */
-    private val unseen = UnseenMoves(liveMs = Motion.ENGINE_MS)
+    private val unseen = UnseenMoves(liveMs = Motion.ENGINE_MS, known = game::drawnPly, drew = game::drew)
 
     /** What the board plays of the computer's latest Move now, or null. */
     val unseenMove: UnseenMove? get() = unseen.now
 
-    private fun latest(state: GameState): LatestMove? {
-        val record = state.record ?: return null
+    private fun latest(state: GameState): LatestMove {
+        val record = state.record ?: return LatestMove(0, null, theirs = false, game = NO_GAME)
         val played = record.game
         val theirs = played.ply > 0 && played.positions[played.ply - 1].sideToMove != record.userSide
         return LatestMove(played.ply, played.moves.lastOrNull(), theirs, record.seed ?: 0)
@@ -88,8 +88,8 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
 
     /** The Game or Review changed: the board's Unseen Move follows (PV103). */
     fun moved() {
-        val state = game.state.value ?: return
-        latest(state)?.let { unseen.moved(it, review(state).active) }
+        val state = game.state.value
+        unseen.moved(state?.let(::latest), state != null && review(state).active)
     }
 
     /** Follows the Game while the board is composed, so the computer's reply slides in live. */
@@ -154,7 +154,7 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
     /** The board came on screen (PV103): a reply that landed while it was covered plays. */
     fun arrived() {
         val state = game.state.value
-        unseen.show(state?.let(::latest) ?: LatestMove(0, null, theirs = false), state != null && review(state).active)
+        unseen.show(state?.let(::latest), state != null && review(state).active)
     }
 
     override fun onScreenHide(screen: SimpleLightScreen<Unit>) = covered()
@@ -165,6 +165,11 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
     override fun onAppPause() {
         unseen.hide()
         game.pause()
+    }
+
+    private companion object {
+        /** The key of "no Game yet", so a first Game counts as a new one (PV103). */
+        const val NO_GAME = Long.MIN_VALUE
     }
 }
 

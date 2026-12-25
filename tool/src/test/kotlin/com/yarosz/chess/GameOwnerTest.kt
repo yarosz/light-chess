@@ -202,6 +202,7 @@ class GameOwnerTest {
         val own = assertNotNull(game.motion.value, "the user's slide")
         assertEquals(e7e5, own.move)
         assertEquals(Motion.ENGINE_MS, own.ms)
+        assertTrue(Motion.ENGINE_MS < GameOwner.REPLY_MS, "the computer's reply never cuts this slide short")
         assertEquals(e7e5, game.now().record?.game?.moves?.lastOrNull())
         // Once it has played, it is gone: a board back from its Menu doesn't slide it again.
         waitFor("the user's slide to end") { game.motion.value == null }
@@ -356,6 +357,29 @@ class GameOwnerTest {
         assertTrue(vm.press(317))
         assertEquals(0, vm.review(game.now()).ply, "the wheel enters Review")
         game.pause()
+    }
+
+    @Test
+    fun `a cold open onto the board before games_json loads doesn't slide an old Move in (PV103)`() {
+        val first = owner()
+        first.resume()
+        assertTrue(first.start(GameChoices(level = 1, side = SideChoice.BLACK)))
+        assertTrue(engine.searches.tryAcquire(5, TimeUnit.SECONDS), "the computer is thinking")
+        first.moveNow()
+        waitFor("the computer's Move") { first.now().record?.game?.ply == 1 }
+        first.pause()
+
+        val loading = kotlinx.coroutines.test.StandardTestDispatcher()
+        val game = GameOwner(dir, { error("no asset $it") }, host, CoroutineScope(SupervisorJob() + loading))
+        val vm = GameViewModel(game)
+        vm.arrived()
+        assertNull(game.state.value, "the board shows before the file is read")
+        waitFor("games.json read") {
+            loading.scheduler.advanceUntilIdle()
+            game.state.value != null
+        }
+        vm.moved()
+        assertNull(vm.unseenMove, "the computer's Move from the last session was seen then")
     }
 
     @Test

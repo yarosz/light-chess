@@ -92,7 +92,11 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
      * The opponent's Move as the board plays it (PV103). The Ply drawn is kept in the file, so a Move
      * plays once, across relaunches; it is written only when it rises.
      */
-    private val unseen = UnseenMoves { ply -> if (ply > (friends.animatedPly(gameId) ?: -1)) friends.animated(gameId, ply) }
+    private val unseen = UnseenMoves(
+        known = { friends.animatedPly(gameId) },
+        unseenNews = { friends.unseen(gameId) },
+        drew = { _, ply -> if (ply > (friends.animatedPly(gameId) ?: -1)) friends.animated(gameId, ply) },
+    )
 
     /** What the board plays of the opponent's latest Move now, or null. */
     val unseenMove: UnseenMove? get() = unseen.now
@@ -120,15 +124,15 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
     /** The board came on screen (PV103): read its Unseen News before attending clears it. */
     fun arrived() {
         val state = friends.state.value
-        val game = state.game(gameId) ?: return
-        unseen.show(latest(game, state), reviewPly(game) != null, friends.animatedPly(gameId), friends.unseen(gameId))
+        val game = state.game(gameId)
+        unseen.show(game?.let { latest(it, state) }, game != null && reviewPly(game) != null)
     }
 
     /** The Game or Review changed: the board's Unseen Move follows (PV103). */
     fun moved() {
         val state = friends.state.value
-        val game = state.game(gameId) ?: return
-        unseen.moved(latest(game, state), reviewPly(game) != null)
+        val game = state.game(gameId)
+        unseen.moved(game?.let { latest(it, state) }, game != null && reviewPly(game) != null)
     }
 
     /** A Move arriving while the board is on screen slides in (PV103). */
