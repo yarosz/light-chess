@@ -39,7 +39,7 @@ import com.yarosz.chess.board.Review
 import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.board.Touch
 import com.yarosz.chess.board.Wheel
-import com.yarosz.chess.board.rememberGlide
+import com.yarosz.chess.board.rememberSlide
 import com.yarosz.chess.puzzles.Attempt
 import com.yarosz.chess.puzzles.PuzzleState
 
@@ -158,7 +158,7 @@ class PuzzleScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, Puzz
         val review = vm.review(attempt)
         val positions = attempt.positions
         val shown = review.ply ?: positions.lastIndex
-        val glide = rememberGlide(attempt.moves, positions, shown)
+        val slide = rememberSlide(attempt.moves, positions, shown, motion)
         val strip = PuzzleStrip.of(session, attempt, review.ply)
         val buttons = strip.buttons.map { button ->
             StripButton(button.label, button.description) {
@@ -185,7 +185,7 @@ class PuzzleScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, Puzz
                 onTouch = vm::touch,
                 description = UiCopy.BOARD_DESCRIPTION,
                 hint = attempt.hintSquare.takeIf { review.ply == null },
-                motion = glide ?: motion.takeIf { review.ply == null },
+                motion = slide,
                 pieceSet = session.data.pieceSet,
             )
             ActionRow(buttons, Modifier.weight(1f))

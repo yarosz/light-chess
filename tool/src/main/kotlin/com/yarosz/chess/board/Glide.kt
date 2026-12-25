@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.Easing
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.MotionDurationScale
@@ -58,40 +59,54 @@ fun glides(moves: List<Move>, positions: List<Position>, fromPly: Int, toPly: In
 }
 
 /**
- * The steps of Review over one list of Moves (PV105): what glides now. A step that comes within a
- * glide of the last change lands at once, so a fast scrub never waits for one.
+ * What one board slides (PV105): the owner's played [Motion] or a step of Review's [Glide]. The only
+ * place that chooses between them, so a Motion the board has moved on from never plays again. An
+ * Unseen Move is not here: [UnseenMoves] has it (PV103).
+ *
+ * Immutable: [next] is what the board draws from now, and only a frame that is drawn keeps it.
  */
-class ReviewSteps {
-    private var ply: Int? = null
-    private var changedAt: Long? = null
-    private var glide: Glide? = null
-    private var ids = 0
-
+data class BoardSlides(
+    val slide: Slide? = null,
+    private val moves: List<Move>? = null,
+    private val start: Position? = null,
+    private val ply: Int = 0,
+    private val steppedAt: Long? = null,
+    /** The last Motion the board moved on from, by a step or by other Moves: its owner may still hold it. */
+    private val spent: Motion? = null,
+    private val glides: Int = 0,
+) {
     /**
-     * The board draws [ply] at [nowMs]. The same Ply again returns the same Glide, so a recomposition
-     * never restarts or drops one. Not [animated], every step lands at once.
+     * The board shows [ply] of [moves] at [nowMs]: Review's Ply, or the latest outside it, never the
+     * one an Unseen Move's hold draws. [played] is its owner's Motion. Another Ply of the same Moves is a step of
+     * Review; it lands at once within a glide of the last step, or when not [animated]. Other Moves (one
+     * played, a Takeback, another Game or Puzzle) are no step.
      */
-    fun at(ply: Int, nowMs: Long, animated: Boolean, moves: List<Move>, positions: List<Position>): Glide? {
-        val was = this.ply
-        if (ply == was) return glide
-        this.ply = ply
-        if (was == null) return null
-        val quick = changedAt?.let { nowMs - it < Glide.MS } ?: false
-        changedAt = nowMs
-        glide = if (quick || !animated) null else glides(moves, positions, was, ply).ifEmpty { null }?.let { Glide(it, ++ids) }
-        return glide
+    fun next(moves: List<Move>, positions: List<Position>, ply: Int, played: Motion?, nowMs: Long, animated: Boolean): BoardSlides {
+        val start = positions.first()
+        val sameMoves = moves == this.moves && start == this.start
+        if (sameMoves && ply != this.ply) {
+            val quick = steppedAt != null && nowMs - steppedAt < Glide.MS
+            val travels = if (quick || !animated) emptyList() else glides(moves, positions, this.ply, ply)
+            val glide = if (travels.isEmpty()) null else Glide(travels, glides + 1)
+            return copy(slide = glide, ply = ply, steppedAt = nowMs, spent = played ?: spent, glides = glides + 1)
+        }
+        val spent = if (sameMoves) spent else slide as? Motion ?: spent
+        val fresh = played?.takeIf { it != spent && ply == moves.size }
+        return copy(
+            slide = fresh ?: slide?.takeIf { sameMoves && it is Glide },
+            moves = moves, start = start, ply = ply,
+            steppedAt = steppedAt.takeIf { sameMoves }, spent = spent,
+        )
     }
 }
 
-/**
- * The Glide of the board's latest step of Review, or null (PV105). [ply] is Review's, or the latest
- * outside it: never the Ply an Unseen Move's hold draws, which is no step. Other [moves] (a Move
- * played, a Takeback, another Game or Puzzle) start afresh, so only Review glides.
- */
+/** What this board slides now, by [BoardSlides.next]. */
 @Composable
-fun rememberGlide(moves: List<Move>, positions: List<Position>, ply: Int): Glide? {
-    val steps = remember(moves) { ReviewSteps() }
+fun rememberSlide(moves: List<Move>, positions: List<Position>, ply: Int, played: Motion?): Slide? {
+    val drawn = remember { arrayOf(BoardSlides()) }
     // Read here, not left to the animation: with animations off, its first frame would still draw the old square.
     val animated = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor != 0f
-    return steps.at(ply, SystemClock.uptimeMillis(), animated, moves, positions)
+    val next = drawn[0].next(moves, positions, ply, played, SystemClock.uptimeMillis(), animated)
+    SideEffect { drawn[0] = next }
+    return next.slide
 }

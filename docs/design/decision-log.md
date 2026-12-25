@@ -4123,7 +4123,10 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - An Unseen Move (PV103) stays with `UnseenMoves`: the wheel lands it there and that press steps nowhere, so
     nothing glides. The Glide follows the Ply Review is at, never the Ply drawn, so a hold isn't a step.
     A Move played, taken back or arriving is not a step either.
+  - A board draws one source of motion, `BoardSlides`: the played Move's or the step's. A played Move the
+    board has moved on from, by a step or by the next Move, never slides again: its owner holds it for up to
+    half a second, and a quick step or a click back to the latest Position used to play it twice.
   - A moving piece is drawn over the others, a played Move's slide included: before, a knight could pass
     under a piece. The check ring waits for a Glide to land, as for a slide.
-  - Code: `board/Glide.kt` (`glides`, `ReviewSteps`, `rememberGlide`), `PositionView`'s `motion`, one
+  - Code: `board/Glide.kt` (`glides`, `BoardSlides`, `rememberSlide`), `PositionView`'s `motion`, one
     `Slide`: a `Motion` or a `Glide`, never both. Tests: `GlideTest`.

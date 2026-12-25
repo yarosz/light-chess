@@ -64,7 +64,7 @@ import com.yarosz.chess.board.PositionView
 import com.yarosz.chess.board.Shades
 import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.board.rememberBeat
-import com.yarosz.chess.board.rememberGlide
+import com.yarosz.chess.board.rememberSlide
 import com.yarosz.chess.board.Touch
 import com.yarosz.chess.board.Wheel
 import com.yarosz.chess.rules.Side
@@ -174,7 +174,10 @@ class OnboardingScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
         val motion = remember(o.ply) { OperaGame.game.moves[o.ply - 1].takeIf { o.ply > OperaGame.START_PLY }?.let { Motion(it, o.ply) } }
         // Only the Moves played so far, so each one played starts the glides afresh, as on any board.
         val played = remember(o.ply) { OperaGame.game.moves.take(o.ply) }
-        val glide = rememberGlide(played, OperaGame.game.positions, o.shownPly)
+        val slide = rememberSlide(
+            played, OperaGame.game.positions, o.shownPly,
+            motion.takeIf { o.step == OnboardingStep.PLAY || o.step == OnboardingStep.INTRO },
+        )
         LightTheme(colors = themeColors) {
             Box(Modifier.fillMaxSize().background(LightThemeTokens.colors.background).drawBehind { if (!drawn) drawn = true }) {
                 Column(
@@ -198,7 +201,7 @@ class OnboardingScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, 
                             pieceSet = pieceSet ?: PieceSet.DEFAULT,
                             // No check ring, at any step (PV95): it flashed while the back arrow left.
                             checkRing = false,
-                            motion = glide ?: motion.takeIf { o.step == OnboardingStep.PLAY || o.step == OnboardingStep.INTRO },
+                            motion = slide,
                             swellTarget = o.swellTarget,
                         )
                         o.markedPiece?.let { PieceMarker(it) }

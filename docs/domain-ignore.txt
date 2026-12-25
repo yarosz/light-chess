@@ -767,7 +767,7 @@ ScreenTiming
 LatestMove
 
 # How a board draws a piece moving in Review (decision log PV105): drawing vocabulary, as Motion is.
+BoardSlides
 Glide
-ReviewSteps
 Slide
 Travel

@@ -72,19 +72,22 @@ class GlideTest {
     }
 
     /** A board in Review over [game], as the screens drive it: the wheel, then the Ply it leaves Review at. */
-    private inner class Board(val game: Game, val turned: Boolean = false, val animated: Boolean = true) {
-        private val steps = ReviewSteps()
+    private inner class Board(var game: Game, var played: Motion? = null, val turned: Boolean = false, val animated: Boolean = true) {
+        private var slides = BoardSlides()
         var review = Review()
         private var now = 10_000L
 
         init {
-            assertNull(draw(), "a board's first Position never glides")
+            assertEquals(played, draw(), "a board's first Position never glides")
         }
 
-        fun draw(): Glide? = steps.at(review.ply ?: game.ply, now, animated, game.moves, game.positions)
+        fun draw(): Slide? {
+            slides = slides.next(game.moves, game.positions, review.ply ?: game.ply, played, now, animated)
+            return slides.slide
+        }
 
         /** The wheel [key], [after] ms since the last. */
-        fun wheel(key: Wheel, after: Long = 1_000): Glide? {
+        fun wheel(key: Wheel, after: Long = 1_000): Slide? {
             now += after
             review = assertNotNull(review.wheel(key.turned(turned), game.ply))
             return draw()
@@ -184,5 +187,63 @@ class GlideTest {
             assertNull(board.draw())
             assertEquals(travels("c8-e8", "d8-a8"), board.wheel(Wheel.BACK)?.travels)
         }
+    }
+
+    /** [castled]'s last Move as its owner slides it in, still held by the owner after it has landed. */
+    private val reply = Motion(castled.moves.last(), id = 1, ms = Motion.ENGINE_MS)
+
+    @Test
+    fun `a fast step back onto the latest Ply lands there, and the last Move doesn't slide again`() {
+        val board = Board(castled, reply)
+        assertNotNull(board.wheel(Wheel.BACK))
+        assertNull(board.wheel(Wheel.FORWARD, after = 80))
+        assertNull(board.draw())
+    }
+
+    @Test
+    fun `a jump back to the latest Ply lands there, and the last Move doesn't slide again`() {
+        val board = Board(castled, reply)
+        repeat(3) { board.wheel(Wheel.BACK) }
+        assertNull(board.wheel(Wheel.CLICK))
+        assertNull(board.draw())
+    }
+
+    @Test
+    fun `a Move that arrived during Review doesn't slide on the way back to it`() {
+        val board = Board(game("e2e4 e7e5"))
+        board.wheel(Wheel.BACK)
+        board.game = game("e2e4 e7e5 g1f3")
+        board.played = Motion(board.game.moves.last(), id = 2)
+        assertNull(board.draw(), "Review stays where it is")
+        assertNull(board.wheel(Wheel.CLICK))
+    }
+
+    @Test
+    fun `the next Move played after Review slides`() {
+        val board = Board(game("e2e4 e7e5"), Motion(game("e2e4 e7e5").moves.last(), id = 1))
+        board.wheel(Wheel.BACK)
+        board.wheel(Wheel.FORWARD, after = 80)
+        board.game = game("e2e4 e7e5 g1f3")
+        board.played = Motion(board.game.moves.last(), id = 2)
+        assertEquals<Slide?>(board.played, board.draw())
+        assertEquals<Slide?>(board.played, board.draw(), "and keeps sliding when drawn again")
+        board.played = null
+        assertNull(board.draw(), "its owner is done with it")
+    }
+
+    @Test
+    fun `a Motion its owner still holds doesn't slide under the Move after it`() {
+        val board = Board(game("e2e4"), Motion(game("e2e4").moves.last(), id = 1))
+        board.game = game("e2e4 e7e5")
+        assertNull(board.draw())
+        assertNull(board.draw())
+    }
+
+    @Test
+    fun `another Game with the same Moves is no step`() {
+        val moves = castled.moves
+        val first = BoardSlides().next(moves, castled.positions, moves.size - 1, null, 0, animated = true)
+        val other = List(castled.positions.size) { castled.positions[(it + 1) % castled.positions.size] }
+        assertNull(first.next(moves, other, moves.size, null, 5_000, animated = true).slide)
     }
 }
