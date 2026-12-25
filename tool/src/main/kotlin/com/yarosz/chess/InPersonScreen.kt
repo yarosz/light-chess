@@ -37,6 +37,7 @@ import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.board.StripLayout
 import com.yarosz.chess.board.Touch
 import com.yarosz.chess.board.Wheel
+import com.yarosz.chess.board.rememberSlide
 import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.InPersonState
 
@@ -174,6 +175,7 @@ class InPersonScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, In
         val review = vm.review(state)
         val positions = game.positions
         val shown = review.ply ?: positions.lastIndex
+        val slide = rememberSlide(game.moves, positions, shown, motion)
         val strip = InPersonStrip.of(state, review.ply)
         val buttons = strip.buttons.map { button ->
             StripButton(button.label, InPersonStrip.description(button)) {
@@ -203,7 +205,7 @@ class InPersonScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, In
                 bottom = view.bottom,
                 onTouch = vm::touch,
                 description = UiCopy.BOARD_DESCRIPTION,
-                motion = motion.takeIf { live },
+                motion = slide,
                 pieceSet = pieceSet,
             )
             ActionRow(buttons, Modifier.weight(1f), captured = rememberCapturedRow(game, shown, view.bottom, pieceSet))

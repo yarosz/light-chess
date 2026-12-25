@@ -24,6 +24,7 @@ import com.yarosz.chess.board.Review
 import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.board.Touch
 import com.yarosz.chess.board.Wheel
+import com.yarosz.chess.board.rememberSlide
 import com.yarosz.chess.games.GameRecord
 
 /** Review of one finished Game from the Games page, by the wheel (R1.9, F2). It opens at the Result. */
@@ -76,6 +77,7 @@ class GameReviewScreen(
         val vm = viewModel
         val positions = record.game.positions
         val shown = vm.review.ply ?: positions.lastIndex
+        val slide = rememberSlide(record.game.moves, positions, shown, played = null)
         val strip = GameStrip.gamesReview(record, vm.review.ply, inPerson)
         val buttons = strip.buttons.map { button ->
             StripButton(button.label, button.description) {
@@ -105,6 +107,7 @@ class GameReviewScreen(
                     bottom = record.userSide,
                     onTouch = vm::touch,
                     description = UiCopy.BOARD_DESCRIPTION,
+                    motion = slide,
                     pieceSet = pieceSet ?: PieceSet.DEFAULT,
                 )
                 ActionRow(

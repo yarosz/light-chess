@@ -1,5 +1,8 @@
 package com.yarosz.chess
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.cancel
 import com.yarosz.chess.board.Motion
 import com.yarosz.chess.engine.Engine
 import com.yarosz.chess.engine.EngineHost
@@ -186,6 +189,19 @@ class GameOwnerTest {
         vm.arrived()
         assertNull(vm.unseenMove, "back from its Menu, the Move is where it landed")
         game.pause()
+    }
+
+    @Test
+    fun `the user's slide is published after its Move`() {
+        val game = owner()
+        game.resume()
+        assertTrue(game.start(GameChoices(level = 1, side = SideChoice.WHITE)))
+        val plies = mutableListOf<Int>()
+        val watcher = CoroutineScope(Dispatchers.Unconfined)
+        watcher.launch { game.motion.filterNotNull().collect { plies += game.now().record!!.game.ply } }
+        game.play(Move(sq("e2"), sq("e4")), slide = true)
+        watcher.cancel()
+        assertEquals(listOf(1), plies)
     }
 
     @Test

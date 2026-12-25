@@ -1,5 +1,7 @@
 package com.yarosz.chess
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.filterNotNull
 import com.yarosz.chess.GameOwnerTest.Companion.waitFor
 import com.yarosz.chess.games.Facing
 import com.yarosz.chess.games.InPersonData
@@ -78,5 +80,17 @@ class InPersonOwnerTest {
         assertTrue(owner.awake.value)
         owner.pause()
         assertTrue(!owner.awake.value)
+    }
+
+    @Test
+    fun `a slide is published after its Move`() {
+        val owner = owner()
+        owner.start(Facing.PASS)
+        val plies = mutableListOf<Int>()
+        CoroutineScope(Dispatchers.Unconfined).also { scopes += it }.launch {
+            owner.motion.filterNotNull().collect { plies += owner.state.value!!.game!!.game.ply }
+        }
+        owner.play(checkNotNull(owner.state.value!!.game!!.game.position.moveFromUci("e2e4")), slide = true)
+        assertEquals(listOf(1), plies)
     }
 }

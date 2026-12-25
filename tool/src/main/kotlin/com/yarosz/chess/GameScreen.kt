@@ -39,6 +39,7 @@ import com.yarosz.chess.board.BoardTopBar
 import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.board.Touch
 import com.yarosz.chess.board.Wheel
+import com.yarosz.chess.board.rememberSlide
 import com.yarosz.chess.games.GameState
 import com.yarosz.chess.games.Phase
 
@@ -225,6 +226,7 @@ class GameScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, GameVi
         val positions = record.game.positions
         val unseenMove = vm.unseenMove
         val shown = review.ply ?: unseenMove?.drawnPly ?: positions.lastIndex
+        val slide = rememberSlide(record.game.moves, positions, review.ply ?: positions.lastIndex, motion)
         val strip = GameStrip.of(state, review.ply)
         val buttons = strip.buttons.map { button ->
             StripButton(button.label, button.description) {
@@ -258,7 +260,7 @@ class GameScreen(sealedActivity: SealedLightActivity) : LightScreen<Unit, GameVi
                 description = UiCopy.BOARD_DESCRIPTION,
                 hint = state.hint?.from.takeIf { live },
                 hintTarget = state.hint?.to.takeIf { live },
-                motion = unseenMove?.motion ?: motion.takeIf { live && unseenMove == null },
+                motion = if (unseenMove != null) unseenMove.motion else slide,
                 pieceSet = pieceSet,
             )
             ActionRow(buttons, Modifier.weight(1f), captured = rememberCapturedRow(record.game, shown, state.bottom, pieceSet))

@@ -38,6 +38,7 @@ import com.yarosz.chess.board.BoardTopBar
 import com.yarosz.chess.board.StripButton
 import com.yarosz.chess.board.Touch
 import com.yarosz.chess.board.Wheel
+import com.yarosz.chess.board.rememberSlide
 import com.yarosz.chess.correspondence.CorrespondenceGame
 import com.yarosz.chess.correspondence.Delivery
 import com.yarosz.chess.correspondence.ExchangeAsk
@@ -291,6 +292,7 @@ class FriendGameScreen(
         val pieceSet = owner.pieceSet.collectAsState().value ?: return
         val board = vm.board(game, state)
         val reviewPly = vm.reviewPly(game)
+        val slide = rememberSlide(board.game.moves, board.game.positions, reviewPly ?: board.game.ply, played = null)
         val chosen = state.chosen[gameId].takeIf { reviewPly == null }
         val strip = FriendStrip.of(game, now, chosen, gameId in state.sending, state.notices[gameId]?.text, reviewPly, live = state.live == gameId, reach = state.reach)
         val buttons = strip.buttons.map { button ->
@@ -339,7 +341,7 @@ class FriendGameScreen(
                 onTouch = { vm.touch(it, game, state) },
                 description = UiCopy.BOARD_DESCRIPTION,
                 lastMoveMark = board.mark,
-                motion = unseenMove?.motion,
+                motion = if (unseenMove != null) unseenMove.motion else slide,
                 pieceSet = pieceSet,
             )
             // A Move not yet stored counts as shown (F11, PV43): its capture is in the row at once.

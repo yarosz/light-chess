@@ -73,9 +73,9 @@ class PuzzleOwnerTest {
         assertNull(slideAfter(play, tried, setupSlide, 2, ownSlide = false), "dropped: it lands at once")
 
         val back = tried.advance()
-        assertEquals(Motion(Move(wrong.to, wrong.from), 3), slideAfter(tried, back, slideIn, 3), "the piece goes home")
-        assertEquals(Motion(Move(wrong.to, wrong.from), 3), slideAfter(tried, tried.hint(), slideIn, 3), "Hint takes it back too")
-        assertEquals(Motion(Move(wrong.to, wrong.from), 3), slideAfter(tried, tried.showSolution(), slideIn, 3), "and Solution")
+        assertEquals(Motion(Move(wrong.to, wrong.from), 3, takesBack = true), slideAfter(tried, back, slideIn, 3), "the piece goes home")
+        assertEquals(Motion(Move(wrong.to, wrong.from), 3, takesBack = true), slideAfter(tried, tried.hint(), slideIn, 3), "Hint takes it back too")
+        assertEquals(Motion(Move(wrong.to, wrong.from), 3, takesBack = true), slideAfter(tried, tried.showSolution(), slideIn, 3), "and Solution")
         assertTrue(restartsClock(play, tried), "the wrong Move starts the clock")
         assertTrue(restartsClock(tried, back))
         assertNull(back.delayMs, "back to the user's Move")

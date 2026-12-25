@@ -134,8 +134,9 @@ class GameOwner(
         stopHint()
         userMovedAt = SystemClock.uptimeMillis()
         val played = next.record?.game?.moves?.lastOrNull()
-        if (slide && played != null) slide(played) else clearSlide()
+        // The Move first, then its slide: the board never has a slide for a Move it hasn't got (PV105).
         set(next)
+        if (slide && played != null) slide(played) else clearSlide()
     }
 
     fun moveNow() {
