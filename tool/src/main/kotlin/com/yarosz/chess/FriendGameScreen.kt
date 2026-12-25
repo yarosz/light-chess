@@ -98,8 +98,8 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
         drew = { _, ply -> if (ply > (friends.animatedPly(gameId) ?: -1)) friends.animated(gameId, ply) },
     )
 
-    /** What the board plays of the opponent's latest Move now, or null. */
-    val unseenMove: UnseenMove? get() = unseen.now
+    /** What the board plays of the opponent's latest Move now, or null: only while its Ply is still the log's latest. */
+    val unseenMove: UnseenMove? get() = unseen.now?.takeIf { it.ply == friends.state.value.game(gameId)?.log?.game?.ply }
 
     /** The log's latest Move; a Game still waiting has none. A Move of the user's not yet stored isn't theirs (PV43). */
     private fun latest(game: CorrespondenceGame, state: FriendState): LatestMove {
@@ -109,11 +109,11 @@ class FriendGameViewModel(private val friends: FriendOwner, val gameId: String) 
         return LatestMove(played.ply, played.moves.lastOrNull(), theirs)
     }
 
-    /** The hold is over: the Move slides in. */
-    fun slide() = unseen.holdOver()
+    /** The hold of the Unseen Move [id] is over: the Move slides in. */
+    fun slide(id: Int) = unseen.holdOver(id)
 
-    /** The slide has landed. */
-    fun land() = unseen.landed()
+    /** The Unseen Move [id] has landed. */
+    fun land(id: Int) = unseen.landed(id)
 
     /** A button on the visible board: what plays lands first, and counts as seen. */
     fun cut() {

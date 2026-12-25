@@ -76,8 +76,8 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
      */
     private val unseen = UnseenMoves(liveMs = Motion.ENGINE_MS, known = game::drawnPly, drew = game::drew)
 
-    /** What the board plays of the computer's latest Move now, or null. */
-    val unseenMove: UnseenMove? get() = unseen.now
+    /** What the board plays of the computer's latest Move now, or null: only while its Ply is still the Game's latest. */
+    val unseenMove: UnseenMove? get() = unseen.now?.takeIf { it.ply == game.state.value?.record?.game?.ply }
 
     private fun latest(state: GameState): LatestMove {
         val record = state.record ?: return LatestMove(0, null, theirs = false, game = NO_GAME)
@@ -97,11 +97,11 @@ class GameViewModel(private val game: GameOwner) : BoardViewModel<Unit>() {
         game.state.map { it?.let(::latest) }.distinctUntilChanged().collect { moved() }
     }
 
-    /** The hold is over: the reply slides in. */
-    fun slide() = unseen.holdOver()
+    /** The hold of the Unseen Move [id] is over: the reply slides in. */
+    fun slide(id: Int) = unseen.holdOver(id)
 
-    /** The slide has landed. */
-    fun land() = unseen.landed()
+    /** The Unseen Move [id] has landed. */
+    fun land(id: Int) = unseen.landed(id)
 
     /** A button on the visible board: what plays lands first, and counts as seen. */
     fun cut() {

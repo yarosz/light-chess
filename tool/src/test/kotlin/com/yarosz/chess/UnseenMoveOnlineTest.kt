@@ -259,6 +259,21 @@ class UnseenMoveOnlineTest {
     }
 
     @Test
+    fun `a Move that arrives during Review counts as seen at once, even if the board is left in Review`() {
+        val owner = owner()
+        val id = joined(owner)
+        owner.plays(id, "e2e4")
+        val vm = FriendGameViewModel(owner, id)
+        vm.arrived()
+        assertTrue(vm.press(317), "the wheel enters Review")
+        theyPlay(id, "e7e5")
+        runBlocking { owner.syncNow() }
+        vm.moved()
+        vm.onAppPause()
+        assertNull(FriendGameViewModel(owner, id).also { it.arrived() }.unseenMove, "it never plays later")
+    }
+
+    @Test
     fun `two Games keep their own Ply drawn`() {
         val owner = owner()
         val a = joined(owner, friend)
@@ -325,3 +340,8 @@ class UnseenMoveOnlineTest {
     /** Any save through [owner] that leaves [id]'s Moves alone. */
     private fun theyPlayNothing(owner: FriendOwner, id: String) = owner.exchangeAsked(id, ExchangeAsk.ON_LEAVING)
 }
+
+/** The board's clock, as UnseenMoveClock calls it for the Unseen Move playing now. */
+private fun FriendGameViewModel.slide() = unseenMove?.let { slide(it.id) }
+
+private fun FriendGameViewModel.land() = unseenMove?.let { land(it.id) }

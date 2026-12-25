@@ -383,6 +383,24 @@ class GameOwnerTest {
     }
 
     @Test
+    fun `a hold whose Ply the Game no longer has isn't drawn, before anything tells the board (PV103)`() {
+        val game = owner()
+        val vm = GameViewModel(game)
+        replyLanding(game, vm, shown = true)
+        game.play(Move(sq("e7"), sq("e5")), slide = false)
+        assertTrue(engine.searches.tryAcquire(5, TimeUnit.SECONDS), "the computer is thinking")
+        vm.covered()
+        engine.best = "g1f3"
+        game.moveNow()
+        waitFor("the computer's reply") { game.now().record?.game?.ply == 3 }
+        vm.arrived()
+        assertTrue(assertNotNull(vm.unseenMove).holding)
+        game.takeback()
+        assertNull(vm.unseenMove, "Ply 3 is gone: the board draws its latest Position, Ply 1")
+        game.pause()
+    }
+
+    @Test
     fun `the shared engine thread can't be shut down`() {
         assertFailsWith<IllegalStateException> { EngineHost.shared.shutdown(0) }
     }
@@ -406,3 +424,8 @@ internal fun com.thelightphone.sdk.LightViewModel<*>.press(key: Int): Boolean =
     onKeyDown(key, android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key)).also {
         onKeyUp(key, android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key))
     }
+
+/** The board's clock, as UnseenMoveClock calls it for the Unseen Move playing now. */
+private fun GameViewModel.slide() = unseenMove?.let { slide(it.id) }
+
+private fun GameViewModel.land() = unseenMove?.let { land(it.id) }

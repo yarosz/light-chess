@@ -3744,7 +3744,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     the latest Move, the Ply drawn, Review and whether the board is visible; the board draws only what
     it says, and its input asks it first. Play the computer's live reply slides through it too.
   - Nothing plays in Review, nor over a Move of the user's not yet stored (PV43). A Move that arrives
-    during Review counts as seen: leaving Review shows it where it landed, and it never plays later.
+    during Review counts as seen as it arrives: leaving Review shows it where it landed, and it never
+    plays later, even if the board is left in Review.
   - With the phone's animations off (animator duration scale 0): no hold and no slide, the board is at
     the latest Position at once.
   - The hold counts from when the window has focus, so a return to Chess doesn't spend it while the

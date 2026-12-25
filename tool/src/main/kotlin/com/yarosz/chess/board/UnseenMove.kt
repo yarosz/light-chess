@@ -84,14 +84,14 @@ class UnseenMoves(
     /** The latest Move (null until loaded) or Review changed. */
     fun moved(latest: LatestMove?, reviewing: Boolean) = update(latest, reviewing, found = false)
 
-    /** The hold is over: the Move slides in. */
-    fun holdOver() {
-        now = now?.takeIf { it.holding }?.copy(holding = false, ms = Motion.MS)
+    /** The hold of the Unseen Move [id] is over: it slides in. A late call for an earlier one does nothing. */
+    fun holdOver(id: Int) {
+        now = now?.takeIf { it.id == id && it.holding }?.copy(holding = false, ms = Motion.MS) ?: now
     }
 
-    /** The slide has landed (or, with animations off, there was none). */
-    fun landed() {
-        val step = now ?: return
+    /** The Unseen Move [id] has landed (or, with animations off, there was no slide). A late call for an earlier one does nothing. */
+    fun landed(id: Int) {
+        val step = now?.takeIf { it.id == id } ?: return
         now = null
         draw(step.ply)
     }
@@ -105,7 +105,6 @@ class UnseenMoves(
     }
 
     private fun update(next: LatestMove?, reviewing: Boolean, found: Boolean) {
-        val ended = this.reviewing && !reviewing
         this.reviewing = reviewing
         if (next == null) {
             now = null
@@ -124,13 +123,17 @@ class UnseenMoves(
             }
             now = null
         }
-        if (!visible) return
-        // Review ending shows the latest Position where its Move landed.
-        if (ended) draw(next.ply)
-        val move = next.move
-        if (reviewing || !next.theirs || move == null || next.ply <= checkNotNull(drawn)) {
+        // A Move that arrives during Review counts as seen: Review ends on it where it landed.
+        if (reviewing) {
             now = null
-            if (!reviewing) draw(next.ply)
+            draw(next.ply)
+            return
+        }
+        if (!visible) return
+        val move = next.move
+        if (!next.theirs || move == null || next.ply <= checkNotNull(drawn)) {
+            now = null
+            draw(next.ply)
             return
         }
         if (now?.ply == next.ply) return
@@ -154,7 +157,7 @@ class UnseenMoves(
  * at once.
  */
 @Composable
-fun UnseenMoveClock(unseenMove: UnseenMove?, slide: () -> Unit, land: () -> Unit) {
+fun UnseenMoveClock(unseenMove: UnseenMove?, slide: (id: Int) -> Unit, land: (id: Int) -> Unit) {
     val slides by rememberUpdatedState(slide)
     val lands by rememberUpdatedState(land)
     val focused = LocalWindowInfo.current.isWindowFocused
@@ -162,13 +165,13 @@ fun UnseenMoveClock(unseenMove: UnseenMove?, slide: () -> Unit, land: () -> Unit
         val now = unseenMove ?: return@LaunchedEffect
         if (!focused && now.holding) return@LaunchedEffect
         val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-        if (scale == 0f) return@LaunchedEffect lands()
+        if (scale == 0f) return@LaunchedEffect lands(now.id)
         if (now.holding) {
             delay(UnseenMove.HOLD_MS)
-            slides()
+            slides(now.id)
         } else {
             delay((now.ms * scale).toLong())
-            lands()
+            lands(now.id)
         }
     }
 }

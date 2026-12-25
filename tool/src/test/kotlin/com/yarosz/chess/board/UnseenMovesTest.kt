@@ -27,10 +27,10 @@ class UnseenMovesTest {
         assertNull(unseen.now, "nothing plays while the board is covered")
         unseen.show(theirs(2), reviewing = false)
         assertTrue(assertNotNull(unseen.now).holding)
-        unseen.holdOver()
+        unseen.holdOver(unseen.now!!.id)
         assertEquals(Motion(move, unseen.now!!.id, Motion.MS), unseen.now?.motion)
         assertEquals(listOf(1), drawn, "not yet drawn while it slides")
-        unseen.landed()
+        unseen.landed(unseen.now!!.id)
         assertNull(unseen.now)
         assertEquals(listOf(1, 2), drawn)
         unseen.show(theirs(2), reviewing = false)
@@ -79,13 +79,13 @@ class UnseenMovesTest {
     }
 
     @Test
-    fun `nothing plays in Review, and leaving Review shows the Move where it landed`() {
+    fun `nothing plays in Review, and a Move that arrives during it counts as seen at once`() {
         unseen.show(mine(1), reviewing = true)
         unseen.moved(theirs(2), reviewing = true)
         assertNull(unseen.now)
+        assertEquals(listOf(1, 2), drawn, "seen as it arrives, whether Review ends on the board or not")
         unseen.moved(theirs(2), reviewing = false)
-        assertNull(unseen.now)
-        assertEquals(listOf(2), drawn)
+        assertNull(unseen.now, "leaving Review shows it where it landed")
     }
 
     @Test
@@ -125,5 +125,23 @@ class UnseenMovesTest {
         knows.show(LatestMove(4, move, theirs = false, game = 1), reviewing = false)
         knows.show(LatestMove(5, move, theirs = true, game = 2), reviewing = false)
         assertNull(knows.now, "Ply 5 of Game 2 was drawn already")
+    }
+
+    @Test
+    fun `a late callback from an earlier hold or slide leaves the current one alone`() {
+        unseen.show(mine(1), reviewing = false)
+        unseen.hide()
+        unseen.show(theirs(2), reviewing = false)
+        val first = unseen.now!!.id
+        unseen.holdOver(first)
+        unseen.hide()
+        unseen.show(theirs(2), reviewing = false)
+        unseen.landed(first)
+        assertTrue(assertNotNull(unseen.now, "the old slide's timer doesn't land the new hold").holding)
+        unseen.holdOver(first)
+        assertTrue(unseen.now!!.holding, "nor ends its hold")
+        unseen.holdOver(unseen.now!!.id)
+        assertFalse(assertNotNull(unseen.now).holding)
+        assertEquals(listOf(1), drawn, "nothing counted as drawn by the late callback")
     }
 }
