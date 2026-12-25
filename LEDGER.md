@@ -1,5 +1,10 @@
 # Ledger
 
+## The wheel's steps glide the pieces, 2026-12-25 (decision log PV105; branch feat/wheel-glide, for 0.8.0)
+
+A one-Ply step of Review glides the moved piece in 120 ms on every board that takes the wheel, by the rules
+of the Relay page's replay (chessfax/relay PV102). `board/Glide.kt`; tests in `GlideTest`.
+
 ## The invite page opens the board when the friend joins, 2026-12-25 (decision log PV104; branch fix/invite-join, for 0.8.0)
 
 The owner stayed on the Invite Code and never saw the friend join: nothing read the Relay while the page was up.

@@ -1,6 +1,7 @@
 package com.yarosz.chess.board
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -52,7 +53,10 @@ private fun gray(level: Int, alpha: Float = 1f) = Color(Shades.argb(level, alpha
  * in [MS] (A5), Games against the computer in [ENGINE_MS] (F11): the opponent's Moves, and the
  * user's own made by tap-tap (Z1).
  */
-data class Motion(val move: Move, val id: Int, val ms: Int = MS) {
+data class Motion(val move: Move, val id: Int, override val ms: Int = MS) : Slide {
+    override val travels: List<Travel> = listOf(Travel(move.from, move.to))
+    override val easing: Easing get() = LinearOutSlowInEasing
+
     companion object {
         const val MS = 250
         const val ENGINE_MS = 200
@@ -60,12 +64,12 @@ data class Motion(val move: Move, val id: Int, val ms: Int = MS) {
 }
 
 /**
- * How far [motion]'s piece has slid on this frame, from 0 (on its from square) to 1 (landed). [value]
- * belongs to [playing], the Motion whose slide last started: a newer Motion's slide starts only once its
+ * How far [motion]'s pieces have slid on this frame, from 0 (on their from squares) to 1 (landed). [value]
+ * belongs to [playing], the Slide that last started: a newer one starts only once its
  * effect runs, after the frame that first draws it, so that frame draws it at its start. Before, it
  * drew the last slide's 1: the landed Position for one frame, then the slide.
  */
-internal fun slideProgress(motion: Motion?, playing: Motion?, value: Float): Float =
+internal fun slideProgress(motion: Slide?, playing: Slide?, value: Float): Float =
     if (motion != null && playing != motion) 0f else value
 
 /**
@@ -83,7 +87,8 @@ enum class LastMoveMark { PLAYED, UNSENT }
  * touches still arrive as [Touch.Tap]s. [lastMove] gets the last-move shade and corner marks (A5), or the
  * corner marks alone when [lastMoveMark] is [LastMoveMark.UNSENT] (PV43).
  * [hint] gets a ring on the piece to move (the Puzzle Hint, A6, or the Game Hint, B5), and [hintTarget]
- * a target mark on the Game Hint's destination; [motion] slides the piece that just moved.
+ * a target mark on the Game Hint's destination; [motion] slides the pieces that just
+ * moved, or that Review steps over (PV105), above the others; it has no default, so every board says.
  * How to play passes [checkRing] false at every step (PV95), and [swellTarget], the
  * selected piece's one target drawn (PV90): its dot swells, or for a capture the piece to take swells,
  * with no ring.
@@ -97,24 +102,25 @@ fun PositionView(
     onTouch: (Touch) -> Unit,
     modifier: Modifier = Modifier,
     description: String,
+    motion: Slide?,
     lastMoveMark: LastMoveMark = LastMoveMark.PLAYED,
     hint: Square? = null,
     hintTarget: Square? = null,
-    motion: Motion? = null,
     pieceSet: PieceSet = PieceSet.DEFAULT,
     checkRing: Boolean = true,
     swellTarget: Square? = null,
 ) {
     val beat = if (swellTarget == null) null else rememberBeat()
     val slide = remember { Animatable(1f) }
-    var playing by remember { mutableStateOf<Motion?>(null) }
+    var playing by remember { mutableStateOf<Slide?>(null) }
     LaunchedEffect(motion) {
         if (motion == null) {
+            playing = null
             slide.snapTo(1f)
         } else {
             slide.snapTo(0f)
             playing = motion
-            slide.animateTo(1f, tween(motion.ms, easing = LinearOutSlowInEasing))
+            slide.animateTo(1f, tween(motion.ms, easing = motion.easing))
         }
     }
     val painters = Piece.entries.map { rememberVectorPainter(PieceVectors.vector(pieceSet, it)) }
@@ -186,20 +192,23 @@ fun PositionView(
             )
         }
         val lifted = input?.dragFrom
-        val sliding = motion?.move?.takeIf { progress < 1f }
+        val travels = motion?.travels?.takeIf { progress < 1f }.orEmpty()
         for ((square, piece) in position.pieces) {
-            if (square == lifted) continue
+            if (square == lifted || travels.any { it.to == square }) continue
             val at = topLeftOf(square, bottom, cell)
-            if (sliding != null && square == sliding.to) {
-                val from = topLeftOf(sliding.from, bottom, cell)
-                drawPiece(painters[piece.ordinal], from + (at - from) * progress, cell)
-            } else if (square == swellTarget && beat != null) {
+            if (square == swellTarget && beat != null) {
                 scale(Swell.scale(beat.value, Swell.PIECE), pivot = centerOf(square, bottom, cell)) {
                     drawPiece(painters[piece.ordinal], at, cell)
                 }
             } else {
                 drawPiece(painters[piece.ordinal], at, cell)
             }
+        }
+        // Drawn last, so they pass over the pieces on their way.
+        for (travel in travels) {
+            val piece = position.pieceAt(travel.to)?.takeIf { travel.to != lifted } ?: continue
+            val from = topLeftOf(travel.from, bottom, cell)
+            drawPiece(painters[piece.ordinal], from + (topLeftOf(travel.to, bottom, cell) - from) * progress, cell)
         }
         hint?.let { square ->
             drawCircle(

@@ -217,6 +217,9 @@ maps touches to squares. Every legality question goes to the rules core.
 
 - Counter-clockwise enters Review one Ply back, then steps back to the start. Clockwise steps forward;
   reaching the latest Position leaves Review. A click returns to the latest Position.
+- A step of one Ply glides the moved piece in 120 ms, ease-out, forward or back, and the rook with a
+  castling king (PV105). A step within 120 ms of the last lands at once, as does a longer jump. A captured
+  piece just goes or comes back. With the phone's animations off nothing glides.
 - Only a board in view takes the wheel (PV80); every other screen, a board's Menu and its pages
   included, leaves it with LightOS, which sets the brightness. Chess never touches the brightness.
 - A board takes every turn (N20), even one that moves nothing: clockwise at the latest Position,

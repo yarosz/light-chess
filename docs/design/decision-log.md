@@ -4104,3 +4104,26 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - An invite whose cancel waits to send isn't read by the page: the sync sends the cancel (V12).
   - No socket: U6 and ADR 0004 rule 2 stand, an invite opens none.
   - Code: `FriendViewModel.joined`, `poll`, `FriendOwner.readInvite`. Tests: `FriendOwnerTest`.
+
+## The wheel's steps glide (owner, 2026-12-25)
+- PV105 RULING (owner, 2026-12-25): "yes, add wheel animation". EXTENDS Z1 and F11 to Review, by the rules
+  the Relay page's replay already follows (chessfax/relay PV102). Contradiction: a Move slides when it is
+  played (A5, F11, Z1, PV103), but stepping over the same Move with the wheel jumped, and so did the phone
+  next to chessfax.com, which glides.
+  - A step of one Ply in Review glides the moved piece from its old square in 120 ms, ease-out (`Glide.MS`;
+    PV102 has the reason for 120 ms). A step back runs it the other way. The rook glides too when the king
+    castles: a played castling still slides the king alone (Z1).
+  - A captured piece, en passant too, just goes or comes back. A promoted piece glides from the pawn's square.
+  - A step within 120 ms of the last lands at once, and so does a jump of more than one Ply, so a fast
+    scrub never waits. With the phone's animations off (animator duration scale 0) nothing glides.
+  - Every step of Review counts, not the wheel's turns alone: a click, Latest or a tap on the board from
+    one Ply back glides too, as on the Relay page.
+  - Every board that takes the wheel (PV80): Puzzles, Play the computer, Play in person (turned too, PV99),
+    Play online, Games Review and How to play.
+  - An Unseen Move (PV103) stays with `UnseenMoves`: the wheel lands it there and that press steps nowhere, so
+    nothing glides. The Glide follows the Ply Review is at, never the Ply drawn, so a hold isn't a step.
+    A Move played, taken back or arriving is not a step either.
+  - A moving piece is drawn over the others, a played Move's slide included: before, a knight could pass
+    under a piece. The check ring waits for a Glide to land, as for a slide.
+  - Code: `board/Glide.kt` (`glides`, `ReviewSteps`, `rememberGlide`), `PositionView`'s `motion`, one
+    `Slide`: a `Motion` or a `Glide`, never both. Tests: `GlideTest`.
