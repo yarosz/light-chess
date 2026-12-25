@@ -3622,13 +3622,14 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
     removed. A saved FIXED reads as PASS, as any unknown Facing does, and `flipped` is ignored. The
     computer's Flip board (D10) stays.
   - PASS is "Hand it over", noted "Your pieces are at the bottom." ACROSS stays "Slide it across", noted
-    "The screen turns to face the player to move." The Menu row reads "Phone · <name>" and opens the
+    "The screen rotates to face the player to move." (owner, 2026-12-25; first "turns"). The Menu row reads "Phone · <name>" and opens the
     page titled "Phone".
   - Slide it across turns the whole screen 180 degrees while Black is to move, Light's bars included, and
     draws the board as Hand it over does. It is one `graphicsLayer` at the root of our screen. Light's
     plugin refuses `requestedOrientation`.
   - The board is centred in the app area for both Sides to move, so no square moves on the glass. On
-    the LP3 the board's top is then at 38.67 dp, and the top bar gives up 1.33 of its 40 dp.
+    lp3-b the app window is the full 1080 x 1240 px, as on the emulator (measured 2026-12-21), so the
+    board's top is at 152 px, 50.67 dp: 10.67 dp below the 40 dp top bar.
   - The board, the Menu and every page under it (Phone, Moves, New game) follow the Side to move in the
     latest Position, so Back from a page to the Menu stays turned, and Review and Moves never turn
     anything. Home and every page outside the Game is upright; the board opened again on Black's Move is

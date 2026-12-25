@@ -859,7 +859,7 @@ object UiCopy {
     /** The line under each Facing's name, on the new-game page and the Facing page (PV99). */
     fun facingNote(facing: Facing) = when (facing) {
         Facing.PASS -> "Your pieces are at the bottom."
-        Facing.ACROSS -> "The screen turns to face the player to move."
+        Facing.ACROSS -> "The screen rotates to face the player to move."
     }
 
     const val FACING = "Phone"

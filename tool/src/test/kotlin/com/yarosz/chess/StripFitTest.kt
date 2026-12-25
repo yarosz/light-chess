@@ -706,12 +706,13 @@ class StripFitTest {
 
     /**
      * PV99: Slide it across turns the whole app area 180 degrees about its centre, so the board's top and
-     * bottom edges must swap exactly, on the LP3 (1168 px) and the emulator (1240 px). The top bar's two
-     * title lines and the action row still fit around it.
+     * bottom edges must swap exactly: at 1240 px, the app window measured on lp3-b and on the emulator
+     * (2026-12-21), and at the 1168 px app area the other fit tests assume. The top bar's two title lines
+     * and the action row still fit around it.
      */
     @Test
     fun slideItAcrossKeepsEverySquareInPlaceWhenTheScreenTurns() {
-        for (px in listOf(AkkuratProxy.LP3_APP_HEIGHT_PX, 1240f)) {
+        for (px in listOf(AkkuratProxy.LP3_B_WINDOW_PX, AkkuratProxy.LP3_APP_HEIGHT_PX)) {
             val height = px / LP3_PX_PER_DP
             val top = BarLayout.centredBoardTop(height.dp).value
             assertEquals(top, height - (top + POSITION_VIEW_SIZE.value), 0.01f, "$px px")
@@ -890,6 +891,9 @@ object AkkuratProxy {
 
     /** The app area's height in px: 389.33 dp, which the board's Column fills (E2's row, E13). */
     const val LP3_APP_HEIGHT_PX = 1168f
+
+    /** lp3-b's app window with a Tool in front, measured 2026-12-21: the full 1080 x 1240 px screen. */
+    const val LP3_B_WINDOW_PX = 1240f
 
     /**
      * Akkurat against Helvetica (with [NARROW] widened), with margin: every measured string clears its

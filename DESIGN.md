@@ -563,7 +563,7 @@ LightOS's (PV80) and does not swap.
 The new-game page and the Facing page list both, each name over a lightened line saying what the screen
 does:
 - "Hand it over": "Your pieces are at the bottom."
-- "Slide it across": "The screen turns to face the player to move."
+- "Slide it across": "The screen rotates to face the player to move."
 
 The chosen name is underlined and the other lightened, as on the computer's new-game page; name and
 line are one tap target, and a tap changes only the marks. The line is `Copy` in the one-time pages'

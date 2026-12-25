@@ -732,7 +732,7 @@ Hand it over
 Slide it across
 Phone
 Your pieces are at the bottom.
-The screen turns to face the player to move.
+The screen rotates to face the player to move.
 FacingChoicesLayout
 InPersonMenu
 InPersonMenuEntry
