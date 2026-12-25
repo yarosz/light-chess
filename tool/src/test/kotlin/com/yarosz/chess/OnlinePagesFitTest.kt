@@ -74,6 +74,22 @@ class OnlinePagesFitTest {
     }
 
     /**
+     * A release's What's new lines as the Chess emulator draws them, where the proxy's greedy wrap counts
+     * more than fit. 0.8.0's three lines take 8 lines on screen (4, 1, 3; screenshot, 2026-12-25), and 11
+     * in the proxy. Each count holds only for the lines it was measured with: change the words and the
+     * test asks for a new measurement.
+     */
+    private val measuredWhatsNew = mapOf(
+        "0.8.0" to (
+            8 to listOf(
+                "\"Play in person\" lets two people play on one phone. Pass the phone each turn, or slide it across and the screen rotates.",
+                "History keeps every finished game.",
+                "Chess tells you when a rematch is declined. A stopped online game shows when it will be removed.",
+            )
+        ),
+    )
+
+    /**
      * What's new (PV63) has the top bar and no bottom bar. Several releases may scroll (PV69), but one
      * release, its "Chess X.Y.Z" label (a one-line [MenuLine] at Copy's 1.5) and its lines, fits above
      * the screen's edge.
@@ -83,7 +99,16 @@ class OnlinePagesFitTest {
         val page = appHeight - BarLayout.topBarHeight(width.dp).value
         for (release in UiCopy.WHATS_NEW) {
             val label = AkkuratProxy.size(NoticeLayout.DESIGN_PX * 1.5f) + 2 * NoticeLayout.PADDING_V.value
-            val h = label + release.lines.sumOf { height(it).toDouble() }.toFloat()
+            val padding = release.lines.size * 2 * NoticeLayout.PADDING_V.value
+            val proxyLines = release.lines.sumOf { wrap(it).size }
+            val measured = measuredWhatsNew[release.version]
+            val lines = if (measured == null) proxyLines else {
+                val (count, words) = measured
+                assertEquals(words, release.lines, "${release.version}'s lines changed since they were measured: measure them again")
+                assertTrue(proxyLines >= count, "the proxy never counts fewer lines than the emulator draws (${release.version})")
+                count
+            }
+            val h = label + lines * lineHeight + padding
             assertTrue(h <= page, "${release.version}'s What's new is $h dp, in $page dp")
         }
     }
