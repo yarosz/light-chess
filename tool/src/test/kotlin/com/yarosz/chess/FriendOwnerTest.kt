@@ -36,6 +36,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -76,11 +77,15 @@ class FriendOwnerTest {
         var offline = false
         var cancelled = false
 
+        /** While set, a request waits for it, as on a stalled network. */
+        var stall: CompletableDeferred<Unit>? = null
+
         /** A response that stands in for every answer while set: a 5xx, Cloudflare's own 429 page. */
         var outage: RelayResponse? = null
         override suspend fun exchange(request: RelayRequest): RelayResponse {
             calls++
             if (cancelled) throw CancellationException("the job was stopped")
+            stall?.await()
             if (offline) throw IOException("offline")
             outage?.let { return it }
             return relay.handle(request)
@@ -699,6 +704,103 @@ class FriendOwnerTest {
         } finally {
             watcher.cancel()
         }
+    }
+
+    /** An invite page on screen, its code made by [FriendViewModel.create], as New game makes it. */
+    private fun invitePage(owner: FriendOwner, clock: () -> Long = { 0L }): FriendViewModel {
+        val page = FriendViewModel(owner, FriendPage.NEW, null, clock)
+        page.shown()
+        page.create()
+        assertEquals(FriendPage.INVITE, page.page)
+        return page
+    }
+
+    private fun friendJoins(owner: FriendOwner, page: FriendViewModel) {
+        val code = assertNotNull(owner.state.value.game(assertNotNull(page.gameId))?.invite?.code)
+        assertIs<Delivery.Done>(runBlocking { friend.c.redeemInvite(code) })
+    }
+
+    @Test
+    fun `a friend who joins while the invite page shows opens the board at its next read (PV104)`() {
+        val owner = owner()
+        val page = invitePage(owner)
+        page.pollOnce()
+        assertNull(page.joined(owner.state.value), "nobody has joined")
+        friendJoins(owner, page)
+        page.pollOnce()
+        assertEquals(page.gameId, page.joined(owner.state.value))
+        transport.calls = 0
+        page.pollOnce()
+        assertEquals(0, transport.calls, "joined: nothing left to read")
+    }
+
+    @Test
+    fun `a friend who joins after the player left the invite page opens nothing (PV104)`() {
+        val owner = owner()
+        val page = invitePage(owner)
+        page.hidden()
+        friendJoins(owner, page)
+        transport.calls = 0
+        page.pollOnce()
+        assertEquals(0, transport.calls, "a page that is gone reads nothing")
+        runBlocking { owner.syncNow() }
+        assertEquals(Stage.ACTIVE, owner.state.value.game(page.gameId!!)?.stage, "the list has the Game")
+        assertNull(page.joined(owner.state.value))
+    }
+
+    @Test
+    fun `the invite is read only while its page is on screen and awake, never while its cancel waits (PV104)`() {
+        var now = 0L
+        val owner = owner()
+        val page = FriendViewModel(owner, FriendPage.NEW, null) { now }
+        page.shown()
+        now += PuzzleOwner.AWAKE_MS
+        page.create()
+        fun reads(): Int {
+            transport.calls = 0
+            page.pollOnce()
+            return transport.calls
+        }
+        assertEquals(1, reads(), "CREATE CODE is a touch")
+        now += PuzzleOwner.AWAKE_MS
+        assertEquals(0, reads(), "5 minutes without a touch: the screen may be off (contradiction 4)")
+        page.touched()
+        assertEquals(1, reads())
+        page.onAppPause()
+        assertEquals(0, reads(), "nor after a pause")
+        page.shown()
+        assertEquals(1, reads())
+        transport.offline = true
+        owner.cancelInvite(page.gameId!!)
+        transport.offline = false
+        assertEquals(0, reads(), "the sync sends the cancel; the page doesn't read past it")
+    }
+
+    @Test
+    fun `on a stalled network the invite page's reads don't queue ahead of the player's Cancel (PV104)`() {
+        val owner = owner()
+        val page = invitePage(owner)
+        val stall = CompletableDeferred<Unit>()
+        transport.stall = stall
+        transport.calls = 0
+        repeat(3) { page.pollOnce() }
+        owner.cancelInvite(page.gameId!!)
+        transport.stall = null
+        stall.complete(Unit)
+        assertEquals(2, transport.calls, "one read, then the cancel")
+        assertNull(owner.state.value.game(page.gameId!!))
+    }
+
+    @Test
+    fun `the invite page's reads leave the send job alone while something else waits to send (PV104)`() {
+        val owner = owner()
+        val page = invitePage(owner)
+        transport.offline = true
+        owner.findOpponent(3)
+        assertTrue("soon" in jobs.calls)
+        jobs.calls.clear()
+        page.pollOnce()
+        assertFalse("soon" in jobs.calls, "enqueueing it again would replace a running one")
     }
 
     @Test

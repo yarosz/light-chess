@@ -673,7 +673,8 @@ set (`RelayConfig`, W8).
   the bottom bar (LD3), "SENDING" and lightened while it is sent. The
   invite page shows the code in LightOS Subtitle, alone on its line, then "Tell your friend this
   code. It works once, for 48 hours." and its status, lightened (LD3). Once the code is made the
-  invite replaces New game, so back from it goes to the list (N6). Its top bar has the back arrow
+  invite replaces New game, so back from it goes to the list (N6). The page reads its invite every 15
+  seconds by Find an opponent's rule (PV28), and once the friend joins, the board opens (PV104). The invite page's top bar has the back arrow
   and the Menu mark; "Expires in 48h" with "CANCEL" in the bottom bar; the first Cancel shows "Tap
   again to cancel", the mark gone; an unconfirmed cancel shows "Saved · will send" (PV41) with "RETRY" and the mark;
   a notice shows no button. The invite's Menu: the halt line, "Removed in <Time Left>.", "Rename", "Remove game" when stopped (PV101).

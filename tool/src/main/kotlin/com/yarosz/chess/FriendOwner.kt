@@ -38,6 +38,7 @@ import java.io.IOException
 import com.yarosz.chess.rules.Move
 import com.yarosz.chess.rules.Side
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
@@ -449,6 +450,24 @@ class FriendOwner(
         run(null, done = done) { correspondence.redeemInvite(typed) }
     }
 
+    private val readingInvite = AtomicBoolean()
+
+    /**
+     * Reads [gameId]'s invite alone: the invite page does, every [TICKET_POLL_MS] while it shows (PV104).
+     * Skipped while the last read still runs: on a slow network reads would queue ahead of the user's Cancel.
+     */
+    fun readInvite(gameId: String) {
+        if (!readingInvite.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                correspondence.sync(gameId)
+                publish()
+            } finally {
+                readingInvite.set(false)
+            }
+        }
+    }
+
     // ---- Find an opponent (v2) ------------------------------------------------------------------
 
     /** Opens a Ticket at [daysPerMove], or sends the open one again; [done] gets the Game once paired. */
@@ -625,7 +644,7 @@ class FriendOwner(
         /** How long a notice stays in the strip (W4: a rolled-back claim shows "Not yet" for 5 s). */
         const val NOTICE_MS = 5_000L
 
-        /** Find an opponent on screen reads its Ticket this often (PV28); off screen, the periodic job does, every 15 minutes (PV52). */
+        /** Find an opponent on screen reads its Ticket this often (PV28), and an invite's page its invite (PV79, PV104); off screen, the periodic job does, every 15 minutes (PV52). */
         const val TICKET_POLL_MS = 15_000L
 
         private val owners = HashMap<String, FriendOwner>()

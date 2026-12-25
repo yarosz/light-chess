@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -108,18 +110,28 @@ class FriendViewModel(
      * PV28: Find an opponent reads its Ticket every 15 seconds only while it is on screen, the Tool in
      * front and the screen awake (contradiction 4, as a Game's board polls); otherwise the hourly job does.
      */
-    val pollsTicket: Boolean get() = onScreen && page == FriendPage.FIND && clock() - touchedAt < PuzzleOwner.AWAKE_MS
+    val pollsTicket: Boolean get() = watched && page == FriendPage.FIND
 
-    suspend fun pollTicket() {
+    /** PV104: the invite page reads its invite by the same rule, until the friend joins or a cancel waits to send. */
+    private val pollsInvite: Boolean
+        get() {
+            val game = gameId?.let(friends.state.value::game) ?: return false
+            return watched && page == FriendPage.INVITE && game.stage == Stage.WAITING && game.halt == null && game.invite?.cancelling != true
+        }
+
+    private val watched: Boolean get() = onScreen && clock() - touchedAt < PuzzleOwner.AWAKE_MS
+
+    suspend fun poll() {
         while (true) {
             delay(FriendOwner.TICKET_POLL_MS)
             pollOnce()
         }
     }
 
-    /** One read of the poll. One the Relay answered clears an error the Ticket has moved past ("ChessFax can't be reached" on a send the read repeated). */
+    /** One read of the poll. A Ticket's that the Relay answered clears an error the Ticket has moved past ("ChessFax can't be reached" on a send the read repeated). */
     fun pollOnce() {
         if (pollsTicket) friends.readTicket { if (it is Delivery.Done) findError = null }
+        if (pollsInvite) gameId?.let(friends::readInvite)
     }
 
     /**
@@ -138,6 +150,10 @@ class FriendViewModel(
         val secret = waitingFor ?: return null
         return state.games.firstOrNull { it.seat.secret == secret }?.gameId
     }
+
+    /** The Game to open because the friend took the Seat while this page shows its invite (W6, PV104), or null. */
+    fun joined(state: FriendState): String? =
+        gameId?.takeIf { onScreen && page == FriendPage.INVITE && (state.game(it)?.stage ?: Stage.WAITING) != Stage.WAITING }
 
     /** A refused request's words, an unanswered one's by what the last request came to (PV41). */
     private fun refused(delivery: Delivery): String? =
@@ -171,6 +187,7 @@ class FriendViewModel(
     }
 
     fun create() {
+        touched()
         if (creating) return
         creating = true
         createError = null
@@ -340,6 +357,16 @@ class FriendViewModel(
     }
 }
 
+/** Calls [touched] for every touch inside, before the buttons get it, and takes none from them. */
+private fun Modifier.onAnyTouch(touched: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            awaitPointerEvent(PointerEventPass.Initial)
+            touched()
+        }
+    }
+}
+
 /** The space between Find an opponent's question and its note, as in the owner's mock (PV61). */
 internal val QUESTION_GAP: Dp = 24.dp
 
@@ -448,7 +475,7 @@ class FriendScreen(
         val vm = viewModel
         val paired = vm.paired(state)
         LaunchedEffect(paired) { if (paired != null) goBack(FriendExit(paired)) }
-        LaunchedEffect(Unit) { vm.pollTicket() }
+        LaunchedEffect(Unit) { vm.poll() }
         val now by produceState(friends.serverNow()) {
             while (true) {
                 delay(30_000L)
@@ -546,7 +573,8 @@ class FriendScreen(
      * The invite (W6, G2): the code as ABCD-EFGH, the largest text on the page and alone on its line (in
      * LightOS Subtitle: Title is too wide for nine characters on the LP3),
      * the note below it, then the status, lightened (LD3); the Menu mark in the top bar (N4, E1) and
-     * Cancel or Retry in LightOS's bottom bar (LD3). Once the friend takes the Seat, the board opens.
+     * Cancel or Retry in LightOS's bottom bar (LD3). The invite is read every 15 s while the page shows, so
+     * once the friend takes the Seat, the board opens (PV104).
      */
     @Composable
     private fun Invite(game: CorrespondenceGame, state: FriendState) {
@@ -557,10 +585,12 @@ class FriendScreen(
                 value = friends.serverNow()
             }
         }
-        LaunchedEffect(game.stage) { if (game.stage != Stage.WAITING) goBack(FriendExit(game.gameId)) }
+        val joined = vm.joined(state)
+        LaunchedEffect(joined) { if (joined != null) goBack(FriendExit(joined)) }
+        LaunchedEffect(Unit) { vm.poll() }
         val code = game.invite?.code
         val strip = FriendStrip.invite(game, now, vm.confirming == FriendConfirm.CANCEL, state.notices[game.gameId]?.text, state.reach)
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().onAnyTouch(vm::touched)) {
             PageTopBar(FriendPage.INVITE, StripButton(UiCopy.MENU_DESCRIPTION) { open(FriendPage.MENU) }.takeIf { strip.menu })
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 24.dp)) {
                 if (code != null) {
