@@ -1,5 +1,6 @@
 package com.yarosz.chess.board
 
+import com.yarosz.chess.rules.Move
 import com.yarosz.chess.rules.Game
 import com.yarosz.chess.rules.Square
 import kotlin.test.Test
@@ -245,5 +246,28 @@ class GlideTest {
         val first = BoardSlides().next(moves, castled.positions, moves.size - 1, null, 0, animated = true)
         val other = List(castled.positions.size) { castled.positions[(it + 1) % castled.positions.size] }
         assertNull(first.next(moves, other, moves.size, null, 5_000, animated = true).slide)
+    }
+
+    @Test
+    fun `a Motion drawn before its Moves waits for them, then slides`() {
+        val board = Board(game("e2e4 d7d5"))
+        board.played = Motion(assertNotNull(game("e2e4 d7d5 e4d5").moves.lastOrNull()), id = 1)
+        assertNull(board.draw(), "the pawn still on d5 is Black's: nothing slides to it")
+        board.game = game("e2e4 d7d5 e4d5")
+        assertEquals<Slide?>(board.played, board.draw())
+    }
+
+    @Test
+    fun `a wrong Move taken back slides home once it is off the board, a capture too`() {
+        for (wrong in listOf("g1f3", "e4d5")) {
+            val ready = game("e2e4 d7d5")
+            val shown = game("e2e4 d7d5 $wrong")
+            val move = shown.moves.last()
+            val board = Board(shown, Motion(move, id = 1))
+            board.played = Motion(Move(move.to, move.from), id = 2, takesBack = true)
+            assertNull(board.draw(), "$wrong is still on the board")
+            board.game = ready
+            assertEquals<Slide?>(board.played, board.draw(), wrong)
+        }
     }
 }

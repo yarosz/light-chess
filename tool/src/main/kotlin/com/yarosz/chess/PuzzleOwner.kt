@@ -396,7 +396,7 @@ internal fun slideAfter(
         (was.stage.auto || ownSlide && was.stage == Stage.PLAY) ->
         Motion(now.moves.last(), id)
     now != null && was?.wrong != null && now.puzzle == was.puzzle && now.moves == was.moves.dropLast(1) ->
-        Motion(Move(was.wrong.to, was.wrong.from), id)
+        Motion(Move(was.wrong.to, was.wrong.from), id, takesBack = true)
     now?.puzzle != was?.puzzle -> null
     current != null && now?.moves?.lastOrNull() != current.move -> null
     else -> current

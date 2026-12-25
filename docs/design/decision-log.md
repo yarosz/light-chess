@@ -4126,6 +4126,8 @@ Protocol 2.0 is amended in place: no v2 phone has shipped and production's Publi
   - A board draws one source of motion, `BoardSlides`: the played Move's or the step's. A played Move the
     board has moved on from, by a step or by the next Move, never slides again: its owner holds it for up to
     half a second, and a quick step or a click back to the latest Position used to play it twice.
+    Nor does it slide before the board has its Move: the owners publish the Move first, and `BoardSlides` waits
+    for it (a wrong Move going home, PD1, waits for it to be off the board).
   - A moving piece is drawn over the others, a played Move's slide included: before, a knight could pass
     under a piece. The check ring waits for a Glide to land, as for a slide.
   - Code: `board/Glide.kt` (`glides`, `BoardSlides`, `rememberSlide`), `PositionView`'s `motion`, one

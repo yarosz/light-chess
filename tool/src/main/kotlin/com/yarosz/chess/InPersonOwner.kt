@@ -92,8 +92,9 @@ class InPersonOwner(
         val before = states.value ?: return
         val next = InPersonFlow.play(before, move)
         if (next === before) return
-        if (slide) slide(move) else clearSlide()
+        // The Move first, then its slide, as in GameOwner.
         set(next)
+        if (slide) slide(move) else clearSlide()
     }
 
     fun takeback() {

@@ -91,13 +91,19 @@ data class BoardSlides(
             return copy(slide = glide, ply = ply, steppedAt = nowMs, spent = played ?: spent, glides = glides + 1)
         }
         val spent = if (sameMoves) spent else slide as? Motion ?: spent
-        val fresh = played?.takeIf { it != spent && ply == moves.size }
+        val fresh = played?.takeIf { it != spent && ply == moves.size && it.isOn(moves) }
         return copy(
             slide = fresh ?: slide?.takeIf { sameMoves && it is Glide },
             moves = moves, start = start, ply = ply,
             steppedAt = steppedAt.takeIf { sameMoves }, spent = spent,
         )
     }
+}
+
+/** Whether [moves] have come as far as this Motion: its Move is their last, or the one it takes back is gone. */
+private fun Motion.isOn(moves: List<Move>): Boolean {
+    val last = moves.lastOrNull()
+    return if (takesBack) last?.from != move.to || last.to != move.from else last == move
 }
 
 /** What this board slides now, by [BoardSlides.next]. */
